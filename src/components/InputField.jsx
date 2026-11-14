@@ -21,6 +21,7 @@ export default function InputField({
     <div className="w-full">
       {label && (
         <label
+          htmlFor={props.id}
           className={`block text-xs font-semibold mb-1.5 ${
             darkMode ? 'text-slate-300' : 'text-slate-700'
           }`}

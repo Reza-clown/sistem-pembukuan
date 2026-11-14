@@ -13,6 +13,8 @@ export default function AuthLayout({
   return (
     <div
       className={`min-h-screen flex flex-col justify-between p-6 sm:p-8 relative overflow-hidden transition-colors duration-300 ${
+        darkMode ? 'dark ' : ''
+      }${
         darkMode ? 'bg-slate-900 text-white' : 'bg-[#FFFDFB] text-slate-900'
       }`}
     >
