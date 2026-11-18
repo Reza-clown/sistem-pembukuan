@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   Eye,
@@ -17,10 +17,12 @@ export default function LoginPage({
   darkMode,
   setDarkMode,
 }) {
+  const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
 
   const handleSubmit = (event) => {
     event.preventDefault();
+    navigate('/dashboard');
   };
 
   return (
