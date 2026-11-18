@@ -1,0 +1,581 @@
+import React, { useMemo, useRef, useState } from 'react';
+import { AlertCircle, Loader2, Plus, Trash2 } from 'lucide-react';
+import { INVENTORY_OUTLET_CONTEXT } from '../../constants/inventoryData';
+import { formatRupiah, parseRupiahInput } from '../../utils/currency';
+import {
+  calculateGrossMargin,
+  calculateIngredientCost,
+  calculateRecipeHpp,
+  getCompatibleRecipeUnits,
+} from '../../utils/inventoryCalculations';
+import { validateProductForm } from '../../utils/stockValidation';
+import InventoryModalShell from './InventoryModalShell';
+
+const ICON_OPTIONS = [
+  { id: 'pie', labelId: 'Pie & Kue', labelEn: 'Pie & Cake' },
+  { id: 'latte', labelId: 'Minuman Panas/Es', labelEn: 'Latte / Drink' },
+  { id: 'rotiboy', labelId: 'Roti Panggang', labelEn: 'Baked Bread' },
+  { id: 'croissant', labelId: 'Pastry Lapis', labelEn: 'Pastry' },
+  { id: 'donut', labelId: 'Donat & Kue Basah', labelEn: 'Donut & Sweets' },
+  { id: 'chips', labelId: 'Snack & Keripik', labelEn: 'Crispy Snack' },
+  { id: 'box', labelId: 'Paket & Hamper', labelEn: 'Hamper Box' },
+  { id: 'coldbrew', labelId: 'Cold Brew', labelEn: 'Cold Brew' },
+];
+
+export default function AddProductModal({
+  editingProduct = null,
+  existingProducts = [],
+  inventoryItems = [],
+  categories = [],
+  onSave,
+  onClose,
+  lang,
+}) {
+  const isId = lang === 'ID';
+  const isEdit = Boolean(editingProduct);
+  const submitLockRef = useRef(false);
+
+  const menuCategories = useMemo(
+    () => categories.filter((c) => c.group === 'menu'),
+    [categories],
+  );
+
+  const activeInventory = useMemo(
+    () => inventoryItems.filter((item) => item.isActive !== false),
+    [inventoryItems],
+  );
+  const invMap = useMemo(
+    () => Object.fromEntries(inventoryItems.map((i) => [i.id, i])),
+    [inventoryItems],
+  );
+
+  const [formData, setFormData] = useState(() => ({
+    id: editingProduct?.id || undefined,
+    name: editingProduct?.name || '',
+    sku:
+      editingProduct?.sku ||
+      `MN-${String(Math.floor(10000 + Math.random() * 89999))}`,
+    categoryId: editingProduct?.categoryId || menuCategories[0]?.id || 'kue_pastry',
+    description: editingProduct?.description || '',
+    photoUrl: editingProduct?.photoUrl || '',
+    sellingPrice: editingProduct?.sellingPrice || 35000,
+    hpp: editingProduct?.hpp || 0,
+    salesType: editingProduct?.salesType || 'ready',
+    iconKey: editingProduct?.iconKey || 'pie',
+    yieldQuantity: 1,
+    yieldUnit: 'Porsi',
+    recipeIngredients: [],
+  }));
+
+  const [errors, setErrors] = useState({});
+  const [submitError, setSubmitError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const computedHpp = useMemo(() => {
+    if (formData.recipeIngredients.length > 0) {
+      return calculateRecipeHpp(
+        {
+          yieldQuantity: formData.yieldQuantity,
+          ingredients: formData.recipeIngredients,
+        },
+        invMap,
+      );
+    }
+    return Math.max(0, Number(formData.hpp) || 0);
+  }, [
+    formData.recipeIngredients,
+    formData.yieldQuantity,
+    formData.hpp,
+    invMap,
+  ]);
+
+  const grossMargin = useMemo(
+    () => calculateGrossMargin(formData.sellingPrice, computedHpp),
+    [formData.sellingPrice, computedHpp],
+  );
+
+  const handleAddIngredientRow = () => {
+    const firstItem = activeInventory[0];
+    if (!firstItem) return;
+    const allowedUnits = getCompatibleRecipeUnits(firstItem.unit);
+    setFormData((prev) => ({
+      ...prev,
+      recipeIngredients: [
+        ...prev.recipeIngredients,
+        {
+          inventoryItemId: firstItem.id,
+          quantity: allowedUnits.includes('g') ? 100 : 1,
+          unit: allowedUnits[0] || firstItem.unit,
+        },
+      ],
+    }));
+  };
+
+  const handleUpdateIngredientRow = (idx, patch) => {
+    setFormData((prev) => ({
+      ...prev,
+      recipeIngredients: prev.recipeIngredients.map((row, i) => {
+        if (i !== idx) return row;
+        const nextRow = { ...row, ...patch };
+        if (patch.inventoryItemId) {
+          const item = invMap[patch.inventoryItemId];
+          const units = getCompatibleRecipeUnits(item?.unit);
+          nextRow.unit = units[0] || item?.unit || 'g';
+        }
+        return nextRow;
+      }),
+    }));
+  };
+
+  const handleRemoveIngredientRow = (idx) => {
+    setFormData((prev) => ({
+      ...prev,
+      recipeIngredients: prev.recipeIngredients.filter((_, i) => i !== idx),
+    }));
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (isSubmitting || submitLockRef.current) return;
+
+    const payload = {
+      ...formData,
+      hpp: computedHpp,
+      lang,
+    };
+    const validation = validateProductForm(
+      payload,
+      existingProducts,
+      inventoryItems,
+      INVENTORY_OUTLET_CONTEXT.outletId,
+      lang,
+    );
+    if (!validation.isValid) {
+      setErrors(validation.errors);
+      return;
+    }
+
+    setErrors({});
+    setSubmitError('');
+    setIsSubmitting(true);
+    submitLockRef.current = true;
+    try {
+      await onSave(payload, isEdit);
+      onClose();
+    } catch (err) {
+      setSubmitError(
+        err?.message ||
+          (isId ? 'Gagal menyimpan produk menu.' : 'Failed to save menu product.'),
+      );
+    } finally {
+      setIsSubmitting(false);
+      submitLockRef.current = false;
+    }
+  };
+
+  return (
+    <InventoryModalShell
+      titleId="add-product-modal-title"
+      title={
+        isEdit
+          ? isId
+            ? `Edit Menu: ${editingProduct.name}`
+            : `Edit Menu: ${editingProduct.name}`
+          : isId
+            ? 'Tambah Menu Produk Baru'
+            : 'Add New Menu Product'
+      }
+      subtitle={
+        isId
+          ? 'Atur harga jual, jenis ketersediaan, dan komposisi resep HPP produk gerai.'
+          : 'Configure selling price, availability type, and recipe COGS for this outlet menu.'
+      }
+      onClose={onClose}
+    >
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        {submitError && (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/50 dark:text-rose-200"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{submitError}</span>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <label
+              htmlFor="prd-name-input"
+              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+            >
+              {isId ? 'Nama Menu Produk' : 'Menu Product Name'} *
+            </label>
+            <input
+              id="prd-name-input"
+              type="text"
+              value={formData.name}
+              onChange={(e) =>
+                setFormData((prev) => ({ ...prev, name: e.target.value }))
+              }
+              placeholder={
+                isId
+                  ? 'Contoh: Pie Labu Madu Special'
+                  : 'Example: Honey Pumpkin Pie Special'
+              }
+              className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 text-sm font-semibold text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+            />
+            {errors.name && (
+              <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+                {errors.name}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="prd-sku-input"
+              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+            >
+              SKU *
+            </label>
+            <input
+              id="prd-sku-input"
+              type="text"
+              value={formData.sku}
+              onChange={(e) =>
+                setFormData((prev) => ({ ...prev, sku: e.target.value.toUpperCase() }))
+              }
+              className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 text-sm font-bold uppercase tabular-nums text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+            />
+            {errors.sku && (
+              <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+                {errors.sku}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="prd-cat-select"
+              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+            >
+              {isId ? 'Kategori' : 'Category'} *
+            </label>
+            <select
+              id="prd-cat-select"
+              value={formData.categoryId}
+              onChange={(e) =>
+                setFormData((prev) => ({ ...prev, categoryId: e.target.value }))
+              }
+              className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 text-sm font-semibold text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+            >
+              {menuCategories.map((cat) => (
+                <option key={cat.id} value={cat.id}>
+                  {isId ? cat.labelId : cat.labelEn}
+                </option>
+              ))}
+            </select>
+            {errors.categoryId && (
+              <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+                {errors.categoryId}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="prd-price-input"
+              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+            >
+              {isId ? 'Harga Jual Gerai (Rp)' : 'Selling Price (Rp)'} *
+            </label>
+            <input
+              id="prd-price-input"
+              type="text"
+              inputMode="numeric"
+              value={formData.sellingPrice ? String(formData.sellingPrice) : ''}
+              onChange={(e) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  sellingPrice: parseRupiahInput(e.target.value),
+                }))
+              }
+              className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 text-sm font-extrabold tabular-nums text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+            />
+            {errors.sellingPrice && (
+              <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+                {errors.sellingPrice}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="prd-sales-type"
+              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+            >
+              {isId ? 'Jenis Penjualan & Status' : 'Sales Type & Status'}
+            </label>
+            <select
+              id="prd-sales-type"
+              value={formData.salesType}
+              onChange={(e) =>
+                setFormData((prev) => ({ ...prev, salesType: e.target.value }))
+              }
+              className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 text-sm font-semibold text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+            >
+              <option value="ready">{isId ? 'Siap Saji (Aktif)' : 'Ready to Serve (Active)'}</option>
+              <option value="preorder">Pre-order</option>
+              <option value="inactive">{isId ? 'Tidak Aktif (Arsip)' : 'Inactive (Archived)'}</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="prd-icon-select"
+              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+            >
+              {isId ? 'Ikon Tampilan Katalog' : 'Catalog Thumbnail Icon'}
+            </label>
+            <select
+              id="prd-icon-select"
+              value={formData.iconKey}
+              onChange={(e) =>
+                setFormData((prev) => ({ ...prev, iconKey: e.target.value }))
+              }
+              className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 text-sm font-semibold text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+            >
+              {ICON_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {isId ? opt.labelId : opt.labelEn}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="prd-photo-url"
+              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+            >
+              {isId ? 'URL Foto Produk (Opsional)' : 'Product Image URL (Optional)'}
+            </label>
+            <input
+              id="prd-photo-url"
+              type="url"
+              value={formData.photoUrl}
+              onChange={(e) =>
+                setFormData((prev) => ({ ...prev, photoUrl: e.target.value }))
+              }
+              placeholder="https://..."
+              className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label
+              htmlFor="prd-desc-input"
+              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+            >
+              {isId ? 'Deskripsi Menu' : 'Menu Description'}
+            </label>
+            <textarea
+              id="prd-desc-input"
+              rows={2}
+              value={formData.description}
+              onChange={(e) =>
+                setFormData((prev) => ({ ...prev, description: e.target.value }))
+              }
+              placeholder={
+                isId
+                  ? 'Catatan singkat rasa, ukuran porsi, atau kemasan produk...'
+                  : 'Short description of portion size, ingredients, or packaging...'
+              }
+              className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] p-3 text-xs font-medium text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+            />
+          </div>
+        </div>
+
+        {/* Inline Recipe & HPP Estimator */}
+        <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-900/50">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 className="text-xs font-extrabold text-slate-900 dark:text-white">
+                {isId ? 'Resep Bahan Baku & Estimasi HPP' : 'Recipe Ingredients & Estimated COGS'}
+              </h4>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                {isId
+                  ? 'Tambahkan bahan dari inventaris agar HPP dan pemotongan stok POS terhitung otomatis.'
+                  : 'Link ingredients from inventory to auto-calculate COGS and deduct POS stock.'}
+              </p>
+            </div>
+
+            {!isEdit && (
+              <button
+                type="button"
+                onClick={handleAddIngredientRow}
+                className="inline-flex min-h-[34px] items-center gap-1 rounded-xl border border-[#F3C5A8] bg-white px-3 py-1.5 text-xs font-bold text-[#C24615] hover:bg-[#FFF8F2] dark:border-orange-500/40 dark:bg-slate-800 dark:text-orange-300"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{isId ? 'Tambah Bahan' : 'Add Ingredient'}</span>
+              </button>
+            )}
+          </div>
+
+          {formData.recipeIngredients.length > 0 ? (
+            <div className="mt-3 space-y-2">
+              {formData.recipeIngredients.map((row, idx) => {
+                const invItem = invMap[row.inventoryItemId];
+                const units = getCompatibleRecipeUnits(invItem?.unit || 'g');
+                const rowCost = calculateIngredientCost(row, invItem);
+                return (
+                  <div
+                    key={idx}
+                    className="grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-800 sm:grid-cols-12 sm:items-center"
+                  >
+                    <select
+                      aria-label={isId ? 'Pilih bahan' : 'Select ingredient'}
+                      value={row.inventoryItemId}
+                      onChange={(e) =>
+                        handleUpdateIngredientRow(idx, {
+                          inventoryItemId: e.target.value,
+                        })
+                      }
+                      className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-2 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 sm:col-span-5"
+                    >
+                      {activeInventory.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.name} ({formatRupiah(item.costPerUnit, false)}/{item.unit})
+                        </option>
+                      ))}
+                    </select>
+
+                    <input
+                      type="number"
+                      min="0.01"
+                      step="any"
+                      aria-label={isId ? 'Takaran' : 'Quantity'}
+                      value={row.quantity}
+                      onChange={(e) =>
+                        handleUpdateIngredientRow(idx, {
+                          quantity: e.target.value,
+                        })
+                      }
+                      className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-2 text-xs font-bold tabular-nums text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white sm:col-span-2"
+                    />
+
+                    <select
+                      aria-label={isId ? 'Satuan takaran' : 'Unit'}
+                      value={row.unit}
+                      onChange={(e) =>
+                        handleUpdateIngredientRow(idx, { unit: e.target.value })
+                      }
+                      className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-2 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 sm:col-span-2"
+                    >
+                      {units.map((u) => (
+                        <option key={u} value={u}>
+                          {u}
+                        </option>
+                      ))}
+                    </select>
+
+                    <span className="text-right text-xs font-bold text-slate-700 tabular-nums dark:text-slate-200 sm:col-span-2">
+                      {formatRupiah(rowCost, true)}
+                    </span>
+
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveIngredientRow(idx)}
+                      aria-label={isId ? 'Hapus baris bahan' : 'Remove ingredient'}
+                      className="flex h-9 w-9 items-center justify-center rounded-lg text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50 sm:col-span-1"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                );
+              })}
+              {errors.recipeIngredients && (
+                <p className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+                  {errors.recipeIngredients}
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="mt-3">
+              <label
+                htmlFor="prd-manual-hpp"
+                className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-300"
+              >
+                {isId ? 'Estimasi HPP Manual (Rp)' : 'Manual Estimated COGS (Rp)'}
+              </label>
+              <input
+                id="prd-manual-hpp"
+                type="text"
+                inputMode="numeric"
+                value={formData.hpp ? String(formData.hpp) : ''}
+                onChange={(e) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    hpp: parseRupiahInput(e.target.value),
+                  }))
+                }
+                placeholder="15000"
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold tabular-nums text-slate-900 focus:border-[#C24615] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              />
+            </div>
+          )}
+
+          {/* Margin Summary Preview */}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white px-3.5 py-2.5 text-xs dark:bg-slate-800">
+            <div>
+              <span className="text-slate-500 dark:text-slate-400">
+                {isId ? 'Estimasi HPP:' : 'Est. COGS:'}{' '}
+              </span>
+              <span className="font-extrabold text-[#C24615] tabular-nums dark:text-orange-400">
+                {formatRupiah(computedHpp, true)}
+              </span>
+            </div>
+            <div>
+              <span className="text-slate-500 dark:text-slate-400">
+                {isId ? 'Laba Kotor:' : 'Gross Profit:'}{' '}
+              </span>
+              <span className="font-extrabold text-slate-900 tabular-nums dark:text-white">
+                {formatRupiah(Math.max(0, formData.sellingPrice - computedHpp), true)}
+              </span>
+            </div>
+            <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-700 tabular-nums dark:bg-emerald-950/60 dark:text-emerald-300">
+              Margin {grossMargin}%
+            </span>
+          </div>
+        </div>
+
+        <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 dark:border-slate-800 sm:flex-row sm:justify-end">
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-[44px] rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          >
+            {isId ? 'Batal' : 'Cancel'}
+          </button>
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#C24615] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#D9531E] disabled:opacity-60"
+          >
+            {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+            <span>
+              {isEdit
+                ? isId
+                  ? 'Simpan Perubahan Menu'
+                  : 'Save Menu Changes'
+                : isId
+                  ? 'Simpan Menu ke Katalog'
+                  : 'Save Menu to Catalog'}
+            </span>
+          </button>
+        </div>
+      </form>
+    </InventoryModalShell>
+  );
+}

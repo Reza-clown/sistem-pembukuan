@@ -52,3 +52,43 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  body.has-receipt-preview,
+  body.has-receipt-preview #root {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+
+  body.has-receipt-preview * {
+    visibility: hidden !important;
+  }
+
+  body.has-receipt-preview .print-receipt-area,
+  body.has-receipt-preview .print-receipt-area * {
+    visibility: visible !important;
+  }
+
+  body.has-receipt-preview .print-receipt-area {
+    position: fixed !important;
+    top: 0 !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    width: 100% !important;
+    max-width: 360px !important;
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 16px !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+}

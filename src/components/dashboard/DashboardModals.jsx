@@ -240,7 +240,14 @@ export function TransactionDetailModal({
             {transaction.customer}
           </p>
         </div>
-        <p className="shrink-0 text-sm font-extrabold text-[#C24615] tabular-nums dark:text-orange-300">
+        <p
+          className={`shrink-0 text-sm font-extrabold tabular-nums ${
+            transaction.type === 'expense'
+              ? 'text-rose-700 dark:text-rose-400'
+              : 'text-[#C24615] dark:text-orange-300'
+          }`}
+        >
+          {transaction.type === 'expense' ? '-' : ''}
           {formatRupiah(transaction.amount)}
         </p>
       </div>

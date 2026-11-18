@@ -17,7 +17,6 @@ import {
   X,
 } from 'lucide-react';
 import { SIDEBAR_NAVIGATION } from '../../constants/dashboardData';
-import { PumpkinBrandIcon } from '../dashboard/CulinaryIcons';
 
 const ICON_MAP = {
   LayoutGrid,
@@ -129,9 +128,13 @@ export default function Sidebar({
         }`}
       >
         <div className="flex items-center gap-3 min-w-0">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#F4722B] to-[#D9531E] text-white shadow-sm">
-            <PumpkinBrandIcon className="h-6 w-6" />
-          </div>
+          <img
+            src="/logo-pumpkinut.png"
+            alt="Logo Pumpkinut"
+            width={40}
+            height={40}
+            className="h-10 w-10 shrink-0 rounded-xl object-contain"
+          />
 
           {!isCollapsedView && (
             <div className="min-w-0">
@@ -230,11 +233,11 @@ export default function Sidebar({
     <>
       {/* Desktop persistent sidebar */}
       <aside
-        className={`hidden lg:block shrink-0 border-r border-slate-800/90 transition-[width] duration-200 ${
+        className={`hidden h-full lg:block shrink-0 border-r border-slate-800/90 transition-[width] duration-200 ${
           collapsed ? 'w-[78px]' : 'w-[264px]'
         }`}
       >
-        <div className="sticky top-0 h-screen">
+        <div className="h-full">
           {renderSidebarBody(collapsed, false)}
         </div>
       </aside>

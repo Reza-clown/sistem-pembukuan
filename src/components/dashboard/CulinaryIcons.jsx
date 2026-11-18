@@ -35,28 +35,48 @@ export function PumpkinBrandIcon({ className = 'w-5 h-5' }) {
 
 const THUMB_CONFIG = {
   latte: {
-    bg: 'bg-orange-50 dark:bg-orange-950/50 border-orange-100 dark:border-orange-900/50',
-    accent: 'text-[#D9531E] dark:text-orange-400',
+    bg: 'bg-amber-50 dark:bg-amber-950/40 border-amber-100 dark:border-amber-900/50',
+    accent: 'text-amber-700 dark:text-amber-300',
   },
   rotiboy: {
-    bg: 'bg-amber-50 dark:bg-amber-950/40 border-amber-100 dark:border-amber-900/50',
-    accent: 'text-amber-600 dark:text-amber-400',
+    bg: 'bg-orange-50 dark:bg-orange-950/40 border-orange-100 dark:border-orange-900/50',
+    accent: 'text-[#D9531E] dark:text-orange-300',
   },
   pie: {
-    bg: 'bg-rose-50 dark:bg-rose-950/40 border-rose-100 dark:border-rose-900/50',
-    accent: 'text-orange-600 dark:text-orange-300',
+    bg: 'bg-orange-50 dark:bg-orange-950/40 border-orange-100 dark:border-orange-900/50',
+    accent: 'text-[#C24615] dark:text-orange-300',
   },
   box: {
-    bg: 'bg-amber-50 dark:bg-amber-950/40 border-amber-100 dark:border-amber-900/50',
-    accent: 'text-[#D9531E] dark:text-orange-400',
+    bg: 'bg-sky-50 dark:bg-sky-950/40 border-sky-100 dark:border-sky-900/50',
+    accent: 'text-sky-700 dark:text-sky-300',
   },
   coldbrew: {
     bg: 'bg-sky-50 dark:bg-sky-950/40 border-sky-100 dark:border-sky-900/50',
     accent: 'text-sky-700 dark:text-sky-300',
   },
   croissant: {
-    bg: 'bg-orange-50 dark:bg-orange-950/40 border-orange-100 dark:border-orange-900/50',
+    bg: 'bg-amber-50 dark:bg-amber-950/40 border-amber-100 dark:border-amber-900/50',
     accent: 'text-amber-700 dark:text-amber-300',
+  },
+  chips: {
+    bg: 'bg-orange-50 dark:bg-orange-950/40 border-orange-100 dark:border-orange-900/50',
+    accent: 'text-orange-700 dark:text-orange-300',
+  },
+  donut: {
+    bg: 'bg-indigo-50 dark:bg-indigo-950/40 border-indigo-100 dark:border-indigo-900/50',
+    accent: 'text-indigo-700 dark:text-indigo-300',
+  },
+  ingredient: {
+    bg: 'bg-rose-50 dark:bg-rose-950/40 border-rose-100 dark:border-rose-900/50',
+    accent: 'text-rose-600 dark:text-rose-300',
+  },
+  dairy: {
+    bg: 'bg-amber-50 dark:bg-amber-950/40 border-amber-100 dark:border-amber-900/50',
+    accent: 'text-amber-700 dark:text-amber-300',
+  },
+  packaging: {
+    bg: 'bg-blue-50 dark:bg-blue-950/40 border-blue-100 dark:border-blue-900/50',
+    accent: 'text-blue-700 dark:text-blue-300',
   },
 };
 
@@ -144,7 +164,7 @@ export function ProductThumbnail({ iconKey = 'box', size = 'md' }) {
         </svg>
       )}
 
-      {iconKey === 'box' && (
+      {(iconKey === 'box' || iconKey === 'packaging') && (
         <svg viewBox="0 0 24 24" fill="none" className={svgSize}>
           <rect
             x="4.5"
@@ -200,6 +220,91 @@ export function ProductThumbnail({ iconKey = 'box', size = 'md' }) {
             d="M9.5 9.2l-.7 6.6M14.5 9.2l.7 6.6"
             stroke="currentColor"
             strokeWidth="1.5"
+            strokeLinecap="round"
+          />
+        </svg>
+      )}
+
+      {iconKey === 'chips' && (
+        <svg viewBox="0 0 24 24" fill="none" className={svgSize}>
+          <path
+            d="M7 7.5h10l1 12a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19.5l1-12Z"
+            fill="currentColor"
+            fillOpacity="0.18"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M8.5 7.5L7.5 4.5h9l-1 3M9.5 13.5c1.5-1.2 3.5-1.2 5 0"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
+        </svg>
+      )}
+
+      {iconKey === 'donut' && (
+        <svg viewBox="0 0 24 24" fill="none" className={svgSize}>
+          <circle
+            cx="12"
+            cy="12"
+            r="7.5"
+            fill="currentColor"
+            fillOpacity="0.18"
+            stroke="currentColor"
+            strokeWidth="1.7"
+          />
+          <circle
+            cx="12"
+            cy="12"
+            r="2.6"
+            fill="white"
+            stroke="currentColor"
+            strokeWidth="1.6"
+          />
+          <path
+            d="M7 10.5c1 .8 2.2.8 3.2 0M13.8 10.5c1 .8 2.2.8 3.2 0"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+          />
+        </svg>
+      )}
+
+      {iconKey === 'ingredient' && (
+        <svg viewBox="0 0 24 24" fill="none" className={svgSize}>
+          <path
+            d="M5 7h2.5l1.6 7.5a1.5 1.5 0 0 0 1.5 1.2h5.9a1.5 1.5 0 0 0 1.4-1.1L19 9.5H8"
+            fill="currentColor"
+            fillOpacity="0.14"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <circle cx="10.5" cy="18.5" r="1.3" fill="currentColor" />
+          <circle cx="16.5" cy="18.5" r="1.3" fill="currentColor" />
+        </svg>
+      )}
+
+      {iconKey === 'dairy' && (
+        <svg viewBox="0 0 24 24" fill="none" className={svgSize}>
+          <rect
+            x="5"
+            y="6.5"
+            width="14"
+            height="12"
+            rx="2.5"
+            fill="currentColor"
+            fillOpacity="0.18"
+            stroke="currentColor"
+            strokeWidth="1.7"
+          />
+          <path
+            d="M8.5 11.5h7M8.5 14.5h4.5"
+            stroke="currentColor"
+            strokeWidth="1.6"
             strokeLinecap="round"
           />
         </svg>

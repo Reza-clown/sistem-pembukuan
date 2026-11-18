@@ -4,6 +4,11 @@ import LoginPage from './pages/LoginPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import ContactAdminPage from './pages/ContactAdminPage';
 import DashboardPage from './pages/DashboardPage';
+import CatatTransaksiPage from './pages/CatatTransaksiPage';
+import RiwayatTransaksiPage from './pages/RiwayatTransaksiPage';
+import MenuInventarisPage from './pages/MenuInventarisPage';
+import MitraGeraiStaffPage from './pages/MitraGeraiStaffPage';
+import LaporanKeuanganPage from './pages/LaporanKeuanganPage';
 
 export default function App() {
   const [lang, setLang] = useState('ID');
@@ -18,6 +23,26 @@ export default function App() {
         <Route
           path="/dashboard"
           element={<DashboardPage {...sharedProps} />}
+        />
+        <Route
+          path="/catat-transaksi"
+          element={<CatatTransaksiPage {...sharedProps} />}
+        />
+        <Route
+          path="/riwayat-transaksi"
+          element={<RiwayatTransaksiPage {...sharedProps} />}
+        />
+        <Route
+          path="/menu-inventaris"
+          element={<MenuInventarisPage {...sharedProps} />}
+        />
+        <Route
+          path="/mitra-gerai-staf"
+          element={<MitraGeraiStaffPage {...sharedProps} />}
+        />
+        <Route
+          path="/laporan-keuangan"
+          element={<LaporanKeuanganPage {...sharedProps} />}
         />
         <Route path="/login" element={<LoginPage {...sharedProps} />} />
         <Route

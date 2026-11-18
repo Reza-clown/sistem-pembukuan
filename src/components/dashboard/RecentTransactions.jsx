@@ -1,6 +1,7 @@
 import React from 'react';
 import { Receipt, Search, X } from 'lucide-react';
 import { ProductThumbnail } from './CulinaryIcons';
+import { formatRupiah } from '../../services/dashboardService';
 
 const STATUS_BADGE_MAP = {
   pending: {
@@ -38,12 +39,21 @@ export default function RecentTransactions({
     { id: 'all', label: copy.filterStatusAll },
     { id: 'pending', label: copy.statusLabels.pending },
     { id: 'completed', label: copy.statusLabels.completed },
+    { id: 'expense', label: lang === 'ID' ? 'Pengeluaran' : 'Expenses' },
     { id: 'cancelled', label: copy.statusLabels.cancelled },
   ];
 
-  const renderStatusBadge = (status) => {
-    const style = STATUS_BADGE_MAP[status] || STATUS_BADGE_MAP.pending;
-    const label = copy.statusLabels[status] || status;
+  const renderStatusBadge = (trx) => {
+    if (trx.type === 'expense') {
+      return (
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-800 whitespace-nowrap dark:border-rose-800/60 dark:bg-rose-950/50 dark:text-rose-300">
+          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+          <span>{lang === 'ID' ? 'Beban Toko' : 'Expense'}</span>
+        </span>
+      );
+    }
+    const style = STATUS_BADGE_MAP[trx.status] || STATUS_BADGE_MAP.pending;
+    const label = copy.statusLabels[trx.status] || trx.status;
     return (
       <span
         className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap ${style.container}`}
@@ -185,85 +195,120 @@ export default function RecentTransactions({
                   <th scope="col" className="pb-3 px-3">
                     {copy.colTime}
                   </th>
+                  <th scope="col" className="pb-3 px-3 text-right">
+                    {lang === 'ID' ? 'NOMINAL' : 'AMOUNT'}
+                  </th>
                   <th scope="col" className="pb-3 pl-3 text-right">
                     {copy.colStatus}
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                {transactions.map((trx) => (
-                  <tr
-                    key={trx.id}
-                    className="group transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
-                  >
-                    <td className="py-3.5 pr-3">
-                      <button
-                        type="button"
-                        onClick={() => onInspectTransaction(trx)}
-                        className="flex items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-[#D9531E] rounded-lg"
+                {transactions.map((trx) => {
+                  const isExpense = trx.type === 'expense';
+                  return (
+                    <tr
+                      key={trx.id}
+                      className="group transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
+                    >
+                      <td className="py-3.5 pr-3">
+                        <button
+                          type="button"
+                          onClick={() => onInspectTransaction(trx)}
+                          className="flex items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-[#D9531E] rounded-lg"
+                        >
+                          <ProductThumbnail iconKey={trx.iconKey} size="sm" />
+                          <span className="text-xs font-bold text-slate-900 transition-colors group-hover:text-[#C24615] dark:text-slate-100 dark:group-hover:text-orange-300">
+                            {trx.menu}
+                          </span>
+                        </button>
+                      </td>
+                      <td className="px-3 py-3.5 text-xs font-medium text-sky-700 dark:text-sky-300">
+                        {trx.customer}
+                      </td>
+                      <td className="px-3 py-3.5 text-xs font-medium text-slate-500 tabular-nums dark:text-slate-400">
+                        {trx.id}
+                      </td>
+                      <td className="px-3 py-3.5 text-xs text-slate-500 whitespace-nowrap tabular-nums dark:text-slate-400">
+                        {trx.time}
+                      </td>
+                      <td
+                        className={`px-3 py-3.5 text-right text-xs font-extrabold whitespace-nowrap tabular-nums ${
+                          isExpense
+                            ? 'text-rose-700 dark:text-rose-400'
+                            : 'text-emerald-700 dark:text-emerald-400'
+                        }`}
                       >
-                        <ProductThumbnail iconKey={trx.iconKey} size="sm" />
-                        <span className="text-xs font-bold text-slate-900 transition-colors group-hover:text-[#C24615] dark:text-slate-100 dark:group-hover:text-orange-300">
-                          {trx.menu}
-                        </span>
-                      </button>
-                    </td>
-                    <td className="px-3 py-3.5 text-xs font-medium text-sky-700 dark:text-sky-300">
-                      {trx.customer}
-                    </td>
-                    <td className="px-3 py-3.5 text-xs font-medium text-slate-500 tabular-nums dark:text-slate-400">
-                      {trx.id}
-                    </td>
-                    <td className="px-3 py-3.5 text-xs text-slate-500 whitespace-nowrap tabular-nums dark:text-slate-400">
-                      {trx.time}
-                    </td>
-                    <td className="py-3.5 pl-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => onInspectTransaction(trx)}
-                        aria-label={`${trx.menu} (${copy.statusLabels[trx.status]})`}
-                        className="inline-flex rounded-full focus-visible:outline-2 focus-visible:outline-[#D9531E]"
-                      >
-                        {renderStatusBadge(trx.status)}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                        {isExpense ? '-' : '+'}
+                        {formatRupiah(trx.amount, false)}
+                      </td>
+                      <td className="py-3.5 pl-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => onInspectTransaction(trx)}
+                          aria-label={`${trx.menu} (${
+                            isExpense
+                              ? lang === 'ID'
+                                ? 'Beban Toko'
+                                : 'Expense'
+                              : copy.statusLabels[trx.status]
+                          })`}
+                          className="inline-flex rounded-full focus-visible:outline-2 focus-visible:outline-[#D9531E]"
+                        >
+                          {renderStatusBadge(trx)}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
 
           {/* Mobile Card List (no cramped horizontal scrolling) */}
           <ul className="space-y-2.5 sm:hidden">
-            {transactions.map((trx) => (
-              <li key={trx.id}>
-                <button
-                  type="button"
-                  onClick={() => onInspectTransaction(trx)}
-                  className="flex w-full flex-col gap-2.5 rounded-2xl border border-slate-100 bg-slate-50/50 p-3.5 text-left transition-colors hover:border-orange-200 dark:border-slate-800 dark:bg-slate-900/50"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <ProductThumbnail iconKey={trx.iconKey} size="sm" />
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
-                          {trx.menu}
-                        </p>
-                        <p className="truncate text-[11px] font-medium text-sky-700 dark:text-sky-300">
-                          {trx.customer}
-                        </p>
+            {transactions.map((trx) => {
+              const isExpense = trx.type === 'expense';
+              return (
+                <li key={trx.id}>
+                  <button
+                    type="button"
+                    onClick={() => onInspectTransaction(trx)}
+                    className="flex w-full flex-col gap-2.5 rounded-2xl border border-slate-100 bg-slate-50/50 p-3.5 text-left transition-colors hover:border-orange-200 dark:border-slate-800 dark:bg-slate-900/50"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <ProductThumbnail iconKey={trx.iconKey} size="sm" />
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                            {trx.menu}
+                          </p>
+                          <p className="truncate text-[11px] font-medium text-sky-700 dark:text-sky-300">
+                            {trx.customer}
+                          </p>
+                        </div>
                       </div>
+                      {renderStatusBadge(trx)}
                     </div>
-                    {renderStatusBadge(trx.status)}
-                  </div>
 
-                  <div className="flex items-center justify-between border-t border-slate-200/70 pt-2 text-[11px] text-slate-500 tabular-nums dark:border-slate-800 dark:text-slate-400">
-                    <span>{trx.id}</span>
-                    <span>{trx.time}</span>
-                  </div>
-                </button>
-              </li>
-            ))}
+                    <div className="flex items-center justify-between border-t border-slate-200/70 pt-2 text-[11px] text-slate-500 tabular-nums dark:border-slate-800 dark:text-slate-400">
+                      <span>{trx.id}</span>
+                      <span
+                        className={`font-extrabold ${
+                          isExpense
+                            ? 'text-rose-700 dark:text-rose-400'
+                            : 'text-emerald-700 dark:text-emerald-400'
+                        }`}
+                      >
+                        {isExpense ? '-' : '+'}
+                        {formatRupiah(trx.amount, false)}
+                      </span>
+                      <span>{trx.time}</span>
+                    </div>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </>
       )}

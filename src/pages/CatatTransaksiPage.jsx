@@ -1,0 +1,942 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  BookOpen,
+  CheckCircle2,
+  History,
+  Lightbulb,
+  RefreshCw,
+  RotateCcw,
+  X,
+} from 'lucide-react';
+import DashboardLayout from '../components/layout/DashboardLayout';
+import TransactionForm from '../components/transactions/TransactionForm';
+import CashRegisterSummary from '../components/transactions/CashRegisterSummary';
+import RecentTransactions from '../components/transactions/RecentTransactions';
+import CashOpnameModal from '../components/transactions/CashOpnameModal';
+import ReceiptPreview from '../components/transactions/ReceiptPreview';
+import {
+  BEST_STAFF,
+  DASHBOARD_COPY,
+  INITIAL_TOP_MENUS,
+} from '../constants/dashboardData';
+import {
+  CASHIER_SOP_ITEMS,
+  NON_CASH_ACCOUNTS,
+  OUTLET_CASHIER_SESSION,
+  TRANSACTION_CATEGORIES,
+  TRANSACTION_COPY,
+} from '../constants/transactionData';
+import {
+  addCustomCategory,
+  createTransaction,
+  getCategoriesForType,
+  getCustomCategories,
+  getRecentTransactions,
+  getSharedNotifications,
+  markAllSharedNotificationsRead,
+  markSharedNotificationRead,
+} from '../services/transactionService';
+import {
+  getCashRegisterSummary,
+  getLatestOpnameRecord,
+  getShiftConfig,
+  submitCashOpname,
+  updateOpeningCashBalance,
+} from '../services/cashRegisterService';
+import { formatRupiah } from '../utils/currency';
+import { getCurrentWibDateTimeLocal } from '../utils/transactionValidation';
+
+function createInitialFormState(initialType = 'income') {
+  const isExpense = initialType === 'expense';
+  return {
+    type: isExpense ? 'expense' : 'income',
+    amount: isExpense ? 150000 : 350000,
+    transactionDate: getCurrentWibDateTimeLocal(),
+    category: isExpense ? 'raw_materials' : 'food_sales',
+    description: '',
+    paymentMethod: 'cash',
+    paymentAccountId: null,
+    receiptNumber: '',
+    customerName: '',
+    notes: '',
+    menuItems: [],
+  };
+}
+
+function createClearedFormState(flowType = 'income') {
+  const isExpense = flowType === 'expense';
+  return {
+    type: isExpense ? 'expense' : 'income',
+    amount: 0,
+    transactionDate: getCurrentWibDateTimeLocal(),
+    category: isExpense ? 'raw_materials' : 'food_sales',
+    description: '',
+    paymentMethod: 'cash',
+    paymentAccountId: null,
+    receiptNumber: '',
+    customerName: '',
+    notes: '',
+    menuItems: [],
+  };
+}
+
+function TransactionPageSkeleton() {
+  return (
+    <div
+      aria-busy="true"
+      aria-label="Memuat halaman catat transaksi"
+      className="grid grid-cols-1 gap-6 lg:grid-cols-12"
+    >
+      <div className="h-[680px] animate-pulse rounded-3xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#151B28] lg:col-span-8" />
+      <div className="space-y-5 lg:col-span-4">
+        <div className="h-[290px] animate-pulse rounded-3xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#151B28]" />
+        <div className="h-[260px] animate-pulse rounded-3xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#151B28]" />
+      </div>
+    </div>
+  );
+}
+
+function SimpleDialog({ titleId, title, onClose, children }) {
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+    >
+      <div
+        className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px]"
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      <div className="relative z-10 w-full max-w-lg max-h-[88vh] overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-[#151B28] sm:p-6">
+        <div className="mb-4 flex items-center justify-between gap-3 border-b border-slate-100 pb-3 dark:border-slate-800">
+          <h3
+            id={titleId}
+            className="text-base font-extrabold text-slate-900 dark:text-white"
+          >
+            {title}
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Tutup dialog"
+            className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export default function CatatTransaksiPage({
+  lang,
+  setLang,
+  darkMode,
+  setDarkMode,
+}) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const shellCopy = DASHBOARD_COPY[lang] || DASHBOARD_COPY.ID;
+  const copy = TRANSACTION_COPY[lang] || TRANSACTION_COPY.ID;
+
+  const [uiState, setUiState] = useState('ready');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [notifications, setNotifications] = useState(() =>
+    getSharedNotifications(),
+  );
+
+  const [transactions, setTransactions] = useState(() => getRecentTransactions());
+  const [shiftConfig, setShiftConfig] = useState(() => getShiftConfig());
+  const [latestOpname, setLatestOpname] = useState(() => getLatestOpnameRecord());
+
+  const [customCategories, setCustomCategories] = useState(() =>
+    getCustomCategories(),
+  );
+  const [formData, setFormData] = useState(() => {
+    const queryType = new URLSearchParams(location.search).get('type');
+    const requestedType = location.state?.initialType || queryType || 'income';
+    return createInitialFormState(requestedType);
+  });
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const [toastState, setToastState] = useState(null);
+
+  const [opnameModalOpen, setOpnameModalOpen] = useState(false);
+  const [receiptModalState, setReceiptModalState] = useState(null);
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
+  const [sopModalOpen, setSopModalOpen] = useState(false);
+  const [footerInfoTopic, setFooterInfoTopic] = useState(null);
+
+  const toastTimerRef = useRef(null);
+
+  const showToast = useCallback((message, savedTransaction = null) => {
+    setToastState({ message, savedTransaction });
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
+      setToastState(null);
+    }, 5200);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  const activeCategories = useMemo(
+    () => [
+      ...(TRANSACTION_CATEGORIES[formData.type] || []),
+      ...(customCategories[formData.type] || []),
+    ],
+    [formData.type, customCategories],
+  );
+
+  const allCategoriesMap = useMemo(() => {
+    const combined = [
+      ...TRANSACTION_CATEGORIES.income,
+      ...(customCategories.income || []),
+      ...TRANSACTION_CATEGORIES.expense,
+      ...(customCategories.expense || []),
+    ];
+    const map = {};
+    for (const cat of combined) {
+      map[cat.id] = cat;
+    }
+    return map;
+  }, [customCategories]);
+
+  const effectiveTransactions = useMemo(
+    () => (uiState === 'empty' ? [] : transactions),
+    [uiState, transactions],
+  );
+
+  const effectiveShiftConfig = useMemo(
+    () =>
+      uiState === 'empty'
+        ? { ...shiftConfig, openingCashBalance: null, includePriorBaseline: false }
+        : shiftConfig,
+    [uiState, shiftConfig],
+  );
+
+  const cashSummary = useMemo(
+    () =>
+      getCashRegisterSummary(
+        effectiveTransactions,
+        effectiveShiftConfig,
+        latestOpname,
+      ),
+    [effectiveTransactions, effectiveShiftConfig, latestOpname],
+  );
+
+  const topbarTransactions = useMemo(
+    () =>
+      transactions.map((trx) => ({
+        id: `#${trx.id}`,
+        menu: trx.description,
+        customer: trx.customerName || trx.paymentLabel,
+        cashier: trx.cashierName || OUTLET_CASHIER_SESSION.cashierName,
+        amount: trx.amount,
+        rawTransaction: trx,
+      })),
+    [transactions],
+  );
+
+  const isFormDirty = useMemo(
+    () =>
+      Boolean(
+        formData.description.trim() ||
+          formData.receiptNumber.trim() ||
+          formData.customerName.trim() ||
+          formData.notes.trim(),
+      ),
+    [formData],
+  );
+
+  const handleChangeFormData = (patch) => {
+    setFormData((prev) => {
+      const next = { ...prev, ...patch };
+      if (patch.type && patch.type !== prev.type) {
+        const nextList = getCategoriesForType(patch.type);
+        next.category = nextList[0]?.id || '';
+        next.menuItems = [];
+        if (prev.amount === 350000 && patch.type === 'expense') {
+          next.amount = 150000;
+        } else if (prev.amount === 150000 && patch.type === 'income') {
+          next.amount = 350000;
+        }
+      }
+      return next;
+    });
+  };
+
+  const handleAddCategory = (type, name) => {
+    const created = addCustomCategory(type, name, name);
+    setCustomCategories(getCustomCategories());
+    return created;
+  };
+
+  const handleSubmitTransaction = async () => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    setSubmitError('');
+
+    try {
+      const result = await createTransaction(formData);
+      setTransactions(result.transactions);
+      setNotifications(getSharedNotifications());
+      if (uiState === 'empty') {
+        setUiState('ready');
+      }
+
+      const saved = result.transaction;
+      const amountText = formatRupiah(saved.amount, true);
+      const deductedCount = result.inventoryDeduction?.consumedRecords?.length || 0;
+      const stockSuffix =
+        deductedCount > 0
+          ? lang === 'ID'
+            ? ` Stok ${deductedCount} bahan resep otomatis terpotong.`
+            : ` ${deductedCount} recipe ingredients deducted.`
+          : '';
+      showToast(
+        (lang === 'ID'
+          ? `Transaksi ${saved.id} (${amountText} via ${saved.paymentLabel}) berhasil dicatat.`
+          : `Transaction ${saved.id} (${amountText} via ${saved.paymentLabel}) saved.`) +
+          stockSuffix,
+        saved,
+      );
+
+      setFormData(createClearedFormState(saved.type));
+    } catch (err) {
+      setSubmitError(
+        err?.message ||
+          (lang === 'ID'
+            ? 'Gagal menyimpan transaksi. Data formulir tetap dipertahankan agar Anda dapat mencoba lagi.'
+            : 'Failed to save transaction. Your form values were preserved so you can retry.'),
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleConfirmReset = () => {
+    setFormData(createClearedFormState());
+    setSubmitError('');
+    setResetConfirmOpen(false);
+    showToast(
+      lang === 'ID'
+        ? 'Formulir dikembalikan ke kondisi awal.'
+        : 'Transaction form reset to initial defaults.',
+    );
+  };
+
+  const handleRequestReset = () => {
+    if (isFormDirty || formData.amount > 0) {
+      setResetConfirmOpen(true);
+    } else {
+      handleConfirmReset();
+    }
+  };
+
+  const handleCancelPage = () => {
+    if (isFormDirty) {
+      setLeaveConfirmOpen(true);
+    } else {
+      navigate('/dashboard');
+    }
+  };
+
+  const handleSidebarNavigation = (menuId) => {
+    if (menuId === 'pos-entry') {
+      setUiState('ready');
+      return;
+    }
+    if (menuId === 'transactions') {
+      navigate('/riwayat-transaksi');
+      return;
+    }
+    if (menuId === 'inventory') {
+      navigate('/menu-inventaris');
+      return;
+    }
+    if (menuId === 'staff') {
+      navigate('/mitra-gerai-staf');
+      return;
+    }
+    if (menuId === 'reports') {
+      navigate('/laporan-keuangan');
+      return;
+    }
+    if (menuId === 'access-control') {
+      navigate('/mitra-gerai-staf', { state: { openPermissions: true } });
+      return;
+    }
+    if (menuId === 'dashboard') {
+      navigate('/dashboard');
+      return;
+    }
+    navigate('/dashboard', { state: { openSection: menuId } });
+  };
+
+  const handleOpenDraftReceipt = () => {
+    const accountObj = NON_CASH_ACCOUNTS.find(
+      (acc) => acc.id === formData.paymentAccountId,
+    );
+    const paymentLabel =
+      formData.paymentMethod === 'cash'
+        ? lang === 'ID'
+          ? 'Tunai (Laci Kasir)'
+          : 'Cash (Drawer)'
+        : accountObj
+          ? accountObj.shortLabel
+          : 'Transfer / QRIS';
+
+    const catObj = allCategoriesMap[formData.category];
+    setReceiptModalState({
+      isDraft: true,
+      categoryLabel: catObj
+        ? lang === 'ID'
+          ? catObj.labelId
+          : catObj.labelEn
+        : '-',
+      data: {
+        ...formData,
+        paymentLabel,
+        cashierName: OUTLET_CASHIER_SESSION.cashierName,
+      },
+    });
+  };
+
+  const handleOpenSavedReceipt = (trx) => {
+    const catObj = allCategoriesMap[trx.category];
+    const catLabel = catObj
+      ? lang === 'ID'
+        ? catObj.labelId
+        : catObj.labelEn
+      : lang === 'ID'
+        ? trx.categoryBadgeId
+        : trx.categoryBadgeEn;
+
+    setReceiptModalState({
+      isDraft: false,
+      categoryLabel: catLabel,
+      data: trx,
+    });
+  };
+
+  const handleSubmitOpname = async (payload) => {
+    const { opname } = await submitCashOpname(payload);
+    setLatestOpname(opname);
+    showToast(
+      lang === 'ID'
+        ? `Audit Kas Opname (${opname.id}) tersimpan. Saldo sistem tetap terjaga.`
+        : `Cash Opname audit (${opname.id}) saved. System balance remains intact.`,
+    );
+  };
+
+  const handleUpdateOpeningCash = (amountOrNull) => {
+    const updated = updateOpeningCashBalance(amountOrNull);
+    setShiftConfig(updated);
+    if (uiState === 'empty' && amountOrNull !== null) {
+      setUiState('ready');
+    }
+    showToast(
+      amountOrNull === null
+        ? lang === 'ID'
+          ? 'Status shift ditandai belum dibuka.'
+          : 'Shift marked as not opened yet.'
+        : lang === 'ID'
+          ? `Saldo awal kas laci diatur ke ${formatRupiah(amountOrNull, true)}.`
+          : `Opening drawer cash set to ${formatRupiah(amountOrNull, true)}.`,
+    );
+  };
+
+  const footerTopicContent = {
+    guide: {
+      title: copy.footerGuide,
+      body:
+        lang === 'ID'
+          ? 'Gunakan menu Pemasukan untuk setiap penjualan di meja kasir, dan menu Pengeluaran untuk kas keluar operasional seperti bahan baku mendadak. Periksa ulang metode pembayaran agar transaksi QRIS atau transfer bank tidak masuk ke perhitungan kas fisik laci.'
+          : 'Use Income for all outlet sales and Expense for operational costs such as urgent ingredient purchases. Verify payment methods so QRIS and bank transfers never mix with physical drawer cash.',
+    },
+    tax: {
+      title: copy.footerTax,
+      body:
+        lang === 'ID'
+          ? 'Setiap transaksi penjualan yang tercatat otomatis dikelompokkan per kategori untuk mempermudah rekap omzet bulanan dan perhitungan PPh Final UMKM (0,5%) maupun PB1 daerah sesuai pengaturan gerai.'
+          : 'Recorded sales are categorized automatically to streamline monthly gross revenue tracking and SME final income tax or local restaurant tax reporting.',
+    },
+    privacy: {
+      title: copy.footerPrivacy,
+      body:
+        lang === 'ID'
+          ? 'Pada mode demo frontend ini, data transaksi disimpan di penyimpanan lokal browser (localStorage) pada perangkat Anda. Ketika dihubungkan ke backend API, seluruh transaksi dikirim melalui endpoint terenkripsi dengan audit kasir.'
+          : 'In this frontend demo mode, transactions are stored locally in your browser localStorage. Once connected to the backend API, entries are transmitted over authenticated endpoints with cashier audit logs.',
+    },
+  };
+
+  return (
+    <DashboardLayout
+      lang={lang}
+      setLang={setLang}
+      darkMode={darkMode}
+      setDarkMode={setDarkMode}
+      copy={shellCopy}
+      activeMenu="pos-entry"
+      onSelectMenu={handleSidebarNavigation}
+      onLogout={() => navigate('/login')}
+      searchQuery={searchQuery}
+      setSearchQuery={setSearchQuery}
+      transactions={topbarTransactions}
+      menus={INITIAL_TOP_MENUS}
+      staff={BEST_STAFF}
+      notifications={notifications}
+      onMarkAllNotificationsRead={() =>
+        setNotifications(markAllSharedNotificationsRead())
+      }
+      onMarkNotificationRead={(id) =>
+        setNotifications(markSharedNotificationRead(id))
+      }
+      onInspectTransaction={(item) => {
+        if (item?.rawTransaction) {
+          handleOpenSavedReceipt(item.rawTransaction);
+        }
+      }}
+      onOpenRecipeModal={() => navigate('/menu-inventaris')}
+      onInspectStaff={() =>
+        navigate('/dashboard', { state: { openSection: 'staff' } })
+      }
+      uiState={uiState}
+      onChangeUiState={setUiState}
+    >
+      {/* Toast Feedback */}
+      {toastState && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-900 shadow-xs dark:border-emerald-800/60 dark:bg-emerald-950/60 dark:text-emerald-200"
+        >
+          <div className="flex items-center gap-2">
+            <CheckCircle2
+              className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+              aria-hidden="true"
+            />
+            <span>{toastState.message}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            {toastState.savedTransaction && (
+              <button
+                type="button"
+                onClick={() => handleOpenSavedReceipt(toastState.savedTransaction)}
+                className="rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-700 dark:bg-emerald-900 dark:text-emerald-200"
+              >
+                {lang === 'ID' ? 'Lihat Slip' : 'View Slip'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setToastState(null)}
+              aria-label={lang === 'ID' ? 'Tutup notifikasi' : 'Dismiss notification'}
+              className="rounded-lg p-1 hover:bg-emerald-200/60 dark:hover:bg-emerald-900/60"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Page Header */}
+      <header className="mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div className="min-w-0">
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F6C8AE] bg-[#FFEFE5] px-2.5 py-0.5 text-[11px] font-extrabold tracking-wider text-[#C24615] dark:border-orange-500/30 dark:bg-orange-950/60 dark:text-orange-300">
+              <span
+                aria-hidden="true"
+                className="h-1.5 w-1.5 rounded-full bg-[#D9531E] dark:bg-orange-400"
+              />
+              <span>
+                {lang === 'ID'
+                  ? OUTLET_CASHIER_SESSION.cashierStationBadgeId
+                  : OUTLET_CASHIER_SESSION.cashierStationBadgeEn}
+              </span>
+            </span>
+            <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">
+              •
+            </span>
+            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+              {OUTLET_CASHIER_SESSION.outletName}
+            </span>
+          </div>
+
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-[28px]">
+            {copy.pageTitle}
+          </h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+            {copy.pageSubtitle}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={handleCancelPage}
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-700 dark:bg-[#151B28] dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{copy.cancelBtn}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate('/riwayat-transaksi')}
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[#F3C5A8] bg-[#FFF8F2] px-4 py-2 text-xs font-bold text-[#C24615] shadow-2xs transition-colors hover:bg-[#FFEFE5] focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-orange-500/40 dark:bg-orange-950/40 dark:text-orange-300 dark:hover:bg-orange-950/70"
+          >
+            <History className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{copy.viewHistoryBtn}</span>
+          </button>
+        </div>
+      </header>
+
+      {/* UI States (R-27) */}
+      {uiState === 'loading' && <TransactionPageSkeleton />}
+
+      {uiState === 'error' && (
+        <section
+          role="alert"
+          className="flex flex-col items-center justify-center rounded-3xl border border-rose-200 bg-white px-6 py-14 text-center shadow-xs dark:border-rose-900/50 dark:bg-[#151B28]"
+        >
+          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300">
+            <AlertTriangle className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <h2 className="text-base font-bold text-slate-900 dark:text-white">
+            {lang === 'ID'
+              ? 'Gagal memuat layanan pencatatan kasir'
+              : 'Unable to load cashier recording service'}
+          </h2>
+          <p className="mt-1 max-w-md text-xs text-slate-500 dark:text-slate-400">
+            {lang === 'ID'
+              ? 'Koneksi ke buku kas gerai terganggu sementara. Muat ulang untuk melanjutkan pencatatan transaksi.'
+              : 'Temporary connection issue with the outlet ledger. Retry to continue recording transactions.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => setUiState('ready')}
+            className="mt-5 inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#C24615] px-4 py-2 text-xs font-bold text-white hover:bg-[#D9531E]"
+          >
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            <span>{shellCopy.retryBtn}</span>
+          </button>
+        </section>
+      )}
+
+      {(uiState === 'ready' || uiState === 'empty') && (
+        <>
+          {uiState === 'empty' && (
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs font-semibold text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+              <span>
+                {lang === 'ID'
+                  ? 'Mode Simulasi Kosong aktif: shift laci kasir belum dibuka dan riwayat transaksi masih kosong.'
+                  : 'Empty Simulation Mode active: drawer shift is unopened and recent history is empty.'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setUiState('ready')}
+                className="rounded-xl bg-[#C24615] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#D9531E]"
+              >
+                {lang === 'ID' ? 'Kembalikan Data Demo' : 'Restore Demo Data'}
+              </button>
+            </div>
+          )}
+
+          {/* Main 2-column POS Layout */}
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+            {/* Left Column (~67%): Main Transaction Form */}
+            <div className="lg:col-span-8">
+              <TransactionForm
+                formData={formData}
+                onChangeFormData={handleChangeFormData}
+                categories={activeCategories}
+                onAddCategory={handleAddCategory}
+                existingTransactions={effectiveTransactions}
+                onSubmitTransaction={handleSubmitTransaction}
+                onPreviewReceipt={handleOpenDraftReceipt}
+                onRequestReset={handleRequestReset}
+                isSubmitting={isSubmitting}
+                submitError={submitError}
+                onClearSubmitError={() => setSubmitError('')}
+                lang={lang}
+                copy={copy}
+              />
+
+              <p className="mt-3 px-1 text-[11px] text-slate-500 dark:text-slate-400">
+                {copy.localDemoNotice}
+              </p>
+            </div>
+
+            {/* Right Column (~33%): Cash Register, Recent Transactions, Cashier Tips */}
+            <aside
+              aria-label={
+                lang === 'ID'
+                  ? 'Ringkasan Kas dan Aktivitas Terakhir'
+                  : 'Cash Register Summary and Recent Activity'
+              }
+              className="space-y-5 lg:col-span-4"
+            >
+              <CashRegisterSummary
+                summary={cashSummary}
+                onOpenOpname={() => setOpnameModalOpen(true)}
+                onUpdateOpeningCash={handleUpdateOpeningCash}
+                lang={lang}
+                copy={copy}
+              />
+
+              <RecentTransactions
+                transactions={effectiveTransactions}
+                totalSessionCount={cashSummary.totalTransactionCount}
+                onViewAll={() => navigate('/riwayat-transaksi')}
+                onSelectTransaction={handleOpenSavedReceipt}
+                lang={lang}
+                copy={copy}
+              />
+
+              {/* Cashier Tips UMKM Card */}
+              <section
+                aria-labelledby="cashier-tips-heading"
+                className="rounded-3xl border border-[#FDE2CE] bg-[#FFF8F2] p-5 shadow-2xs transition-colors dark:border-orange-500/30 dark:bg-[#1C1815]"
+              >
+                <div className="flex items-start gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FFE7D6] text-[#C24615] dark:bg-orange-950/80 dark:text-orange-300">
+                    <Lightbulb className="h-4 w-4" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <h2
+                      id="cashier-tips-heading"
+                      className="text-sm font-extrabold text-slate-900 dark:text-white"
+                    >
+                      {copy.tipsTitle}
+                    </h2>
+                    <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                      {copy.tipsBody}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setSopModalOpen(true)}
+                      className="mt-3 inline-flex items-center gap-1 text-xs font-extrabold text-[#C24615] hover:text-[#D9531E] hover:underline focus-visible:outline-2 focus-visible:outline-[#C24615] dark:text-orange-300"
+                    >
+                      <span>{copy.openSopBtn} &rarr;</span>
+                    </button>
+                  </div>
+                </div>
+              </section>
+            </aside>
+          </div>
+        </>
+      )}
+
+      {/* Page Footer */}
+      <footer className="mt-10 flex flex-col gap-3 border-t border-slate-200/80 pt-5 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+        <p>
+          <span className="font-bold text-slate-700 dark:text-slate-200">
+            {copy.footerBrand}
+          </span>{' '}
+          {copy.footerCopyright}
+        </p>
+
+        <div className="flex flex-wrap items-center gap-4">
+          <button
+            type="button"
+            onClick={() => setFooterInfoTopic('guide')}
+            className="font-medium hover:text-[#C24615] hover:underline dark:hover:text-orange-300"
+          >
+            {copy.footerGuide}
+          </button>
+          <button
+            type="button"
+            onClick={() => setFooterInfoTopic('tax')}
+            className="font-medium hover:text-[#C24615] hover:underline dark:hover:text-orange-300"
+          >
+            {copy.footerTax}
+          </button>
+          <button
+            type="button"
+            onClick={() => setFooterInfoTopic('privacy')}
+            className="font-medium hover:text-[#C24615] hover:underline dark:hover:text-orange-300"
+          >
+            {copy.footerPrivacy}
+          </button>
+        </div>
+      </footer>
+
+      {/* Cash Opname Modal */}
+      {opnameModalOpen && (
+        <CashOpnameModal
+          systemBalance={cashSummary.physicalCashBalance || 0}
+          onSubmitOpname={handleSubmitOpname}
+          onClose={() => setOpnameModalOpen(false)}
+          lang={lang}
+        />
+      )}
+
+      {/* Receipt Preview & Print Modal */}
+      {receiptModalState && (
+        <ReceiptPreview
+          receiptData={receiptModalState.data}
+          isDraft={receiptModalState.isDraft}
+          categoryLabel={receiptModalState.categoryLabel}
+          onClose={() => setReceiptModalState(null)}
+          lang={lang}
+        />
+      )}
+
+      {/* Reset Confirmation Modal */}
+      {resetConfirmOpen && (
+        <SimpleDialog
+          titleId="reset-confirm-title"
+          title={
+            lang === 'ID'
+              ? 'Konfirmasi Reset Formulir'
+              : 'Confirm Form Reset'
+          }
+          onClose={() => setResetConfirmOpen(false)}
+        >
+          <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+            {lang === 'ID'
+              ? 'Seluruh isian transaksi yang belum disimpan akan dikosongkan dan formulir dikembalikan ke kondisi awal. Lanjutkan reset?'
+              : 'All unsaved transaction entries will be cleared and the form will return to its initial state. Continue?'}
+          </p>
+          <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={() => setResetConfirmOpen(false)}
+              className="min-h-[40px] rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              {lang === 'ID' ? 'Kembali Mengisi' : 'Keep Editing'}
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmReset}
+              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{lang === 'ID' ? 'Ya, Reset Formulir' : 'Yes, Reset Form'}</span>
+            </button>
+          </div>
+        </SimpleDialog>
+      )}
+
+      {/* Leave Unsaved Confirmation Modal */}
+      {leaveConfirmOpen && (
+        <SimpleDialog
+          titleId="leave-confirm-title"
+          title={
+            lang === 'ID'
+              ? 'Tinggalkan Pencatatan Transaksi?'
+              : 'Leave Transaction Entry?'
+          }
+          onClose={() => setLeaveConfirmOpen(false)}
+        >
+          <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+            {lang === 'ID'
+              ? 'Anda memiliki data formulir yang belum disimpan. Jika kembali ke Dashboard sekarang, isian tersebut akan hilang.'
+              : 'You have unsaved form data. Returning to the Dashboard now will discard these entries.'}
+          </p>
+          <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={() => setLeaveConfirmOpen(false)}
+              className="min-h-[40px] rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              {lang === 'ID' ? 'Lanjutkan Input' : 'Stay on Form'}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/dashboard')}
+              className="min-h-[40px] rounded-xl bg-[#C24615] px-4 py-2 text-xs font-bold text-white hover:bg-[#D9531E]"
+            >
+              {lang === 'ID' ? 'Kembali ke Dashboard' : 'Back to Dashboard'}
+            </button>
+          </div>
+        </SimpleDialog>
+      )}
+
+      {/* Cashier SOP Modal */}
+      {sopModalOpen && (
+        <SimpleDialog
+          titleId="cashier-sop-title"
+          title={
+            lang === 'ID'
+              ? 'SOP Kasir UMKM PumpkinItuFood'
+              : 'PumpkinItuFood SME Cashier SOP'
+          }
+          onClose={() => setSopModalOpen(false)}
+        >
+          <div className="space-y-3">
+            {(CASHIER_SOP_ITEMS[lang] || CASHIER_SOP_ITEMS.ID).map((item) => (
+              <div
+                key={item.title}
+                className="rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3.5 dark:border-slate-800 dark:bg-slate-900/60"
+              >
+                <p className="flex items-center gap-2 text-xs font-extrabold text-slate-900 dark:text-white">
+                  <BookOpen
+                    className="h-3.5 w-3.5 text-[#C24615] dark:text-orange-300"
+                    aria-hidden="true"
+                  />
+                  <span>{item.title}</span>
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  {item.body}
+                </p>
+              </div>
+            ))}
+          </div>
+          <div className="mt-5 flex justify-end">
+            <button
+              type="button"
+              onClick={() => setSopModalOpen(false)}
+              className="min-h-[40px] rounded-xl bg-[#C24615] px-4 py-2 text-xs font-bold text-white hover:bg-[#D9531E]"
+            >
+              {lang === 'ID' ? 'Mengerti' : 'Understood'}
+            </button>
+          </div>
+        </SimpleDialog>
+      )}
+
+      {/* Footer Info Modal */}
+      {footerInfoTopic && footerTopicContent[footerInfoTopic] && (
+        <SimpleDialog
+          titleId="footer-info-title"
+          title={footerTopicContent[footerInfoTopic].title}
+          onClose={() => setFooterInfoTopic(null)}
+        >
+          <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+            {footerTopicContent[footerInfoTopic].body}
+          </p>
+          <div className="mt-5 flex justify-end">
+            <button
+              type="button"
+              onClick={() => setFooterInfoTopic(null)}
+              className="min-h-[40px] rounded-xl bg-[#121621] px-4 py-2 text-xs font-bold text-white hover:bg-[#1E2436] dark:bg-[#C24615] dark:hover:bg-[#D9531E]"
+            >
+              {lang === 'ID' ? 'Tutup' : 'Close'}
+            </button>
+          </div>
+        </SimpleDialog>
+      )}
+    </DashboardLayout>
+  );
+}

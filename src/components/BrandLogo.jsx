@@ -5,15 +5,13 @@ export default function BrandLogo({ variant = 'light', showBadge = true }) {
 
   return (
     <div className="flex items-center gap-2.5 select-none">
-      <div
-        className={`w-8 h-8 rounded-xl flex items-center justify-center shadow-sm ${
-          isWhite
-            ? 'bg-white/20 backdrop-blur-sm text-white'
-            : 'bg-orange-100 text-[#D9531E]'
-        }`}
-      >
-        <span className="text-base leading-none">🎃</span>
-      </div>
+      <img
+        src="/logo-pumpkinut.png"
+        alt="Logo Pumpkinut"
+        width={36}
+        height={36}
+        className="w-9 h-9 rounded-xl object-contain shrink-0 shadow-sm"
+      />
       <span
         className={`font-bold text-lg tracking-tight ${
           isWhite ? 'text-white' : 'text-[#D9531E]'

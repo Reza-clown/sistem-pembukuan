@@ -4,7 +4,7 @@ export const USER_PROFILE = {
   roleEn: 'Central Outlet Owner',
   initials: 'AY',
   email: 'arif.firdaus@pumpkinutfood.id',
-  outletName: 'PumpkinItuFood Gerai Pusat Yogyakarta',
+  outletName: 'Pumpkinut Gerai Pusat Yogyakarta',
 };
 
 export const SIDEBAR_NAVIGATION = {
@@ -101,7 +101,7 @@ export const CHART_RANGE_OPTIONS = [
 
 export const DASHBOARD_COPY = {
   ID: {
-    brandName: 'PumpkinItuFood',
+    brandName: 'Pumpkinut',
     brandBadge: 'FINANCE',
     brandSubtitle: 'Culinary Ledger Hub',
     mainMenuTitle: 'MENU UTAMA',
@@ -167,7 +167,7 @@ export const DASHBOARD_COPY = {
     },
   },
   EN: {
-    brandName: 'PumpkinItuFood',
+    brandName: 'Pumpkinut',
     brandBadge: 'FINANCE',
     brandSubtitle: 'Culinary Ledger Hub',
     mainMenuTitle: 'MAIN MENU',
@@ -941,8 +941,8 @@ export const MODULE_CONTEXT_INFO = {
       'Active roles: Central Outlet Owner (Full Access), Shift Cashier (POS Entry), and Accountant (Report Export).',
   },
   'help-center': {
-    titleId: 'Pusat Bantuan PumpkinItuFood',
-    titleEn: 'PumpkinItuFood Help Center',
+    titleId: 'Pusat Bantuan Pumpkinut',
+    titleEn: 'Pumpkinut Help Center',
     descId:
       'Butuh bantuan rekonsiliasi kas atau penambahan mesin kasir baru? Hubungi tim support melalui halaman Admin.',
     descEn:

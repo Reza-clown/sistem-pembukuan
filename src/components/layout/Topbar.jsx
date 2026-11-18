@@ -129,7 +129,7 @@ export default function Topbar({
   }, []);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur-sm transition-colors dark:border-slate-800 dark:bg-[#131926]/95">
+    <header className="relative z-30 shrink-0 border-b border-slate-200/80 bg-white transition-colors dark:border-slate-800 dark:bg-[#131926]">
       <div className="flex min-h-[70px] items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6 lg:px-8">
         {/* Left: Mobile drawer trigger + search input */}
         <div className="flex flex-1 items-center gap-2 sm:gap-3 min-w-0">
