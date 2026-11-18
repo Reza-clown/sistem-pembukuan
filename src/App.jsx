@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import LoginPage from './pages/LoginPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import ContactAdminPage from './pages/ContactAdminPage';
+import DashboardPage from './pages/DashboardPage';
 
 export default function App() {
   const [lang, setLang] = useState('ID');
@@ -13,7 +14,11 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Navigate to="/login" replace />} />
+        <Route path="/" element={<Navigate to="/dashboard" replace />} />
+        <Route
+          path="/dashboard"
+          element={<DashboardPage {...sharedProps} />}
+        />
         <Route path="/login" element={<LoginPage {...sharedProps} />} />
         <Route
           path="/forgot-password"

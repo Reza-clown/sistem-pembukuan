@@ -1,0 +1,79 @@
+import React, { useState } from 'react';
+import Sidebar from './Sidebar';
+import Topbar from './Topbar';
+
+export default function DashboardLayout({
+  lang,
+  setLang,
+  darkMode,
+  setDarkMode,
+  copy,
+  activeMenu,
+  onSelectMenu,
+  onLogout,
+  searchQuery,
+  setSearchQuery,
+  transactions,
+  menus,
+  staff,
+  notifications,
+  onMarkAllNotificationsRead,
+  onMarkNotificationRead,
+  onInspectTransaction,
+  onOpenRecipeModal,
+  onInspectStaff,
+  uiState,
+  onChangeUiState,
+  children,
+}) {
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  return (
+    <div className={darkMode ? 'dark' : ''}>
+      <div className="flex min-h-screen w-full overflow-x-hidden bg-[#F7F9FC] text-slate-900 transition-colors dark:bg-[#0B0F17] dark:text-slate-100">
+        <Sidebar
+          lang={lang}
+          copy={copy}
+          activeMenu={activeMenu}
+          onSelectMenu={onSelectMenu}
+          onLogout={onLogout}
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
+          mobileOpen={mobileMenuOpen}
+          onCloseMobile={() => setMobileMenuOpen(false)}
+        />
+
+        <div className="flex min-w-0 flex-1 flex-col">
+          <Topbar
+            lang={lang}
+            setLang={setLang}
+            darkMode={darkMode}
+            setDarkMode={setDarkMode}
+            copy={copy}
+            searchQuery={searchQuery}
+            setSearchQuery={setSearchQuery}
+            transactions={transactions}
+            menus={menus}
+            staff={staff}
+            notifications={notifications}
+            onMarkAllNotificationsRead={onMarkAllNotificationsRead}
+            onMarkNotificationRead={onMarkNotificationRead}
+            onOpenMobileSidebar={() => setMobileMenuOpen(true)}
+            onSelectMenu={onSelectMenu}
+            onInspectTransaction={onInspectTransaction}
+            onOpenRecipeModal={onOpenRecipeModal}
+            onInspectStaff={onInspectStaff}
+            onLogout={onLogout}
+            uiState={uiState}
+            onChangeUiState={onChangeUiState}
+          />
+
+          <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
+            {children}
+          </main>
+        </div>
+      </div>
+    </div>
+  );
+}
