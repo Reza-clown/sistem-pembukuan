@@ -64,18 +64,41 @@ function deriveInitials(name) {
 export function getOutlets() {
   const stored = readJsonStorage(OUTLETS_STORAGE_KEY, null);
   const expectedPrimary = INITIAL_OUTLETS[0];
-  const isAlreadySingleCepu =
+  // Migrate legacy multi-outlet or Sleman seed data, while keeping user-edited OUTLET-001 settings intact.
+  const hasValidPrimaryOutlet =
     Array.isArray(stored) &&
     stored.length === 1 &&
     stored[0]?.id === expectedPrimary.id &&
-    stored[0]?.name === expectedPrimary.name &&
-    stored[0]?.address === expectedPrimary.address;
+    !String(stored[0]?.address || '').includes('Sleman');
 
-  if (!isAlreadySingleCepu) {
+  if (!hasValidPrimaryOutlet) {
     writeJsonStorage(OUTLETS_STORAGE_KEY, INITIAL_OUTLETS);
     return INITIAL_OUTLETS;
   }
   return stored;
+}
+
+export function syncPrimaryOutletFromSettings(patch = {}) {
+  const outlets = getOutlets();
+  const current = outlets[0] || INITIAL_OUTLETS[0];
+  const nextDrawers =
+    Array.isArray(patch.drawers) && patch.drawers.length > 0
+      ? patch.drawers
+      : current.drawers;
+
+  const updated = [
+    {
+      ...current,
+      code: patch.code !== undefined ? String(patch.code).trim().toUpperCase() : current.code,
+      name: patch.name !== undefined ? String(patch.name).trim() : current.name,
+      shortName: patch.shortName !== undefined ? String(patch.shortName).trim() : current.shortName,
+      address: patch.address !== undefined ? String(patch.address).trim() : current.address,
+      status: patch.status !== undefined ? patch.status : current.status,
+      drawers: nextDrawers,
+    },
+  ];
+  writeJsonStorage(OUTLETS_STORAGE_KEY, updated);
+  return updated;
 }
 
 export function getStaffMembers() {

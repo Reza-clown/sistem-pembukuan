@@ -51,6 +51,15 @@ import {
 import { getOutlets, getStaffMembers } from '../services/staffService';
 import { getStaffEffectivePermissions } from '../services/permissionService';
 import {
+  calculatePaymentDashboardKpis,
+  getPaymentAccounts,
+  getPaymentTransactions,
+} from '../services/paymentService';
+import { getReconciliationForAccount } from '../services/reconciliationService';
+import { getSettlements } from '../services/settlementService';
+import { formatRupiah } from '../utils/currency';
+import { toRupiahInt } from '../utils/paymentCalculator';
+import {
   getRecentTransactions,
   getSharedNotifications,
   markAllSharedNotificationsRead,
@@ -220,6 +229,31 @@ export default function LaporanKeuanganPage({
     () => staffList.find((m) => m.role === 'owner') || staffList[0],
     [staffList],
   );
+
+  const digitalLedgerSummary = useMemo(() => {
+    const accounts = getPaymentAccounts();
+    const payTx = getPaymentTransactions();
+    const settlements = getSettlements();
+    const kpi = calculatePaymentDashboardKpis(accounts, payTx, settlements);
+    const settledNet = settlements
+      .filter((s) => s.status === 'success')
+      .reduce((sum, s) => sum + toRupiahInt(s.netAmount), 0);
+    const recon = getReconciliationForAccount('PAY-002', []);
+    return {
+      grossPayment: kpi.fees.monthlyGrossVolume,
+      mdrTotal: kpi.fees.totalMdrQris,
+      transferFees:
+        kpi.fees.totalTransferFee +
+        kpi.fees.totalSettlementFee +
+        kpi.fees.totalGatewayFee,
+      netSettlement: Math.max(
+        0,
+        kpi.fees.monthlyGrossVolume - kpi.fees.totalMonthlyFees,
+      ),
+      bankReceipts: settledNet,
+      reconciliationVariance: recon.summary?.totalDifference || 0,
+    };
+  }, []);
   const actorPermissions = useMemo(
     () => getStaffEffectivePermissions(actorStaff),
     [actorStaff],
@@ -593,6 +627,18 @@ export default function LaporanKeuanganPage({
       navigate('/mitra-gerai-staf');
       return;
     }
+    if (menuId === 'reviews') {
+      navigate('/ulasan-kepuasan');
+      return;
+    }
+    if (menuId === 'integrations') {
+      navigate('/integrasi-qris-bank');
+      return;
+    }
+    if (menuId === 'outlet-settings') {
+      navigate('/pengaturan-gerai');
+      return;
+    }
     if (menuId === 'access-control') {
       navigate('/mitra-gerai-staf', { state: { openPermissions: true } });
       return;
@@ -939,6 +985,65 @@ export default function LaporanKeuanganPage({
                 lang={lang}
                 copy={copy}
               />
+
+              <section
+                aria-label={isId ? 'Rekap Pembayaran Digital & MDR' : 'Digital Payment & MDR Summary'}
+                className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-[#151B28]"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    {isId ? 'Settlement Digital & MDR' : 'Digital Settlement & MDR'}
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/integrasi-qris-bank')}
+                    className="text-[11px] font-bold text-[#C24615] hover:underline dark:text-orange-300"
+                  >
+                    {isId ? 'Detail QRIS' : 'QRIS Details'}
+                  </button>
+                </div>
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                  {isId
+                    ? 'Penerimaan settlement bank dicatat sebagai perpindahan kas internal (non-double counting terhadap omzet penjualan).'
+                    : 'Bank settlement clearing is tracked as internal transfer to prevent revenue double counting.'}
+                </p>
+                <dl className="mt-3 space-y-2 text-xs">
+                  <div className="flex items-center justify-between">
+                    <dt className="text-slate-500 dark:text-slate-400">Gross Payment</dt>
+                    <dd className="font-bold text-slate-900 tabular-nums dark:text-white">
+                      {formatRupiah(digitalLedgerSummary.grossPayment, true)}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <dt className="text-slate-500 dark:text-slate-400">Biaya MDR &amp; Transfer</dt>
+                    <dd className="font-bold text-rose-700 tabular-nums dark:text-rose-400">
+                      -{formatRupiah(digitalLedgerSummary.mdrTotal + digitalLedgerSummary.transferFees, true)}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <dt className="text-slate-500 dark:text-slate-400">Net Settlement</dt>
+                    <dd className="font-extrabold text-emerald-700 tabular-nums dark:text-emerald-400">
+                      {formatRupiah(digitalLedgerSummary.netSettlement, true)}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <dt className="text-slate-500 dark:text-slate-400">
+                      {isId ? 'Penerimaan Kliring Bank' : 'Bank Clearing Receipts'}
+                    </dt>
+                    <dd className="font-bold text-sky-700 tabular-nums dark:text-sky-300">
+                      {formatRupiah(digitalLedgerSummary.bankReceipts, true)}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between border-t border-slate-100 pt-2 dark:border-slate-800">
+                    <dt className="text-slate-500 dark:text-slate-400">
+                      {isId ? 'Selisih Rekonsiliasi BCA' : 'BCA Recon Variance'}
+                    </dt>
+                    <dd className="font-bold text-amber-700 tabular-nums dark:text-amber-300">
+                      {formatRupiah(Math.abs(digitalLedgerSummary.reconciliationVariance), true)}
+                    </dd>
+                  </div>
+                </dl>
+              </section>
             </aside>
           </div>
         </div>

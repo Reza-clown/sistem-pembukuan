@@ -46,6 +46,7 @@ import {
   submitCashOpname,
   updateOpeningCashBalance,
 } from '../services/cashRegisterService';
+import { getOutletSettings } from '../services/outletSettingsService';
 import { formatRupiah } from '../utils/currency';
 import { getCurrentWibDateTimeLocal } from '../utils/transactionValidation';
 
@@ -59,6 +60,8 @@ function createInitialFormState(initialType = 'income') {
     description: '',
     paymentMethod: 'cash',
     paymentAccountId: null,
+    paymentStatus: 'confirmed',
+    paymentReference: '',
     receiptNumber: '',
     customerName: '',
     notes: '',
@@ -76,6 +79,8 @@ function createClearedFormState(flowType = 'income') {
     description: '',
     paymentMethod: 'cash',
     paymentAccountId: null,
+    paymentStatus: 'confirmed',
+    paymentReference: '',
     receiptNumber: '',
     customerName: '',
     notes: '',
@@ -153,6 +158,7 @@ export default function CatatTransaksiPage({
   const location = useLocation();
   const shellCopy = DASHBOARD_COPY[lang] || DASHBOARD_COPY.ID;
   const copy = TRANSACTION_COPY[lang] || TRANSACTION_COPY.ID;
+  const liveSettings = useMemo(() => getOutletSettings(), []);
 
   const [uiState, setUiState] = useState('ready');
   const [searchQuery, setSearchQuery] = useState('');
@@ -382,6 +388,18 @@ export default function CatatTransaksiPage({
       navigate('/laporan-keuangan');
       return;
     }
+    if (menuId === 'reviews') {
+      navigate('/ulasan-kepuasan');
+      return;
+    }
+    if (menuId === 'integrations') {
+      navigate('/integrasi-qris-bank');
+      return;
+    }
+    if (menuId === 'outlet-settings') {
+      navigate('/pengaturan-gerai');
+      return;
+    }
     if (menuId === 'access-control') {
       navigate('/mitra-gerai-staf', { state: { openPermissions: true } });
       return;
@@ -417,7 +435,7 @@ export default function CatatTransaksiPage({
       data: {
         ...formData,
         paymentLabel,
-        cashierName: OUTLET_CASHIER_SESSION.cashierName,
+        cashierName: liveSettings?.owner?.name || OUTLET_CASHIER_SESSION.cashierName,
       },
     });
   };
@@ -571,15 +589,15 @@ export default function CatatTransaksiPage({
               />
               <span>
                 {lang === 'ID'
-                  ? OUTLET_CASHIER_SESSION.cashierStationBadgeId
-                  : OUTLET_CASHIER_SESSION.cashierStationBadgeEn}
+                  ? liveSettings?.pos?.stationBadgeId || OUTLET_CASHIER_SESSION.cashierStationBadgeId
+                  : liveSettings?.pos?.stationBadgeEn || OUTLET_CASHIER_SESSION.cashierStationBadgeEn}
               </span>
             </span>
             <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">
               •
             </span>
             <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-              {OUTLET_CASHIER_SESSION.outletName}
+              {liveSettings?.profile?.displayName || OUTLET_CASHIER_SESSION.outletName}
             </span>
           </div>
 

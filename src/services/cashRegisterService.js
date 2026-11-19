@@ -63,6 +63,21 @@ export function updateOpeningCashBalance(amountOrNull) {
   return updated;
 }
 
+export function updateShiftDefaults({ openingCashBalance, shiftCloseTime } = {}) {
+  const current = getShiftConfig();
+  const next = { ...current };
+
+  if (openingCashBalance !== undefined && openingCashBalance !== null) {
+    next.openingCashBalance = Math.max(0, Math.round(Number(openingCashBalance) || 0));
+  }
+  if (typeof shiftCloseTime === 'string' && /^\d{2}:\d{2}$/.test(shiftCloseTime.trim())) {
+    next.shiftCloseTime = shiftCloseTime.trim();
+  }
+
+  writeJsonStorage(SHIFT_CONFIG_STORAGE_KEY, next);
+  return next;
+}
+
 export function getLatestOpnameRecord() {
   const list = readJsonStorage(OPNAME_AUDIT_STORAGE_KEY, []);
   if (!Array.isArray(list) || list.length === 0) return null;

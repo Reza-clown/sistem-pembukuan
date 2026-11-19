@@ -181,24 +181,39 @@ export const PAYMENT_METHODS = [
 export const NON_CASH_ACCOUNTS = [
   {
     id: 'ACC-QRIS-BCA',
+    paymentChannelId: 'PAY-001',
     labelId: 'QRIS Dinamis BCA (Khas Cepu)',
     labelEn: 'BCA Dynamic QRIS (Khas Cepu)',
     shortLabel: 'QRIS BCA',
     channelType: 'QRIS',
+    destinationLabel: 'BCA Bisnis (8820-****-33)',
   },
   {
     id: 'ACC-BCA-8821',
+    paymentChannelId: 'PAY-002',
     labelId: 'Transfer Bank BCA (•••• 8821)',
     labelEn: 'BCA Bank Transfer (•••• 8821)',
     shortLabel: 'Transfer BCA',
     channelType: 'Transfer',
+    destinationLabel: 'BCA Bisnis (8820-****-33)',
   },
   {
     id: 'ACC-MDR-4410',
+    paymentChannelId: 'PAY-003',
     labelId: 'Transfer Bank Mandiri (•••• 4410)',
     labelEn: 'Mandiri Bank Transfer (•••• 4410)',
     shortLabel: 'Transfer Mandiri',
     channelType: 'Transfer',
+    destinationLabel: 'Mandiri Giro (1370-****-44)',
+  },
+  {
+    id: 'ACC-QRIS-GOPAY',
+    paymentChannelId: 'PAY-004',
+    labelId: 'GoPay Merchant & QR Static',
+    labelEn: 'GoPay Merchant & Static QR',
+    shortLabel: 'GoPay QR',
+    channelType: 'QRIS',
+    destinationLabel: 'Mandiri Giro (1370-****-44)',
   },
 ];
 

@@ -376,6 +376,18 @@ export default function RiwayatTransaksiPage({
       navigate('/laporan-keuangan');
       return;
     }
+    if (menuId === 'reviews') {
+      navigate('/ulasan-kepuasan');
+      return;
+    }
+    if (menuId === 'integrations') {
+      navigate('/integrasi-qris-bank');
+      return;
+    }
+    if (menuId === 'outlet-settings') {
+      navigate('/pengaturan-gerai');
+      return;
+    }
     if (menuId === 'access-control') {
       navigate('/mitra-gerai-staf', { state: { openPermissions: true } });
       return;

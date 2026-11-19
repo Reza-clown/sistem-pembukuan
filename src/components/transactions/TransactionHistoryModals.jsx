@@ -356,6 +356,43 @@ export function TransactionDetailModal({
                   {paymentAccountDisplay}
                 </dd>
               </div>
+              {transaction.paymentMethod === 'non_cash' && (
+                <>
+                  <div>
+                    <dt className="text-slate-500 dark:text-slate-400">
+                      {isId ? 'Referensi Pembayaran' : 'Payment Reference'}
+                    </dt>
+                    <dd className="mt-0.5 font-mono font-bold text-slate-900 dark:text-white">
+                      {transaction.paymentReference || transaction.receiptNumber || transaction.id}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-500 dark:text-slate-400">
+                      {isId ? 'Status Pembayaran & Settlement' : 'Payment & Settlement Status'}
+                    </dt>
+                    <dd className="mt-0.5 font-semibold text-slate-800 dark:text-slate-200">
+                      {transaction.paymentStatus === 'pending'
+                        ? isId
+                          ? 'Menunggu Pembayaran'
+                          : 'Pending Payment'
+                        : isId
+                          ? 'Terkonfirmasi'
+                          : 'Confirmed'}{' '}
+                      •{' '}
+                      {transaction.settlementStatus === 'pending_settlement'
+                        ? isId
+                          ? 'Menunggu Settlement'
+                          : 'Pending Settlement'
+                        : isId
+                          ? 'Tersalurkan'
+                          : 'Settled'}
+                      {transaction.paymentDestinationLabel
+                        ? ` (${transaction.paymentDestinationLabel})`
+                        : ''}
+                    </dd>
+                  </div>
+                </>
+              )}
             </dl>
           </section>
 

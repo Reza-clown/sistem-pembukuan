@@ -145,7 +145,7 @@ function buildWorksheetXml(rows) {
 </worksheet>`;
 }
 
-function buildXlsxBlob(sheets) {
+export function buildXlsxBlob(sheets) {
   const safeSheets = sheets.map((s, idx) => ({
     name: String(s.name || `Sheet${idx + 1}`).slice(0, 31).replace(/[\\/?*[\]:]/g, '-'),
     rows: s.rows,
@@ -330,7 +330,7 @@ function buildPdfBlob({ title, subtitle, metaLines = [], rows = [] }) {
   return new Blob(chunks, { type: 'application/pdf' });
 }
 
-function triggerDownload(blob, filename) {
+export function triggerDownload(blob, filename) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;

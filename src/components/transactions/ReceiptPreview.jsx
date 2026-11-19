@@ -1,6 +1,8 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { Printer, Receipt, X } from 'lucide-react';
 import { OUTLET_CASHIER_SESSION } from '../../constants/transactionData';
+import { getOutletSettings } from '../../services/outletSettingsService';
+import { getTaxConfig } from '../../services/taxService';
 import { formatRupiah, formatSignedRupiah } from '../../utils/currency';
 import { formatWibDateTimeDisplay } from '../../utils/transactionValidation';
 
@@ -25,6 +27,9 @@ export default function ReceiptPreview({
     };
   }, [onClose]);
 
+  const outletSettings = useMemo(() => getOutletSettings(), []);
+  const taxConfig = useMemo(() => getTaxConfig(), []);
+
   if (!receiptData) return null;
 
   const isExpense = receiptData.type === 'expense';
@@ -32,6 +37,10 @@ export default function ReceiptPreview({
     receiptData.transactionDate,
     lang,
   );
+  const receiptCfg = outletSettings?.receipt || {};
+  const profileCfg = outletSettings?.profile || {};
+  const posCfg = outletSettings?.pos || {};
+  const isNarrow58 = receiptCfg.paperWidth === '58mm';
 
   const handlePrint = () => {
     window.print();
@@ -72,7 +81,11 @@ export default function ReceiptPreview({
         </div>
 
         {/* Printable Thermal Slip Container */}
-        <div className="print-receipt-area rounded-2xl border border-dashed border-slate-300 bg-[#FFFEFC] p-5 text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
+        <div
+          className={`print-receipt-area mx-auto rounded-2xl border border-dashed border-slate-300 bg-[#FFFEFC] p-5 text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 ${
+            isNarrow58 ? 'max-w-[270px]' : 'w-full'
+          }`}
+        >
           {/* Draft vs Official vs Voided Badge */}
           <div
             className={`mb-4 rounded-xl border px-3 py-1.5 text-center text-[11px] font-extrabold tracking-wider ${
@@ -97,14 +110,41 @@ export default function ReceiptPreview({
           </div>
 
           <div className="border-b border-dashed border-slate-300 pb-3.5 text-center dark:border-slate-700">
+            {receiptCfg.showLogo && (
+              <img
+                src="/logo-pumpkinut.png"
+                alt="Logo Pumpkinut"
+                width={36}
+                height={36}
+                className="mx-auto mb-2 h-9 w-9 rounded-lg object-contain"
+              />
+            )}
             <p className="text-sm font-extrabold tracking-tight">
-              {OUTLET_CASHIER_SESSION.outletName}
+              {profileCfg.displayName || OUTLET_CASHIER_SESSION.outletName}
             </p>
-            <p className="mt-0.5 text-[10px] leading-snug text-slate-500 dark:text-slate-400">
-              {OUTLET_CASHIER_SESSION.outletAddress}
-            </p>
+            {receiptCfg.headerNote && (
+              <p className="mt-0.5 text-[10px] font-semibold text-[#C24615] dark:text-orange-300">
+                {receiptCfg.headerNote}
+              </p>
+            )}
+            {receiptCfg.showAddressAndPhone !== false && (
+              <>
+                <p className="mt-0.5 text-[10px] leading-snug text-slate-500 dark:text-slate-400">
+                  {profileCfg.address || OUTLET_CASHIER_SESSION.outletAddress}
+                </p>
+                {profileCfg.phone && (
+                  <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
+                    Telp/WA: {profileCfg.phone}
+                  </p>
+                )}
+              </>
+            )}
             <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-              PumpkinItuFood Finance ({OUTLET_CASHIER_SESSION.cashierStationBadgeId})
+              PumpkinItuFood Finance (
+              {lang === 'ID'
+                ? posCfg.stationBadgeId || OUTLET_CASHIER_SESSION.cashierStationBadgeId
+                : posCfg.stationBadgeEn || OUTLET_CASHIER_SESSION.cashierStationBadgeEn}
+              )
             </p>
             <p className="mt-1 text-[11px] font-medium text-slate-600 tabular-nums dark:text-slate-300">
               {formattedDate}
@@ -154,14 +194,28 @@ export default function ReceiptPreview({
                 {receiptData.paymentLabel || '-'}
               </dd>
             </div>
-            <div className="flex justify-between gap-3">
-              <dt className="text-slate-500 dark:text-slate-400">
-                {lang === 'ID' ? 'Kasir' : 'Cashier'}
-              </dt>
-              <dd className="text-right font-semibold">
-                {receiptData.cashierName || OUTLET_CASHIER_SESSION.cashierName}
-              </dd>
-            </div>
+            {receiptCfg.showCashierName !== false && (
+              <div className="flex justify-between gap-3">
+                <dt className="text-slate-500 dark:text-slate-400">
+                  {lang === 'ID' ? 'Kasir' : 'Cashier'}
+                </dt>
+                <dd className="text-right font-semibold">
+                  {receiptData.cashierName ||
+                    outletSettings?.owner?.name ||
+                    OUTLET_CASHIER_SESSION.cashierName}
+                </dd>
+              </div>
+            )}
+            {receiptCfg.showTaxLine !== false && (
+              <div className="flex justify-between gap-3">
+                <dt className="text-slate-500 dark:text-slate-400">
+                  {lang === 'ID' ? 'Skema Pajak Gerai' : 'Outlet Tax'}
+                </dt>
+                <dd className="text-right font-semibold">
+                  {taxConfig?.shortCode || 'PB1'} ({taxConfig?.ratePct ?? 10}%)
+                </dd>
+              </div>
+            )}
             {receiptData.receiptNumber && (
               <div className="flex justify-between gap-3">
                 <dt className="text-slate-500 dark:text-slate-400">
@@ -210,15 +264,32 @@ export default function ReceiptPreview({
             </span>
           </div>
 
-          <p className="mt-4 text-center text-[10px] text-slate-500 dark:text-slate-400">
-            {isDraft
-              ? lang === 'ID'
-                ? 'Slip preview ini belum menjadi bukti pencatatan sah.'
-                : 'This preview slip is not an official ledger record until saved.'
-              : lang === 'ID'
-                ? 'Terima kasih. Dicatat melalui PumpkinItuFood Finance.'
-                : 'Thank you. Recorded via PumpkinItuFood Finance.'}
-          </p>
+          {isDraft ? (
+            <>
+              <p className="mt-4 text-center text-[10px] text-slate-500 dark:text-slate-400">
+                {lang === 'ID'
+                  ? 'Slip preview ini belum menjadi bukti pencatatan sah.'
+                  : 'This preview slip is not an official ledger record until saved.'}
+              </p>
+              {receiptCfg.footerNote && (
+                <p className="mt-1.5 text-center text-[10px] text-slate-600 dark:text-slate-300">
+                  {receiptCfg.footerNote}
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="mt-4 text-center text-[10px] text-slate-500 dark:text-slate-400">
+              {receiptCfg.footerNote ||
+                (lang === 'ID'
+                  ? 'Terima kasih. Dicatat melalui PumpkinItuFood Finance.'
+                  : 'Thank you. Recorded via PumpkinItuFood Finance.')}
+            </p>
+          )}
+          {receiptCfg.showSocialHandle && profileCfg.instagram && (
+            <p className="mt-1 text-center text-[10px] font-bold text-slate-600 dark:text-slate-300">
+              IG: {profileCfg.instagram}
+            </p>
+          )}
         </div>
 
         <div className="no-print mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

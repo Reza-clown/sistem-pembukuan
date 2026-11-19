@@ -14,6 +14,10 @@ import {
 } from 'lucide-react';
 import { USER_PROFILE } from '../../constants/dashboardData';
 import { formatRupiah } from '../../services/dashboardService';
+import {
+  getOutletSettings,
+  OUTLET_SETTINGS_UPDATED_EVENT,
+} from '../../services/outletSettingsService';
 
 export default function Topbar({
   lang,
@@ -41,6 +45,30 @@ export default function Topbar({
   const [searchOpen, setSearchOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [outletSettings, setOutletSettings] = useState(() => getOutletSettings());
+
+  useEffect(() => {
+    const syncSettings = (event) => {
+      setOutletSettings(event?.detail || getOutletSettings());
+    };
+    window.addEventListener(OUTLET_SETTINGS_UPDATED_EVENT, syncSettings);
+    return () => {
+      window.removeEventListener(OUTLET_SETTINGS_UPDATED_EVENT, syncSettings);
+    };
+  }, []);
+
+  const profileMeta = useMemo(
+    () => ({
+      name: outletSettings?.owner?.name || USER_PROFILE.name,
+      roleId: outletSettings?.owner?.roleId || USER_PROFILE.roleId,
+      roleEn: outletSettings?.owner?.roleEn || USER_PROFILE.roleEn,
+      initials: outletSettings?.owner?.initials || USER_PROFILE.initials,
+      email: outletSettings?.owner?.email || USER_PROFILE.email,
+      outletName: outletSettings?.profile?.displayName || USER_PROFILE.outletName,
+      outletAddress: outletSettings?.profile?.address || USER_PROFILE.outletAddress,
+    }),
+    [outletSettings],
+  );
 
   const searchWrapRef = useRef(null);
   const notifWrapRef = useRef(null);
@@ -441,22 +469,22 @@ export default function Topbar({
               }}
               aria-expanded={profileOpen}
               aria-haspopup="true"
-              aria-label={`${USER_PROFILE.name}, ${
-                lang === 'ID' ? USER_PROFILE.roleId : USER_PROFILE.roleEn
+              aria-label={`${profileMeta.name}, ${
+                lang === 'ID' ? profileMeta.roleId : profileMeta.roleEn
               }`}
               className="flex h-11 items-center gap-2.5 rounded-xl border border-transparent px-1.5 py-1 text-left transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-[#D9531E] dark:hover:bg-slate-800"
             >
               <div className="hidden text-right md:block">
                 <p className="text-xs font-bold leading-tight text-slate-900 dark:text-white">
-                  {USER_PROFILE.name}
+                  {profileMeta.name}
                 </p>
                 <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                  {lang === 'ID' ? USER_PROFILE.roleId : USER_PROFILE.roleEn}
+                  {lang === 'ID' ? profileMeta.roleId : profileMeta.roleEn}
                 </p>
               </div>
 
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#F4722B] to-[#D9531E] text-xs font-bold text-white shadow-xs">
-                {USER_PROFILE.initials}
+                {profileMeta.initials}
               </div>
 
               <ChevronDown
@@ -473,16 +501,16 @@ export default function Topbar({
               >
                 <div className="border-b border-slate-100 px-3 py-2.5 dark:border-slate-800">
                   <p className="text-xs font-bold text-slate-900 dark:text-white">
-                    {USER_PROFILE.name}
+                    {profileMeta.name}
                   </p>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    {USER_PROFILE.email}
+                    {profileMeta.email}
                   </p>
                   <p className="mt-1 text-[10px] font-semibold text-[#C24615] dark:text-orange-400">
-                    {USER_PROFILE.outletName}
+                    {profileMeta.outletName}
                   </p>
                   <p className="mt-0.5 text-[10px] leading-snug text-slate-500 dark:text-slate-400">
-                    {USER_PROFILE.outletAddress}
+                    {profileMeta.outletAddress}
                   </p>
                 </div>
 

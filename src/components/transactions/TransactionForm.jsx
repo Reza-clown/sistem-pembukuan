@@ -707,6 +707,8 @@ export default function TransactionForm({
         <PaymentMethodSelector
           paymentMethod={formData.paymentMethod}
           paymentAccountId={formData.paymentAccountId}
+          paymentStatus={formData.paymentStatus || 'confirmed'}
+          paymentReference={formData.paymentReference || ''}
           flowType={formData.type}
           onChangeMethod={(methodId) => {
             onChangeFormData({
@@ -715,6 +717,7 @@ export default function TransactionForm({
                 methodId === 'non_cash'
                   ? formData.paymentAccountId || 'ACC-QRIS-BCA'
                   : null,
+              paymentStatus: methodId === 'non_cash' ? formData.paymentStatus || 'confirmed' : 'confirmed',
             });
             clearFieldError('paymentMethod');
             clearFieldError('paymentAccountId');
@@ -722,6 +725,12 @@ export default function TransactionForm({
           onChangeAccount={(accountId) => {
             onChangeFormData({ paymentAccountId: accountId });
             clearFieldError('paymentAccountId');
+          }}
+          onChangePaymentStatus={(nextStatus) => {
+            onChangeFormData({ paymentStatus: nextStatus });
+          }}
+          onChangePaymentReference={(nextRef) => {
+            onChangeFormData({ paymentReference: nextRef });
           }}
           error={errors.paymentAccountId || errors.paymentMethod}
           lang={lang}

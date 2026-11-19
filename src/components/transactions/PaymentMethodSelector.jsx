@@ -10,9 +10,13 @@ const ICON_MAP = {
 export default function PaymentMethodSelector({
   paymentMethod,
   paymentAccountId,
+  paymentStatus = 'confirmed',
+  paymentReference = '',
   flowType,
   onChangeMethod,
   onChangeAccount,
+  onChangePaymentStatus,
+  onChangePaymentReference,
   error,
   lang,
   copy,
@@ -107,7 +111,7 @@ export default function PaymentMethodSelector({
             <span>{copy.nonCashAccountLabel}</span>
           </label>
 
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {NON_CASH_ACCOUNTS.map((acc) => {
               const active = paymentAccountId === acc.id;
               return (
@@ -127,6 +131,59 @@ export default function PaymentMethodSelector({
               );
             })}
           </div>
+
+          {(onChangePaymentStatus || onChangePaymentReference) && (
+            <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {onChangePaymentStatus && (
+                <div>
+                  <label
+                    htmlFor="digital-payment-status-select"
+                    className="mb-1 block text-[11px] font-bold text-slate-700 dark:text-slate-200"
+                  >
+                    {lang === 'ID' ? 'Status Pembayaran Digital' : 'Digital Payment Status'}
+                  </label>
+                  <select
+                    id="digital-payment-status-select"
+                    value={paymentStatus}
+                    onChange={(e) => onChangePaymentStatus(e.target.value)}
+                    className="min-h-[38px] w-full rounded-xl border border-sky-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  >
+                    <option value="confirmed">
+                      {lang === 'ID'
+                        ? 'Terkonfirmasi (Lunas)'
+                        : 'Confirmed (Paid)'}
+                    </option>
+                    <option value="pending">
+                      {lang === 'ID'
+                        ? 'Menunggu Pembayaran (Pending)'
+                        : 'Pending Confirmation'}
+                    </option>
+                  </select>
+                </div>
+              )}
+
+              {onChangePaymentReference && (
+                <div>
+                  <label
+                    htmlFor="digital-payment-ref-input"
+                    className="mb-1 block text-[11px] font-bold text-slate-700 dark:text-slate-200"
+                  >
+                    {lang === 'ID'
+                      ? 'Referensi Pembayaran (Opsional)'
+                      : 'Payment Reference (Optional)'}
+                  </label>
+                  <input
+                    id="digital-payment-ref-input"
+                    type="text"
+                    value={paymentReference}
+                    onChange={(e) => onChangePaymentReference(e.target.value)}
+                    placeholder="Contoh: QRIS-REF-9921"
+                    className="min-h-[38px] w-full rounded-xl border border-sky-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  />
+                </div>
+              )}
+            </div>
+          )}
 
           <p className="mt-2.5 flex items-start gap-1.5 text-[11px] font-medium text-sky-800 dark:text-sky-300">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />

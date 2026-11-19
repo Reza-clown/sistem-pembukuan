@@ -19,6 +19,7 @@ import {
   consumeInventoryForTransaction,
   reverseInventoryForVoidedTransaction,
 } from './recipeService';
+import { recordPosDigitalPayment } from './paymentService';
 
 export const TRANSACTION_API_ENDPOINTS = {
   LIST_TRANSACTIONS: '/api/v1/transactions',
@@ -240,21 +241,45 @@ export async function createTransaction(payload) {
   const selectedCat = allCategories.find((cat) => cat.id === payload.category);
   const isoTransactionDate = toWibIsoString(payload.transactionDate);
   const nowIso = toWibIsoString();
+  const isNonCash = payload.paymentMethod === 'non_cash';
+  const nonCashMeta = isNonCash
+    ? NON_CASH_ACCOUNTS.find((acc) => acc.id === payload.paymentAccountId)
+    : null;
+  const digitalPaymentStatus = isNonCash
+    ? payload.paymentStatus || 'confirmed'
+    : 'confirmed';
+  const txId = generateTransactionId(currentList, isoTransactionDate);
+
+  const liveSettings = readJsonStorage('pumpkinut_outlet_settings_v1', null);
+  const liveOutletName =
+    liveSettings?.profile?.displayName || OUTLET_CASHIER_SESSION.outletName;
+  const liveCashierName =
+    liveSettings?.owner?.name || OUTLET_CASHIER_SESSION.cashierName;
 
   const created = {
-    id: generateTransactionId(currentList, isoTransactionDate),
+    id: txId,
     outletId: OUTLET_CASHIER_SESSION.outletId,
-    outletName: OUTLET_CASHIER_SESSION.outletName,
+    outletName: liveOutletName,
     cashierId: OUTLET_CASHIER_SESSION.cashierId,
-    cashierName: OUTLET_CASHIER_SESSION.cashierName,
+    cashierName: liveCashierName,
     type: payload.type,
     category: payload.category,
     categoryBadgeId: selectedCat?.badgeId || payload.category,
     categoryBadgeEn: selectedCat?.badgeEn || payload.category,
     amount: Math.round(Number(payload.amount)),
     paymentMethod: payload.paymentMethod,
-    paymentAccountId:
-      payload.paymentMethod === 'non_cash' ? payload.paymentAccountId : null,
+    paymentAccountId: isNonCash ? payload.paymentAccountId : null,
+    paymentChannelId: nonCashMeta?.paymentChannelId || null,
+    paymentReference: isNonCash
+      ? String(payload.paymentReference || trimmedReceipt || txId).trim()
+      : null,
+    paymentStatus: isNonCash ? digitalPaymentStatus : 'paid',
+    settlementStatus: isNonCash
+      ? nonCashMeta?.channelType === 'QRIS'
+        ? 'pending_settlement'
+        : 'settled'
+      : null,
+    paymentDestinationLabel: nonCashMeta?.destinationLabel || null,
     paymentLabel: resolvePaymentLabel(
       payload.paymentMethod,
       payload.paymentAccountId,
@@ -265,13 +290,13 @@ export async function createTransaction(payload) {
     customerName: String(payload.customerName ?? '').trim(),
     notes: String(payload.notes ?? '').trim(),
     menuItems: Array.isArray(payload.menuItems) ? payload.menuItems : [],
-    status: 'completed',
+    status: digitalPaymentStatus === 'pending' ? 'pending' : 'completed',
     createdAt: nowIso,
     updatedAt: nowIso,
     auditTrail: [
       {
         action: 'created',
-        actor: OUTLET_CASHIER_SESSION.cashierName,
+        actor: liveCashierName,
         at: nowIso,
         noteId: 'Transaksi baru dicatat dari menu Catat Transaksi.',
         noteEn: 'New transaction recorded from Record Transaction.',
@@ -283,8 +308,20 @@ export async function createTransaction(payload) {
   const nextList = sortByNewest([created, ...currentList]);
   writeJsonStorage(TRANSACTIONS_STORAGE_KEY, nextList);
 
+  if (created.paymentMethod === 'non_cash') {
+    try {
+      recordPosDigitalPayment(created);
+    } catch {
+      // Preserve ledger save if payment channel sync fails.
+    }
+  }
+
   let inventoryDeduction = { skipped: true };
-  if (created.menuItems.length > 0 && created.status === 'completed') {
+  if (
+    created.menuItems.length > 0 &&
+    created.status === 'completed' &&
+    liveSettings?.pos?.autoDeductRecipeStock !== false
+  ) {
     try {
       inventoryDeduction = await consumeInventoryForTransaction(
         created,
@@ -298,21 +335,23 @@ export async function createTransaction(payload) {
   const amountDisplay = formatRupiah(created.amount, true);
   const timeDisplay = formatWibTimeOnly(created.transactionDate);
   const isExpense = created.type === 'expense';
-  addSharedNotification({
-    id: `notif-${created.id}`,
-    titleId: isExpense
-      ? `Pengeluaran Tercatat: ${created.categoryBadgeId}`
-      : `Pemasukan Tercatat: ${created.categoryBadgeId}`,
-    titleEn: isExpense
-      ? `Expense Recorded: ${created.categoryBadgeEn}`
-      : `Income Recorded: ${created.categoryBadgeEn}`,
-    descId: `${created.description} (${amountDisplay} via ${created.paymentLabel}).`,
-    descEn: `${created.description} (${amountDisplay} via ${created.paymentLabel}).`,
-    timeId: `Baru saja (${timeDisplay})`,
-    timeEn: `Just now (${timeDisplay})`,
-    unread: true,
-    type: isExpense ? 'warning' : 'success',
-  });
+  if (liveSettings?.notifications?.newTransaction !== false) {
+    addSharedNotification({
+      id: `notif-${created.id}`,
+      titleId: isExpense
+        ? `Pengeluaran Tercatat: ${created.categoryBadgeId}`
+        : `Pemasukan Tercatat: ${created.categoryBadgeId}`,
+      titleEn: isExpense
+        ? `Expense Recorded: ${created.categoryBadgeEn}`
+        : `Income Recorded: ${created.categoryBadgeEn}`,
+      descId: `${created.description} (${amountDisplay} via ${created.paymentLabel}).`,
+      descEn: `${created.description} (${amountDisplay} via ${created.paymentLabel}).`,
+      timeId: `Baru saja (${timeDisplay})`,
+      timeEn: `Just now (${timeDisplay})`,
+      unread: true,
+      type: isExpense ? 'warning' : 'success',
+    });
+  }
 
   return {
     transaction: created,

@@ -201,6 +201,12 @@ export async function updateTaxConfig(
     authorityEn: String(payload.authorityEn || schemeMeta?.authorityEn || current.authorityEn).trim(),
     dueDayOfMonth: Number.parseInt(payload.dueDayOfMonth, 10) || 15,
     npwpd: String(payload.npwpd || current.npwpd).trim(),
+    taxMode: payload.taxMode || current.taxMode || 'exclusive',
+    serviceChargePct:
+      payload.serviceChargePct !== undefined
+        ? Math.max(0, Number(payload.serviceChargePct) || 0)
+        : Number(current.serviceChargePct || 0),
+    roundingMode: payload.roundingMode || current.roundingMode || 'none',
     updatedBy: actorName,
     updatedAt: getCurrentIsoNowWib(),
   };
