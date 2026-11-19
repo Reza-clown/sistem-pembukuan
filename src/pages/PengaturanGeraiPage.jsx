@@ -572,7 +572,11 @@ export default function PengaturanGeraiPage({
       return;
     }
     if (menuId === 'access-control') {
-      navigate('/mitra-gerai-staf', { state: { openPermissions: true } });
+      navigate('/kelola-hak-akses');
+      return;
+    }
+    if (menuId === 'help-center') {
+      navigate('/pusat-bantuan');
       return;
     }
     navigate('/dashboard', { state: { openSection: menuId } });
@@ -641,8 +645,8 @@ export default function PengaturanGeraiPage({
     privacy: {
       title: copy.footerPrivacy,
       body: isId
-        ? 'Seluruh preferensi gerai pada mode frontend ini disimpan secara lokal di browser (localStorage). File backup JSON hanya berisi data operasional non-rahasia dan tidak mengekspor kredensial atau PIN mentah.'
-        : 'All outlet preferences in this frontend mode persist locally in browser storage. JSON backup exports operational data only and never includes raw credentials or PINs.',
+        ? 'Seluruh preferensi gerai pada mode frontend ini disimpan secara lokal di browser (localStorage). File backup JSON hanya berisi data operasional non-rahasia dan tidak mengekspor kredensial atau password mentah.'
+        : 'All outlet preferences in this frontend mode persist locally in browser storage. JSON backup exports operational data only and never includes raw credentials or passwords.',
     },
   };
 
@@ -1049,11 +1053,11 @@ export default function PengaturanGeraiPage({
                   onExportBackup={handleExportBackup}
                   onRestoreBackup={handleRestoreBackup}
                   onResetDefaults={handleResetDefaults}
-                  onNavigateAccessControl={() =>
-                    navigate('/mitra-gerai-staf', { state: { openPermissions: true } })
-                  }
+                  onNavigateAccessControl={() => navigate('/kelola-hak-akses')}
                   onNavigatePayments={() => navigate('/integrasi-qris-bank')}
-                  onNavigateSupport={() => navigate('/contact-admin')}
+                  onNavigateSupport={() =>
+                    navigate('/pusat-bantuan', { state: { initialTab: 'tickets' } })
+                  }
                 />
               )}
 

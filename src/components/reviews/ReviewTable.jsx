@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { formatWibDate, formatWibTime } from '../../utils/dateFormatter';
 import { deriveReviewerInitials } from '../../utils/sentimentFormatter';
+import { useHorizontalScroll } from '../../utils/useHorizontalScroll';
 import ReviewPagination from './ReviewPagination';
 import {
   PlatformChip,
@@ -244,6 +245,12 @@ export default function ReviewTable({
 }) {
   const isId = lang === 'ID';
   const [menuState, setMenuState] = useState(null);
+  const {
+    scrollRef,
+    scrollState,
+    isDragging,
+    containerHandlers,
+  } = useHorizontalScroll(`${rows.length}-${lang}`);
 
   const fmtNum = (n) =>
     new Intl.NumberFormat(isId ? 'id-ID' : 'en-US').format(Number(n) || 0);
@@ -366,8 +373,41 @@ export default function ReviewTable({
       ) : (
         <>
           {/* Desktop & Tablet Table */}
-          <div className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[820px] border-collapse text-left">
+          <div className="relative hidden md:block">
+            {scrollState.canScrollLeft && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-0 left-0 top-0 z-10 w-6 bg-gradient-to-r from-white/95 to-transparent dark:from-[#151B28]/95"
+              />
+            )}
+            {scrollState.canScrollRight && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-0 right-0 top-0 z-10 w-6 bg-gradient-to-l from-white/95 to-transparent dark:from-[#151B28]/95"
+              />
+            )}
+
+            <div
+              ref={scrollRef}
+              tabIndex={scrollState.hasOverflow ? 0 : undefined}
+              role={scrollState.hasOverflow ? 'region' : undefined}
+              aria-label={
+                scrollState.hasOverflow
+                  ? isId
+                    ? 'Tabel daftar ulasan, gunakan panah kiri atau kanan untuk menggeser kolom'
+                    : 'Customer review table, use left or right arrow keys to pan columns'
+                  : undefined
+              }
+              {...containerHandlers}
+              className={`overflow-x-auto focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#C24615] ${
+                scrollState.hasOverflow
+                  ? isDragging
+                    ? 'cursor-grabbing select-none'
+                    : 'cursor-grab'
+                  : ''
+              }`}
+            >
+              <table className="w-full min-w-[820px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-400">
                   <th scope="col" className="whitespace-nowrap py-3.5 pl-5 pr-3">
@@ -526,6 +566,7 @@ export default function ReviewTable({
                 })}
               </tbody>
             </table>
+            </div>
           </div>
 
           {/* Mobile Card List */}

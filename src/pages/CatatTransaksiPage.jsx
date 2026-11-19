@@ -401,7 +401,11 @@ export default function CatatTransaksiPage({
       return;
     }
     if (menuId === 'access-control') {
-      navigate('/mitra-gerai-staf', { state: { openPermissions: true } });
+      navigate('/kelola-hak-akses');
+      return;
+    }
+    if (menuId === 'help-center') {
+      navigate('/pusat-bantuan');
       return;
     }
     if (menuId === 'dashboard') {

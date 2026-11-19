@@ -304,12 +304,12 @@ export default function PosReceiptSection({
                 id="settings-pos-pin-void"
                 label={
                   isId
-                    ? 'Wajibkan PIN Otorisasi Supervisor saat Void Transaksi'
-                    : 'Require Supervisor PIN on Transaction Void'
+                    ? 'Wajibkan Persetujuan Supervisor / Owner saat Void Transaksi'
+                    : 'Require Supervisor / Owner Approval on Transaction Void'
                 }
                 description={
                   isId
-                    ? 'Mencegah pembatalan nota tanpa verifikasi penanggung jawab shift.'
+                    ? 'Mencegah pembatalan nota tanpa otorisasi penanggung jawab shift.'
                     : 'Prevents receipt cancellation without shift supervisor authorization.'
                 }
                 checked={pos.requirePinForVoid}

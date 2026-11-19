@@ -3,6 +3,7 @@ import {
   Bell,
   Check,
   ChevronDown,
+  LifeBuoy,
   LogOut,
   Menu,
   Moon,
@@ -542,6 +543,22 @@ export default function Topbar({
                       aria-hidden="true"
                     />
                     <span>{copy.profileAccessControl}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      onSelectMenu('help-center');
+                      setProfileOpen(false);
+                    }}
+                    className="flex w-full min-h-[40px] items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    <LifeBuoy
+                      className="h-4 w-4 text-slate-400"
+                      aria-hidden="true"
+                    />
+                    <span>{copy.profileHelpCenter}</span>
                   </button>
                 </div>
 

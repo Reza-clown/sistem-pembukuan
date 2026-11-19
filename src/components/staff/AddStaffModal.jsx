@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { Loader2, Shield, UserPlus } from 'lucide-react';
 import InventoryModalShell from '../inventory/InventoryModalShell';
 import {
@@ -58,7 +58,6 @@ export default function AddStaffModal({
         isFlexibleShift: Boolean(editingStaff.isFlexibleShift),
         drawerCode: editingStaff.drawerCode || 'Laci #01',
         permissionRole: editingStaff.permissionRole || 'cashier',
-        cashierPin: '',
       };
     }
 
@@ -83,18 +82,12 @@ export default function AddStaffModal({
       isFlexibleShift: false,
       drawerCode: 'Laci #01',
       permissionRole: 'cashier',
-      cashierPin: '',
     };
   });
 
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
-
-  const pinAllowedForRole = useMemo(
-    () => ['owner', 'manager', 'supervisor', 'cashier'].includes(form.permissionRole),
-    [form.permissionRole],
-  );
 
   const handleRoleChange = (nextRole) => {
     const meta = STAFF_ROLES.find((r) => r.id === nextRole);
@@ -105,12 +98,6 @@ export default function AddStaffModal({
       permissionRole: meta?.permissionRole || prev.permissionRole,
       drawerCode:
         meta?.department === 'cashier' ? prev.drawerCode || 'Laci #01' : '-',
-      cashierPin:
-        ['owner', 'manager', 'supervisor', 'cashier'].includes(
-          meta?.permissionRole || '',
-        )
-          ? prev.cashierPin
-          : '',
     }));
   };
 
@@ -549,13 +536,13 @@ export default function AddStaffModal({
           </div>
         </section>
 
-        {/* 4. Akses Sistem & Keamanan PIN */}
+        {/* 4. Akses Sistem & Akun Login */}
         <section className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-900/40">
           <h4 className="mb-3 flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
             <Shield className="h-3.5 w-3.5 text-[#C24615]" aria-hidden="true" />
-            <span>{isId ? '4. Akses Sistem & Keamanan PIN' : '4. System Access & PIN Security'}</span>
+            <span>{isId ? '4. Akses Sistem & Akun Login' : '4. System Access & Login Account'}</span>
           </h4>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label
                 htmlFor="staff-form-permrole"
@@ -596,50 +583,11 @@ export default function AddStaffModal({
                 <option value="inactive">{isId ? 'Nonaktif (Arsip)' : 'Inactive (Archived)'}</option>
               </select>
             </div>
-
-            <div>
-              <label
-                htmlFor="staff-form-pin"
-                className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
-              >
-                {isId ? 'PIN Kasir Baru (4-6 Digit)' : 'New Cashier PIN (4-6 Digits)'}
-              </label>
-              <input
-                id="staff-form-pin"
-                type="password"
-                inputMode="numeric"
-                autoComplete="new-password"
-                maxLength={6}
-                disabled={!pinAllowedForRole}
-                value={form.cashierPin}
-                onChange={(e) =>
-                  setForm((p) => ({
-                    ...p,
-                    cashierPin: e.target.value.replace(/\D/g, ''),
-                  }))
-                }
-                placeholder={
-                  pinAllowedForRole
-                    ? isId
-                      ? 'Opsional, di-hash aman'
-                      : 'Optional, securely hashed'
-                    : isId
-                      ? 'Tidak aktif untuk peran ini'
-                      : 'Disabled for this role'
-                }
-                className={`${inputCls} tabular-nums`}
-              />
-              {errors.cashierPin && (
-                <p className="mt-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
-                  {errors.cashierPin}
-                </p>
-              )}
-            </div>
           </div>
           <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
             {isId
-              ? 'Keamanan: PIN kasir tidak pernah disimpan dalam bentuk plaintext atau di localStorage.'
-              : 'Security: Cashier PINs are never stored in plaintext or written to localStorage.'}
+              ? 'Password login dan izin detail akun email dikelola melalui menu Kelola Hak Akses.'
+              : 'Login password and granular permissions for email accounts are managed under Access Control.'}
           </p>
         </section>
 

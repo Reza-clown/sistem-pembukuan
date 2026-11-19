@@ -5,21 +5,22 @@ import {
   STAFF_ROLES,
 } from '../constants/staffData';
 import { getCurrentIsoNowWib } from '../utils/dateFormatter';
+import { validatePasswordChange } from '../utils/userAccessValidation';
 
 export const PERMISSION_API_ENDPOINTS = {
   GET_PERMISSIONS: '/api/v1/permissions',
   GET_ROLES: '/api/v1/roles',
   UPDATE_STAFF_PERMISSIONS: '/api/v1/staff/:id/permissions',
-  VERIFY_PIN: '/api/v1/staff/:id/verify-pin',
+  UPDATE_USER_PASSWORD: '/api/v1/users/:id/password',
 };
 
 const ROLE_MATRIX_STORAGE_KEY = 'pumpkinut_role_permissions_v1';
 const STAFF_OVERRIDES_STORAGE_KEY = 'pumpkinut_staff_permission_overrides_v1';
-const PIN_METADATA_STORAGE_KEY = 'pumpkinut_staff_pin_metadata_v1';
+const PASSWORD_METADATA_STORAGE_KEY = 'pumpkinut_user_password_metadata_v1';
 const PERMISSION_AUDIT_STORAGE_KEY = 'pumpkinut_permission_audit_v1';
 
-// In-memory only digest map for session PIN verification demo; secrets are never persisted to localStorage.
-const sessionPinDigestStore = new Map();
+// Volatile memory digest store for session password checks; raw secrets never enter localStorage.
+const sessionPasswordDigestStore = new Map();
 
 function readJsonStorage(key, fallback) {
   try {
@@ -74,6 +75,9 @@ export function getStaffPermissionOverrides() {
 
 export function resolvePermissionRoleForStaff(staffMember) {
   if (!staffMember) return 'cashier';
+  const overrides = getStaffPermissionOverrides();
+  const overrideRole = overrides[staffMember.id]?.permissionRole;
+  if (overrideRole) return overrideRole;
   if (staffMember.permissionRole) return staffMember.permissionRole;
   const roleMeta = STAFF_ROLES.find((r) => r.id === staffMember.role);
   return roleMeta ? roleMeta.permissionRole : 'cashier';
@@ -89,6 +93,31 @@ export function getStaffEffectivePermissions(staffMember) {
   const roleBase = matrix[permRole] || INITIAL_ROLE_PERMISSIONS.cashier;
   const staffOverride = overrides[staffMember.id]?.capabilities || {};
   return { ...roleBase, ...staffOverride };
+}
+
+export function hasCustomPermissionOverrides(staffMember) {
+  const matrix = getRolePermissionsMatrix();
+  const permRole = resolvePermissionRoleForStaff(staffMember);
+  const roleDefaults = matrix[permRole] || INITIAL_ROLE_PERMISSIONS.cashier;
+  const effective = getStaffEffectivePermissions(staffMember);
+  let addedCount = 0;
+  let removedCount = 0;
+
+  for (const cap of PERMISSION_CAPABILITIES) {
+    const isEnabled = Boolean(effective[cap.id]);
+    const isDefault = Boolean(roleDefaults[cap.id]);
+    if (isEnabled && !isDefault) addedCount += 1;
+    else if (!isEnabled && isDefault) removedCount += 1;
+  }
+
+  const diffCount = addedCount + removedCount;
+  return {
+    isCustom: diffCount > 0,
+    addedCount,
+    removedCount,
+    diffCount,
+    roleDefaults,
+  };
 }
 
 export function getStaffAuthorizedOutlets() {
@@ -115,14 +144,20 @@ export function assertPermission(actorStaff, capability, outletId = null) {
 
 export function getPermissionAuditLogs() {
   const list = readJsonStorage(PERMISSION_AUDIT_STORAGE_KEY, null);
-  if (Array.isArray(list) && list.length > 0) return list;
+  if (Array.isArray(list) && list.length > 0) {
+    return list.map((item) => ({
+      category: 'permission',
+      ...item,
+    }));
+  }
   const seed = [
     {
       id: 'AUD-PERM-001',
+      category: 'role',
       actor: 'Arif Yuridul Firdaus',
-      target: 'Owner & Cashier Policy',
-      summaryId: 'Matriks izin PIN Kasir & serah terima laci aktif (v2.4 SOP).',
-      summaryEn: 'Cashier PIN & drawer handover permission policy active (v2.4 SOP).',
+      target: 'Owner & Email Auth Policy',
+      summaryId: 'Kebijakan RBAC & autentikasi akun email aktif (v2.4 SOP).',
+      summaryEn: 'RBAC & email account authentication policy active (v2.4 SOP).',
       at: '2026-11-19T05:30:00+07:00',
     },
   ];
@@ -130,19 +165,36 @@ export function getPermissionAuditLogs() {
   return seed;
 }
 
-function appendPermissionAudit({ actor, target, summaryId, summaryEn }) {
+function appendPermissionAudit({
+  actor,
+  target,
+  category = 'permission',
+  summaryId,
+  summaryEn,
+}) {
   const existing = getPermissionAuditLogs();
   const entry = {
-    id: `AUD-PERM-${Date.now()}`,
+    id: `AUD-PERM-${Date.now()}-${Math.floor(Math.random() * 90 + 10)}`,
+    category,
     actor: actor || 'Arif Yuridul Firdaus',
     target,
     summaryId,
     summaryEn,
     at: getCurrentIsoNowWib(),
   };
-  const next = [entry, ...existing].slice(0, 40);
+  const next = [entry, ...existing].slice(0, 60);
   writeJsonStorage(PERMISSION_AUDIT_STORAGE_KEY, next);
   return next;
+}
+
+export function logUserAccessAudit({
+  actor,
+  target,
+  category = 'user',
+  summaryId,
+  summaryEn,
+}) {
+  return appendPermissionAudit({ actor, target, category, summaryId, summaryEn });
 }
 
 export async function updateRolePermissionMatrix(roleId, capabilitiesPatch, actorName) {
@@ -162,6 +214,7 @@ export async function updateRolePermissionMatrix(roleId, capabilitiesPatch, acto
   appendPermissionAudit({
     actor: actorName,
     target: roleInfo?.labelId || roleId,
+    category: 'role',
     summaryId: `Izin default role "${roleInfo?.labelId || roleId}" diperbarui.`,
     summaryEn: `Default permissions updated for role "${roleInfo?.labelEn || roleId}".`,
   });
@@ -181,12 +234,28 @@ export async function updateStaffPermissions({
   actorName,
 }) {
   await new Promise((resolve) => setTimeout(resolve, 180));
+  const matrix = getRolePermissionsMatrix();
+  const roleBase = matrix[permissionRole] || INITIAL_ROLE_PERMISSIONS.cashier;
+  const normalizedCaps = {};
+
+  for (const cap of PERMISSION_CAPABILITIES) {
+    normalizedCaps[cap.id] = Boolean(capabilities?.[cap.id]);
+  }
+  if (permissionRole === 'owner') {
+    normalizedCaps.view = true;
+    normalizedCaps.staff_management = true;
+  }
+
+  const matchesRoleDefault = PERMISSION_CAPABILITIES.every(
+    (cap) => Boolean(normalizedCaps[cap.id]) === Boolean(roleBase[cap.id]),
+  );
+
   const overrides = getStaffPermissionOverrides();
   const nextOverrides = {
     ...overrides,
     [staffId]: {
       permissionRole,
-      capabilities: { ...(capabilities || {}) },
+      capabilities: matchesRoleDefault ? {} : normalizedCaps,
       authorizedOutlets: Array.isArray(authorizedOutlets)
         ? authorizedOutlets
         : ['OUTLET-001'],
@@ -195,11 +264,13 @@ export async function updateStaffPermissions({
   };
   writeJsonStorage(STAFF_OVERRIDES_STORAGE_KEY, nextOverrides);
 
+  const roleInfo = PERMISSION_ROLES.find((r) => r.id === permissionRole);
   appendPermissionAudit({
     actor: actorName,
     target: `${staffName} (${staffId})`,
-    summaryId: `Hak akses & batas gerai untuk ${staffName} diperbarui (Role: ${permissionRole}).`,
-    summaryEn: `Access permissions and outlet scope updated for ${staffName} (Role: ${permissionRole}).`,
+    category: 'permission',
+    summaryId: `Role (${roleInfo?.labelId || permissionRole}) & izin spesifik ${staffName} diperbarui.`,
+    summaryEn: `Role (${roleInfo?.labelEn || permissionRole}) & permissions updated for ${staffName}.`,
   });
 
   return {
@@ -208,134 +279,177 @@ export async function updateStaffPermissions({
   };
 }
 
-export function getPinMetadataMap() {
-  const stored = readJsonStorage(PIN_METADATA_STORAGE_KEY, {});
-  return stored && typeof stored === 'object' ? stored : {};
-}
+export async function resetStaffPermissionsToRoleDefault(
+  staffId,
+  staffName,
+  permissionRole,
+  actorName,
+) {
+  await new Promise((resolve) => setTimeout(resolve, 140));
+  const overrides = getStaffPermissionOverrides();
+  const resolvedRole =
+    permissionRole || overrides[staffId]?.permissionRole || 'cashier';
 
-export function getStaffPinPolicyState(staffMember) {
-  const metaMap = getPinMetadataMap();
-  const entry = metaMap[staffMember?.id];
-  const now = Date.now();
-  const lockedUntilMs = entry?.lockedUntil ? new Date(entry.lockedUntil).getTime() : 0;
-  const isLocked = lockedUntilMs > now;
-
-  return {
-    pinConfigured: Boolean(entry?.pinConfigured ?? staffMember?.pinConfigured),
-    updatedAt: entry?.updatedAt || null,
-    failedAttempts: Number(entry?.failedAttempts || 0),
-    isLocked,
-    lockedUntil: isLocked ? entry.lockedUntil : null,
-  };
-}
-
-export async function setStaffPinHash(staffId, staffName, rawPin, actorName) {
-  const cleanPin = String(rawPin ?? '').trim();
-  if (!/^\d{4,6}$/.test(cleanPin)) {
-    throw new Error('PIN kasir harus berupa 4 hingga 6 digit angka.');
-  }
-
-  const salt = `${staffId}-${Date.now()}`;
-  const digest = await computeOneWayDigest(cleanPin, salt);
-  // Store digest only in volatile memory for demo session verification; never write PIN to localStorage.
-  sessionPinDigestStore.set(staffId, { salt, digest });
-
-  const metaMap = getPinMetadataMap();
-  const nextMeta = {
-    ...metaMap,
+  const nextOverrides = {
+    ...overrides,
     [staffId]: {
-      pinConfigured: true,
+      permissionRole: resolvedRole,
+      capabilities: {},
+      authorizedOutlets: overrides[staffId]?.authorizedOutlets || ['OUTLET-001'],
       updatedAt: getCurrentIsoNowWib(),
-      failedAttempts: 0,
-      lockedUntil: null,
     },
   };
-  writeJsonStorage(PIN_METADATA_STORAGE_KEY, nextMeta);
+  writeJsonStorage(STAFF_OVERRIDES_STORAGE_KEY, nextOverrides);
 
+  const roleInfo = PERMISSION_ROLES.find((r) => r.id === resolvedRole);
   appendPermissionAudit({
     actor: actorName,
     target: `${staffName} (${staffId})`,
-    summaryId: `PIN kasir untuk ${staffName} diperbarui (disimpan sebagai hash satu arah).`,
-    summaryEn: `Cashier PIN rotated for ${staffName} (stored as one-way hash).`,
+    category: 'permission',
+    summaryId: `Izin ${staffName} dikembalikan ke default role "${roleInfo?.labelId || resolvedRole}".`,
+    summaryEn: `Permissions for ${staffName} reset to "${roleInfo?.labelEn || resolvedRole}" role defaults.`,
   });
 
-  return { pinConfigured: true, updatedAt: nextMeta[staffId].updatedAt };
+  return {
+    overrides: nextOverrides,
+    permissionRole: resolvedRole,
+  };
 }
 
-export async function verifyCashierPin(staffId, staffName, rawPinAttempt) {
-  const cleanAttempt = String(rawPinAttempt ?? '').trim();
-  if (!/^\d{4,6}$/.test(cleanAttempt)) {
-    throw new Error('Masukkan 4 hingga 6 digit PIN angka.');
-  }
+export function getPasswordMetadataMap() {
+  const stored = readJsonStorage(PASSWORD_METADATA_STORAGE_KEY, {});
+  return stored && typeof stored === 'object' ? stored : {};
+}
 
-  const metaMap = getPinMetadataMap();
-  const currentMeta = metaMap[staffId] || {
-    pinConfigured: false,
-    failedAttempts: 0,
-    lockedUntil: null,
+export function getUserPasswordPolicyState(staffMember) {
+  const metaMap = getPasswordMetadataMap();
+  const entry = metaMap[staffMember?.id];
+  return {
+    passwordConfigured: Boolean(
+      entry?.passwordConfigured ?? Boolean(staffMember?.email),
+    ),
+    hasSessionDigest: Boolean(
+      staffMember?.id && sessionPasswordDigestStore.has(staffMember.id),
+    ),
+    updatedAt: entry?.updatedAt || null,
+    mustChangeOnNextLogin: Boolean(entry?.mustChangeOnNextLogin),
+    updatedBy: entry?.updatedBy || null,
+    strengthLevel: entry?.strengthLevel || null,
   };
+}
 
-  if (currentMeta.lockedUntil) {
-    const lockTime = new Date(currentMeta.lockedUntil).getTime();
-    if (lockTime > Date.now()) {
-      throw new Error(
-        'Percobaan PIN dikunci sementara (3x gagal). Tunggu 15 menit atau hubungi Owner.',
-      );
-    }
+export async function updateUserPassword({
+  staffId,
+  staffName,
+  email,
+  newPassword,
+  confirmPassword,
+  mustChangeOnNextLogin = false,
+  actorName,
+  lang = 'ID',
+}) {
+  await new Promise((resolve) => setTimeout(resolve, 180));
+  const validation = validatePasswordChange(
+    { newPassword, confirmPassword },
+    lang,
+  );
+  if (!validation.isValid) {
+    const firstMsg = Object.values(validation.errors)[0];
+    throw new Error(firstMsg || 'Password baru tidak memenuhi syarat.');
   }
 
-  const sessionDigest = sessionPinDigestStore.get(staffId);
-  if (!sessionDigest) {
-    throw new Error(
-      'Verifikasi PIN membutuhkan hash backend aktif atau rotasi PIN baru pada sesi ini.',
-    );
-  }
+  const salt = `${staffId}-pwd-${Date.now()}`;
+  const digest = await computeOneWayDigest(newPassword, salt);
+  // Raw passwords never enter localStorage; store one-way digest only in volatile memory.
+  sessionPasswordDigestStore.set(staffId, { salt, digest });
 
-  const attemptDigest = await computeOneWayDigest(cleanAttempt, sessionDigest.salt);
-  if (attemptDigest !== sessionDigest.digest) {
-    const nextFailed = Number(currentMeta.failedAttempts || 0) + 1;
-    const isLocked = nextFailed >= 3;
-    const lockedUntil = isLocked
-      ? new Date(Date.now() + 15 * 60 * 1000).toISOString()
-      : null;
-
-    const updatedMeta = {
-      ...metaMap,
-      [staffId]: {
-        ...currentMeta,
-        failedAttempts: nextFailed,
-        lockedUntil,
-      },
-    };
-    writeJsonStorage(PIN_METADATA_STORAGE_KEY, updatedMeta);
-
-    if (isLocked) {
-      appendPermissionAudit({
-        actor: 'Sistem Keamanan PIN',
-        target: `${staffName} (${staffId})`,
-        summaryId: `Akses PIN ${staffName} dikunci 15 menit setelah 3 kali percobaan gagal.`,
-        summaryEn: `PIN locked for 15 minutes for ${staffName} after 3 failed attempts.`,
-      });
-    }
-
-    throw new Error(
-      isLocked
-        ? 'PIN salah 3 kali. Verifikasi PIN dikunci sementara selama 15 menit.'
-        : `PIN tidak sesuai. Sisa percobaan: ${3 - nextFailed}.`,
-    );
-  }
-
-  const resetMeta = {
+  const nowIso = getCurrentIsoNowWib();
+  const actor = actorName || 'Arif Yuridul Firdaus';
+  const metaMap = getPasswordMetadataMap();
+  const nextMeta = {
     ...metaMap,
     [staffId]: {
-      ...currentMeta,
-      pinConfigured: true,
-      failedAttempts: 0,
-      lockedUntil: null,
+      passwordConfigured: true,
+      updatedAt: nowIso,
+      mustChangeOnNextLogin: Boolean(mustChangeOnNextLogin),
+      updatedBy: actor,
+      strengthLevel: validation.strength.level,
     },
   };
-  writeJsonStorage(PIN_METADATA_STORAGE_KEY, resetMeta);
-  return { verified: true, endpoint: PERMISSION_API_ENDPOINTS.VERIFY_PIN };
+  writeJsonStorage(PASSWORD_METADATA_STORAGE_KEY, nextMeta);
+
+  appendPermissionAudit({
+    actor,
+    target: `${staffName} (${email || staffId})`,
+    category: 'password',
+    summaryId: `Password akun login ${staffName} diperbarui (hash SHA-256 sesi aktif).`,
+    summaryEn: `Login password updated for ${staffName} (active session SHA-256 hash).`,
+  });
+
+  return {
+    passwordConfigured: true,
+    hasSessionDigest: true,
+    updatedAt: nowIso,
+    mustChangeOnNextLogin: Boolean(mustChangeOnNextLogin),
+    strengthLevel: validation.strength.level,
+    endpoint: PERMISSION_API_ENDPOINTS.UPDATE_USER_PASSWORD,
+  };
+}
+
+export async function verifyUserLoginCredentials({
+  email = '',
+  password = '',
+  staffList = [],
+} = {}) {
+  const cleanEmail = String(email ?? '').trim().toLowerCase();
+  const rawPassword = String(password ?? '');
+
+  if (!cleanEmail || !rawPassword.trim()) {
+    return {
+      ok: false,
+      reason: 'empty_fields',
+      messageId: 'Email dan kata sandi wajib diisi.',
+      messageEn: 'Email and password are required.',
+    };
+  }
+
+  const matchedUser = staffList.find(
+    (item) => String(item.email || '').trim().toLowerCase() === cleanEmail,
+  );
+
+  if (!matchedUser) {
+    return { ok: true, user: null };
+  }
+
+  if (matchedUser.status === 'inactive') {
+    return {
+      ok: false,
+      user: matchedUser,
+      reason: 'inactive',
+      messageId:
+        'Akun pengguna ini sedang dinonaktifkan. Hubungi Owner atau Admin untuk mengaktifkan kembali.',
+      messageEn:
+        'This user account is currently deactivated. Contact your Owner or Admin to reactivate it.',
+    };
+  }
+
+  const sessionDigest = sessionPasswordDigestStore.get(matchedUser.id);
+  if (sessionDigest) {
+    const attemptDigest = await computeOneWayDigest(rawPassword, sessionDigest.salt);
+    if (attemptDigest !== sessionDigest.digest) {
+      return {
+        ok: false,
+        user: matchedUser,
+        reason: 'invalid_password',
+        messageId:
+          'Kata sandi tidak sesuai dengan password terbaru akun ini.',
+        messageEn:
+          'Password does not match the updated credential for this account.',
+      };
+    }
+  }
+
+  return { ok: true, user: matchedUser };
 }
 
 export async function fetchPermissionCatalog() {

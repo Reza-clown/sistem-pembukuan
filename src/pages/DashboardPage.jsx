@@ -270,7 +270,11 @@ export default function DashboardPage({
       return;
     }
     if (menuId === 'access-control') {
-      navigate('/mitra-gerai-staf', { state: { openPermissions: true } });
+      navigate('/kelola-hak-akses');
+      return;
+    }
+    if (menuId === 'help-center') {
+      navigate('/pusat-bantuan');
       return;
     }
     setActiveMenu(menuId);
@@ -449,10 +453,10 @@ export default function DashboardPage({
             {activeMenu === 'help-center' && (
               <button
                 type="button"
-                onClick={() => navigate('/contact-admin')}
+                onClick={() => navigate('/pusat-bantuan')}
                 className="min-h-[38px] rounded-xl bg-[#C24615] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#D9531E]"
               >
-                {lang === 'ID' ? 'Hubungi Admin Support' : 'Contact Support'}
+                {lang === 'ID' ? 'Buka Pusat Bantuan' : 'Open Help Center'}
               </button>
             )}
             {activeMenu === 'reports' && (

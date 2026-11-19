@@ -26,7 +26,7 @@ import {
 import {
   getPermissionAuditLogs,
   getStaffEffectivePermissions,
-  getStaffPinPolicyState,
+  getUserPasswordPolicyState,
 } from '../../services/permissionService';
 import { getStaffAuditLogs } from '../../services/staffService';
 
@@ -136,7 +136,10 @@ export default function StaffProfileDrawer({
     () => getStaffEffectivePermissions(staffMember),
     [staffMember],
   );
-  const pinPolicy = useMemo(() => getStaffPinPolicyState(staffMember), [staffMember]);
+  const passwordPolicy = useMemo(
+    () => getUserPasswordPolicyState(staffMember),
+    [staffMember],
+  );
 
   const primaryOutlet = outletsMap[staffMember.outletId]?.name || staffMember.outletId;
   const ratingLabel = getPerformanceRatingLabel(performance.score, lang);
@@ -656,15 +659,19 @@ export default function StaffProfileDrawer({
                   <div className="flex items-center gap-2">
                     <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
                     <span>
-                      {isId ? 'PIN Kasir:' : 'Cashier PIN:'}{' '}
+                      {isId ? 'Akun Login Email:' : 'Email Login:'}{' '}
                       <strong>
-                        {pinPolicy.pinConfigured
-                          ? isId
-                            ? 'Terkonfigurasi (Hash Aman)'
-                            : 'Configured (Hashed)'
+                        {staffMember.email && passwordPolicy.passwordConfigured
+                          ? passwordPolicy.mustChangeOnNextLogin
+                            ? isId
+                              ? 'Aktif (Wajib ganti saat login)'
+                              : 'Active (Must change on login)'
+                            : isId
+                              ? 'Email & Password Aktif'
+                              : 'Email & Password Active'
                           : isId
-                            ? 'Belum Diatur'
-                            : 'Not Configured'}
+                            ? 'Email Belum Diatur'
+                            : 'Email Not Set'}
                       </strong>
                     </span>
                   </div>

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  ArrowRight,
   Eye,
   EyeOff,
   Mail,
@@ -10,6 +9,11 @@ import {
 import AuthShowcase from '../components/AuthShowCase';
 import InputField from '../components/InputField';
 import TopRightControls from '../components/TopRightControls';
+import { verifyUserLoginCredentials } from '../services/permissionService';
+import {
+  getStaffMembers,
+  recordStaffLastLogin,
+} from '../services/staffService';
 
 export default function LoginPage({
   lang,
@@ -18,11 +22,34 @@ export default function LoginPage({
   setDarkMode,
 }) {
   const navigate = useNavigate();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [loginError, setLoginError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    navigate('/dashboard');
+    if (isSubmitting) return;
+    setLoginError('');
+    setIsSubmitting(true);
+    try {
+      const result = await verifyUserLoginCredentials({
+        email,
+        password,
+        staffList: getStaffMembers(),
+      });
+      if (!result.ok) {
+        setLoginError(lang === 'ID' ? result.messageId : result.messageEn);
+        return;
+      }
+      if (result.user?.id) {
+        recordStaffLastLogin(result.user.id);
+      }
+      navigate('/dashboard');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -61,6 +88,15 @@ export default function LoginPage({
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-5">
+              {loginError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/60 dark:text-rose-200"
+                >
+                  {loginError}
+                </div>
+              )}
+
               <InputField
                 id="login-email"
                 label={lang === 'ID' ? 'Email' : 'Email address'}
@@ -68,9 +104,14 @@ export default function LoginPage({
                 name="email"
                 autoComplete="username"
                 required
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (loginError) setLoginError('');
+                }}
                 placeholder="nama@pumpkinutfood.id"
                 darkMode={darkMode}
-                rightIcon={<Mail className="h-4 w-4 text-slate-400" />}
+                rightIcon={<Mail className="h-4 w-4 text-slate-400" aria-hidden="true" />}
               />
 
               <div>
@@ -85,7 +126,7 @@ export default function LoginPage({
                   </label>
                   <Link
                     to="/forgot-password"
-                    className="text-xs font-semibold text-[#D9531E] transition-colors hover:text-orange-700"
+                    className="text-xs font-semibold text-[#C24615] transition-colors hover:text-[#D9531E] dark:text-orange-300"
                   >
                     {lang === 'ID' ? 'Lupa kata sandi?' : 'Forgot password?'}
                   </Link>
@@ -96,6 +137,11 @@ export default function LoginPage({
                   name="password"
                   autoComplete="current-password"
                   required
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (loginError) setLoginError('');
+                  }}
                   placeholder={
                     lang === 'ID' ? 'Masukkan kata sandi' : 'Enter your password'
                   }
@@ -103,6 +149,7 @@ export default function LoginPage({
                   rightIcon={
                     <button
                       type="button"
+                      aria-pressed={showPassword}
                       onClick={() => setShowPassword((visible) => !visible)}
                       aria-label={
                         showPassword
@@ -113,12 +160,12 @@ export default function LoginPage({
                             ? 'Tampilkan kata sandi'
                             : 'Show password'
                       }
-                      className="text-slate-400 transition-colors hover:text-slate-600 dark:hover:text-slate-200"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:text-slate-300 dark:hover:text-white"
                     >
                       {showPassword ? (
-                        <EyeOff className="h-4 w-4" />
+                        <EyeOff className="h-4 w-4" aria-hidden="true" />
                       ) : (
-                        <Eye className="h-4 w-4" />
+                        <Eye className="h-4 w-4" aria-hidden="true" />
                       )}
                     </button>
                   }
@@ -127,10 +174,10 @@ export default function LoginPage({
 
               <button
                 type="submit"
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#D9531E] py-3 text-sm font-semibold text-white shadow-md shadow-orange-600/20 transition-colors hover:bg-[#c24615] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9531E]"
+                disabled={isSubmitting}
+                className="flex min-h-[44px] w-full items-center justify-center rounded-xl bg-[#C24615] py-3 text-sm font-semibold text-white shadow-md shadow-orange-600/20 transition-colors hover:bg-[#D9531E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C24615] disabled:opacity-60"
               >
-                <span>{lang === 'ID' ? 'Masuk' : 'Sign in'}</span>
-                <ArrowRight className="h-4 w-4" />
+                <span>{lang === 'ID' ? 'Masuk ke Sistem' : 'Sign in'}</span>
               </button>
             </form>
 

@@ -14,7 +14,15 @@ import {
   parseTimeToMinutes,
 } from '../utils/dateFormatter';
 import { calculateStaffPerformance } from '../utils/performanceCalculator';
-import { setStaffPinHash } from './permissionService';
+import {
+  validateBasicUserInfo,
+  validateNewUserAccount,
+} from '../utils/userAccessValidation';
+import {
+  logUserAccessAudit,
+  updateStaffPermissions,
+  updateUserPassword,
+} from './permissionService';
 
 export const STAFF_API_ENDPOINTS = {
   LIST: '/api/v1/staff',
@@ -278,12 +286,6 @@ export function validateStaffPayload(
       : 'Select at least one working day.';
   }
 
-  if (payload.cashierPin && !/^\d{4,6}$/.test(String(payload.cashierPin).trim())) {
-    errors.cashierPin = isId
-      ? 'PIN kasir harus berupa 4 hingga 6 digit angka.'
-      : 'Cashier PIN must be 4 to 6 digits.';
-  }
-
   return {
     isValid: Object.keys(errors).length === 0,
     errors,
@@ -400,7 +402,7 @@ export async function createStaffMember(
   const nowIso = getCurrentIsoNowWib();
   const tone = AVATAR_TONES[currentList.length % AVATAR_TONES.length];
 
-  // Never store plaintext PIN or password inside the staff record.
+  // Never store plaintext password inside the staff record.
   const created = {
     id: cleanId,
     userId: `USER-${cleanId.replace(/\D/g, '') || Date.now()}`,
@@ -439,16 +441,11 @@ export async function createStaffMember(
     shiftEndTime: payload.shiftEndTime,
     isFlexibleShift: Boolean(payload.isFlexibleShift),
     drawerCode: payload.drawerCode || (roleMeta.department === 'cashier' ? 'Laci #01' : '-'),
-    pinConfigured: Boolean(payload.cashierPin),
     hasHistory: false,
     lastLoginAt: null,
     metrics: buildDefaultMetricsForDepartment(roleMeta.department),
     createdAt: nowIso,
   };
-
-  if (payload.cashierPin) {
-    await setStaffPinHash(created.id, created.name, payload.cashierPin, actorName);
-  }
 
   const nextList = [created, ...currentList];
   writeJsonStorage(STAFF_STORAGE_KEY, nextList);
@@ -602,13 +599,8 @@ export async function updateStaffMember(
     shiftEndTime: end,
     isFlexibleShift: isFlexible,
     drawerCode: payload.drawerCode ?? target.drawerCode,
-    pinConfigured: payload.cashierPin ? true : target.pinConfigured,
     updatedAt: getCurrentIsoNowWib(),
   };
-
-  if (payload.cashierPin) {
-    await setStaffPinHash(updated.id, updated.name, payload.cashierPin, actorName);
-  }
 
   const nextList = currentList.map((m) => (m.id === staffId ? updated : m));
   writeJsonStorage(STAFF_STORAGE_KEY, nextList);
@@ -831,4 +823,355 @@ export function exportStaffRecapCsv({
     exportedCount: rows.length,
     exportedAt: formatWibDate(getCurrentIsoNowWib(), lang),
   };
+}
+
+const PERMISSION_ROLE_ACCOUNT_DEFAULTS = {
+  owner: {
+    role: 'owner',
+    department: 'cashier',
+    shiftId: 'SHIFT-FLEX',
+    start: '08:00',
+    end: '17:00',
+    flex: true,
+    shiftLabelId: 'Shift Fleksibel',
+    shiftLabelEn: 'Flexible Shift',
+    drawerCode: 'Semua Laci',
+  },
+  manager: {
+    role: 'manager',
+    department: 'cashier',
+    shiftId: 'SHIFT-FLEX',
+    start: '08:00',
+    end: '17:00',
+    flex: true,
+    shiftLabelId: 'Shift Fleksibel',
+    shiftLabelEn: 'Flexible Shift',
+    drawerCode: 'Semua Laci',
+  },
+  supervisor: {
+    role: 'supervisor',
+    department: 'cashier',
+    shiftId: 'SHIFT-FLEX',
+    start: '08:00',
+    end: '17:00',
+    flex: true,
+    shiftLabelId: 'Shift Fleksibel',
+    shiftLabelEn: 'Flexible Shift',
+    drawerCode: 'Laci #01',
+  },
+  cashier: {
+    role: 'cashier',
+    department: 'cashier',
+    shiftId: 'SHIFT-MORNING',
+    start: '08:00',
+    end: '16:00',
+    flex: false,
+    shiftLabelId: 'Pagi (08:00 - 16:00)',
+    shiftLabelEn: 'Morning (08:00 - 16:00)',
+    drawerCode: 'Laci #01',
+  },
+  kitchen: {
+    role: 'kitchen',
+    department: 'kitchen',
+    shiftId: 'SHIFT-MORNING-KITCHEN',
+    start: '07:00',
+    end: '15:00',
+    flex: false,
+    shiftLabelId: 'Pagi (07:00 - 15:00)',
+    shiftLabelEn: 'Morning (07:00 - 15:00)',
+    drawerCode: '-',
+  },
+  logistics: {
+    role: 'logistics',
+    department: 'logistics',
+    shiftId: 'SHIFT-ONCALL',
+    start: '09:00',
+    end: '18:00',
+    flex: true,
+    shiftLabelId: 'On-Call / Pengiriman',
+    shiftLabelEn: 'On-Call / Delivery',
+    drawerCode: '-',
+  },
+};
+
+export async function createSystemUserAccount(
+  payload,
+  actorName = 'Arif Yuridul Firdaus',
+  lang = 'ID',
+) {
+  await new Promise((resolve) => setTimeout(resolve, 220));
+  const currentList = getStaffMembers();
+  const validation = validateNewUserAccount(payload, currentList, lang);
+  if (!validation.isValid) {
+    const firstErr = Object.values(validation.errors)[0];
+    const err = new Error(firstErr || 'Data akun pengguna belum valid.');
+    err.fieldErrors = validation.errors;
+    throw err;
+  }
+
+  const permRole = payload.permissionRole || 'cashier';
+  const preset =
+    PERMISSION_ROLE_ACCOUNT_DEFAULTS[permRole] ||
+    PERMISSION_ROLE_ACCOUNT_DEFAULTS.cashier;
+  const roleMeta = buildRoleMetadata(preset.role, preset.department);
+  const newId = generateNextStaffId(currentList);
+  const nowIso = getCurrentIsoNowWib();
+  const cleanEmail = String(payload.email).trim().toLowerCase();
+  const cleanName = String(payload.name).trim();
+  const status = payload.status === 'inactive' ? 'inactive' : 'active';
+  const opStatus = status === 'inactive' ? 'inactive' : 'on_duty';
+
+  const statusBadgeId =
+    status === 'inactive'
+      ? 'Nonaktif'
+      : preset.department === 'kitchen'
+        ? 'Dapur Siaga'
+        : preset.department === 'logistics'
+          ? 'Logistik'
+          : 'Bertugas';
+  const statusBadgeEn =
+    status === 'inactive'
+      ? 'Inactive'
+      : preset.department === 'kitchen'
+        ? 'Kitchen Ready'
+        : preset.department === 'logistics'
+          ? 'Logistics'
+          : 'On Duty';
+
+  // Never store plaintext password inside the staff record.
+  const created = {
+    id: newId,
+    userId: `USER-${newId.replace(/\D/g, '') || Date.now()}`,
+    outletId: 'OUTLET-001',
+    assignedOutletIds: ['OUTLET-001'],
+    name: cleanName,
+    initials: deriveInitials(cleanName),
+    avatarTone: AVATAR_TONES[currentList.length % AVATAR_TONES.length],
+    phone: String(payload.phone ?? '').trim(),
+    email: cleanEmail,
+    role: roleMeta.role,
+    roleId: roleMeta.roleId,
+    roleEn: roleMeta.roleEn,
+    permissionRole: permRole,
+    position: String(payload.position).trim(),
+    responsibilityId:
+      preset.department === 'kitchen'
+        ? 'Produksi & Kualitas Dapur'
+        : preset.department === 'logistics'
+          ? 'Pengiriman & Inventaris'
+          : 'Akses Sistem & Kasir Gerai',
+    responsibilityEn: 'System & Outlet Operations',
+    department: preset.department,
+    status,
+    operationalStatus: opStatus,
+    statusBadgeId,
+    statusBadgeEn,
+    joinedAt: getTodayWibKey(),
+    defaultShiftId: preset.shiftId,
+    shiftLabelId: preset.shiftLabelId,
+    shiftLabelEn: preset.shiftLabelEn,
+    workDays: ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'],
+    shiftStartTime: preset.start,
+    shiftEndTime: preset.end,
+    isFlexibleShift: preset.flex,
+    drawerCode: preset.drawerCode,
+    hasHistory: false,
+    lastLoginAt: null,
+    metrics: buildDefaultMetricsForDepartment(preset.department),
+    createdAt: nowIso,
+  };
+
+  const nextList = [created, ...currentList];
+  writeJsonStorage(STAFF_STORAGE_KEY, nextList);
+
+  await updateUserPassword({
+    staffId: created.id,
+    staffName: created.name,
+    email: created.email,
+    newPassword: payload.newPassword,
+    confirmPassword: payload.confirmPassword,
+    mustChangeOnNextLogin: Boolean(payload.mustChangeOnNextLogin),
+    actorName,
+    lang,
+  });
+
+  if (payload.capabilities && typeof payload.capabilities === 'object') {
+    await updateStaffPermissions({
+      staffId: created.id,
+      staffName: created.name,
+      permissionRole: permRole,
+      capabilities: payload.capabilities,
+      authorizedOutlets: ['OUTLET-001'],
+      actorName,
+    });
+  }
+
+  appendStaffAudit({
+    staffId: created.id,
+    actor: actorName,
+    action: 'created',
+    noteId: `Akun pengguna ${created.name} (${created.email}) dibuat dengan role ${permRole}.`,
+    noteEn: `User account ${created.name} (${created.email}) created with role ${permRole}.`,
+  });
+
+  logUserAccessAudit({
+    actor: actorName,
+    target: `${created.name} (${created.email})`,
+    category: 'user',
+    summaryId: `Akun pengguna baru ${created.name} (${created.email}) ditambahkan (Role: ${permRole}).`,
+    summaryEn: `New user account ${created.name} (${created.email}) added (Role: ${permRole}).`,
+  });
+
+  addSharedNotification({
+    id: `notif-user-${created.id}-${Date.now()}`,
+    titleId: `Akun Pengguna Baru: ${created.name}`,
+    titleEn: `New User Account: ${created.name}`,
+    descId: `Akun email ${created.email} aktif untuk gerai Khas Cepu.`,
+    descEn: `Account ${created.email} created for Khas Cepu outlet.`,
+    timeId: `Baru saja (${formatWibTime(nowIso)})`,
+    timeEn: `Just now (${formatWibTime(nowIso)})`,
+    unread: true,
+    type: 'info',
+  });
+
+  return {
+    staff: created,
+    staffList: nextList,
+    endpoint: STAFF_API_ENDPOINTS.CREATE,
+  };
+}
+
+export async function updateUserBasicInfo(
+  staffId,
+  payload,
+  actorName = 'Arif Yuridul Firdaus',
+  lang = 'ID',
+) {
+  await new Promise((resolve) => setTimeout(resolve, 180));
+  const currentList = getStaffMembers();
+  const target = currentList.find((m) => m.id === staffId);
+  if (!target) {
+    throw new Error('Akun pengguna tidak ditemukan.');
+  }
+
+  const validation = validateBasicUserInfo(payload, currentList, staffId, lang);
+  if (!validation.isValid) {
+    const firstErr = Object.values(validation.errors)[0];
+    const err = new Error(firstErr || 'Informasi dasar pengguna tidak valid.');
+    err.fieldErrors = validation.errors;
+    throw err;
+  }
+
+  const nextStatus = payload.status === 'inactive' ? 'inactive' : 'active';
+  if (nextStatus === 'inactive' && target.role === 'owner') {
+    throw new Error(
+      'Akun Owner utama tidak dapat dinonaktifkan untuk menjaga otorisasi sistem.',
+    );
+  }
+
+  const statusChanged = nextStatus !== target.status;
+  let nextOpStatus = target.operationalStatus;
+  let nextBadgeId = target.statusBadgeId;
+  let nextBadgeEn = target.statusBadgeEn;
+
+  if (nextStatus === 'inactive') {
+    nextOpStatus = 'inactive';
+    nextBadgeId = 'Nonaktif';
+    nextBadgeEn = 'Inactive';
+  } else if (target.status === 'inactive') {
+    nextOpStatus = 'on_duty';
+    nextBadgeId = 'Bertugas';
+    nextBadgeEn = 'On Duty';
+  }
+
+  const cleanName = String(payload.name).trim();
+  const cleanEmail = String(payload.email).trim().toLowerCase();
+  const cleanPhone = String(payload.phone ?? '').trim();
+  const cleanPosition = String(payload.position).trim();
+
+  const updated = {
+    ...target,
+    name: cleanName,
+    initials: deriveInitials(cleanName),
+    email: cleanEmail,
+    phone: cleanPhone,
+    position: cleanPosition,
+    status: nextStatus,
+    operationalStatus: nextOpStatus,
+    statusBadgeId: nextBadgeId,
+    statusBadgeEn: nextBadgeEn,
+    updatedAt: getCurrentIsoNowWib(),
+  };
+
+  const nextList = currentList.map((m) => (m.id === staffId ? updated : m));
+  writeJsonStorage(STAFF_STORAGE_KEY, nextList);
+
+  appendStaffAudit({
+    staffId,
+    actor: actorName,
+    action: statusChanged
+      ? nextStatus === 'inactive'
+        ? 'deactivated'
+        : 'reactivated'
+      : 'updated',
+    noteId: `Informasi dasar akun ${updated.name} (${updated.email}) diperbarui.`,
+    noteEn: `Basic account info updated for ${updated.name} (${updated.email}).`,
+  });
+
+  logUserAccessAudit({
+    actor: actorName,
+    target: `${updated.name} (${updated.email})`,
+    category: statusChanged ? 'status' : 'user',
+    summaryId: statusChanged
+      ? nextStatus === 'inactive'
+        ? `Akun ${updated.name} (${updated.email}) dinonaktifkan.`
+        : `Akun ${updated.name} (${updated.email}) diaktifkan kembali.`
+      : `Informasi dasar akun ${updated.name} (${updated.email}) diperbarui.`,
+    summaryEn: statusChanged
+      ? nextStatus === 'inactive'
+        ? `Account ${updated.name} (${updated.email}) deactivated.`
+        : `Account ${updated.name} (${updated.email}) reactivated.`
+      : `Basic account info updated for ${updated.name} (${updated.email}).`,
+  });
+
+  return {
+    staff: updated,
+    staffList: nextList,
+    endpoint: STAFF_API_ENDPOINTS.UPDATE,
+  };
+}
+
+export function syncStaffPermissionRole(staffId, permissionRole) {
+  const currentList = getStaffMembers();
+  let changed = false;
+  const nextList = currentList.map((member) => {
+    if (member.id !== staffId) return member;
+    if (member.permissionRole === permissionRole) return member;
+    changed = true;
+    return {
+      ...member,
+      permissionRole,
+      updatedAt: getCurrentIsoNowWib(),
+    };
+  });
+  if (changed) {
+    writeJsonStorage(STAFF_STORAGE_KEY, nextList);
+  }
+  return nextList;
+}
+
+export function recordStaffLastLogin(staffId) {
+  if (!staffId) return null;
+  const currentList = getStaffMembers();
+  const nowIso = getCurrentIsoNowWib();
+  let updatedMember = null;
+  const nextList = currentList.map((member) => {
+    if (member.id !== staffId) return member;
+    updatedMember = { ...member, lastLoginAt: nowIso };
+    return updatedMember;
+  });
+  if (updatedMember) {
+    writeJsonStorage(STAFF_STORAGE_KEY, nextList);
+  }
+  return updatedMember;
 }

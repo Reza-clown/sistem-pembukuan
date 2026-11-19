@@ -12,6 +12,8 @@ import LaporanKeuanganPage from './pages/LaporanKeuanganPage';
 import UlasanKepuasanPage from './pages/UlasanKepuasanPage';
 import IntegrasiQrisBankPage from './pages/IntegrasiQrisBankPage';
 import PengaturanGeraiPage from './pages/PengaturanGeraiPage';
+import PusatBantuanPage from './pages/PusatBantuanPage';
+import KelolaHakAksesPage from './pages/KelolaHakAksesPage';
 import {
   getOutletSettings,
   updateAppearancePreference,
@@ -83,6 +85,14 @@ export default function App() {
         <Route
           path="/pengaturan-gerai"
           element={<PengaturanGeraiPage {...sharedProps} />}
+        />
+        <Route
+          path="/kelola-hak-akses"
+          element={<KelolaHakAksesPage {...sharedProps} />}
+        />
+        <Route
+          path="/pusat-bantuan"
+          element={<PusatBantuanPage {...sharedProps} />}
         />
         <Route path="/login" element={<LoginPage {...sharedProps} />} />
         <Route

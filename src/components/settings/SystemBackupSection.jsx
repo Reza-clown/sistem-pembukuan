@@ -12,10 +12,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { SESSION_TIMEOUT_OPTIONS } from '../../constants/outletSettingsData';
-import {
-  getPinMetadataMap,
-  getRolePermissionsMatrix,
-} from '../../services/permissionService';
+import { getRolePermissionsMatrix } from '../../services/permissionService';
 import { getStaffMembers } from '../../services/staffService';
 import { formatWibDateTime } from '../../utils/dateFormatter';
 import { validateBackupPayload } from '../../utils/outletSettingsValidation';
@@ -57,14 +54,13 @@ export default function SystemBackupSection({
   const securityStats = useMemo(() => {
     const staff = getStaffMembers();
     const activeStaff = staff.filter((m) => m.status === 'active').length;
-    const pinMap = getPinMetadataMap();
-    const pinConfiguredCount = staff.filter((m) =>
-      Boolean(pinMap[m.id]?.pinConfigured ?? m.pinConfigured),
+    const emailConfiguredCount = staff.filter(
+      (m) => String(m.email || '').trim().length > 0,
     ).length;
     const roleMatrix = getRolePermissionsMatrix();
     return {
       activeStaff,
-      pinConfiguredCount,
+      emailConfiguredCount,
       rolesCount: Object.keys(roleMatrix).length,
     };
   }, []);
@@ -381,8 +377,8 @@ export default function SystemBackupSection({
         title={isId ? 'Keamanan Akses & Pintasan Modul' : 'Access Security & Module Links'}
         subtitle={
           isId
-            ? 'Ringkasan staf aktif dan otorisasi PIN kasir dari modul Tim Gerai & Hak Akses.'
-            : 'Live staff access and cashier PIN coverage pulled from Team & Access Control.'
+            ? 'Ringkasan staf aktif, akun login email, dan peran RBAC dari modul Kelola Hak Akses.'
+            : 'Live staff access, email login coverage, and RBAC role counts from Access Control.'
         }
       >
         <div className="space-y-4">
@@ -397,10 +393,10 @@ export default function SystemBackupSection({
             </div>
             <div className="rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-3.5 dark:border-slate-800 dark:bg-[#0F1420]">
               <dt className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                {isId ? 'Staf Dengan PIN Kasir' : 'PIN-Protected Accounts'}
+                {isId ? 'Akun Login Email' : 'Email Login Accounts'}
               </dt>
               <dd className="mt-1 text-lg font-extrabold text-emerald-700 tabular-nums dark:text-emerald-400">
-                {securityStats.pinConfiguredCount} {isId ? 'Akun' : 'Accounts'}
+                {securityStats.emailConfiguredCount} {isId ? 'Akun' : 'Accounts'}
               </dd>
             </div>
             <div className="rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-3.5 dark:border-slate-800 dark:bg-[#0F1420]">
@@ -419,7 +415,7 @@ export default function SystemBackupSection({
               onClick={onNavigateAccessControl}
               className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#121621] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#1E2436] dark:bg-[#C24615] dark:hover:bg-[#D9531E]"
             >
-              <span>{isId ? 'Kelola Hak Akses & PIN' : 'Manage Roles & PINs'}</span>
+              <span>{isId ? 'Kelola User & Hak Akses' : 'Manage Users & Access'}</span>
               <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
             <button

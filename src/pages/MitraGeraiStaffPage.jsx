@@ -24,9 +24,7 @@ import ShiftReconciliationModal from '../components/staff/ShiftReconciliationMod
 import IncentiveLeaderboard, {
   IncentiveManagementModal,
 } from '../components/staff/IncentiveLeaderboard';
-import StaffPermissionModal, {
-  SopSecurityCard,
-} from '../components/staff/StaffPermissionModal';
+import { SopSecurityCard } from '../components/staff/StaffPermissionModal';
 import { DASHBOARD_COPY, INITIAL_TOP_MENUS } from '../constants/dashboardData';
 import { STAFF_COPY } from '../constants/staffData';
 import {
@@ -73,13 +71,7 @@ import {
   rejectIncentiveRecord,
   saveIncentiveScheme,
 } from '../services/incentiveService';
-import {
-  getStaffEffectivePermissions,
-  setStaffPinHash,
-  updateRolePermissionMatrix,
-  updateStaffPermissions,
-  verifyCashierPin,
-} from '../services/permissionService';
+import { getStaffEffectivePermissions } from '../services/permissionService';
 import {
   calculateStaffPerformance,
   calculateTeamKpis,
@@ -208,7 +200,6 @@ export default function MitraGeraiStaffPage({
   const [cashierShift, setCashierShift] = useState(() =>
     getActiveCashierShiftState(getRecentTransactions()),
   );
-  const [permissionVersion, setPermissionVersion] = useState(0);
 
   // Filters, Tabs, Sort & Pagination
   const [activeTab, setActiveTab] = useState('all');
@@ -227,9 +218,12 @@ export default function MitraGeraiStaffPage({
   const [attendanceModalState, setAttendanceModalState] = useState(null);
   const [cashierShiftModalMode, setCashierShiftModalMode] = useState(null);
   const [incentiveModalOpen, setIncentiveModalOpen] = useState(false);
-  const [permissionModalState, setPermissionModalState] = useState(() =>
-    location.state?.openPermissions ? { staff: null } : null,
-  );
+
+  useEffect(() => {
+    if (location.state?.openPermissions) {
+      navigate('/kelola-hak-akses', { replace: true });
+    }
+  }, [location.state, navigate]);
   const [footerInfoTopic, setFooterInfoTopic] = useState(null);
   const [toastState, setToastState] = useState(null);
 
@@ -263,10 +257,10 @@ export default function MitraGeraiStaffPage({
     () => staffList.find((m) => m.role === 'owner') || staffList[0],
     [staffList],
   );
-  const actorPermissions = useMemo(() => {
-    void permissionVersion;
-    return getStaffEffectivePermissions(actorStaff);
-  }, [actorStaff, permissionVersion]);
+  const actorPermissions = useMemo(
+    () => getStaffEffectivePermissions(actorStaff),
+    [actorStaff],
+  );
 
   const outletsMap = useMemo(
     () => Object.fromEntries(outlets.map((o) => [o.id, o])),
@@ -710,7 +704,7 @@ export default function MitraGeraiStaffPage({
       return;
     }
     if (menuId === 'access-control') {
-      setPermissionModalState({ staff: null });
+      navigate('/kelola-hak-akses');
       return;
     }
     if (menuId === 'dashboard') {
@@ -745,6 +739,10 @@ export default function MitraGeraiStaffPage({
       navigate('/pengaturan-gerai');
       return;
     }
+    if (menuId === 'help-center') {
+      navigate('/pusat-bantuan');
+      return;
+    }
     navigate('/dashboard', { state: { openSection: menuId } });
   };
 
@@ -777,8 +775,8 @@ export default function MitraGeraiStaffPage({
     privacy: {
       title: copy.footerPrivacy,
       body: isId
-        ? 'Nomor kontak, PIN kasir, serta cakupan akses gerai dibatasi oleh matriks Role-Based Access Control (RBAC). Pada mode demo ini, PIN tidak pernah disimpan secara plaintext di browser.'
-        : 'Contact details, cashier PINs, and outlet scope are governed by RBAC. In demo mode, raw PINs are never persisted to browser storage.',
+        ? 'Nomor kontak, akses akun email, serta cakupan akses gerai dibatasi oleh matriks Role-Based Access Control (RBAC). Pada mode demo ini, password tidak pernah disimpan secara plaintext di browser.'
+        : 'Contact details, email account credentials, and outlet scope are governed by RBAC. In demo mode, raw passwords are never persisted to browser storage.',
     },
   };
 
@@ -1047,7 +1045,9 @@ export default function MitraGeraiStaffPage({
                   setAttendanceModalState({ staff: member })
                 }
                 onManagePermission={(member) =>
-                  setPermissionModalState({ staff: member })
+                  navigate('/kelola-hak-akses', {
+                    state: { editUserId: member.id, editorTab: 'permissions' },
+                  })
                 }
                 onToggleStatus={handleToggleStaffStatus}
                 onClearFilters={handleResetFilters}
@@ -1063,8 +1063,8 @@ export default function MitraGeraiStaffPage({
             <aside
               aria-label={
                 isId
-                  ? 'Shift Kasir, Juara Performa, dan Keamanan PIN'
-                  : 'Cashier Shift, Leaderboard, and PIN Security'
+                  ? 'Shift Kasir, Juara Performa, dan Hak Akses'
+                  : 'Cashier Shift, Leaderboard, and Access Control'
               }
               className="space-y-5 lg:col-span-4"
             >
@@ -1093,7 +1093,7 @@ export default function MitraGeraiStaffPage({
               />
 
               <SopSecurityCard
-                onOpenPermissions={() => setPermissionModalState({ staff: null })}
+                onOpenPermissions={() => navigate('/kelola-hak-akses')}
                 lang={lang}
                 copy={copy}
               />
@@ -1165,7 +1165,9 @@ export default function MitraGeraiStaffPage({
           onEditProfile={(member) => setStaffModalState({ editing: member })}
           onChangeShift={(member) => setScheduleModalState({ staff: member })}
           onManagePermissions={(member) =>
-            setPermissionModalState({ staff: member })
+            navigate('/kelola-hak-akses', {
+              state: { editUserId: member.id, editorTab: 'permissions' },
+            })
           }
           hasContactPermission={Boolean(actorPermissions.view)}
           lang={lang}
@@ -1251,32 +1253,6 @@ export default function MitraGeraiStaffPage({
             syncAll();
           }}
           onClose={() => setIncentiveModalOpen(false)}
-          lang={lang}
-        />
-      )}
-
-      {permissionModalState && (
-        <StaffPermissionModal
-          initialStaff={permissionModalState.staff}
-          staffList={staffList}
-          outlets={outlets}
-          onToggleRoleCapability={async (roleId, patch) => {
-            await updateRolePermissionMatrix(roleId, patch, actorStaff?.name);
-            setPermissionVersion((v) => v + 1);
-          }}
-          onSaveStaffPermissions={async (args) => {
-            await updateStaffPermissions({ ...args, actorName: actorStaff?.name });
-            setPermissionVersion((v) => v + 1);
-          }}
-          onRotateStaffPin={async (staffId, staffName, pin) => {
-            await setStaffPinHash(staffId, staffName, pin, actorStaff?.name);
-            syncAll();
-            setPermissionVersion((v) => v + 1);
-          }}
-          onVerifyPinDemo={async (staffId, staffName, attempt) => {
-            return verifyCashierPin(staffId, staffName, attempt);
-          }}
-          onClose={() => setPermissionModalState(null)}
           lang={lang}
         />
       )}

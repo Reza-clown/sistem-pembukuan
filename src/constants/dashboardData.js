@@ -121,6 +121,7 @@ export const DASHBOARD_COPY = {
     noNotifications: 'Semua notifikasi gerai telah dibaca.',
     profileManageAccount: 'Pengaturan Gerai',
     profileAccessControl: 'Kelola Hak Akses',
+    profileHelpCenter: 'Pusat Bantuan',
     profileStatePreview: 'Simulasi State UI',
     profileSignOut: 'Keluar Sistem',
     greeting: 'Selamat Datang Kembali, Arif Yuridul Firdaus!',
@@ -187,6 +188,7 @@ export const DASHBOARD_COPY = {
     noNotifications: 'All outlet notifications are up to date.',
     profileManageAccount: 'Outlet Settings',
     profileAccessControl: 'Access Control',
+    profileHelpCenter: 'Help Center',
     profileStatePreview: 'UI State Preview',
     profileSignOut: 'Sign Out',
     greeting: 'Welcome Back, Arif Yuridul Firdaus!',
@@ -934,12 +936,12 @@ export const MODULE_CONTEXT_INFO = {
       'Production location: Jl. Giyanti 40, Kali Gagakan, Ngroto, Kec. Cepu, Blora, Central Java. Hours 07:00 - 22:00 WIB, 10% PB1 tax.',
   },
   'access-control': {
-    titleId: 'Kelola Hak Akses Pengguna',
-    titleEn: 'Role & Access Control',
+    titleId: 'Kelola Hak Akses & Manajemen User',
+    titleEn: 'User & Access Control',
     descId:
-      'Role aktif saat ini: Owner Gerai (Akses Penuh), Kasir Shift (Input POS), dan Akuntan (Ekspor Laporan).',
+      'Kelola akun pengguna sistem berbasis email, edit informasi dasar, atur role dan permissions, serta perbarui password akun.',
     descEn:
-      'Active roles: Outlet Owner (Full Access), Shift Cashier (POS Entry), and Accountant (Report Export).',
+      'Manage email-based system user accounts, edit basic info, configure role and permissions, and update account passwords.',
   },
   'help-center': {
     titleId: 'Pusat Bantuan Pumpkinut',

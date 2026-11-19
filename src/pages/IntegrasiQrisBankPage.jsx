@@ -655,7 +655,11 @@ export default function IntegrasiQrisBankPage({
       return;
     }
     if (menuId === 'access-control') {
-      navigate('/mitra-gerai-staf', { state: { openPermissions: true } });
+      navigate('/kelola-hak-akses');
+      return;
+    }
+    if (menuId === 'help-center') {
+      navigate('/pusat-bantuan');
       return;
     }
     navigate('/dashboard', { state: { openSection: menuId } });

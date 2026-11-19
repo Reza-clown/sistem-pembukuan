@@ -166,7 +166,6 @@ export const INITIAL_STAFF_LIST = [
     shiftEndTime: '17:00',
     isFlexibleShift: true,
     drawerCode: 'Semua Laci',
-    pinConfigured: true,
     hasHistory: true,
     lastLoginAt: '2026-11-19T05:45:00+07:00',
     metrics: {
@@ -211,7 +210,6 @@ export const INITIAL_STAFF_LIST = [
     shiftEndTime: '16:00',
     isFlexibleShift: false,
     drawerCode: 'Laci #01',
-    pinConfigured: true,
     hasHistory: true,
     lastLoginAt: '2026-11-19T07:52:00+07:00',
     metrics: {
@@ -257,7 +255,6 @@ export const INITIAL_STAFF_LIST = [
     shiftEndTime: '15:30',
     isFlexibleShift: false,
     drawerCode: '-',
-    pinConfigured: false,
     hasHistory: true,
     lastLoginAt: '2026-11-19T07:24:00+07:00',
     metrics: {
@@ -301,7 +298,6 @@ export const INITIAL_STAFF_LIST = [
     shiftEndTime: '22:00',
     isFlexibleShift: false,
     drawerCode: 'Laci #01',
-    pinConfigured: true,
     hasHistory: true,
     lastLoginAt: '2026-11-18T15:26:00+07:00',
     metrics: {
@@ -345,7 +341,6 @@ export const INITIAL_STAFF_LIST = [
     shiftEndTime: '15:00',
     isFlexibleShift: false,
     drawerCode: '-',
-    pinConfigured: false,
     hasHistory: true,
     lastLoginAt: '2026-11-19T06:58:00+07:00',
     metrics: {
@@ -389,7 +384,6 @@ export const INITIAL_STAFF_LIST = [
     shiftEndTime: '18:00',
     isFlexibleShift: true,
     drawerCode: '-',
-    pinConfigured: false,
     hasHistory: true,
     lastLoginAt: '2026-11-19T08:15:00+07:00',
     metrics: {
@@ -432,7 +426,6 @@ export const INITIAL_STAFF_LIST = [
     shiftEndTime: '22:00',
     isFlexibleShift: false,
     drawerCode: 'Laci #02',
-    pinConfigured: true,
     hasHistory: true,
     lastLoginAt: '2026-11-18T15:35:00+07:00',
     metrics: {
@@ -476,7 +469,6 @@ export const INITIAL_STAFF_LIST = [
     shiftEndTime: '16:00',
     isFlexibleShift: false,
     drawerCode: 'Laci #02',
-    pinConfigured: true,
     hasHistory: true,
     lastLoginAt: '2026-11-18T08:04:00+07:00',
     metrics: {
@@ -520,7 +512,6 @@ export const INITIAL_STAFF_LIST = [
     shiftEndTime: '15:00',
     isFlexibleShift: false,
     drawerCode: '-',
-    pinConfigured: false,
     hasHistory: true,
     lastLoginAt: '2026-11-19T06:55:00+07:00',
     metrics: {
@@ -564,7 +555,6 @@ export const INITIAL_STAFF_LIST = [
     shiftEndTime: '19:00',
     isFlexibleShift: false,
     drawerCode: '-',
-    pinConfigured: false,
     hasHistory: true,
     lastLoginAt: '2026-11-18T11:02:00+07:00',
     metrics: {
@@ -608,7 +598,6 @@ export const INITIAL_STAFF_LIST = [
     shiftEndTime: '22:00',
     isFlexibleShift: false,
     drawerCode: '-',
-    pinConfigured: false,
     hasHistory: true,
     lastLoginAt: '2026-11-18T15:29:00+07:00',
     metrics: {
@@ -652,7 +641,6 @@ export const INITIAL_STAFF_LIST = [
     shiftEndTime: '15:00',
     isFlexibleShift: false,
     drawerCode: '-',
-    pinConfigured: false,
     hasHistory: true,
     lastLoginAt: '2026-11-19T07:01:00+07:00',
     metrics: {
@@ -696,7 +684,6 @@ export const INITIAL_STAFF_LIST = [
     shiftEndTime: '18:00',
     isFlexibleShift: true,
     drawerCode: '-',
-    pinConfigured: false,
     hasHistory: true,
     lastLoginAt: '2026-11-18T09:10:00+07:00',
     metrics: {
@@ -739,7 +726,6 @@ export const INITIAL_STAFF_LIST = [
     shiftEndTime: '18:00',
     isFlexibleShift: false,
     drawerCode: '-',
-    pinConfigured: false,
     hasHistory: true,
     lastLoginAt: '2026-11-18T09:00:00+07:00',
     metrics: {
@@ -1236,15 +1222,78 @@ export const INITIAL_INCENTIVE_RECORDS = [
 ];
 
 export const PERMISSION_CAPABILITIES = [
-  { id: 'view', labelId: 'Lihat Data', labelEn: 'View' },
-  { id: 'create', labelId: 'Tambah Data', labelEn: 'Create' },
-  { id: 'update', labelId: 'Ubah Data', labelEn: 'Update' },
-  { id: 'archive', labelId: 'Arsip / Nonaktifkan', labelEn: 'Archive / Deactivate' },
-  { id: 'approve', labelId: 'Setujui Insentif', labelEn: 'Approve' },
-  { id: 'export', labelId: 'Ekspor Rekap', labelEn: 'Export' },
-  { id: 'financial_access', labelId: 'Akses Finansial & Kas', labelEn: 'Financial Access' },
-  { id: 'shift_management', labelId: 'Kelola Shift Kasir', labelEn: 'Shift Management' },
-  { id: 'staff_management', labelId: 'Kelola Anggota & Izin', labelEn: 'Staff Management' },
+  {
+    id: 'view',
+    group: 'data',
+    labelId: 'Lihat Data',
+    labelEn: 'View',
+    descId: 'Membaca daftar transaksi, stok menu, dan ringkasan operasional gerai.',
+    descEn: 'Read transactions, menu inventory, and outlet operational summaries.',
+  },
+  {
+    id: 'create',
+    group: 'data',
+    labelId: 'Tambah Data',
+    labelEn: 'Create',
+    descId: 'Mencatat transaksi baru, batch produksi dapur, atau penerimaan stok.',
+    descEn: 'Create new POS transactions, kitchen batches, or inventory entries.',
+  },
+  {
+    id: 'update',
+    group: 'data',
+    labelId: 'Ubah Data',
+    labelEn: 'Update',
+    descId: 'Memperbarui entri transaksi, harga menu, atau penyesuaian stok.',
+    descEn: 'Edit existing transactions, menu items, or stock adjustments.',
+  },
+  {
+    id: 'archive',
+    group: 'data',
+    labelId: 'Arsip / Nonaktifkan',
+    labelEn: 'Archive / Deactivate',
+    descId: 'Menonaktifkan item menu, akun staf, atau mengarsipkan catatan lama.',
+    descEn: 'Deactivate menu items, staff accounts, or archive historical records.',
+  },
+  {
+    id: 'approve',
+    group: 'management',
+    labelId: 'Setujui Insentif',
+    labelEn: 'Approve',
+    descId: 'Menyetujui atau menolak pengajuan bonus dan insentif staf.',
+    descEn: 'Approve or reject staff bonus and incentive proposals.',
+  },
+  {
+    id: 'export',
+    group: 'management',
+    labelId: 'Ekspor Rekap',
+    labelEn: 'Export',
+    descId: 'Mengunduh laporan CSV/Excel untuk transaksi, pajak, dan tim.',
+    descEn: 'Download CSV/Excel exports for transactions, tax, and team recaps.',
+  },
+  {
+    id: 'financial_access',
+    group: 'management',
+    labelId: 'Akses Finansial & Kas',
+    labelEn: 'Financial Access',
+    descId: 'Membuka laporan laba rugi, rekonsiliasi bank, dan arus kas gerai.',
+    descEn: 'Access profit/loss reports, bank reconciliation, and cash flow.',
+  },
+  {
+    id: 'shift_management',
+    group: 'management',
+    labelId: 'Kelola Shift Kasir',
+    labelEn: 'Shift Management',
+    descId: 'Membuka, menutup, serta serah terima laci kasir dan jadwal shift.',
+    descEn: 'Open, close, and hand over cashier drawers and shift schedules.',
+  },
+  {
+    id: 'staff_management',
+    group: 'management',
+    labelId: 'Kelola Anggota & Izin',
+    labelEn: 'Staff Management',
+    descId: 'Mengelola akun pengguna email, role RBAC, dan reset password.',
+    descEn: 'Manage email user accounts, RBAC roles, and password resets.',
+  },
 ];
 
 export const PERMISSION_ROLES = [
@@ -1398,10 +1447,10 @@ export const STAFF_COPY = {
     attendanceSyncBadge: 'Presensi Kasir: Simulasi Lokal (Data Demo)',
     cashierShiftTitle: 'SHIFT KASIR BERJALAN',
     leaderboardTitle: 'JUARA PERFORMA & INSENTIF',
-    sopTitle: 'SOP KEAMANAN & IZIN PIN',
+    sopTitle: 'SOP KEAMANAN & HAK AKSES',
     sopDesc:
       'Pastikan serah terima saldo fisik laci kas dan pencetakan Z-Report dilakukan tepat waktu saat pergantian shift.',
-    sopButton: 'Kelola Izin & Akses PIN',
+    sopButton: 'Kelola User & Hak Akses',
     footerBrand: 'Pumpkinutfood Finance',
     footerCopyright: '© 2026. Khusus Mitra UMKM Kuliner Indonesia.',
     footerGuide: 'Panduan Kasir',
@@ -1433,10 +1482,10 @@ export const STAFF_COPY = {
     attendanceSyncBadge: 'Cashier Attendance: Local Simulation (Demo Data)',
     cashierShiftTitle: 'RUNNING CASHIER SHIFT',
     leaderboardTitle: 'PERFORMANCE & INCENTIVE LEADERS',
-    sopTitle: 'SECURITY SOP & PIN ACCESS',
+    sopTitle: 'ACCESS CONTROL & SECURITY SOP',
     sopDesc:
       'Ensure physical cash drawer handovers and Z-Report printing are completed on time during every shift change.',
-    sopButton: 'Manage PIN & Permissions',
+    sopButton: 'Manage Users & Access',
     footerBrand: 'Pumpkinutfood Finance',
     footerCopyright: '© 2026. Built for Indonesian Culinary SMEs.',
     footerGuide: 'Cashier Guide',
