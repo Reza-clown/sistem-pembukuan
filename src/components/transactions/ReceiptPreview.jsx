@@ -100,7 +100,10 @@ export default function ReceiptPreview({
             <p className="text-sm font-extrabold tracking-tight">
               {OUTLET_CASHIER_SESSION.outletName}
             </p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="mt-0.5 text-[10px] leading-snug text-slate-500 dark:text-slate-400">
+              {OUTLET_CASHIER_SESSION.outletAddress}
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
               PumpkinItuFood Finance ({OUTLET_CASHIER_SESSION.cashierStationBadgeId})
             </p>
             <p className="mt-1 text-[11px] font-medium text-slate-600 tabular-nums dark:text-slate-300">

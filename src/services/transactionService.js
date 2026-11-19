@@ -142,12 +142,23 @@ export function getRecentTransactions() {
     return sortByNewest(INITIAL_RECENT_POS_TRANSACTIONS);
   }
 
+  const normalizeOutlet = (list) =>
+    list.map((item) =>
+      item.outletName === 'PumpkinItuFood Gerai Pusat' || item.outletId !== 'OUTLET-001'
+        ? {
+            ...item,
+            outletId: 'OUTLET-001',
+            outletName: OUTLET_CASHIER_SESSION.outletName,
+          }
+        : item,
+    );
+
   if (seedVersion !== 'v2') {
     const existingIds = new Set(stored.map((item) => item.id));
     const missingSeeds = INITIAL_RECENT_POS_TRANSACTIONS.filter(
       (seed) => !existingIds.has(seed.id),
     );
-    const merged = sortByNewest([...stored, ...missingSeeds]);
+    const merged = sortByNewest(normalizeOutlet([...stored, ...missingSeeds]));
     writeJsonStorage(TRANSACTIONS_STORAGE_KEY, merged);
     try {
       window.localStorage.setItem(LEDGER_SEED_VERSION_KEY, 'v2');
@@ -157,7 +168,7 @@ export function getRecentTransactions() {
     return merged;
   }
 
-  return sortByNewest(stored);
+  return sortByNewest(normalizeOutlet(stored));
 }
 
 function generateTransactionId(existingList, isoDate) {

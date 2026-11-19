@@ -1,9 +1,10 @@
 export const INVENTORY_OUTLET_CONTEXT = {
   outletId: 'OUTLET-001',
-  outletName: 'PumpkinItuFood Gerai Pusat Yogyakarta',
+  outletName: 'PumpkinItuFood Khas Cepu',
+  outletAddress: 'Jl. Giyanti 40, Kali Gagakan, Ngroto, Kec. Cepu, Kabupaten Blora, Jawa Tengah',
   actorId: 'USER-001',
   actorName: 'Arif Yuridul Firdaus',
-  actorRole: 'Owner Gerai Pusat',
+  actorRole: 'Owner Gerai',
   permissions: {
     canCreateCatalog: true,
     canEditCatalog: true,
@@ -462,7 +463,7 @@ export const INITIAL_PRODUCTS = [
     name: 'Bakpia Pathok Labu Keju (Isi 10)',
     type: 'menu',
     categoryId: 'snack_oleholeh',
-    description: 'Bakpia khas Yogyakarta dengan isian selai labu madu dan keju edam parut.',
+    description: 'Bakpia panggang dengan isian selai labu madu dan keju edam parut, produksi dapur Khas Cepu.',
     sellingPrice: 50000,
     hpp: 28000,
     previousHpp: 28000,

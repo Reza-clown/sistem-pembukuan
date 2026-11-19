@@ -3,7 +3,6 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   AlertTriangle,
-  Building2,
   CheckCircle2,
   Download,
   Plus,
@@ -11,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import DashboardLayout from '../components/layout/DashboardLayout';
+import SingleOutletBadge from '../components/layout/SingleOutletBadge';
 import StaffSummaryCards from '../components/staff/StaffSummaryCards';
 import StaffCategoryTabs from '../components/staff/StaffCategoryTabs';
 import StaffFilterBar from '../components/staff/StaffFilterBar';
@@ -191,7 +191,7 @@ export default function MitraGeraiStaffPage({
 
   // Domain State
   const [outlets] = useState(() => getOutlets());
-  const [activeOutletId, setActiveOutletId] = useState('OUTLET-001');
+  const activeOutletId = 'OUTLET-001';
   const [staffList, setStaffList] = useState(() => getStaffMembers());
   const [shiftTemplates, setShiftTemplates] = useState(() => getShiftTemplates());
   const [shiftAssignments, setShiftAssignments] = useState(() =>
@@ -863,34 +863,7 @@ export default function MitraGeraiStaffPage({
               {copy.pageTitle}
             </h1>
 
-            {/* Multi-Outlet Scope Selector */}
-            <div className="relative inline-flex items-center">
-              <label htmlFor="outlet-scope-select" className="sr-only">
-                {isId ? 'Pilih cakupan gerai' : 'Select outlet scope'}
-              </label>
-              <Building2
-                aria-hidden="true"
-                className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[#C24615]"
-              />
-              <select
-                id="outlet-scope-select"
-                value={activeOutletId}
-                onChange={(e) => {
-                  setActiveOutletId(e.target.value);
-                  setPage(1);
-                }}
-                className="h-9 rounded-xl border border-slate-200 bg-white pl-8 pr-3 text-xs font-bold text-slate-700 shadow-2xs focus:border-[#C24615] focus:outline-none dark:border-slate-700 dark:bg-[#151B28] dark:text-slate-200"
-              >
-                {outlets.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.name}
-                  </option>
-                ))}
-                <option value="all">
-                  {isId ? 'Semua Gerai Diotorisasi' : 'All Authorized Outlets'}
-                </option>
-              </select>
-            </div>
+            <SingleOutletBadge outlet={outlets[0]} lang={lang} />
           </div>
 
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">

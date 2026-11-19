@@ -91,16 +91,8 @@ export function getStaffEffectivePermissions(staffMember) {
   return { ...roleBase, ...staffOverride };
 }
 
-export function getStaffAuthorizedOutlets(staffMember) {
-  if (!staffMember) return ['OUTLET-001'];
-  const overrides = getStaffPermissionOverrides();
-  if (Array.isArray(overrides[staffMember.id]?.authorizedOutlets)) {
-    return overrides[staffMember.id].authorizedOutlets;
-  }
-  if (Array.isArray(staffMember.assignedOutletIds) && staffMember.assignedOutletIds.length > 0) {
-    return staffMember.assignedOutletIds;
-  }
-  return [staffMember.outletId || 'OUTLET-001'];
+export function getStaffAuthorizedOutlets() {
+  return ['OUTLET-001'];
 }
 
 export function hasStaffCapability(staffMember, capability, outletId = null) {

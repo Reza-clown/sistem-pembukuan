@@ -103,8 +103,8 @@ export default function ContactAdminPage({
                 onChange={handleChange('subjek')}
                 placeholder={
                   lang === 'ID'
-                    ? 'Contoh: Kendala Akses Akun / Penambahan Gerai'
-                    : 'Example: Account Access Issue / New Outlet'
+                    ? 'Contoh: Kendala Akses Akun / Pengaturan Jam Kasir'
+                    : 'Example: Account Access Issue / Cashier Hours Setup'
                 }
               />
 

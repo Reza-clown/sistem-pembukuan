@@ -580,22 +580,12 @@ export default function ShiftScheduleModal({
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <span className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
                     {isId ? 'Gerai' : 'Outlet'}
-                  </label>
-                  <select
-                    value={tplForm.outletId}
-                    onChange={(e) =>
-                      setTplForm((p) => ({ ...p, outletId: e.target.value }))
-                    }
-                    className={inputCls}
-                  >
-                    {outlets.map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {o.shortName}
-                      </option>
-                    ))}
-                  </select>
+                  </span>
+                  <div className="flex h-10 items-center rounded-xl border border-slate-200 bg-slate-100/80 px-3 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100">
+                    <span className="truncate">{outlets[0]?.shortName || 'Khas Cepu'}</span>
+                  </div>
                 </div>
 
                 <div>

@@ -1,10 +1,11 @@
 export const USER_PROFILE = {
   name: 'Arif Yuridul Firdaus',
-  roleId: 'Owner Gerai Pusat',
-  roleEn: 'Central Outlet Owner',
+  roleId: 'Owner Gerai',
+  roleEn: 'Outlet Owner',
   initials: 'AY',
   email: 'arif.firdaus@pumpkinutfood.id',
-  outletName: 'Pumpkinut Gerai Pusat Yogyakarta',
+  outletName: 'Pumpkinut Khas Cepu',
+  outletAddress: 'Jl. Giyanti 40, Kali Gagakan, Ngroto, Kec. Cepu, Kabupaten Blora, Jawa Tengah',
 };
 
 export const SIDEBAR_NAVIGATION = {
@@ -36,8 +37,8 @@ export const SIDEBAR_NAVIGATION = {
     {
       id: 'staff',
       icon: 'Users',
-      labelId: 'Mitra Gerai & Staf',
-      labelEn: 'Outlets & Staff',
+      labelId: 'Tim Gerai & Staf',
+      labelEn: 'Team & Staff',
     },
     {
       id: 'reports',
@@ -834,8 +835,8 @@ export const BEST_STAFF = [
 export const INITIAL_NOTIFICATIONS = [
   {
     id: 'notif-1',
-    titleId: 'Settlement QRIS Gerai Pusat Berhasil',
-    titleEn: 'Central Outlet QRIS Settlement Completed',
+    titleId: 'Settlement QRIS Gerai Khas Cepu Berhasil',
+    titleEn: 'Khas Cepu Outlet QRIS Settlement Completed',
     descId: 'Dana masuk sebesar Rp 4.250.000 ke Rekening BCA •••• 8821.',
     descEn: 'Incoming settlement of Rp 4,250,000 to BCA Account •••• 8821.',
     timeId: '12 menit lalu',
@@ -893,8 +894,8 @@ export const MODULE_CONTEXT_INFO = {
       'Monitor culinary ingredient COGS, portion margins, and active outlet stock.',
   },
   staff: {
-    titleId: 'Mitra Gerai & Performa Staf',
-    titleEn: 'Outlet Partners & Staff Performance',
+    titleId: 'Tim Gerai & Performa Staf',
+    titleEn: 'Outlet Team & Staff Performance',
     descId:
       'Tinjau pencapaian transaksi per shift kasir, akurasi kas, dan distribusi insentif harian.',
     descEn:
@@ -925,20 +926,20 @@ export const MODULE_CONTEXT_INFO = {
       'Active payment channels: Static QRIS, Dynamic QRIS, BCA Debit, GoFood Wallet, and OVO Merchant.',
   },
   'outlet-settings': {
-    titleId: 'Pengaturan Gerai Pusat',
-    titleEn: 'Central Outlet Settings',
+    titleId: 'Pengaturan Gerai Khas Cepu',
+    titleEn: 'Khas Cepu Outlet Settings',
     descId:
-      'Konfigurasi jam operasional (07:00 - 22:00 WIB), tarif pajak restoran PB1 10%, dan cetak struk otomatis.',
+      'Lokasi produksi: Jl. Giyanti 40, Kali Gagakan, Ngroto, Kec. Cepu, Kab. Blora, Jawa Tengah. Jam operasional 07:00 - 22:00 WIB, pajak PB1 10%.',
     descEn:
-      'Outlet operating hours (07:00 - 22:00 WIB), 10% restaurant tax configuration, and receipt preferences.',
+      'Production location: Jl. Giyanti 40, Kali Gagakan, Ngroto, Kec. Cepu, Blora, Central Java. Hours 07:00 - 22:00 WIB, 10% PB1 tax.',
   },
   'access-control': {
     titleId: 'Kelola Hak Akses Pengguna',
     titleEn: 'Role & Access Control',
     descId:
-      'Role aktif saat ini: Owner Gerai Pusat (Akses Penuh), Kasir Shift (Input POS), dan Akuntan (Ekspor Laporan).',
+      'Role aktif saat ini: Owner Gerai (Akses Penuh), Kasir Shift (Input POS), dan Akuntan (Ekspor Laporan).',
     descEn:
-      'Active roles: Central Outlet Owner (Full Access), Shift Cashier (POS Entry), and Accountant (Report Export).',
+      'Active roles: Outlet Owner (Full Access), Shift Cashier (POS Entry), and Accountant (Report Export).',
   },
   'help-center': {
     titleId: 'Pusat Bantuan Pumpkinut',

@@ -84,8 +84,8 @@ export function getShiftAuditLogs() {
       id: 'AUD-SHF-001',
       actor: 'Arif Yuridul Firdaus',
       action: 'published',
-      noteId: 'Jadwal shift harian gerai pusat (19 Nov 2026) dipublikasikan.',
-      noteEn: 'Daily central outlet shift schedule (19 Nov 2026) published.',
+      noteId: 'Jadwal shift harian gerai Khas Cepu (19 Nov 2026) dipublikasikan.',
+      noteEn: 'Daily Khas Cepu outlet shift schedule (19 Nov 2026) published.',
       at: '2026-11-19T06:30:00+07:00',
     },
   ];
@@ -415,10 +415,14 @@ export function getActiveCashierShiftState(transactions = getRecentTransactions(
   const storedMeta = readJsonStorage(CASHIER_SHIFT_META_KEY, null);
   const meta =
     storedMeta && typeof storedMeta === 'object'
-      ? storedMeta
+      ? {
+          ...storedMeta,
+          outletId: 'OUTLET-001',
+          outletName: 'Gerai Produksi Khas Cepu',
+        }
       : {
           outletId: 'OUTLET-001',
-          outletName: 'Gerai Pusat Yogyakarta',
+          outletName: 'Gerai Produksi Khas Cepu',
           cashierId: 'STF-014',
           cashierName: 'Siti Aminah',
           drawerCode: 'Laci #01',
@@ -441,7 +445,7 @@ export async function openCashierShiftSession(
     cashierId,
     cashierName,
     outletId = 'OUTLET-001',
-    outletName = 'Gerai Pusat Yogyakarta',
+    outletName = 'Gerai Produksi Khas Cepu',
     drawerCode = 'Laci #01',
     openingCashBalance = 500000,
     shiftScheduleLabel = 'Pagi (08:00 - 16:00)',

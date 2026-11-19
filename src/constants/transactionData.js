@@ -1,9 +1,10 @@
 export const OUTLET_CASHIER_SESSION = {
   outletId: 'OUTLET-001',
-  outletName: 'PumpkinItuFood Gerai Pusat',
+  outletName: 'PumpkinItuFood Khas Cepu',
+  outletAddress: 'Jl. Giyanti 40, Kali Gagakan, Ngroto, Kec. Cepu, Kabupaten Blora, Jawa Tengah',
   cashierId: 'USER-001',
   cashierName: 'Arif Yuridul Firdaus',
-  cashierRole: 'Owner Gerai Pusat',
+  cashierRole: 'Owner Gerai',
   permissions: {
     canEditTransaction: true,
     canVoidTransaction: true,
@@ -180,8 +181,8 @@ export const PAYMENT_METHODS = [
 export const NON_CASH_ACCOUNTS = [
   {
     id: 'ACC-QRIS-BCA',
-    labelId: 'QRIS Dinamis BCA (Gerai Pusat)',
-    labelEn: 'BCA Dynamic QRIS (Central Outlet)',
+    labelId: 'QRIS Dinamis BCA (Khas Cepu)',
+    labelEn: 'BCA Dynamic QRIS (Khas Cepu)',
     shortLabel: 'QRIS BCA',
     channelType: 'QRIS',
   },
@@ -221,7 +222,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   {
     id: 'TRX-20261119-0031',
     outletId: 'OUTLET-001',
-    outletName: 'PumpkinItuFood Gerai Pusat',
+    outletName: 'PumpkinItuFood Khas Cepu',
     cashierId: 'USER-001',
     cashierName: 'Arif Yuridul Firdaus',
     type: 'income',
@@ -245,8 +246,8 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
         action: 'created',
         actor: 'Arif Yuridul Firdaus',
         at: '2026-11-19T15:42:00+07:00',
-        noteId: 'Transaksi dicatat melalui kasir gerai pusat.',
-        noteEn: 'Transaction recorded via central outlet cashier.',
+        noteId: 'Transaksi dicatat melalui kasir gerai Khas Cepu.',
+        noteEn: 'Transaction recorded via Khas Cepu outlet cashier.',
       },
     ],
     isDemoSeed: true,
@@ -254,7 +255,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   {
     id: 'TRX-20261119-0030',
     outletId: 'OUTLET-001',
-    outletName: 'PumpkinItuFood Gerai Pusat',
+    outletName: 'PumpkinItuFood Khas Cepu',
     cashierId: 'USER-001',
     cashierName: 'Arif Yuridul Firdaus',
     type: 'expense',
@@ -287,7 +288,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   {
     id: 'TRX-20261119-0029',
     outletId: 'OUTLET-001',
-    outletName: 'PumpkinItuFood Gerai Pusat',
+    outletName: 'PumpkinItuFood Khas Cepu',
     cashierId: 'USER-001',
     cashierName: 'Arif Yuridul Firdaus',
     type: 'income',
@@ -320,7 +321,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   {
     id: 'TRX-20261118-0042',
     outletId: 'OUTLET-001',
-    outletName: 'PumpkinItuFood Gerai Pusat',
+    outletName: 'PumpkinItuFood Khas Cepu',
     cashierId: 'USER-001',
     cashierName: 'Arif Yuridul Firdaus',
     type: 'income',
@@ -345,7 +346,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   {
     id: 'TRX-20261118-0019',
     outletId: 'OUTLET-001',
-    outletName: 'PumpkinItuFood Gerai Pusat',
+    outletName: 'PumpkinItuFood Khas Cepu',
     cashierId: 'USER-002',
     cashierName: 'Siti Aminah',
     type: 'expense',
@@ -370,7 +371,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   {
     id: 'TRX-20261118-0041',
     outletId: 'OUTLET-001',
-    outletName: 'PumpkinItuFood Gerai Pusat',
+    outletName: 'PumpkinItuFood Khas Cepu',
     cashierId: 'USER-001',
     cashierName: 'Arif Yuridul Firdaus',
     type: 'income',
@@ -395,7 +396,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   {
     id: 'TRX-20261117-0018',
     outletId: 'OUTLET-001',
-    outletName: 'PumpkinItuFood Gerai Pusat',
+    outletName: 'PumpkinItuFood Khas Cepu',
     cashierId: 'USER-002',
     cashierName: 'Siti Aminah',
     type: 'expense',
@@ -420,7 +421,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   {
     id: 'TRX-20261117-0017',
     outletId: 'OUTLET-001',
-    outletName: 'PumpkinItuFood Gerai Pusat',
+    outletName: 'PumpkinItuFood Khas Cepu',
     cashierId: 'USER-001',
     cashierName: 'Arif Yuridul Firdaus',
     type: 'expense',
@@ -445,7 +446,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   {
     id: 'TRX-20261116-0016',
     outletId: 'OUTLET-001',
-    outletName: 'PumpkinItuFood Gerai Pusat',
+    outletName: 'PumpkinItuFood Khas Cepu',
     cashierId: 'USER-003',
     cashierName: 'Jhony Peters',
     type: 'expense',
@@ -470,7 +471,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   {
     id: 'TRX-20261116-0040',
     outletId: 'OUTLET-001',
-    outletName: 'PumpkinItuFood Gerai Pusat',
+    outletName: 'PumpkinItuFood Khas Cepu',
     cashierId: 'USER-003',
     cashierName: 'Jhony Peters',
     type: 'income',
@@ -495,7 +496,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   {
     id: 'TRX-20261115-0039',
     outletId: 'OUTLET-001',
-    outletName: 'PumpkinItuFood Gerai Pusat',
+    outletName: 'PumpkinItuFood Khas Cepu',
     cashierId: 'USER-002',
     cashierName: 'Siti Aminah',
     type: 'income',
@@ -520,7 +521,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   {
     id: 'TRX-20261114-0018',
     outletId: 'OUTLET-001',
-    outletName: 'PumpkinItuFood Gerai Pusat',
+    outletName: 'PumpkinItuFood Khas Cepu',
     cashierId: 'USER-002',
     cashierName: 'Siti Aminah',
     type: 'income',
@@ -564,7 +565,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   {
     id: 'TRX-20261114-0037',
     outletId: 'OUTLET-001',
-    outletName: 'PumpkinItuFood Gerai Pusat',
+    outletName: 'PumpkinItuFood Khas Cepu',
     cashierId: 'USER-001',
     cashierName: 'Arif Yuridul Firdaus',
     type: 'income',
@@ -589,7 +590,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   {
     id: 'TRX-20261113-0015',
     outletId: 'OUTLET-001',
-    outletName: 'PumpkinItuFood Gerai Pusat',
+    outletName: 'PumpkinItuFood Khas Cepu',
     cashierId: 'USER-001',
     cashierName: 'Arif Yuridul Firdaus',
     type: 'expense',
@@ -614,7 +615,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   {
     id: 'TRX-20261112-0036',
     outletId: 'OUTLET-001',
-    outletName: 'PumpkinItuFood Gerai Pusat',
+    outletName: 'PumpkinItuFood Khas Cepu',
     cashierId: 'USER-004',
     cashierName: 'Marks Hoverson',
     type: 'income',
@@ -639,7 +640,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   {
     id: 'TRX-20261111-0014',
     outletId: 'OUTLET-001',
-    outletName: 'PumpkinItuFood Gerai Pusat',
+    outletName: 'PumpkinItuFood Khas Cepu',
     cashierId: 'USER-002',
     cashierName: 'Siti Aminah',
     type: 'expense',
@@ -664,7 +665,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   {
     id: 'TRX-20261110-0035',
     outletId: 'OUTLET-001',
-    outletName: 'PumpkinItuFood Gerai Pusat',
+    outletName: 'PumpkinItuFood Khas Cepu',
     cashierId: 'USER-004',
     cashierName: 'Marks Hoverson',
     type: 'income',
@@ -689,7 +690,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   {
     id: 'TRX-20261108-0034',
     outletId: 'OUTLET-001',
-    outletName: 'PumpkinItuFood Gerai Pusat',
+    outletName: 'PumpkinItuFood Khas Cepu',
     cashierId: 'USER-003',
     cashierName: 'Jhony Peters',
     type: 'income',
@@ -701,7 +702,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
     paymentAccountId: null,
     paymentLabel: 'Tunai Laci Kasir',
     transactionDate: '2026-11-08T20:15:00+07:00',
-    description: 'Penjualan Tunai Akhir Pekan Gerai Pusat',
+    description: 'Penjualan Tunai Akhir Pekan Khas Cepu',
     receiptNumber: 'INV-20261108-034',
     customerName: 'Pelanggan Walk-in Akhir Pekan',
     notes: 'Rekap setoran tunai akhir pekan minggu pertama.',
@@ -714,7 +715,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   {
     id: 'TRX-20261106-0013',
     outletId: 'OUTLET-001',
-    outletName: 'PumpkinItuFood Gerai Pusat',
+    outletName: 'PumpkinItuFood Khas Cepu',
     cashierId: 'USER-001',
     cashierName: 'Arif Yuridul Firdaus',
     type: 'expense',
@@ -739,7 +740,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   {
     id: 'TRX-20261105-0033',
     outletId: 'OUTLET-001',
-    outletName: 'PumpkinItuFood Gerai Pusat',
+    outletName: 'PumpkinItuFood Khas Cepu',
     cashierId: 'USER-002',
     cashierName: 'Siti Aminah',
     type: 'income',
@@ -753,7 +754,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
     transactionDate: '2026-11-05T14:50:00+07:00',
     description: 'Pesanan Catering & Snack Box Kantor Pemda',
     receiptNumber: 'INV-20261105-033',
-    customerName: 'Sekretariat Daerah DIY',
+    customerName: 'Sekretariat Daerah Kab. Blora',
     notes: 'Pembayaran penuh via transfer bank BCA.',
     status: 'completed',
     createdAt: '2026-11-05T14:50:00+07:00',
@@ -764,7 +765,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   {
     id: 'TRX-20261103-0012',
     outletId: 'OUTLET-001',
-    outletName: 'PumpkinItuFood Gerai Pusat',
+    outletName: 'PumpkinItuFood Khas Cepu',
     cashierId: 'USER-001',
     cashierName: 'Arif Yuridul Firdaus',
     type: 'expense',
@@ -789,7 +790,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   {
     id: 'TRX-20261102-0032',
     outletId: 'OUTLET-001',
-    outletName: 'PumpkinItuFood Gerai Pusat',
+    outletName: 'PumpkinItuFood Khas Cepu',
     cashierId: 'USER-004',
     cashierName: 'Marks Hoverson',
     type: 'income',
@@ -814,7 +815,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   {
     id: 'TRX-20261030-0031',
     outletId: 'OUTLET-001',
-    outletName: 'PumpkinItuFood Gerai Pusat',
+    outletName: 'PumpkinItuFood Khas Cepu',
     cashierId: 'USER-001',
     cashierName: 'Arif Yuridul Firdaus',
     type: 'income',
@@ -826,7 +827,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
     paymentAccountId: 'ACC-QRIS-BCA',
     paymentLabel: 'QRIS BCA',
     transactionDate: '2026-10-30T19:40:00+07:00',
-    description: 'Penjualan Penutup Bulan Oktober Gerai Pusat',
+    description: 'Penjualan Penutup Bulan Oktober Khas Cepu',
     receiptNumber: 'INV-20261030-031',
     customerName: 'Pelanggan Gerai Oktober',
     notes: '',
@@ -839,7 +840,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   {
     id: 'TRX-20261028-0011',
     outletId: 'OUTLET-001',
-    outletName: 'PumpkinItuFood Gerai Pusat',
+    outletName: 'PumpkinItuFood Khas Cepu',
     cashierId: 'USER-001',
     cashierName: 'Arif Yuridul Firdaus',
     type: 'expense',
@@ -864,7 +865,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   {
     id: 'TRX-20261025-0030',
     outletId: 'OUTLET-001',
-    outletName: 'PumpkinItuFood Gerai Pusat',
+    outletName: 'PumpkinItuFood Khas Cepu',
     cashierId: 'USER-002',
     cashierName: 'Siti Aminah',
     type: 'income',
@@ -889,7 +890,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   {
     id: 'TRX-20261022-0010',
     outletId: 'OUTLET-001',
-    outletName: 'PumpkinItuFood Gerai Pusat',
+    outletName: 'PumpkinItuFood Khas Cepu',
     cashierId: 'USER-002',
     cashierName: 'Siti Aminah',
     type: 'expense',
@@ -914,7 +915,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   {
     id: 'TRX-20261018-0029',
     outletId: 'OUTLET-001',
-    outletName: 'PumpkinItuFood Gerai Pusat',
+    outletName: 'PumpkinItuFood Khas Cepu',
     cashierId: 'USER-003',
     cashierName: 'Jhony Peters',
     type: 'income',
@@ -939,7 +940,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   {
     id: 'TRX-20261014-0009',
     outletId: 'OUTLET-001',
-    outletName: 'PumpkinItuFood Gerai Pusat',
+    outletName: 'PumpkinItuFood Khas Cepu',
     cashierId: 'USER-004',
     cashierName: 'Marks Hoverson',
     type: 'expense',
@@ -964,7 +965,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   {
     id: 'TRX-20261010-0028',
     outletId: 'OUTLET-001',
-    outletName: 'PumpkinItuFood Gerai Pusat',
+    outletName: 'PumpkinItuFood Khas Cepu',
     cashierId: 'USER-004',
     cashierName: 'Marks Hoverson',
     type: 'income',
@@ -989,7 +990,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   {
     id: 'TRX-20261005-0008',
     outletId: 'OUTLET-001',
-    outletName: 'PumpkinItuFood Gerai Pusat',
+    outletName: 'PumpkinItuFood Khas Cepu',
     cashierId: 'USER-001',
     cashierName: 'Arif Yuridul Firdaus',
     type: 'expense',
@@ -1014,7 +1015,7 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   {
     id: 'TRX-20261003-0027',
     outletId: 'OUTLET-001',
-    outletName: 'PumpkinItuFood Gerai Pusat',
+    outletName: 'PumpkinItuFood Khas Cepu',
     cashierId: 'USER-002',
     cashierName: 'Siti Aminah',
     type: 'income',
@@ -1128,8 +1129,8 @@ export const QUICK_TRANSACTION_TEMPLATES = {
       amount: 150000,
       descriptionId: 'Insentif lembur produksi dapur shift sore',
       descriptionEn: 'Afternoon shift kitchen production overtime pay',
-      customerNameId: 'Kru Dapur Gerai Pusat',
-      customerNameEn: 'Central Outlet Kitchen Crew',
+      customerNameId: 'Kru Dapur Khas Cepu',
+      customerNameEn: 'Khas Cepu Kitchen Crew',
       paymentMethod: 'cash',
       paymentAccountId: null,
     },

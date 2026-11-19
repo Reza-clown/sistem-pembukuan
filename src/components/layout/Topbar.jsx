@@ -481,6 +481,9 @@ export default function Topbar({
                   <p className="mt-1 text-[10px] font-semibold text-[#C24615] dark:text-orange-400">
                     {USER_PROFILE.outletName}
                   </p>
+                  <p className="mt-0.5 text-[10px] leading-snug text-slate-500 dark:text-slate-400">
+                    {USER_PROFILE.outletAddress}
+                  </p>
                 </div>
 
                 <div className="py-1.5 space-y-0.5">

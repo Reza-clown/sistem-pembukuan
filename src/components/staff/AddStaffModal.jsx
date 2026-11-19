@@ -135,15 +135,9 @@ export default function AddStaffModal({
     });
   };
 
-  const toggleSecondaryOutlet = (outletId) => {
-    setForm((prev) => {
-      if (outletId === prev.outletId) return prev;
-      const exists = prev.assignedOutletIds.includes(outletId);
-      const nextIds = exists
-        ? prev.assignedOutletIds.filter((id) => id !== outletId)
-        : [...prev.assignedOutletIds, outletId];
-      return { ...prev, assignedOutletIds: nextIds };
-    });
+  const primaryOutlet = outlets[0] || {
+    id: 'OUTLET-001',
+    name: 'Gerai Produksi Khas Cepu',
   };
 
   const handleSubmit = async (event) => {
@@ -302,40 +296,19 @@ export default function AddStaffModal({
           </div>
         </section>
 
-        {/* 2. Informasi Pekerjaan & Multi-Outlet */}
+        {/* 2. Informasi Pekerjaan & Penempatan Gerai */}
         <section className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-900/40">
           <h4 className="mb-3 text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
             {isId ? '2. Informasi Pekerjaan & Penempatan Gerai' : '2. Employment & Outlet Placement'}
           </h4>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
-              <label
-                htmlFor="staff-form-outlet"
-                className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
-              >
-                {isId ? 'Gerai Utama' : 'Primary Outlet'} <span className="text-rose-600">*</span>
-              </label>
-              <select
-                id="staff-form-outlet"
-                value={form.outletId}
-                onChange={(e) => {
-                  const nextOutlet = e.target.value;
-                  setForm((p) => ({
-                    ...p,
-                    outletId: nextOutlet,
-                    assignedOutletIds: Array.from(
-                      new Set([nextOutlet, ...p.assignedOutletIds]),
-                    ),
-                  }));
-                }}
-                className={inputCls}
-              >
-                {outlets.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.name}
-                  </option>
-                ))}
-              </select>
+              <span className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                {isId ? 'Lokasi Produksi' : 'Production Outlet'}
+              </span>
+              <div className="flex h-10 items-center rounded-xl border border-slate-200 bg-slate-100/80 px-3 text-xs font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100">
+                <span className="truncate">{primaryOutlet.name}</span>
+              </div>
             </div>
 
             <div>
@@ -458,35 +431,6 @@ export default function AddStaffModal({
               </select>
             </div>
           </div>
-
-          {outlets.length > 1 && (
-            <div className="mt-3 border-t border-slate-200/70 pt-3 dark:border-slate-800">
-              <p className="mb-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                {isId ? 'Penugasan Gerai Tambahan (Multi-Outlet):' : 'Additional Outlet Assignments:'}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {outlets.map((o) => {
-                  const isPrimary = o.id === form.outletId;
-                  const checked = form.assignedOutletIds.includes(o.id);
-                  return (
-                    <button
-                      key={o.id}
-                      type="button"
-                      disabled={isPrimary}
-                      onClick={() => toggleSecondaryOutlet(o.id)}
-                      className={`min-h-[34px] rounded-xl border px-3 py-1 text-[11px] font-bold transition-colors ${
-                        checked
-                          ? 'border-[#C24615] bg-orange-50 text-[#C24615] dark:border-orange-500/50 dark:bg-orange-950/50 dark:text-orange-300'
-                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                      }`}
-                    >
-                      {o.shortName} {isPrimary ? (isId ? '(Utama)' : '(Primary)') : ''}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
         </section>
 
         {/* 3. Pengaturan Shift */}

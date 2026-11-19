@@ -99,7 +99,7 @@ export default function ShiftReconciliationModal({
       await onOpenShift({
         ...openForm,
         cashierName: chosenCashier?.name || 'Siti Aminah',
-        outletName: chosenOutlet?.shortName || 'Gerai Pusat',
+        outletName: chosenOutlet?.shortName || 'Khas Cepu',
       });
       onClose();
     } catch (err) {
@@ -205,22 +205,14 @@ export default function ShiftReconciliationModal({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
-                {isId ? 'Gerai / Outlet' : 'Outlet'}
-              </label>
-              <select
-                value={openForm.outletId}
-                onChange={(e) =>
-                  setOpenForm((p) => ({ ...p, outletId: e.target.value }))
-                }
-                className="h-10 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              >
-                {outlets.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.name}
-                  </option>
-                ))}
-              </select>
+              <span className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                {isId ? 'Lokasi Produksi' : 'Production Outlet'}
+              </span>
+              <div className="flex h-10 items-center rounded-xl border border-slate-200 bg-slate-100/80 px-3 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100">
+                <span className="truncate">
+                  {selectedOutletObj?.name || 'Gerai Produksi Khas Cepu'}
+                </span>
+              </div>
             </div>
 
             <div>

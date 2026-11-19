@@ -63,7 +63,15 @@ function deriveInitials(name) {
 
 export function getOutlets() {
   const stored = readJsonStorage(OUTLETS_STORAGE_KEY, null);
-  if (!Array.isArray(stored) || stored.length === 0) {
+  const expectedPrimary = INITIAL_OUTLETS[0];
+  const isAlreadySingleCepu =
+    Array.isArray(stored) &&
+    stored.length === 1 &&
+    stored[0]?.id === expectedPrimary.id &&
+    stored[0]?.name === expectedPrimary.name &&
+    stored[0]?.address === expectedPrimary.address;
+
+  if (!isAlreadySingleCepu) {
     writeJsonStorage(OUTLETS_STORAGE_KEY, INITIAL_OUTLETS);
     return INITIAL_OUTLETS;
   }
@@ -88,7 +96,25 @@ export function getStaffMembers() {
     }
     return INITIAL_STAFF_LIST;
   }
-  return stored;
+
+  let changed = false;
+  const normalized = stored.map((member) => {
+    const hasDeprecatedOutlet =
+      member.outletId !== 'OUTLET-001' ||
+      (Array.isArray(member.assignedOutletIds) &&
+        (member.assignedOutletIds.length !== 1 || member.assignedOutletIds[0] !== 'OUTLET-001'));
+    if (!hasDeprecatedOutlet) return member;
+    changed = true;
+    return {
+      ...member,
+      outletId: 'OUTLET-001',
+      assignedOutletIds: ['OUTLET-001'],
+    };
+  });
+  if (changed) {
+    writeJsonStorage(STAFF_STORAGE_KEY, normalized);
+  }
+  return normalized;
 }
 
 export function getStaffAuditLogs(staffId = null) {
@@ -701,7 +727,7 @@ export function exportStaffRecapCsv({
 
   for (const row of rows) {
     const outletName =
-      outletsMap[row.outletId]?.shortName || row.outletId || 'Gerai Pusat';
+      outletsMap[row.outletId]?.shortName || row.outletId || 'Khas Cepu';
     const contactVal = hasContactPermission
       ? row.phone || '-'
       : isId

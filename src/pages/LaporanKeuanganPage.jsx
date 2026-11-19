@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   AlertTriangle,
-  Building2,
   CheckCircle2,
   Download,
   Loader2,
@@ -12,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import DashboardLayout from '../components/layout/DashboardLayout';
+import SingleOutletBadge from '../components/layout/SingleOutletBadge';
 import FinancialSummaryCards from '../components/finance/FinancialSummaryCards';
 import FinancialCategoryTabs from '../components/finance/FinancialCategoryTabs';
 import FinancialFilterBar from '../components/finance/FinancialFilterBar';
@@ -163,9 +163,9 @@ export default function LaporanKeuanganPage({
   );
   const [referenceDate] = useState(() => new Date());
 
-  // Outlets & Staff RBAC context
+  // Single active production outlet & Staff RBAC context
   const [outlets] = useState(() => getOutlets());
-  const [activeOutletId, setActiveOutletId] = useState('OUTLET-001');
+  const activeOutletId = 'OUTLET-001';
   const [staffList] = useState(() => getStaffMembers());
   const [dataRevision, setDataRevision] = useState(0);
 
@@ -427,7 +427,7 @@ export default function LaporanKeuanganPage({
       const res = await exportFinancialReport({
         reportType: 'full_recap',
         format: 'xlsx',
-        outletName: `PumpkinItuFood ${activeOutlet?.name || 'Gerai Pusat Yogyakarta'}`,
+        outletName: `PumpkinItuFood ${activeOutlet?.shortName || 'Khas Cepu'}`,
         periodCode: activePeriodMeta.periodCode,
         periodLabel: activePeriodMeta.label,
         accounts: sortedAccounts,
@@ -455,7 +455,7 @@ export default function LaporanKeuanganPage({
     const res = await exportFinancialReport({
       reportType,
       format,
-      outletName: `PumpkinItuFood ${activeOutlet?.name || 'Gerai Pusat Yogyakarta'}`,
+      outletName: `PumpkinItuFood ${activeOutlet?.shortName || 'Khas Cepu'}`,
       periodCode: activePeriodMeta.periodCode,
       periodLabel: activePeriodMeta.label,
       accounts: sortedAccounts,
@@ -725,35 +725,7 @@ export default function LaporanKeuanganPage({
               {copy.pageTitle}
             </h1>
 
-            {/* Outlet Scope Selector */}
-            <div className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 shadow-2xs dark:border-slate-700 dark:bg-[#151B28] dark:text-slate-200">
-              <Building2 className="h-3.5 w-3.5 text-[#C24615] dark:text-orange-400" aria-hidden="true" />
-              <label htmlFor="finance-outlet-select" className="sr-only">
-                {isId ? 'Pilih cakupan gerai' : 'Select outlet scope'}
-              </label>
-              <select
-                id="finance-outlet-select"
-                value={activeOutletId}
-                onChange={(e) => setActiveOutletId(e.target.value)}
-                className="bg-transparent pr-1 text-xs font-bold text-slate-800 focus:outline-none dark:text-slate-100"
-              >
-                {outlets.map((o) => (
-                  <option
-                    key={o.id}
-                    value={o.id}
-                    className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100"
-                  >
-                    {o.name}
-                  </option>
-                ))}
-                <option
-                  value="all"
-                  className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100"
-                >
-                  {isId ? 'Semua Gerai (Konsolidasi)' : 'All Outlets (Consolidated)'}
-                </option>
-              </select>
-            </div>
+            <SingleOutletBadge outlet={activeOutlet} lang={lang} />
           </div>
 
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
@@ -1077,7 +1049,7 @@ export default function LaporanKeuanganPage({
         <FinancialExportModal
           periodLabel={activePeriodMeta.label}
           periodCode={activePeriodMeta.periodCode}
-          outletName={`PumpkinItuFood ${activeOutlet?.name || 'Gerai Pusat Yogyakarta'}`}
+          outletName={`PumpkinItuFood ${activeOutlet?.shortName || 'Khas Cepu'}`}
           canExport={canExport}
           onRunExport={handleRunModalExport}
           onClose={() => setExportModalOpen(false)}

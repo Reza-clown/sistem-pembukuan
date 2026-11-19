@@ -290,17 +290,17 @@ export default function StaffProfileDrawer({
                     <Building2 className="mt-0.5 h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
                     <div>
                       <dt className="text-slate-500 dark:text-slate-400">
-                        {isId ? 'Cakupan Gerai Diotorisasi' : 'Authorized Outlets'}
+                        {isId ? 'Penempatan Gerai' : 'Outlet Assignment'}
                       </dt>
-                      <dd className="mt-1 flex flex-wrap gap-1.5">
-                        {(staffMember.assignedOutletIds || [staffMember.outletId]).map((oid) => (
-                          <span
-                            key={oid}
-                            className="rounded-lg border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                          >
-                            {outletsMap[oid]?.shortName || oid}
-                          </span>
-                        ))}
+                      <dd className="mt-1 space-y-0.5">
+                        <span className="inline-block rounded-lg border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                          {primaryOutlet}
+                        </span>
+                        {outletsMap[staffMember.outletId]?.address && (
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {outletsMap[staffMember.outletId].address}
+                          </p>
+                        )}
                       </dd>
                     </div>
                   </div>

@@ -14,7 +14,6 @@ import {
 import {
   getPermissionAuditLogs,
   getRolePermissionsMatrix,
-  getStaffAuthorizedOutlets,
   getStaffEffectivePermissions,
   getStaffPinPolicyState,
   resolvePermissionRoleForStaff,
@@ -93,9 +92,10 @@ export default function StaffPermissionModal({
   const [staffCaps, setStaffCaps] = useState(() =>
     getStaffEffectivePermissions(selectedStaff),
   );
-  const [staffOutlets, setStaffOutlets] = useState(() =>
-    getStaffAuthorizedOutlets(selectedStaff),
-  );
+  const primaryOutlet = outlets?.[0] || {
+    id: 'OUTLET-001',
+    name: 'Gerai Produksi Khas Cepu',
+  };
 
   const [newPin, setNewPin] = useState('');
   const [testPin, setTestPin] = useState('');
@@ -122,7 +122,6 @@ export default function StaffPermissionModal({
     setSelectedStaffId(staffId);
     setStaffRoleOverride(resolvePermissionRoleForStaff(target));
     setStaffCaps(getStaffEffectivePermissions(target));
-    setStaffOutlets(getStaffAuthorizedOutlets(target));
     setNewPin('');
     setTestPin('');
     setFeedback(null);
@@ -168,14 +167,14 @@ export default function StaffPermissionModal({
         staffName: selectedStaff.name,
         permissionRole: staffRoleOverride,
         capabilities: staffCaps,
-        authorizedOutlets: staffOutlets,
+        authorizedOutlets: [primaryOutlet.id],
       });
       setMatrixVersion((v) => v + 1);
       setFeedback({
         type: 'success',
         text: isId
-          ? `Hak akses & batas gerai untuk ${selectedStaff.name} berhasil disimpan.`
-          : `Permissions & outlet scope saved for ${selectedStaff.name}.`,
+          ? `Hak akses untuk ${selectedStaff.name} berhasil disimpan.`
+          : `Permissions saved for ${selectedStaff.name}.`,
       });
     } catch (err) {
       setFeedback({
@@ -239,8 +238,8 @@ export default function StaffPermissionModal({
       title={isId ? 'Kelola Hak Akses (RBAC) & Keamanan PIN' : 'Access Control (RBAC) & PIN Security'}
       subtitle={
         isId
-          ? 'Atur otorisasi per peran, batasan akses multi-gerai, dan rotasi hash PIN kasir.'
-          : 'Configure role permissions, multi-outlet data isolation, and hashed cashier PINs.'
+          ? 'Atur otorisasi per peran, cakupan gerai Khas Cepu, dan rotasi hash PIN kasir.'
+          : 'Configure role permissions, Khas Cepu outlet scope, and hashed cashier PINs.'
       }
       maxWidthClass="max-w-5xl"
       onClose={onClose}
@@ -386,36 +385,13 @@ export default function StaffPermissionModal({
                 </div>
               </div>
 
-              <div>
-                <p className="mb-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
-                  {isId ? 'Batas Akses Data Gerai (Multi-Outlet Scope)' : 'Authorized Outlet Data Scope'}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {outlets.map((o) => {
-                    const checked = staffOutlets.includes(o.id);
-                    return (
-                      <button
-                        key={o.id}
-                        type="button"
-                        onClick={() => {
-                          setStaffOutlets((prev) => {
-                            if (prev.includes(o.id)) {
-                              return prev.length > 1 ? prev.filter((id) => id !== o.id) : prev;
-                            }
-                            return [...prev, o.id];
-                          });
-                        }}
-                        className={`min-h-[36px] rounded-xl border px-3 text-xs font-bold ${
-                          checked
-                            ? 'border-[#C24615] bg-orange-50 text-[#C24615] dark:border-orange-500/40 dark:bg-orange-950/40 dark:text-orange-300'
-                            : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                        }`}
-                      >
-                        {o.name}
-                      </button>
-                    );
-                  })}
-                </div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-900/50">
+                <span className="font-bold text-slate-700 dark:text-slate-200">
+                  {isId ? 'Lokasi Produksi Aktif:' : 'Active Production Outlet:'}{' '}
+                </span>
+                <span className="font-semibold text-[#C24615] dark:text-orange-300">
+                  {primaryOutlet.name}
+                </span>
               </div>
 
               <div>

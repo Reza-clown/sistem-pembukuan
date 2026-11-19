@@ -46,7 +46,7 @@ export function TaxManagementModal({
     shortCode: cfg.shortCode || 'PB1',
     ratePct: String(cfg.ratePct ?? 10),
     taxBaseMode: cfg.taxBaseMode || 'gross_sales',
-    authorityId: cfg.authorityId || 'Bapenda Kabupaten Sleman',
+    authorityId: cfg.authorityId || 'Bapenda Kabupaten Blora',
     dueDayOfMonth: String(cfg.dueDayOfMonth ?? 15),
     npwpd: cfg.npwpd || '',
   }));

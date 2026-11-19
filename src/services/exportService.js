@@ -523,7 +523,7 @@ function buildSectionRows({
 export async function exportFinancialReport({
   reportType = 'full_recap', // 'profit_loss' | 'cash_flow' | 'cogs' | 'opex' | 'tax' | 'full_recap'
   format = 'xlsx', // 'xlsx' | 'csv' | 'pdf'
-  outletName = 'PumpkinItuFood Gerai Pusat Yogyakarta',
+  outletName = 'PumpkinItuFood Khas Cepu',
   periodCode = getCurrentMonthPeriodKey(),
   periodLabel = 'Bulan Ini',
   accounts = [],

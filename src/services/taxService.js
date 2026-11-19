@@ -44,7 +44,21 @@ export function getTaxConfig() {
     writeJsonStorage(TAX_CONFIG_STORAGE_KEY, INITIAL_TAX_CONFIG);
     return INITIAL_TAX_CONFIG;
   }
-  return { ...INITIAL_TAX_CONFIG, ...stored };
+  const merged = { ...INITIAL_TAX_CONFIG, ...stored };
+  if (
+    merged.authorityId === 'Bapenda Kabupaten Sleman' ||
+    merged.authorityEn === 'Sleman Regional Revenue Agency'
+  ) {
+    const migrated = {
+      ...merged,
+      outletId: 'OUTLET-001',
+      authorityId: INITIAL_TAX_CONFIG.authorityId,
+      authorityEn: INITIAL_TAX_CONFIG.authorityEn,
+    };
+    writeJsonStorage(TAX_CONFIG_STORAGE_KEY, migrated);
+    return migrated;
+  }
+  return merged;
 }
 
 export function getTaxPayments() {
@@ -53,7 +67,23 @@ export function getTaxPayments() {
     writeJsonStorage(TAX_PAYMENTS_STORAGE_KEY, INITIAL_TAX_PAYMENTS);
     return INITIAL_TAX_PAYMENTS;
   }
-  return stored;
+  let changed = false;
+  const migrated = stored.map((payment) => {
+    const ref = String(payment.reportingRef || '');
+    const notesId = String(payment.notesId || '');
+    if (!ref.includes('SLM') && !notesId.includes('Sleman')) return payment;
+    changed = true;
+    return {
+      ...payment,
+      reportingRef: ref.replace('SLM', 'BLA'),
+      notesId: notesId.replace('Bapenda Sleman', 'Bapenda Blora'),
+      notesEn: String(payment.notesEn || '').replace('Sleman Bapenda', 'Blora Bapenda'),
+    };
+  });
+  if (changed) {
+    writeJsonStorage(TAX_PAYMENTS_STORAGE_KEY, migrated);
+  }
+  return migrated;
 }
 
 export function getTaxSummary({
