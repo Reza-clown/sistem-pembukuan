@@ -2,10 +2,10 @@ import {
   INITIAL_INVENTORY_ITEMS,
   INITIAL_PRODUCTS,
   INITIAL_STOCK_MOVEMENTS,
-  INITIAL_SUPPLIERS,
   INVENTORY_CATEGORIES,
   INVENTORY_OUTLET_CONTEXT,
 } from '../constants/inventoryData';
+import { getSupplierById } from './supplierService';
 import { formatRupiah } from '../utils/currency';
 import {
   calculateItemAssetValue,
@@ -147,7 +147,7 @@ export async function createInventoryItem(
     throw new Error(firstMsg || 'Data bahan baku belum lengkap.');
   }
 
-  const supplierObj = INITIAL_SUPPLIERS.find((s) => s.id === payload.supplierId);
+  const supplierObj = getSupplierById(payload.supplierId);
   const nowIso = toWibIsoString();
   const initialQty = Math.max(0, Number(payload.quantity) || 0);
   const itemType =
@@ -260,9 +260,7 @@ export async function updateInventoryItem(
     throw new Error(firstMsg || 'Perubahan data bahan tidak valid.');
   }
 
-  const supplierObj = INITIAL_SUPPLIERS.find(
-    (s) => s.id === mergedForValidation.supplierId,
-  );
+  const supplierObj = getSupplierById(mergedForValidation.supplierId);
   const nowIso = toWibIsoString();
   const updated = {
     ...target,
@@ -365,6 +363,21 @@ export async function recordStockAdjustment(
     stockAfter: computed.stockAfter,
     reason: String(adjustmentPayload.reason).trim(),
     referenceId: String(adjustmentPayload.referenceId ?? '').trim() || '-',
+    ...(adjustmentPayload.purchaseOrderId
+      ? { purchaseOrderId: adjustmentPayload.purchaseOrderId }
+      : {}),
+    ...(adjustmentPayload.poNumber
+      ? { poNumber: adjustmentPayload.poNumber }
+      : {}),
+    ...(adjustmentPayload.goodsReceiptId
+      ? { goodsReceiptId: adjustmentPayload.goodsReceiptId }
+      : {}),
+    ...(adjustmentPayload.receiptNumber
+      ? { receiptNumber: adjustmentPayload.receiptNumber }
+      : {}),
+    ...(adjustmentPayload.supplierId
+      ? { supplierId: adjustmentPayload.supplierId }
+      : {}),
     createdBy: actor,
     createdAt: nowIso,
   };

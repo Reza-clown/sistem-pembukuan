@@ -58,9 +58,14 @@ import {
   createPurchaseOrder,
   getPendingPoQuantitiesByItem,
   getPurchaseOrders,
+  PURCHASE_ORDERS_UPDATED_EVENT,
   receivePurchaseOrder,
   updatePurchaseOrderStatus,
 } from '../services/purchaseOrderService';
+import {
+  getSuppliers,
+  SUPPLIERS_UPDATED_EVENT,
+} from '../services/supplierService';
 import {
   getRecentTransactions,
   getSharedNotifications,
@@ -188,6 +193,7 @@ export default function MenuInventarisPage({
   const [purchaseOrders, setPurchaseOrders] = useState(() =>
     getPurchaseOrders(),
   );
+  const [suppliers, setSuppliers] = useState(() => getSuppliers());
   const [categories] = useState(() => getAllInventoryCategories());
   const [lastSyncedAt, setLastSyncedAt] = useState(() => toWibIsoString());
 
@@ -253,8 +259,24 @@ export default function MenuInventarisPage({
     setRecipes(getRecipes());
     setStockMovements(getStockMovements());
     setPurchaseOrders(getPurchaseOrders());
+    setSuppliers(getSuppliers());
     setNotifications(getSharedNotifications());
     setLastSyncedAt(toWibIsoString());
+  }, []);
+
+  useEffect(() => {
+    const syncSuppliers = (event) => {
+      setSuppliers(event?.detail || getSuppliers());
+    };
+    const syncOrders = () => {
+      setPurchaseOrders(getPurchaseOrders());
+    };
+    window.addEventListener(SUPPLIERS_UPDATED_EVENT, syncSuppliers);
+    window.addEventListener(PURCHASE_ORDERS_UPDATED_EVENT, syncOrders);
+    return () => {
+      window.removeEventListener(SUPPLIERS_UPDATED_EVENT, syncSuppliers);
+      window.removeEventListener(PURCHASE_ORDERS_UPDATED_EVENT, syncOrders);
+    };
   }, []);
 
   const reloadInventoryData = useCallback(async () => {
@@ -288,6 +310,10 @@ export default function MenuInventarisPage({
   const inventoryMap = useMemo(
     () => Object.fromEntries(effectiveInventory.map((i) => [i.id, i])),
     [effectiveInventory],
+  );
+  const supplierMap = useMemo(
+    () => Object.fromEntries(suppliers.map((s) => [s.id, s])),
+    [suppliers],
   );
   const recipesByProductId = useMemo(
     () => Object.fromEntries(effectiveRecipes.map((r) => [r.productId, r])),
@@ -411,7 +437,7 @@ export default function MenuInventarisPage({
                   : 'Safe Stock',
         salesType: null,
         isActive: item.isActive !== false,
-        vendorName: item.supplierName || '-',
+        vendorName: supplierMap[item.supplierId]?.name || item.supplierName || '-',
         description: item.notes || '',
         monthlySold: 0,
         catalogOrder: item.catalogOrder ?? 999,
@@ -427,6 +453,7 @@ export default function MenuInventarisPage({
     categoryMap,
     recipesByProductId,
     inventoryMap,
+    supplierMap,
     isId,
   ]);
 
@@ -713,18 +740,20 @@ export default function MenuInventarisPage({
     );
   };
 
-  const handleReceivePo = async (poId, quantitiesMap, notes) => {
+  const handleReceivePo = async (poId, quantitiesMap, optionsOrNotes) => {
     const res = await receivePurchaseOrder(
       poId,
       quantitiesMap,
-      notes,
+      optionsOrNotes,
       INVENTORY_OUTLET_CONTEXT.actorName,
     );
     syncAllFromServices();
+    const receiptLabel =
+      res.goodsReceipt?.receiptNumber || res.purchaseOrder.poNumber;
     showToast(
       isId
-        ? `Penerimaan ${res.purchaseOrder.poNumber} berhasil dikonfirmasi & stok diperbarui.`
-        : `${res.purchaseOrder.poNumber} receipt confirmed & stock updated.`,
+        ? `Penerimaan ${receiptLabel} (${res.purchaseOrder.poNumber}) berhasil dikonfirmasi & stok diperbarui.`
+        : `${receiptLabel} (${res.purchaseOrder.poNumber}) receipt confirmed & stock updated.`,
     );
   };
 
@@ -755,6 +784,10 @@ export default function MenuInventarisPage({
   const handleSidebarNavigation = (menuId) => {
     if (menuId === 'inventory') {
       setUiState('ready');
+      return;
+    }
+    if (menuId === 'suppliers') {
+      navigate('/manajemen-supplier');
       return;
     }
     if (menuId === 'pos-entry') {
@@ -1334,6 +1367,7 @@ export default function MenuInventarisPage({
           existingProducts={products}
           existingInventory={inventoryItems}
           categories={categories}
+          suppliers={suppliers}
           onSave={handleSaveMaterial}
           onClose={() => setMaterialModalState(null)}
           lang={lang}
@@ -1356,12 +1390,21 @@ export default function MenuInventarisPage({
           prefillItem={poModalState.prefillItem}
           prefillSuggestedQty={poModalState.prefillSuggestedQty}
           focusedPo={poModalState.focusedPo}
+          suppliers={suppliers}
           inventoryItems={inventoryItems}
           purchaseOrders={purchaseOrders}
           pendingPoByItem={pendingPoByItem}
           onCreatePurchaseOrder={handleCreatePo}
           onUpdatePoStatus={handleUpdatePoStatus}
           onReceivePurchaseOrder={handleReceivePo}
+          onSupplierCreated={(createdSup, nextList) => {
+            setSuppliers(nextList);
+            showToast(
+              isId
+                ? `Supplier baru "${createdSup.name}" (${createdSup.code}) ditambahkan dan siap dipilih.`
+                : `New supplier "${createdSup.name}" (${createdSup.code}) added.`,
+            );
+          }}
           onClose={() => setPoModalState(null)}
           lang={lang}
         />
@@ -1388,6 +1431,7 @@ export default function MenuInventarisPage({
           stockMovements={stockMovements}
           purchaseOrders={purchaseOrders}
           categories={categories}
+          suppliers={suppliers}
           onEditItem={(row) => {
             if (row.kind === 'menu') {
               setProductModalState({ editing: row.raw });

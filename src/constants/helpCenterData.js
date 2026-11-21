@@ -672,6 +672,14 @@ export const HELP_MODULE_DIRECTORY = [
     descEn: 'Manage raw ingredients, recipe BOMs, portion COGS, stock adjustments, and Purchase Orders.',
   },
   {
+    id: 'suppliers',
+    route: '/manajemen-supplier',
+    titleId: 'Manajemen Supplier',
+    titleEn: 'Supplier Management',
+    descId: 'Kelola master data pemasok bahan baku & kemasan, riwayat Purchase Order, penerimaan barang, serta status arsip.',
+    descEn: 'Manage raw material and packaging vendors, PO history, goods receipts, and vendor active status.',
+  },
+  {
     id: 'staff',
     route: '/mitra-gerai-staf',
     titleId: 'Tim Gerai & Hak Akses',

@@ -3,6 +3,7 @@ import { INITIAL_CASH_FLOW_BASELINE } from '../constants/financialData';
 export function calculateCashFlowStatement({
   plSummary,
   transactions = [],
+  goodsReceipts = [],
   cashRegisterSummary = null,
   taxPaidInPeriod = null,
   periodScale = 1,
@@ -69,9 +70,18 @@ export function calculateCashFlowStatement({
     liveCashIncome +
     liveNonCashIncome;
 
+  const liveGoodsReceiptOutflow = (goodsReceipts || []).reduce(
+    (sum, grn) =>
+      grn.isDemoSeed
+        ? sum
+        : sum + Math.max(0, Math.round(Number(grn.totalAmount) || 0)),
+    0,
+  );
+
   const rawMaterialPayments =
     Math.round(INITIAL_CASH_FLOW_BASELINE.operating.rawMaterialPayments * periodScale) +
-    Math.round((liveCashExpense + liveNonCashExpense) * 0.6);
+    Math.round((liveCashExpense + liveNonCashExpense) * 0.6) +
+    liveGoodsReceiptOutflow;
 
   const payrollPayments = Math.round(
     INITIAL_CASH_FLOW_BASELINE.operating.payrollPayments * periodScale,

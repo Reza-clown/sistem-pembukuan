@@ -70,6 +70,7 @@ const ROUTE_BY_MENU = {
   'pos-entry': '/catat-transaksi',
   transactions: '/riwayat-transaksi',
   inventory: '/menu-inventaris',
+  suppliers: '/manajemen-supplier',
   staff: '/mitra-gerai-staf',
   reports: '/laporan-keuangan',
   reviews: '/ulasan-kepuasan',

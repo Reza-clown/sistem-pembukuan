@@ -7,7 +7,8 @@ import {
   SlidersHorizontal,
   UtensilsCrossed,
 } from 'lucide-react';
-import { INITIAL_SUPPLIERS } from '../../constants/inventoryData';
+import { PO_STATUS_META } from '../../constants/supplierData';
+import { getSuppliers } from '../../services/supplierService';
 import { formatRupiah } from '../../utils/currency';
 import {
   calculateGrossMargin,
@@ -38,6 +39,7 @@ export default function InventoryItemModal({
   stockMovements = [],
   purchaseOrders = [],
   categories = [],
+  suppliers = null,
   onEditItem,
   onManageRecipe,
   onAdjustStock,
@@ -46,6 +48,10 @@ export default function InventoryItemModal({
   lang,
 }) {
   const isId = lang === 'ID';
+  const supplierList = useMemo(
+    () => (Array.isArray(suppliers) ? suppliers : getSuppliers()),
+    [suppliers],
+  );
   const [referenceTodayKey] = useState(() => getWibDateKey(new Date()));
   const [periodFilter, setPeriodFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
@@ -217,7 +223,7 @@ export default function InventoryItemModal({
               className="h-10 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             >
               <option value="all">{isId ? 'Semua Supplier' : 'All Suppliers'}</option>
-              {INITIAL_SUPPLIERS.map((s) => (
+              {supplierList.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
                 </option>
@@ -580,14 +586,21 @@ export default function InventoryItemModal({
                   {isId ? 'Riwayat Pembelian Supplier (PO)' : 'Supplier PO History'}
                 </h4>
                 <ul className="space-y-1 text-[11px] text-slate-600 dark:text-slate-300">
-                  {itemPurchaseOrders.map((po) => (
-                    <li key={po.id} className="flex justify-between">
-                      <span>
-                        {po.poNumber} • {po.supplierName}
-                      </span>
-                      <span className="font-bold uppercase">{po.status}</span>
-                    </li>
-                  ))}
+                  {itemPurchaseOrders.map((po) => {
+                    const poMeta =
+                      PO_STATUS_META[po.status] || PO_STATUS_META.ordered;
+                    return (
+                      <li key={po.id} className="flex justify-between gap-2">
+                        <span>
+                          {po.poNumber} •{' '}
+                          {po.supplierSnapshot?.name || po.supplierName}
+                        </span>
+                        <span className="font-bold">
+                          {isId ? poMeta.labelId : poMeta.labelEn}
+                        </span>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             )}

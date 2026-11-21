@@ -6,6 +6,8 @@ export const STORAGE_KEYS = {
   RECIPES: 'pumpkinut_recipes_v1',
   STOCK_MOVEMENTS: 'pumpkinut_stock_movements_v1',
   PURCHASE_ORDERS: 'pumpkinut_purchase_orders_v1',
+  SUPPLIERS: 'pumpkinut_suppliers_v1',
+  GOODS_RECEIPTS: 'pumpkinut_goods_receipts_v1',
   CUSTOM_CATEGORIES: 'pumpkinut_inventory_custom_categories_v1',
   CONSUMED_TRX_IDS: 'pumpkinut_consumed_trx_inventory_v1',
   SHARED_NOTIFICATIONS: 'pumpkinut_shared_notifications_v1',

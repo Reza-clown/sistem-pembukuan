@@ -723,6 +723,10 @@ export default function MitraGeraiStaffPage({
       navigate('/menu-inventaris');
       return;
     }
+    if (menuId === 'suppliers') {
+      navigate('/manajemen-supplier');
+      return;
+    }
     if (menuId === 'reports') {
       navigate('/laporan-keuangan');
       return;

@@ -184,6 +184,7 @@ export function calculateProfitLossStatement({
   adjustments = [],
   accountOverrides = {},
   taxConfig = INITIAL_TAX_CONFIG,
+  goodsReceipts = [],
   period = 'month',
   customStartDate = '',
   customEndDate = '',
@@ -425,7 +426,19 @@ export function calculateProfitLossStatement({
   });
 
   // Inventory stock purchases vs actual production COGS separation.
-  const inventoryPurchasesTotal = Math.round(131200000 * scale);
+  const liveReceiptPurchases = (goodsReceipts || []).reduce((sum, grn) => {
+    if (grn.isDemoSeed) return sum;
+    if (outletId !== 'all' && grn.outletId && grn.outletId !== outletId) {
+      return sum;
+    }
+    const ts = Date.parse(grn.receivedAt || `${grn.receivedDate}T12:00:00+07:00`);
+    if (Number.isFinite(ts) && (ts < bounds.startMs || ts > bounds.endMs)) {
+      return sum;
+    }
+    return sum + Math.max(0, Math.round(Number(grn.totalAmount) || 0));
+  }, 0);
+  const inventoryPurchasesTotal =
+    Math.round(131200000 * scale) + liveReceiptPurchases;
   const unusedStockValue = Math.max(0, inventoryPurchasesTotal - totalCogs);
 
   const benchmark = PERIOD_HISTORICAL_BENCHMARKS[period] || PERIOD_HISTORICAL_BENCHMARKS.month;

@@ -1,5 +1,6 @@
 import { FINANCIAL_API_ENDPOINTS } from '../constants/financialData';
 import { calculateCashFlowStatement } from '../utils/cashFlowCalculator';
+import { getGoodsReceipts } from './purchaseOrderService';
 import { getActiveCashierShiftState } from './shiftService';
 import { getRecentTransactions } from './transactionService';
 
@@ -10,6 +11,7 @@ export function getCashFlowReport({
   isEmptySimulation = false,
 } = {}) {
   const transactions = getRecentTransactions();
+  const goodsReceipts = getGoodsReceipts();
   const cashRegisterSummary = getActiveCashierShiftState(transactions);
 
   const scaleMap = {
@@ -27,6 +29,7 @@ export function getCashFlowReport({
   const statement = calculateCashFlowStatement({
     plSummary,
     transactions,
+    goodsReceipts,
     cashRegisterSummary,
     taxPaidInPeriod,
     periodScale,

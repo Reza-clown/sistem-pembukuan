@@ -207,6 +207,7 @@ export default function FinancialDetailDrawer({
   periodLabel,
   allTransactions,
   stockMovements,
+  goodsReceipts = [],
   adjustments,
   canAdjust,
   onOpenAdjustmentForAccount,
@@ -231,6 +232,7 @@ export default function FinancialDetailDrawer({
     allTransactions,
     stockMovements,
     adjustments,
+    goodsReceipts,
   );
   const auditLogs = getFinancialAuditLogs(account.id);
   const isIncome = account.accountType === 'income';
@@ -271,6 +273,7 @@ export default function FinancialDetailDrawer({
               label: `${isId ? 'Transaksi Sumber' : 'Source Records'} (${
                 sourceData.transactions.length +
                 sourceData.stockMovements.length +
+                (sourceData.goodsReceipts?.length || 0) +
                 sourceData.adjustments.length
               })`,
             },
@@ -393,6 +396,7 @@ export default function FinancialDetailDrawer({
           <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
             {sourceData.transactions.length === 0 &&
             sourceData.stockMovements.length === 0 &&
+            (sourceData.goodsReceipts?.length || 0) === 0 &&
             sourceData.adjustments.length === 0 ? (
               <p className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
                 {isId
@@ -453,6 +457,25 @@ export default function FinancialDetailDrawer({
                     </div>
                     <span className="rounded-md bg-orange-50 px-2 py-0.5 text-[10px] font-bold text-[#C24615] dark:bg-orange-950/60 dark:text-orange-300">
                       {isId ? 'Pemakaian Produksi' : 'Production Usage'}
+                    </span>
+                  </div>
+                ))}
+
+                {(sourceData.goodsReceipts || []).map((grn) => (
+                  <div
+                    key={grn.id}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-3 text-xs dark:border-emerald-900/40 dark:bg-emerald-950/20"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-bold text-slate-900 dark:text-white">
+                        {grn.receiptNumber} ({grn.poNumber}) • {grn.supplierName}
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {formatWibDateTime(grn.receivedAt, lang)} • {grn.actor}
+                      </p>
+                    </div>
+                    <span className="shrink-0 font-extrabold text-emerald-700 tabular-nums dark:text-emerald-400">
+                      {formatRupiah(grn.totalAmount, true)}
                     </span>
                   </div>
                 ))}

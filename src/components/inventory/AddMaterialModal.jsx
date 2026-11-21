@@ -1,10 +1,10 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import {
-  INITIAL_SUPPLIERS,
   INVENTORY_OUTLET_CONTEXT,
   INVENTORY_UNITS,
 } from '../../constants/inventoryData';
+import { getSuppliers } from '../../services/supplierService';
 import { formatRupiah, parseRupiahInput } from '../../utils/currency';
 import { validateMaterialForm } from '../../utils/stockValidation';
 import { getWibDateKey } from '../../utils/transactionValidation';
@@ -16,6 +16,7 @@ export default function AddMaterialModal({
   existingProducts = [],
   existingInventory = [],
   categories = [],
+  suppliers = null,
   onSave,
   onClose,
   lang,
@@ -23,6 +24,13 @@ export default function AddMaterialModal({
   const isId = lang === 'ID';
   const isEdit = Boolean(editingItem);
   const submitLockRef = useRef(false);
+
+  const supplierOptions = useMemo(() => {
+    const list = Array.isArray(suppliers) ? suppliers : getSuppliers();
+    return list.filter(
+      (s) => s.status === 'active' || s.id === editingItem?.supplierId,
+    );
+  }, [suppliers, editingItem?.supplierId]);
 
   const [itemType, setItemType] = useState(
     editingItem?.type || initialItemType || 'raw_material',
@@ -50,7 +58,8 @@ export default function AddMaterialModal({
       editingItem?.categoryId ||
       filteredCategories[0]?.id ||
       (initialItemType === 'packaging' ? 'kemasan_box' : 'bahan_baku_inti'),
-    supplierId: editingItem?.supplierId || INITIAL_SUPPLIERS[0].id,
+    supplierId:
+      editingItem?.supplierId || supplierOptions[0]?.id || 'SUP-001',
     unit:
       editingItem?.unit ||
       (initialItemType === 'packaging' ? 'pcs' : 'kg'),
@@ -306,9 +315,14 @@ export default function AddMaterialModal({
               }
               className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 text-sm font-semibold text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
             >
-              {INITIAL_SUPPLIERS.map((sup) => (
+              {supplierOptions.map((sup) => (
                 <option key={sup.id} value={sup.id}>
                   {sup.name}
+                  {sup.status === 'inactive'
+                    ? isId
+                      ? ' (Nonaktif)'
+                      : ' (Inactive)'
+                    : ''}
                 </option>
               ))}
             </select>

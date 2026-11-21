@@ -623,6 +623,10 @@ export default function LaporanKeuanganPage({
       navigate('/menu-inventaris');
       return;
     }
+    if (menuId === 'suppliers') {
+      navigate('/manajemen-supplier');
+      return;
+    }
     if (menuId === 'staff') {
       navigate('/mitra-gerai-staf');
       return;
@@ -991,6 +995,70 @@ export default function LaporanKeuanganPage({
               />
 
               <section
+                aria-label={isId ? 'Rekap Pembelian Supplier' : 'Supplier Purchase Summary'}
+                className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-[#151B28]"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    {isId ? 'Pembelian Supplier (PO)' : 'Supplier Purchases (PO)'}
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/manajemen-supplier')}
+                    className="text-[11px] font-bold text-[#C24615] hover:underline focus-visible:outline-2 focus-visible:outline-[#C24615] dark:text-orange-300"
+                  >
+                    {isId ? 'Kelola Supplier' : 'Manage Suppliers'}
+                  </button>
+                </div>
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                  {isId
+                    ? 'Tersinkronisasi dengan Master Supplier, PO aktif, dan penerimaan barang masuk ke gudang.'
+                    : 'Synced live with Master Supplier, active POs, and confirmed warehouse goods receipts.'}
+                </p>
+                <dl className="mt-3 space-y-2 text-xs">
+                  <div className="flex items-center justify-between">
+                    <dt className="text-slate-500 dark:text-slate-400">
+                      {isId ? 'Supplier Aktif' : 'Active Suppliers'}
+                    </dt>
+                    <dd className="font-bold text-slate-900 tabular-nums dark:text-white">
+                      {plReport.supplierPurchaseSummary?.activeSuppliers ?? 0} /{' '}
+                      {plReport.supplierPurchaseSummary?.totalSuppliers ?? 0}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <dt className="text-slate-500 dark:text-slate-400">
+                      {isId ? 'PO Berjalan' : 'Open POs'}
+                    </dt>
+                    <dd className="font-bold text-sky-700 tabular-nums dark:text-sky-300">
+                      {plReport.supplierPurchaseSummary?.activePoCount ?? 0} PO
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <dt className="text-slate-500 dark:text-slate-400">
+                      {isId ? 'Total Nilai PO' : 'Total PO Value'}
+                    </dt>
+                    <dd className="font-extrabold text-[#C24615] tabular-nums dark:text-orange-400">
+                      {formatRupiah(
+                        plReport.supplierPurchaseSummary?.totalPurchaseValue ?? 0,
+                        true,
+                      )}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between border-t border-slate-100 pt-2 dark:border-slate-800">
+                    <dt className="text-slate-500 dark:text-slate-400">
+                      {isId ? 'Nilai Barang Diterima' : 'Confirmed Receipts'}
+                    </dt>
+                    <dd className="font-extrabold text-emerald-700 tabular-nums dark:text-emerald-400">
+                      {formatRupiah(
+                        plReport.supplierPurchaseSummary?.totalReceivedValue ?? 0,
+                        true,
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+              </section>
+
+              <section
                 aria-label={isId ? 'Rekap Pembayaran Digital & MDR' : 'Digital Payment & MDR Summary'}
                 className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-[#151B28]"
               >
@@ -1098,6 +1166,7 @@ export default function LaporanKeuanganPage({
           periodLabel={activePeriodMeta.label}
           allTransactions={plReport.transactions}
           stockMovements={plReport.stockMovements}
+          goodsReceipts={plReport.goodsReceipts}
           adjustments={plReport.adjustments}
           canAdjust={canAdjust}
           onOpenAdjustmentForAccount={(accountId) => {

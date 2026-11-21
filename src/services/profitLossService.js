@@ -10,6 +10,10 @@ import {
 } from './financialService';
 import { getInventoryItems, getStockMovements } from './inventoryService';
 import { getProducts } from './productService';
+import {
+  getGoodsReceipts,
+  getSupplierPurchaseFinanceSummary,
+} from './purchaseOrderService';
 import { getRecipes } from './recipeService';
 import { getTaxConfig } from './taxService';
 import { getRecentTransactions } from './transactionService';
@@ -27,6 +31,7 @@ export function getProfitLossReport({
   const adjustments = getAdjustingJournals();
   const accountOverrides = getAccountOverrides();
   const taxConfig = getTaxConfig();
+  const goodsReceipts = getGoodsReceipts();
 
   const plResult = calculateProfitLossStatement({
     baseAccounts,
@@ -34,6 +39,7 @@ export function getProfitLossReport({
     adjustments,
     accountOverrides,
     taxConfig,
+    goodsReceipts,
     period,
     customStartDate,
     customEndDate,
@@ -46,6 +52,18 @@ export function getProfitLossReport({
   const recipes = getRecipes();
   const inventoryItems = getInventoryItems();
   const stockMovements = getStockMovements();
+  const supplierPurchaseSummary = isEmptySimulation
+    ? {
+        totalSuppliers: 0,
+        activeSuppliers: 0,
+        totalPoCount: 0,
+        activePoCount: 0,
+        totalPurchaseValue: 0,
+        totalReceivedValue: 0,
+        liveReceivedValue: 0,
+        receiptCount: 0,
+      }
+    : getSupplierPurchaseFinanceSummary();
 
   const periodScale =
     plResult.summary.netRevenue > 0
@@ -67,6 +85,8 @@ export function getProfitLossReport({
     summary: plResult.summary,
     cogsBreakdown,
     stockMovements,
+    goodsReceipts,
+    supplierPurchaseSummary,
     adjustments,
     transactions,
   };
@@ -77,8 +97,16 @@ export function getAccountSourceTransactions(
   allTransactions = [],
   stockMovements = [],
   adjustments = [],
+  goodsReceipts = [],
 ) {
-  if (!account) return { transactions: [], stockMovements: [], adjustments: [] };
+  if (!account) {
+    return {
+      transactions: [],
+      stockMovements: [],
+      adjustments: [],
+      goodsReceipts: [],
+    };
+  }
 
   const mappedCats = new Set(account.mappedCategories || []);
   const matchingTransactions = allTransactions.filter((trx) => {
@@ -96,11 +124,16 @@ export function getAccountSourceTransactions(
     (mov) => mappedInv.has(mov.inventoryItemId) && (mov.type === 'production_out' || mov.type === 'out'),
   );
 
+  const matchingReceipts = (goodsReceipts || []).filter((grn) =>
+    (grn.items || []).some((line) => mappedInv.has(line.inventoryItemId)),
+  );
+
   const matchingAdjustments = adjustments.filter((adj) => adj.accountId === account.id);
 
   return {
     transactions: matchingTransactions,
     stockMovements: matchingMovements,
+    goodsReceipts: matchingReceipts,
     adjustments: matchingAdjustments,
   };
 }

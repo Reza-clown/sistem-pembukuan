@@ -6,10 +6,13 @@ export default function InventoryModalShell({
   title,
   subtitle,
   maxWidthClass = 'max-w-2xl',
+  zIndexClass = 'z-50',
+  disableEscapeClose = false,
   onClose,
   children,
 }) {
   useEffect(() => {
+    if (disableEscapeClose) return undefined;
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
         onClose();
@@ -17,11 +20,11 @@ export default function InventoryModalShell({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  }, [onClose, disableEscapeClose]);
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4"
+      className={`fixed inset-0 ${zIndexClass} flex items-center justify-center p-3 sm:p-4`}
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}

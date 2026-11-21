@@ -36,7 +36,14 @@ export default function RestockPanel({
     (item) => (pendingPoByItem[item.id] || 0) > 0,
   );
   const activeOrders = purchaseOrders.filter((po) =>
-    ['draft', 'pending_approval', 'ordered', 'partial_received'].includes(po.status),
+    [
+      'draft',
+      'pending_approval',
+      'ordered',
+      'processing',
+      'shipped',
+      'partial_received',
+    ].includes(po.status),
   );
 
   return (
@@ -194,9 +201,13 @@ export default function RestockPanel({
                 const pendingQty = pendingPoByItem[item.id] || 0;
                 const matchingOpenPo = purchaseOrders.find(
                   (po) =>
-                    ['ordered', 'partial_received', 'pending_approval'].includes(
-                      po.status,
-                    ) &&
+                    [
+                      'ordered',
+                      'processing',
+                      'shipped',
+                      'partial_received',
+                      'pending_approval',
+                    ].includes(po.status) &&
                     po.items?.some((line) => line.inventoryItemId === item.id),
                 );
                 if (!matchingOpenPo) return null;

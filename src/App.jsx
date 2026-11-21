@@ -7,6 +7,7 @@ import DashboardPage from './pages/DashboardPage';
 import CatatTransaksiPage from './pages/CatatTransaksiPage';
 import RiwayatTransaksiPage from './pages/RiwayatTransaksiPage';
 import MenuInventarisPage from './pages/MenuInventarisPage';
+import ManajemenSupplierPage from './pages/ManajemenSupplierPage';
 import MitraGeraiStaffPage from './pages/MitraGeraiStaffPage';
 import LaporanKeuanganPage from './pages/LaporanKeuanganPage';
 import UlasanKepuasanPage from './pages/UlasanKepuasanPage';
@@ -65,6 +66,10 @@ export default function App() {
         <Route
           path="/menu-inventaris"
           element={<MenuInventarisPage {...sharedProps} />}
+        />
+        <Route
+          path="/manajemen-supplier"
+          element={<ManajemenSupplierPage {...sharedProps} />}
         />
         <Route
           path="/mitra-gerai-staf"

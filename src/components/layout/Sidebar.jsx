@@ -13,6 +13,7 @@ import {
   Settings,
   ShieldCheck,
   Star,
+  Truck,
   Users,
   X,
 } from 'lucide-react';
@@ -23,6 +24,7 @@ const ICON_MAP = {
   Receipt,
   History,
   Package,
+  Truck,
   Users,
   BarChart3,
   Star,

@@ -35,6 +35,12 @@ export const SIDEBAR_NAVIGATION = {
       labelEn: 'Menu & Inventory',
     },
     {
+      id: 'suppliers',
+      icon: 'Truck',
+      labelId: 'Manajemen Supplier',
+      labelEn: 'Supplier Management',
+    },
+    {
       id: 'staff',
       icon: 'Users',
       labelId: 'Tim Gerai & Staf',
@@ -894,6 +900,14 @@ export const MODULE_CONTEXT_INFO = {
       'Pantau HPP bahan baku kuliner, margin per porsi, dan ketersediaan stok gerai.',
     descEn:
       'Monitor culinary ingredient COGS, portion margins, and active outlet stock.',
+  },
+  suppliers: {
+    titleId: 'Manajemen Supplier & Pemasok',
+    titleEn: 'Supplier & Vendor Management',
+    descId:
+      'Kelola master supplier bahan baku dan kemasan yang terhubung ke Purchase Order, penerimaan barang, inventaris, dan keuangan.',
+    descEn:
+      'Manage ingredient and packaging suppliers integrated with Purchase Orders, goods receipt, stock, and financial reports.',
   },
   staff: {
     titleId: 'Tim Gerai & Performa Staf',

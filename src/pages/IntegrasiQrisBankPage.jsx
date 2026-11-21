@@ -638,6 +638,10 @@ export default function IntegrasiQrisBankPage({
       navigate('/menu-inventaris');
       return;
     }
+    if (menuId === 'suppliers') {
+      navigate('/manajemen-supplier');
+      return;
+    }
     if (menuId === 'staff') {
       navigate('/mitra-gerai-staf');
       return;

@@ -404,10 +404,13 @@ export function validatePurchaseOrderForm(formData, lang = 'ID') {
   const errors = {};
   const isId = lang === 'ID';
 
-  if (!formData.supplierId && !String(formData.supplierName ?? '').trim()) {
+  if (
+    !formData.supplierId ||
+    formData.supplierId === '__ADD_NEW_SUPPLIER__'
+  ) {
     errors.supplierId = isId
-      ? 'Supplier tujuan wajib dipilih.'
-      : 'Supplier is required.';
+      ? 'Supplier tujuan wajib dipilih dari Master Supplier.'
+      : 'Please select a supplier from Master Supplier.';
   }
 
   if (!formData.orderDate) {
@@ -431,6 +434,7 @@ export function validatePurchaseOrderForm(formData, lang = 'ID') {
       ? 'PO wajib memiliki minimal 1 item bahan atau kemasan.'
       : 'Purchase Order requires at least 1 line item.';
   } else {
+    const seenItemIds = new Set();
     for (const line of formData.items) {
       if (!line.inventoryItemId) {
         errors.items = isId
@@ -438,6 +442,14 @@ export function validatePurchaseOrderForm(formData, lang = 'ID') {
           : 'Select an inventory item for every PO line.';
         break;
       }
+      if (seenItemIds.has(line.inventoryItemId)) {
+        errors.items = isId
+          ? 'Terdapat item bahan/kemasan duplikat pada daftar PO. Gabungkan jumlah pada satu baris.'
+          : 'Duplicate items detected in PO lines. Combine quantities into a single row.';
+        break;
+      }
+      seenItemIds.add(line.inventoryItemId);
+
       const qty = Number(line.orderedQty);
       const cost = Number(line.unitCost);
       if (!Number.isFinite(qty) || qty <= 0) {
