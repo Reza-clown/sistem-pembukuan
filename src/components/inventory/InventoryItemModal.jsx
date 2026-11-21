@@ -381,7 +381,12 @@ export default function InventoryItemModal({
         {/* Top Summary Card */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-900/50">
           <div className="flex items-center gap-3">
-            <ProductThumbnail iconKey={selectedRow.iconKey} size="md" />
+            <ProductThumbnail
+              iconKey={selectedRow.iconKey}
+              product={isMenu ? raw : null}
+              alt={isMenu ? selectedRow.name : ''}
+              size={isMenu ? 'lg' : 'md'}
+            />
             <div>
               <p className="text-sm font-extrabold text-slate-900 dark:text-white">
                 {selectedRow.name}

@@ -119,7 +119,11 @@ export function RecipeModal({
       {/* Selected Menu Summary */}
       <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-slate-700 dark:bg-slate-900/50">
         <div className="flex min-w-0 items-center gap-3">
-          <ProductThumbnail iconKey={activeMenu.iconKey} size="md" />
+          <ProductThumbnail
+            iconKey={activeMenu.iconKey}
+            product={activeMenu.catalogProduct || activeMenu}
+            size="md"
+          />
           <div className="min-w-0">
             <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
               {activeMenu.name}
@@ -231,7 +235,11 @@ export function TransactionDetailModal({
       onClose={onClose}
     >
       <div className="mb-4 flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-slate-700 dark:bg-slate-900/50">
-        <ProductThumbnail iconKey={transaction.iconKey} size="md" />
+        <ProductThumbnail
+          iconKey={transaction.iconKey}
+          product={transaction.product || null}
+          size="md"
+        />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
             {transaction.menu}
@@ -360,6 +368,7 @@ export function RecordSaleModal({ lang, menus, staff, onAddSale, onClose }) {
       cashier: cashierName,
       channel,
       iconKey: selectedMenu.iconKey,
+      product: selectedMenu.catalogProduct || selectedMenu,
     });
     onClose();
   };

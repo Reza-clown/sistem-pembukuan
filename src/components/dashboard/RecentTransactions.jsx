@@ -217,7 +217,7 @@ export default function RecentTransactions({
                           onClick={() => onInspectTransaction(trx)}
                           className="flex items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-[#D9531E] rounded-lg"
                         >
-                          <ProductThumbnail iconKey={trx.iconKey} size="sm" />
+                          <ProductThumbnail iconKey={trx.iconKey} product={trx.product || null} size="sm" />
                           <span className="text-xs font-bold text-slate-900 transition-colors group-hover:text-[#C24615] dark:text-slate-100 dark:group-hover:text-orange-300">
                             {trx.menu}
                           </span>
@@ -278,7 +278,7 @@ export default function RecentTransactions({
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2.5">
-                        <ProductThumbnail iconKey={trx.iconKey} size="sm" />
+                        <ProductThumbnail iconKey={trx.iconKey} product={trx.product || null} size="sm" />
                         <div className="min-w-0">
                           <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
                             {trx.menu}

@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { useProductImageSrc } from '../../hooks/useProductImage';
 
 export function PumpkinBrandIcon({ className = 'w-5 h-5' }) {
   return (
@@ -80,14 +81,53 @@ const THUMB_CONFIG = {
   },
 };
 
-export function ProductThumbnail({ iconKey = 'box', size = 'md' }) {
+const THUMB_SIZE_CONFIG = {
+  xs: { box: 'w-7 h-7 rounded-lg', svg: 'w-4 h-4', px: 28 },
+  sm: { box: 'w-9 h-9 rounded-xl', svg: 'w-5 h-5', px: 36 },
+  md: { box: 'w-11 h-11 rounded-xl', svg: 'w-6 h-6', px: 44 },
+  lg: { box: 'w-16 h-16 rounded-2xl', svg: 'w-8 h-8', px: 64 },
+};
+
+export function ProductThumbnail({
+  iconKey = 'box',
+  size = 'md',
+  product = null,
+  imageSrc = '',
+  alt = '',
+  className = '',
+}) {
   const theme = THUMB_CONFIG[iconKey] || THUMB_CONFIG.box;
-  const sizeClass = size === 'sm' ? 'w-9 h-9 rounded-xl' : 'w-11 h-11 rounded-xl';
-  const svgSize = size === 'sm' ? 'w-5 h-5' : 'w-6 h-6';
+  const dims = THUMB_SIZE_CONFIG[size] || THUMB_SIZE_CONFIG.md;
+  const sizeClass = dims.box;
+  const svgSize = dims.svg;
+
+  const { src: productImageSrc } = useProductImageSrc(product);
+  const resolvedSrc = imageSrc || productImageSrc;
+  const [failedSrc, setFailedSrc] = useState('');
+
+  if (resolvedSrc && failedSrc !== resolvedSrc) {
+    return (
+      <div
+        className={`${sizeClass} relative shrink-0 overflow-hidden border border-slate-200/80 bg-slate-100 dark:border-slate-700 dark:bg-slate-800 ${className}`}
+        aria-hidden={alt ? undefined : 'true'}
+      >
+        <img
+          src={resolvedSrc}
+          alt={alt}
+          width={dims.px}
+          height={dims.px}
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailedSrc(resolvedSrc)}
+          className="h-full w-full object-cover"
+        />
+      </div>
+    );
+  }
 
   return (
     <div
-      className={`${sizeClass} ${theme.bg} ${theme.accent} border flex items-center justify-center shrink-0`}
+      className={`${sizeClass} ${theme.bg} ${theme.accent} border flex items-center justify-center shrink-0 ${className}`}
       aria-hidden="true"
     >
       {iconKey === 'latte' && (

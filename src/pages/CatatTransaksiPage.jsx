@@ -20,8 +20,8 @@ import ReceiptPreview from '../components/transactions/ReceiptPreview';
 import {
   BEST_STAFF,
   DASHBOARD_COPY,
-  INITIAL_TOP_MENUS,
 } from '../constants/dashboardData';
+import { getProducts, PRODUCTS_UPDATED_EVENT } from '../services/productService';
 import {
   CASHIER_SOP_ITEMS,
   NON_CASH_ACCOUNTS,
@@ -167,6 +167,7 @@ export default function CatatTransaksiPage({
   );
 
   const [transactions, setTransactions] = useState(() => getRecentTransactions());
+  const [catalogProducts, setCatalogProducts] = useState(() => getProducts());
   const [shiftConfig, setShiftConfig] = useState(() => getShiftConfig());
   const [latestOpname, setLatestOpname] = useState(() => getLatestOpnameRecord());
 
@@ -200,10 +201,35 @@ export default function CatatTransaksiPage({
   }, []);
 
   useEffect(() => {
+    const syncProducts = (event) => {
+      setCatalogProducts(
+        Array.isArray(event?.detail) ? event.detail : getProducts(),
+      );
+    };
+    window.addEventListener(PRODUCTS_UPDATED_EVENT, syncProducts);
+    return () => {
+      window.removeEventListener(PRODUCTS_UPDATED_EVENT, syncProducts);
+    };
+  }, []);
+
+  useEffect(() => {
     return () => {
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
   }, []);
+
+  const topbarMenus = useMemo(
+    () =>
+      catalogProducts.map((p) => ({
+        id: p.id,
+        name: p.name,
+        sku: `#${p.sku}`,
+        price: p.sellingPrice,
+        iconKey: p.iconKey,
+        rawProduct: p,
+      })),
+    [catalogProducts],
+  );
 
   const activeCategories = useMemo(
     () => [
@@ -529,7 +555,7 @@ export default function CatatTransaksiPage({
       searchQuery={searchQuery}
       setSearchQuery={setSearchQuery}
       transactions={topbarTransactions}
-      menus={INITIAL_TOP_MENUS}
+      menus={topbarMenus}
       staff={BEST_STAFF}
       notifications={notifications}
       onMarkAllNotificationsRead={() =>

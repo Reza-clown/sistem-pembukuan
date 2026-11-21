@@ -46,6 +46,7 @@ import {
   createProduct,
   duplicateProduct,
   getProducts,
+  PRODUCTS_UPDATED_EVENT,
   toggleProductStatus,
   updateProduct,
 } from '../services/productService';
@@ -271,11 +272,16 @@ export default function MenuInventarisPage({
     const syncOrders = () => {
       setPurchaseOrders(getPurchaseOrders());
     };
+    const syncProducts = (event) => {
+      setProducts(Array.isArray(event?.detail) ? event.detail : getProducts());
+    };
     window.addEventListener(SUPPLIERS_UPDATED_EVENT, syncSuppliers);
     window.addEventListener(PURCHASE_ORDERS_UPDATED_EVENT, syncOrders);
+    window.addEventListener(PRODUCTS_UPDATED_EVENT, syncProducts);
     return () => {
       window.removeEventListener(SUPPLIERS_UPDATED_EVENT, syncSuppliers);
       window.removeEventListener(PURCHASE_ORDERS_UPDATED_EVENT, syncOrders);
+      window.removeEventListener(PRODUCTS_UPDATED_EVENT, syncProducts);
     };
   }, []);
 
@@ -853,6 +859,7 @@ export default function MenuInventarisPage({
         name: p.name,
         sku: `#${p.sku}`,
         price: p.sellingPrice,
+        iconKey: p.iconKey,
         rawProduct: p,
       })),
     [products],

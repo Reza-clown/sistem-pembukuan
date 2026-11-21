@@ -16,6 +16,7 @@ import {
 } from '../../utils/inventoryCalculations';
 import { validateRecipeForm } from '../../utils/stockValidation';
 import { formatWibDateTimeDisplay } from '../../utils/transactionValidation';
+import { ProductThumbnail } from '../dashboard/CulinaryIcons';
 import InventoryModalShell from './InventoryModalShell';
 
 export default function RecipeManagementModal({
@@ -224,18 +225,25 @@ export default function RecipeManagementModal({
             >
               {isId ? 'Produk Menu Target' : 'Target Menu Product'}
             </label>
-            <select
-              id="rcp-product-select"
-              value={formData.productId}
-              onChange={(e) => handleSelectProduct(e.target.value)}
-              className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 text-sm font-semibold text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-            >
-              {activeProducts.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} (#{p.sku})
-                </option>
-              ))}
-            </select>
+            <div className="flex items-center gap-2.5">
+              <ProductThumbnail
+                iconKey={selectedProduct?.iconKey}
+                product={selectedProduct}
+                size="sm"
+              />
+              <select
+                id="rcp-product-select"
+                value={formData.productId}
+                onChange={(e) => handleSelectProduct(e.target.value)}
+                className="h-11 min-w-0 flex-1 rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 text-sm font-semibold text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              >
+                {activeProducts.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} (#{p.sku})
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <div className="sm:col-span-3">

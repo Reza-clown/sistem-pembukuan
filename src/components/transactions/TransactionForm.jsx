@@ -41,8 +41,12 @@ import {
   OUTLET_CASHIER_SESSION,
   QUICK_TRANSACTION_TEMPLATES,
 } from '../../constants/transactionData';
-import { getProducts } from '../../services/productService';
+import {
+  getProducts,
+  PRODUCTS_UPDATED_EVENT,
+} from '../../services/productService';
 import { formatRupiah } from '../../utils/currency';
+import { ProductThumbnail } from '../dashboard/CulinaryIcons';
 
 const CATEGORY_ICON_MAP = {
   UtensilsCrossed,
@@ -213,20 +217,42 @@ export default function TransactionForm({
   const notesLength = (formData.notes || '').length;
   const quickTemplates = QUICK_TRANSACTION_TEMPLATES[formData.type] || [];
 
+  const [catalogProducts, setCatalogProducts] = useState(() => getProducts());
+
+  useEffect(() => {
+    const syncProducts = (event) => {
+      setCatalogProducts(
+        Array.isArray(event?.detail) ? event.detail : getProducts(),
+      );
+    };
+    window.addEventListener(PRODUCTS_UPDATED_EVENT, syncProducts);
+    return () => {
+      window.removeEventListener(PRODUCTS_UPDATED_EVENT, syncProducts);
+    };
+  }, []);
+
   const activeCatalogMenus = useMemo(
     () =>
-      getProducts().filter(
+      catalogProducts.filter(
         (p) => p.isActive !== false && p.salesType !== 'inactive',
       ),
-    [],
+    [catalogProducts],
   );
   const [selectedCatalogMenuId, setSelectedCatalogMenuId] = useState(
     () => activeCatalogMenus[0]?.id || '',
   );
   const [selectedCatalogQty, setSelectedCatalogQty] = useState(1);
 
+  const selectedCatalogProduct = useMemo(
+    () =>
+      activeCatalogMenus.find((p) => p.id === selectedCatalogMenuId) ||
+      activeCatalogMenus[0] ||
+      null,
+    [activeCatalogMenus, selectedCatalogMenuId],
+  );
+
   const handleApplyCatalogMenu = () => {
-    const product = activeCatalogMenus.find((p) => p.id === selectedCatalogMenuId);
+    const product = selectedCatalogProduct;
     if (!product) return;
     const qty = Math.max(1, Math.min(50, Math.round(Number(selectedCatalogQty) || 1)));
     const mappedCategory =
@@ -393,18 +419,25 @@ export default function TransactionForm({
               )}
             </div>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <select
-                aria-label={lang === 'ID' ? 'Pilih menu katalog' : 'Select catalog menu'}
-                value={selectedCatalogMenuId}
-                onChange={(e) => setSelectedCatalogMenuId(e.target.value)}
-                className="h-10 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-[#C24615] focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              >
-                {activeCatalogMenus.map((prod) => (
-                  <option key={prod.id} value={prod.id}>
-                    {prod.name} ({formatRupiah(prod.sellingPrice, true)})
-                  </option>
-                ))}
-              </select>
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                <ProductThumbnail
+                  iconKey={selectedCatalogProduct?.iconKey || 'pie'}
+                  product={selectedCatalogProduct}
+                  size="sm"
+                />
+                <select
+                  aria-label={lang === 'ID' ? 'Pilih menu katalog' : 'Select catalog menu'}
+                  value={selectedCatalogProduct?.id || selectedCatalogMenuId}
+                  onChange={(e) => setSelectedCatalogMenuId(e.target.value)}
+                  className="h-10 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-[#C24615] focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                >
+                  {activeCatalogMenus.map((prod) => (
+                    <option key={prod.id} value={prod.id}>
+                      {prod.name} ({formatRupiah(prod.sellingPrice, true)})
+                    </option>
+                  ))}
+                </select>
+              </div>
               <div className="flex items-center gap-2">
                 <input
                   type="number"

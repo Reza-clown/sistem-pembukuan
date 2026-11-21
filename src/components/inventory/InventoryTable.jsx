@@ -330,7 +330,7 @@ export default function InventoryTable({
                           onClick={() => onViewDetail(row)}
                           className="flex w-full items-center gap-2.5 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-[#C24615]"
                         >
-                          <ProductThumbnail iconKey={row.iconKey} size="sm" />
+                          <ProductThumbnail iconKey={row.iconKey} product={isMenu ? row.raw : null} size="sm" />
                           <div className="min-w-0">
                             <p className="truncate text-xs font-extrabold text-slate-900 transition-colors group-hover:text-[#C24615] dark:text-white dark:group-hover:text-orange-300">
                               {row.name}
@@ -471,7 +471,7 @@ export default function InventoryTable({
                       onClick={() => onViewDetail(row)}
                       className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-[#C24615]"
                     >
-                      <ProductThumbnail iconKey={row.iconKey} size="sm" />
+                      <ProductThumbnail iconKey={row.iconKey} product={isMenu ? row.raw : null} size="sm" />
                       <div className="min-w-0">
                         <p className="truncate text-sm font-extrabold text-slate-900 dark:text-white">
                           {row.name}

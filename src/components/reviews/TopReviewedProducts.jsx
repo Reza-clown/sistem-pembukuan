@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Award, Star, TrendingDown, TrendingUp } from 'lucide-react';
 import InventoryModalShell from '../inventory/InventoryModalShell';
+import { ProductThumbnail } from '../dashboard/CulinaryIcons';
 import { PlatformChip } from './SentimentBadge';
 
 function ProductInsightModal({ product, onClose, lang }) {
@@ -16,6 +17,23 @@ function ProductInsightModal({ product, onClose, lang }) {
       onClose={onClose}
     >
       <div className="space-y-4">
+        {product.product && (
+          <div className="flex items-center gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-900/50">
+            <ProductThumbnail
+              product={product.product}
+              iconKey={product.product?.iconKey || 'pie'}
+              size="md"
+            />
+            <div className="min-w-0">
+              <p className="truncate text-xs font-extrabold text-slate-900 dark:text-white">
+                {product.product.name}
+              </p>
+              <p className="text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+                #{product.product.sku}
+              </p>
+            </div>
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 dark:border-slate-800 dark:bg-slate-900/50">
             <p className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
@@ -217,15 +235,22 @@ export default function TopReviewedProducts({
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold tabular-nums ${
-                          isFirst
-                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300'
-                            : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                        }`}
-                      >
-                        #{idx + 1}
-                      </span>
+                      <div className="relative shrink-0">
+                        <ProductThumbnail
+                          product={prod.product}
+                          iconKey={prod.product?.iconKey || 'pie'}
+                          size="sm"
+                        />
+                        <span
+                          className={`absolute -left-1.5 -top-1.5 flex h-4.5 w-4.5 items-center justify-center rounded-full border border-white text-[9px] font-extrabold tabular-nums dark:border-slate-800 ${
+                            isFirst
+                              ? 'bg-[#C24615] text-white'
+                              : 'bg-slate-700 text-white dark:bg-slate-600'
+                          }`}
+                        >
+                          {idx + 1}
+                        </span>
+                      </div>
                       <div className="min-w-0">
                         <p className="truncate text-xs font-extrabold text-slate-900 dark:text-white">
                           {prod.productName}

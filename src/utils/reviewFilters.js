@@ -440,6 +440,7 @@ export function calculateProductSatisfactionHighlights(
       groups[key] = {
         key,
         productId: rev.productId || null,
+        product: catProd || null,
         productName:
           rev.productId === 'PRD-001'
             ? 'Pie Labu Keju Melt'

@@ -1,6 +1,7 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Loader2, Plus, Trash2 } from 'lucide-react';
 import { INVENTORY_OUTLET_CONTEXT } from '../../constants/inventoryData';
+import { useProductImageSrc } from '../../hooks/useProductImage';
 import { formatRupiah, parseRupiahInput } from '../../utils/currency';
 import {
   calculateGrossMargin,
@@ -8,8 +9,15 @@ import {
   calculateRecipeHpp,
   getCompatibleRecipeUnits,
 } from '../../utils/inventoryCalculations';
+import {
+  getProductImageSource,
+  validateImageFile,
+  validateProductImageUrl,
+} from '../../utils/productImageValidation';
 import { validateProductForm } from '../../utils/stockValidation';
+import { ProductThumbnail } from '../dashboard/CulinaryIcons';
 import InventoryModalShell from './InventoryModalShell';
+import ProductImageField from './ProductImageField';
 
 const ICON_OPTIONS = [
   { id: 'pie', labelId: 'Pie & Kue', labelEn: 'Pie & Cake' },
@@ -34,6 +42,13 @@ export default function AddProductModal({
   const isId = lang === 'ID';
   const isEdit = Boolean(editingProduct);
   const submitLockRef = useRef(false);
+  const localPreviewUrlRef = useRef('');
+
+  const initialImageSource = useMemo(
+    () => getProductImageSource(editingProduct),
+    [editingProduct],
+  );
+  const storedProductImage = useProductImageSrc(editingProduct);
 
   const menuCategories = useMemo(
     () => categories.filter((c) => c.group === 'menu'),
@@ -57,7 +72,6 @@ export default function AddProductModal({
       `MN-${String(Math.floor(10000 + Math.random() * 89999))}`,
     categoryId: editingProduct?.categoryId || menuCategories[0]?.id || 'kue_pastry',
     description: editingProduct?.description || '',
-    photoUrl: editingProduct?.photoUrl || '',
     sellingPrice: editingProduct?.sellingPrice || 35000,
     hpp: editingProduct?.hpp || 0,
     salesType: editingProduct?.salesType || 'ready',
@@ -67,9 +81,58 @@ export default function AddProductModal({
     recipeIngredients: [],
   }));
 
+  const [imageTab, setImageTab] = useState(() =>
+    initialImageSource.mode === 'url' ? 'url' : 'upload',
+  );
+  const [activeImageSource, setActiveImageSource] = useState(
+    () => initialImageSource.mode,
+  );
+  const [uploadDraft, setUploadDraft] = useState(() =>
+    initialImageSource.mode === 'upload'
+      ? {
+          file: null,
+          localPreviewUrl: '',
+          existingImageId: initialImageSource.imageId,
+          fileName:
+            initialImageSource.meta?.fileName ||
+            (isId ? 'Foto produk tersimpan' : 'Saved product photo'),
+          fileSize: initialImageSource.meta?.size || 0,
+          mimeType: initialImageSource.meta?.mimeType || '',
+        }
+      : {
+          file: null,
+          localPreviewUrl: '',
+          existingImageId: null,
+          fileName: '',
+          fileSize: 0,
+          mimeType: '',
+        },
+  );
+  const [urlDraft, setUrlDraft] = useState(() =>
+    initialImageSource.mode === 'url' ? initialImageSource.url : '',
+  );
+  const [isProcessingFile, setIsProcessingFile] = useState(false);
+  const [uploadError, setUploadError] = useState('');
+  const [urlError, setUrlError] = useState('');
+
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (localPreviewUrlRef.current) {
+        URL.revokeObjectURL(localPreviewUrlRef.current);
+        localPreviewUrlRef.current = '';
+      }
+    };
+  }, []);
+
+  const effectiveUploadPreviewUrl = uploadDraft.file
+    ? uploadDraft.localPreviewUrl
+    : uploadDraft.existingImageId
+      ? storedProductImage.src
+      : '';
 
   const computedHpp = useMemo(() => {
     if (formData.recipeIngredients.length > 0) {
@@ -93,6 +156,104 @@ export default function AddProductModal({
     () => calculateGrossMargin(formData.sellingPrice, computedHpp),
     [formData.sellingPrice, computedHpp],
   );
+
+  const handleSelectImageFile = async (file) => {
+    setUploadError('');
+    setIsProcessingFile(true);
+    try {
+      const check = await validateImageFile(file, lang);
+      if (!check.isValid) {
+        setUploadError(check.error);
+        return;
+      }
+
+      if (localPreviewUrlRef.current) {
+        URL.revokeObjectURL(localPreviewUrlRef.current);
+      }
+      const nextPreviewUrl = URL.createObjectURL(file);
+      localPreviewUrlRef.current = nextPreviewUrl;
+
+      setUploadDraft({
+        file,
+        localPreviewUrl: nextPreviewUrl,
+        existingImageId: null,
+        fileName: check.fileName,
+        fileSize: check.size,
+        mimeType: check.detectedMime,
+      });
+      setActiveImageSource('upload');
+      setSubmitError('');
+    } finally {
+      setIsProcessingFile(false);
+    }
+  };
+
+  const handleRemoveUpload = () => {
+    if (localPreviewUrlRef.current) {
+      URL.revokeObjectURL(localPreviewUrlRef.current);
+      localPreviewUrlRef.current = '';
+    }
+    setUploadDraft({
+      file: null,
+      localPreviewUrl: '',
+      existingImageId: null,
+      fileName: '',
+      fileSize: 0,
+      mimeType: '',
+    });
+    setUploadError('');
+    if (activeImageSource === 'upload') {
+      const trimmedUrl = urlDraft.trim();
+      if (trimmedUrl && validateProductImageUrl(trimmedUrl, lang).isValid) {
+        setActiveImageSource('url');
+      } else {
+        setActiveImageSource('none');
+      }
+    }
+  };
+
+  const handleChangeUrl = (nextUrl) => {
+    setUrlDraft(nextUrl);
+    setSubmitError('');
+    const trimmed = String(nextUrl ?? '').trim();
+    if (!trimmed) {
+      setUrlError('');
+      if (activeImageSource === 'url') {
+        if (uploadDraft.file || uploadDraft.existingImageId) {
+          setActiveImageSource('upload');
+        } else {
+          setActiveImageSource('none');
+        }
+      }
+      return;
+    }
+
+    const check = validateProductImageUrl(trimmed, lang);
+    setActiveImageSource('url');
+    setUrlError(check.isValid ? '' : check.error);
+  };
+
+  const handleRemoveUrl = () => {
+    setUrlDraft('');
+    setUrlError('');
+    if (activeImageSource === 'url') {
+      if (uploadDraft.file || uploadDraft.existingImageId) {
+        setActiveImageSource('upload');
+      } else {
+        setActiveImageSource('none');
+      }
+    }
+  };
+
+  const handleActivateSource = (source) => {
+    if (source === 'upload' && (uploadDraft.file || uploadDraft.existingImageId)) {
+      setActiveImageSource('upload');
+    } else if (source === 'url' && urlDraft.trim()) {
+      const check = validateProductImageUrl(urlDraft, lang);
+      setUrlError(check.isValid ? '' : check.error);
+      setActiveImageSource('url');
+    }
+  };
 
   const handleAddIngredientRow = () => {
     const firstItem = activeInventory[0];
@@ -136,13 +297,48 @@ export default function AddProductModal({
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (isSubmitting || submitLockRef.current) return;
+    if (isSubmitting || isProcessingFile || submitLockRef.current) return;
+
+    let imagePayload;
+    if (
+      activeImageSource === 'upload' &&
+      (uploadDraft.file || uploadDraft.existingImageId)
+    ) {
+      imagePayload = {
+        imageSource: 'upload',
+        imageFile: uploadDraft.file || null,
+        imageId: uploadDraft.existingImageId || null,
+        photoUrl: '',
+      };
+    } else if (activeImageSource === 'url' && urlDraft.trim()) {
+      const urlCheck = validateProductImageUrl(urlDraft, lang);
+      if (!urlCheck.isValid) {
+        setImageTab('url');
+        setUrlError(urlCheck.error);
+        return;
+      }
+      imagePayload = {
+        imageSource: 'url',
+        photoUrl: urlCheck.normalizedUrl,
+        imageId: null,
+        imageFile: null,
+      };
+    } else {
+      imagePayload = {
+        imageSource: 'none',
+        photoUrl: '',
+        imageId: null,
+        imageFile: null,
+      };
+    }
 
     const payload = {
       ...formData,
+      ...imagePayload,
       hpp: computedHpp,
       lang,
     };
+
     const validation = validateProductForm(
       payload,
       existingProducts,
@@ -152,6 +348,10 @@ export default function AddProductModal({
     );
     if (!validation.isValid) {
       setErrors(validation.errors);
+      if (validation.errors.photoUrl) {
+        setImageTab('url');
+        setUrlError(validation.errors.photoUrl);
+      }
       return;
     }
 
@@ -173,14 +373,18 @@ export default function AddProductModal({
     }
   };
 
+  const selectedIconLabel = useMemo(() => {
+    const found = ICON_OPTIONS.find((opt) => opt.id === formData.iconKey);
+    if (!found) return formData.iconKey;
+    return isId ? found.labelId : found.labelEn;
+  }, [formData.iconKey, isId]);
+
   return (
     <InventoryModalShell
       titleId="add-product-modal-title"
       title={
         isEdit
-          ? isId
-            ? `Edit Menu: ${editingProduct.name}`
-            : `Edit Menu: ${editingProduct.name}`
+          ? `Edit Menu: ${editingProduct.name}`
           : isId
             ? 'Tambah Menu Produk Baru'
             : 'Add New Menu Product'
@@ -354,24 +558,42 @@ export default function AddProductModal({
             </select>
           </div>
 
-          <div>
-            <label
-              htmlFor="prd-photo-url"
-              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
-            >
-              {isId ? 'URL Foto Produk (Opsional)' : 'Product Image URL (Optional)'}
-            </label>
-            <input
-              id="prd-photo-url"
-              type="url"
-              value={formData.photoUrl}
-              onChange={(e) =>
-                setFormData((prev) => ({ ...prev, photoUrl: e.target.value }))
-              }
-              placeholder="https://..."
-              className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-            />
+          <div className="flex items-end">
+            <div className="flex h-11 w-full items-center gap-2.5 rounded-xl border border-slate-200/80 bg-[#F8FAFC] px-3 dark:border-slate-700 dark:bg-slate-900/60">
+              <ProductThumbnail iconKey={formData.iconKey} size="xs" />
+              <div className="min-w-0">
+                <p className="truncate text-xs font-bold text-slate-800 dark:text-slate-100">
+                  {selectedIconLabel}
+                </p>
+                <p className="truncate text-[10px] text-slate-500 dark:text-slate-400">
+                  {isId ? 'Ikon fallback tanpa foto' : 'Fallback icon without photo'}
+                </p>
+              </div>
+            </div>
           </div>
+
+          <ProductImageField
+            activeTab={imageTab}
+            onChangeTab={setImageTab}
+            activeSource={activeImageSource}
+            onActivateSource={handleActivateSource}
+            uploadDraft={{
+              ...uploadDraft,
+              previewUrl: effectiveUploadPreviewUrl,
+              isStored: Boolean(uploadDraft.existingImageId && !uploadDraft.file),
+            }}
+            urlDraft={urlDraft}
+            onSelectFile={handleSelectImageFile}
+            onRemoveUpload={handleRemoveUpload}
+            onChangeUrl={handleChangeUrl}
+            onRemoveUrl={handleRemoveUrl}
+            isProcessingFile={isProcessingFile}
+            isUploading={isSubmitting && activeImageSource === 'upload' && Boolean(uploadDraft.file)}
+            uploadError={uploadError}
+            urlError={urlError}
+            fallbackIconKey={formData.iconKey}
+            lang={lang}
+          />
 
           <div className="sm:col-span-2">
             <label
@@ -560,7 +782,7 @@ export default function AddProductModal({
           </button>
           <button
             type="submit"
-            disabled={isSubmitting}
+            disabled={isSubmitting || isProcessingFile}
             className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#C24615] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#D9531E] disabled:opacity-60"
           >
             {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}

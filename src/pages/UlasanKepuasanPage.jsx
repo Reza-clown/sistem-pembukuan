@@ -25,9 +25,9 @@ import ComplaintManagementModal, {
   ComplaintSopCard,
 } from '../components/reviews/ComplaintPanel';
 import ReviewExportModal from '../components/reviews/ReviewExportModal';
-import { DASHBOARD_COPY, INITIAL_TOP_MENUS } from '../constants/dashboardData';
+import { DASHBOARD_COPY } from '../constants/dashboardData';
 import { REVIEW_COPY } from '../constants/reviewData';
-import { getProducts } from '../services/productService';
+import { getProducts, PRODUCTS_UPDATED_EVENT } from '../services/productService';
 import { getStaffMembers, getOutlets } from '../services/staffService';
 import { getStaffEffectivePermissions } from '../services/permissionService';
 import {
@@ -185,7 +185,7 @@ export default function UlasanKepuasanPage({
   const [outlets] = useState(() => getOutlets());
   const activeOutletId = 'OUTLET-001';
   const [staffList] = useState(() => getStaffMembers());
-  const [products] = useState(() => getProducts());
+  const [products, setProducts] = useState(() => getProducts());
   const [transactions] = useState(() => getRecentTransactions());
 
   const [reviews, setReviews] = useState(() => getReviews());
@@ -232,10 +232,28 @@ export default function UlasanKepuasanPage({
   }, []);
 
   useEffect(() => {
+    const syncProducts = (event) => {
+      setProducts(Array.isArray(event?.detail) ? event.detail : getProducts());
+    };
+    window.addEventListener(PRODUCTS_UPDATED_EVENT, syncProducts);
     return () => {
+      window.removeEventListener(PRODUCTS_UPDATED_EVENT, syncProducts);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
   }, []);
+
+  const topbarMenus = useMemo(
+    () =>
+      products.map((p) => ({
+        id: p.id,
+        name: p.name,
+        sku: `#${p.sku}`,
+        price: p.sellingPrice,
+        iconKey: p.iconKey,
+        rawProduct: p,
+      })),
+    [products],
+  );
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -777,7 +795,7 @@ export default function UlasanKepuasanPage({
       searchQuery={topbarSearch}
       setSearchQuery={setTopbarSearch}
       transactions={topbarTransactions}
-      menus={INITIAL_TOP_MENUS}
+      menus={topbarMenus}
       staff={staffList}
       notifications={notifications}
       onMarkAllNotificationsRead={() =>

@@ -3,6 +3,7 @@ import {
   convertUnitQuantity,
   getUnitFamily,
 } from './inventoryCalculations';
+import { validateProductImageUrl } from './productImageValidation';
 
 const SKU_PATTERN = /^[A-Za-z0-9\-_]{3,24}$/;
 
@@ -97,6 +98,16 @@ export function validateProductForm(
     errors.salesType = isId
       ? 'Pilih jenis penjualan menu yang valid.'
       : 'Select a valid sales type.';
+  }
+
+  const shouldValidateUrl =
+    formData.imageSource === 'url' ||
+    (!formData.imageSource && String(formData.photoUrl ?? '').trim().length > 0);
+  if (shouldValidateUrl) {
+    const urlCheck = validateProductImageUrl(formData.photoUrl, lang);
+    if (!urlCheck.isValid) {
+      errors.photoUrl = urlCheck.error;
+    }
   }
 
   if (Array.isArray(formData.recipeIngredients) && formData.recipeIngredients.length > 0) {

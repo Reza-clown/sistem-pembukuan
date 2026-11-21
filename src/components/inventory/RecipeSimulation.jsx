@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Calculator, RefreshCw } from 'lucide-react';
 import { formatRupiah } from '../../utils/currency';
 import { calculateLiveRecipeCost } from '../../services/recipeService';
+import { ProductThumbnail } from '../dashboard/CulinaryIcons';
 
 export default function RecipeSimulation({
   products,
@@ -109,13 +110,20 @@ export default function RecipeSimulation({
       {/* Selected Recipe Title & Margin Pill */}
       <div className="mb-3 border-b border-slate-100 pb-3 dark:border-slate-800">
         <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <p className="truncate text-sm font-extrabold text-slate-900 dark:text-white">
-              {activeRecipe.name}
-            </p>
-            <p className="mt-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              {copy.simSubtitle}
-            </p>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <ProductThumbnail
+              iconKey={activeProduct.iconKey}
+              product={activeProduct}
+              size="sm"
+            />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-extrabold text-slate-900 dark:text-white">
+                {activeRecipe.name}
+              </p>
+              <p className="mt-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                {copy.simSubtitle}
+              </p>
+            </div>
           </div>
           <span className="shrink-0 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-extrabold text-emerald-700 tabular-nums dark:bg-emerald-950/60 dark:text-emerald-300">
             Margin {formattedMargin}%

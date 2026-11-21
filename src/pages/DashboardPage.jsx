@@ -46,6 +46,7 @@ import {
 } from '../services/paymentService';
 import { getSettlements } from '../services/settlementService';
 import { getOutletSettings } from '../services/outletSettingsService';
+import { getProducts, PRODUCTS_UPDATED_EVENT } from '../services/productService';
 import { formatRupiah } from '../utils/currency';
 import { formatWibTimeOnly } from '../utils/transactionValidation';
 
@@ -78,30 +79,95 @@ function DashboardSkeleton() {
   );
 }
 
-function buildSyncedDashboardTransactions() {
+function normalizeMenuSku(sku) {
+  return String(sku ?? '')
+    .trim()
+    .replace(/^#/, '')
+    .toUpperCase();
+}
+
+function findCatalogProductForItem(
+  catalogProducts,
+  { productId, sku, menuLabel },
+) {
+  if (productId) {
+    const byId = catalogProducts.find((p) => p.id === productId);
+    if (byId) return byId;
+  }
+  if (sku) {
+    const normSku = normalizeMenuSku(sku);
+    const bySku = catalogProducts.find(
+      (p) => normalizeMenuSku(p.sku) === normSku,
+    );
+    if (bySku) return bySku;
+  }
+  if (menuLabel) {
+    const normalizedMenu = String(menuLabel).trim().toLowerCase();
+    return (
+      catalogProducts.find((p) =>
+        normalizedMenu.startsWith(String(p.name || '').trim().toLowerCase()),
+      ) || null
+    );
+  }
+  return null;
+}
+
+function buildSyncedTopMenus(baseMenus, catalogProducts = getProducts()) {
+  return baseMenus.map((item) => {
+    const matched = findCatalogProductForItem(catalogProducts, {
+      sku: item.sku,
+      menuLabel: item.name,
+    });
+    if (!matched) return item;
+    return {
+      ...item,
+      iconKey: matched.iconKey || item.iconKey,
+      photoUrl: matched.photoUrl || '',
+      imageId: matched.imageId || null,
+      imagePath: matched.imagePath || '',
+      imageMeta: matched.imageMeta || null,
+      imageSource: matched.imageSource,
+      catalogProduct: matched,
+    };
+  });
+}
+
+function buildSyncedDashboardTransactions(catalogProducts = getProducts()) {
   const posItems = getRecentTransactions()
     .filter((trx) => !trx.isDemoSeed)
-    .map((trx) => ({
-      id: `#${trx.id}`,
-      type: trx.type,
-      menu: trx.description,
-      customer: trx.customerName || trx.paymentLabel,
-      time: formatWibTimeOnly(trx.transactionDate || trx.createdAt),
-      status: trx.status || 'completed',
-      amount: trx.amount,
-      paymentMethod: trx.paymentLabel,
-      cashier: trx.cashierName || 'Arif Yuridul Firdaus',
-      channel:
-        trx.type === 'expense'
-          ? `Beban Toko (${trx.categoryBadgeId})`
-          : 'Kasir POS',
-      iconKey: 'box',
-    }));
+    .map((trx) => {
+      const linkedProduct = findCatalogProductForItem(catalogProducts, {
+        productId: trx.menuItems?.[0]?.productId,
+        menuLabel: trx.description,
+      });
+      return {
+        id: `#${trx.id}`,
+        type: trx.type,
+        menu: trx.description,
+        customer: trx.customerName || trx.paymentLabel,
+        time: formatWibTimeOnly(trx.transactionDate || trx.createdAt),
+        status: trx.status || 'completed',
+        amount: trx.amount,
+        paymentMethod: trx.paymentLabel,
+        cashier: trx.cashierName || 'Arif Yuridul Firdaus',
+        channel:
+          trx.type === 'expense'
+            ? `Beban Toko (${trx.categoryBadgeId})`
+            : 'Kasir POS',
+        iconKey: linkedProduct?.iconKey || 'box',
+        product: linkedProduct,
+      };
+    });
 
   const seenIds = new Set(posItems.map((item) => item.id));
   const baseItems = INITIAL_TRANSACTIONS.filter(
     (item) => !seenIds.has(item.id),
-  );
+  ).map((item) => ({
+    ...item,
+    product: findCatalogProductForItem(catalogProducts, {
+      menuLabel: item.menu,
+    }),
+  }));
   return [...posItems, ...baseItems];
 }
 
@@ -139,9 +205,11 @@ export default function DashboardPage({
   );
   const [uiState, setUiState] = useState('ready');
 
-  const [menus, setMenus] = useState(INITIAL_TOP_MENUS);
+  const [menus, setMenus] = useState(() =>
+    buildSyncedTopMenus(INITIAL_TOP_MENUS, getProducts()),
+  );
   const [transactions, setTransactions] = useState(() =>
-    buildSyncedDashboardTransactions(),
+    buildSyncedDashboardTransactions(getProducts()),
   );
   const [notifications, setNotifications] = useState(() =>
     getSharedNotifications(),
@@ -169,7 +237,16 @@ export default function DashboardPage({
   };
 
   useEffect(() => {
+    const syncCatalogMedia = (event) => {
+      const nextCatalog = Array.isArray(event?.detail)
+        ? event.detail
+        : getProducts();
+      setMenus((prev) => buildSyncedTopMenus(prev, nextCatalog));
+      setTransactions(buildSyncedDashboardTransactions(nextCatalog));
+    };
+    window.addEventListener(PRODUCTS_UPDATED_EVENT, syncCatalogMedia);
     return () => {
+      window.removeEventListener(PRODUCTS_UPDATED_EVENT, syncCatalogMedia);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       if (loadTimerRef.current) clearTimeout(loadTimerRef.current);
     };
@@ -327,6 +404,7 @@ export default function DashboardPage({
       cashier: saleData.cashier,
       channel: saleData.channel,
       iconKey: saleData.iconKey,
+      product: saleData.product || null,
     };
 
     setTransactions((prev) => [newTransaction, ...prev]);

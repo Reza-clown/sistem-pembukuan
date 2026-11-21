@@ -124,7 +124,11 @@ export default function TopSellingMenu({
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <div className="relative">
-                      <ProductThumbnail iconKey={item.iconKey} size="md" />
+                      <ProductThumbnail
+                        iconKey={item.iconKey}
+                        product={item.catalogProduct || item}
+                        size="md"
+                      />
                       <span
                         aria-label={`Rank ${item.rank}`}
                         className="absolute -left-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-white bg-[#121621] text-[10px] font-bold text-white shadow-2xs dark:border-slate-800 dark:bg-[#C24615]"
