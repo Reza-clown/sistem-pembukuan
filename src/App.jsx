@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { lazy, Suspense, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import LoginPage from './pages/LoginPage';
-import ForgotPasswordPage from './pages/ForgotPasswordPage';
-import ContactAdminPage from './pages/ContactAdminPage';
-import DashboardPage from './pages/DashboardPage';
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
+const ContactAdminPage = lazy(() => import('./pages/ContactAdminPage'));
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const CatatTransaksiPage = lazy(() => import('./pages/CatatTransaksiPage'));
 
 export default function App() {
   const [lang, setLang] = useState('ID');
@@ -13,22 +14,40 @@ export default function App() {
 
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
-        <Route
-          path="/dashboard"
-          element={<DashboardPage {...sharedProps} />}
-        />
-        <Route path="/login" element={<LoginPage {...sharedProps} />} />
-        <Route
-          path="/forgot-password"
-          element={<ForgotPasswordPage {...sharedProps} />}
-        />
-        <Route
-          path="/contact-admin"
-          element={<ContactAdminPage {...sharedProps} />}
-        />
-      </Routes>
+      <Suspense
+        fallback={
+          <div role="status" className="p-6 text-sm text-slate-500">
+            Memuat halaman...
+          </div>
+        }
+      >
+        <Routes>
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route
+            path="/dashboard"
+            element={<DashboardPage {...sharedProps} />}
+          />
+          <Route
+            path="/catat-transaksi"
+            element={<CatatTransaksiPage {...sharedProps} />}
+          />
+          <Route
+            path="/riwayat-transaksi"
+            element={
+              <DashboardPage {...sharedProps} initialActiveMenu="transactions" />
+            }
+          />
+          <Route path="/login" element={<LoginPage {...sharedProps} />} />
+          <Route
+            path="/forgot-password"
+            element={<ForgotPasswordPage {...sharedProps} />}
+          />
+          <Route
+            path="/contact-admin"
+            element={<ContactAdminPage {...sharedProps} />}
+          />
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

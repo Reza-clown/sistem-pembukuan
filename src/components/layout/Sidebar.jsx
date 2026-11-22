@@ -230,13 +230,11 @@ export default function Sidebar({
     <>
       {/* Desktop persistent sidebar */}
       <aside
-        className={`hidden lg:block shrink-0 border-r border-slate-800/90 transition-[width] duration-200 ${
+        className={`sticky top-0 hidden h-dvh shrink-0 self-start border-r border-slate-800/90 transition-[width] duration-200 lg:block ${
           collapsed ? 'w-[78px]' : 'w-[264px]'
         }`}
       >
-        <div className="sticky top-0 h-screen">
-          {renderSidebarBody(collapsed, false)}
-        </div>
+        {renderSidebarBody(collapsed, false)}
       </aside>
 
       {/* Tablet & Mobile slide-over drawer */}

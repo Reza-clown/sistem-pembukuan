@@ -68,17 +68,20 @@ export default function DashboardPage({
   setLang,
   darkMode,
   setDarkMode,
+  initialActiveMenu = 'dashboard',
 }) {
   const navigate = useNavigate();
   const copy = DASHBOARD_COPY[lang] || DASHBOARD_COPY.ID;
 
-  const [activeMenu, setActiveMenu] = useState('dashboard');
+  const [activeMenu, setActiveMenu] = useState(initialActiveMenu);
   const [period, setPeriod] = useState('year');
   const [chartRange, setChartRange] = useState('7d');
   const [searchQuery, setSearchQuery] = useState('');
   const [tableQuery, setTableQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [showAllTransactions, setShowAllTransactions] = useState(false);
+  const [showAllTransactions, setShowAllTransactions] = useState(
+    initialActiveMenu === 'transactions',
+  );
   const [uiState, setUiState] = useState('ready');
 
   const [menus, setMenus] = useState(INITIAL_TOP_MENUS);
@@ -159,7 +162,7 @@ export default function DashboardPage({
   const handleSelectSidebarMenu = (menuId) => {
     setActiveMenu(menuId);
     if (menuId === 'pos-entry') {
-      setRecordSaleOpen(true);
+      navigate('/catat-transaksi');
     } else if (menuId === 'inventory') {
       setRecipeModalMenuId(menus[0]?.id || 'menu-1');
     } else if (menuId === 'transactions') {

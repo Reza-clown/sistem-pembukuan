@@ -31,7 +31,7 @@ export default function DashboardLayout({
 
   return (
     <div className={darkMode ? 'dark' : ''}>
-      <div className="flex min-h-screen w-full overflow-x-hidden bg-[#F7F9FC] text-slate-900 transition-colors dark:bg-[#0B0F17] dark:text-slate-100">
+      <div className="flex min-h-screen w-full overflow-x-clip bg-[#F7F9FC] text-slate-900 transition-colors dark:bg-[#0B0F17] dark:text-slate-100">
         <Sidebar
           lang={lang}
           copy={copy}
