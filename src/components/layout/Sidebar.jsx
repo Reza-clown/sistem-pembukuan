@@ -13,17 +13,18 @@ import {
   Settings,
   ShieldCheck,
   Star,
+  Truck,
   Users,
   X,
 } from 'lucide-react';
 import { SIDEBAR_NAVIGATION } from '../../constants/dashboardData';
-import { PumpkinBrandIcon } from '../dashboard/CulinaryIcons';
 
 const ICON_MAP = {
   LayoutGrid,
   Receipt,
   History,
   Package,
+  Truck,
   Users,
   BarChart3,
   Star,
@@ -129,9 +130,13 @@ export default function Sidebar({
         }`}
       >
         <div className="flex items-center gap-3 min-w-0">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#F4722B] to-[#D9531E] text-white shadow-sm">
-            <PumpkinBrandIcon className="h-6 w-6" />
-          </div>
+          <img
+            src="/logo-pumpkinut.png"
+            alt="Logo Pumpkinut"
+            width={40}
+            height={40}
+            className="h-10 w-10 shrink-0 rounded-xl object-contain"
+          />
 
           {!isCollapsedView && (
             <div className="min-w-0">

@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
   FolderOpen,
+  QrCode,
   RefreshCw,
   X,
 } from 'lucide-react';
@@ -23,7 +24,6 @@ import {
 } from '../components/dashboard/DashboardModals';
 import {
   DASHBOARD_COPY,
-  INITIAL_NOTIFICATIONS,
   INITIAL_TOP_MENUS,
   INITIAL_TRANSACTIONS,
   MODULE_CONTEXT_INFO,
@@ -33,6 +33,22 @@ import {
   exportDashboardCsv,
   getDashboardSnapshot,
 } from '../services/dashboardService';
+import {
+  getRecentTransactions,
+  getSharedNotifications,
+  markAllSharedNotificationsRead,
+  markSharedNotificationRead,
+} from '../services/transactionService';
+import {
+  calculatePaymentDashboardKpis,
+  getPaymentAccounts,
+  getPaymentTransactions,
+} from '../services/paymentService';
+import { getSettlements } from '../services/settlementService';
+import { getOutletSettings } from '../services/outletSettingsService';
+import { getProducts, PRODUCTS_UPDATED_EVENT } from '../services/productService';
+import { formatRupiah } from '../utils/currency';
+import { formatWibTimeOnly } from '../utils/transactionValidation';
 
 function DashboardSkeleton() {
   return (
@@ -63,32 +79,147 @@ function DashboardSkeleton() {
   );
 }
 
+function normalizeMenuSku(sku) {
+  return String(sku ?? '')
+    .trim()
+    .replace(/^#/, '')
+    .toUpperCase();
+}
+
+function findCatalogProductForItem(
+  catalogProducts,
+  { productId, sku, menuLabel },
+) {
+  if (productId) {
+    const byId = catalogProducts.find((p) => p.id === productId);
+    if (byId) return byId;
+  }
+  if (sku) {
+    const normSku = normalizeMenuSku(sku);
+    const bySku = catalogProducts.find(
+      (p) => normalizeMenuSku(p.sku) === normSku,
+    );
+    if (bySku) return bySku;
+  }
+  if (menuLabel) {
+    const normalizedMenu = String(menuLabel).trim().toLowerCase();
+    return (
+      catalogProducts.find((p) =>
+        normalizedMenu.startsWith(String(p.name || '').trim().toLowerCase()),
+      ) || null
+    );
+  }
+  return null;
+}
+
+function buildSyncedTopMenus(baseMenus, catalogProducts = getProducts()) {
+  return baseMenus.map((item) => {
+    const matched = findCatalogProductForItem(catalogProducts, {
+      sku: item.sku,
+      menuLabel: item.name,
+    });
+    if (!matched) return item;
+    return {
+      ...item,
+      iconKey: matched.iconKey || item.iconKey,
+      photoUrl: matched.photoUrl || '',
+      imageId: matched.imageId || null,
+      imagePath: matched.imagePath || '',
+      imageMeta: matched.imageMeta || null,
+      imageSource: matched.imageSource,
+      catalogProduct: matched,
+    };
+  });
+}
+
+function buildSyncedDashboardTransactions(catalogProducts = getProducts()) {
+  const posItems = getRecentTransactions()
+    .filter((trx) => !trx.isDemoSeed)
+    .map((trx) => {
+      const linkedProduct = findCatalogProductForItem(catalogProducts, {
+        productId: trx.menuItems?.[0]?.productId,
+        menuLabel: trx.description,
+      });
+      return {
+        id: `#${trx.id}`,
+        type: trx.type,
+        menu: trx.description,
+        customer: trx.customerName || trx.paymentLabel,
+        time: formatWibTimeOnly(trx.transactionDate || trx.createdAt),
+        status: trx.status || 'completed',
+        amount: trx.amount,
+        paymentMethod: trx.paymentLabel,
+        cashier: trx.cashierName || 'Arif Yuridul Firdaus',
+        channel:
+          trx.type === 'expense'
+            ? `Beban Toko (${trx.categoryBadgeId})`
+            : 'Kasir POS',
+        iconKey: linkedProduct?.iconKey || 'box',
+        product: linkedProduct,
+      };
+    });
+
+  const seenIds = new Set(posItems.map((item) => item.id));
+  const baseItems = INITIAL_TRANSACTIONS.filter(
+    (item) => !seenIds.has(item.id),
+  ).map((item) => ({
+    ...item,
+    product: findCatalogProductForItem(catalogProducts, {
+      menuLabel: item.menu,
+    }),
+  }));
+  return [...posItems, ...baseItems];
+}
+
 export default function DashboardPage({
   lang,
   setLang,
   darkMode,
   setDarkMode,
-  initialActiveMenu = 'dashboard',
 }) {
   const navigate = useNavigate();
-  const copy = DASHBOARD_COPY[lang] || DASHBOARD_COPY.ID;
+  const location = useLocation();
+  const baseCopy = DASHBOARD_COPY[lang] || DASHBOARD_COPY.ID;
+  const liveSettings = useMemo(() => getOutletSettings(), []);
+  const copy = useMemo(() => {
+    const ownerName = liveSettings?.owner?.name || 'Arif Yuridul Firdaus';
+    return {
+      ...baseCopy,
+      greeting:
+        lang === 'ID'
+          ? `Selamat Datang Kembali, ${ownerName}!`
+          : `Welcome Back, ${ownerName}!`,
+    };
+  }, [baseCopy, lang, liveSettings]);
 
-  const [activeMenu, setActiveMenu] = useState(initialActiveMenu);
+  const [activeMenu, setActiveMenu] = useState(
+    () => location.state?.openSection || 'dashboard',
+  );
   const [period, setPeriod] = useState('year');
   const [chartRange, setChartRange] = useState('7d');
   const [searchQuery, setSearchQuery] = useState('');
   const [tableQuery, setTableQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [showAllTransactions, setShowAllTransactions] = useState(
-    initialActiveMenu === 'transactions',
+    () => location.state?.openSection === 'transactions',
   );
   const [uiState, setUiState] = useState('ready');
 
-  const [menus, setMenus] = useState(INITIAL_TOP_MENUS);
-  const [transactions, setTransactions] = useState(INITIAL_TRANSACTIONS);
-  const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
+  const [menus, setMenus] = useState(() =>
+    buildSyncedTopMenus(INITIAL_TOP_MENUS, getProducts()),
+  );
+  const [transactions, setTransactions] = useState(() =>
+    buildSyncedDashboardTransactions(getProducts()),
+  );
+  const [notifications, setNotifications] = useState(() =>
+    getSharedNotifications(),
+  );
 
-  const [recipeModalMenuId, setRecipeModalMenuId] = useState(null);
+  const [recipeModalMenuId, setRecipeModalMenuId] = useState(() =>
+    location.state?.openSection === 'inventory'
+      ? INITIAL_TOP_MENUS[0]?.id || 'menu-1'
+      : null,
+  );
   const [activeTransaction, setActiveTransaction] = useState(null);
   const [activeStaff, setActiveStaff] = useState(null);
   const [recordSaleOpen, setRecordSaleOpen] = useState(false);
@@ -106,7 +237,16 @@ export default function DashboardPage({
   };
 
   useEffect(() => {
+    const syncCatalogMedia = (event) => {
+      const nextCatalog = Array.isArray(event?.detail)
+        ? event.detail
+        : getProducts();
+      setMenus((prev) => buildSyncedTopMenus(prev, nextCatalog));
+      setTransactions(buildSyncedDashboardTransactions(nextCatalog));
+    };
+    window.addEventListener(PRODUCTS_UPDATED_EVENT, syncCatalogMedia);
     return () => {
+      window.removeEventListener(PRODUCTS_UPDATED_EVENT, syncCatalogMedia);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       if (loadTimerRef.current) clearTimeout(loadTimerRef.current);
     };
@@ -117,12 +257,26 @@ export default function DashboardPage({
     [period, chartRange],
   );
 
+  const paymentSummary = useMemo(
+    () =>
+      calculatePaymentDashboardKpis(
+        getPaymentAccounts(),
+        getPaymentTransactions(),
+        getSettlements(),
+      ),
+    [],
+  );
+
   const filteredTransactions = useMemo(() => {
     const combinedQuery = (tableQuery || searchQuery).trim().toLowerCase();
 
     return transactions.filter((trx) => {
       const matchesStatus =
-        statusFilter === 'all' || trx.status === statusFilter;
+        statusFilter === 'all'
+          ? true
+          : statusFilter === 'expense'
+            ? trx.type === 'expense'
+            : trx.status === statusFilter;
       const matchesSearch =
         !combinedQuery ||
         trx.id.toLowerCase().includes(combinedQuery) ||
@@ -160,14 +314,52 @@ export default function DashboardPage({
   };
 
   const handleSelectSidebarMenu = (menuId) => {
-    setActiveMenu(menuId);
     if (menuId === 'pos-entry') {
       navigate('/catat-transaksi');
-    } else if (menuId === 'inventory') {
-      setRecipeModalMenuId(menus[0]?.id || 'menu-1');
-    } else if (menuId === 'transactions') {
-      setShowAllTransactions(true);
-    } else if (menuId === 'dashboard') {
+      return;
+    }
+    if (menuId === 'transactions') {
+      navigate('/riwayat-transaksi');
+      return;
+    }
+    if (menuId === 'inventory') {
+      navigate('/menu-inventaris');
+      return;
+    }
+    if (menuId === 'suppliers') {
+      navigate('/manajemen-supplier');
+      return;
+    }
+    if (menuId === 'staff') {
+      navigate('/mitra-gerai-staf');
+      return;
+    }
+    if (menuId === 'reports') {
+      navigate('/laporan-keuangan');
+      return;
+    }
+    if (menuId === 'reviews') {
+      navigate('/ulasan-kepuasan');
+      return;
+    }
+    if (menuId === 'integrations') {
+      navigate('/integrasi-qris-bank');
+      return;
+    }
+    if (menuId === 'outlet-settings') {
+      navigate('/pengaturan-gerai');
+      return;
+    }
+    if (menuId === 'access-control') {
+      navigate('/kelola-hak-akses');
+      return;
+    }
+    if (menuId === 'help-center') {
+      navigate('/pusat-bantuan');
+      return;
+    }
+    setActiveMenu(menuId);
+    if (menuId === 'dashboard') {
       setUiState('ready');
     }
   };
@@ -212,6 +404,7 @@ export default function DashboardPage({
       cashier: saleData.cashier,
       channel: saleData.channel,
       iconKey: saleData.iconKey,
+      product: saleData.product || null,
     };
 
     setTransactions((prev) => [newTransaction, ...prev]);
@@ -260,15 +453,11 @@ export default function DashboardPage({
   };
 
   const handleMarkAllNotificationsRead = () => {
-    setNotifications((prev) => prev.map((item) => ({ ...item, unread: false })));
+    setNotifications(markAllSharedNotificationsRead());
   };
 
   const handleMarkNotificationRead = (notifId) => {
-    setNotifications((prev) =>
-      prev.map((item) =>
-        item.id === notifId ? { ...item, unread: false } : item,
-      ),
-    );
+    setNotifications(markSharedNotificationRead(notifId));
   };
 
   const activeModuleInfo =
@@ -334,13 +523,22 @@ export default function DashboardPage({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {activeMenu === 'transactions' && (
+              <button
+                type="button"
+                onClick={() => navigate('/catat-transaksi?type=expense')}
+                className="min-h-[38px] rounded-xl bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
+              >
+                {lang === 'ID' ? '+ Catat Pengeluaran' : '+ Record Expense'}
+              </button>
+            )}
             {activeMenu === 'help-center' && (
               <button
                 type="button"
-                onClick={() => navigate('/contact-admin')}
+                onClick={() => navigate('/pusat-bantuan')}
                 className="min-h-[38px] rounded-xl bg-[#C24615] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#D9531E]"
               >
-                {lang === 'ID' ? 'Hubungi Admin Support' : 'Contact Support'}
+                {lang === 'ID' ? 'Buka Pusat Bantuan' : 'Open Help Center'}
               </button>
             )}
             {activeMenu === 'reports' && (
@@ -370,7 +568,7 @@ export default function DashboardPage({
         copy={copy}
         period={period}
         onChangePeriod={handleChangePeriod}
-        onOpenRecordSale={() => setRecordSaleOpen(true)}
+        onOpenRecordSale={() => navigate('/catat-transaksi')}
         onDownloadReport={handleDownloadReport}
       />
 
@@ -420,7 +618,7 @@ export default function DashboardPage({
           <div className="mt-5 flex flex-wrap justify-center gap-2.5">
             <button
               type="button"
-              onClick={() => setRecordSaleOpen(true)}
+              onClick={() => navigate('/catat-transaksi')}
               className="min-h-[42px] rounded-xl bg-[#C24615] px-4 py-2 text-xs font-semibold text-white hover:bg-[#D9531E]"
             >
               {copy.recordSaleBtn}
@@ -506,6 +704,77 @@ export default function DashboardPage({
               />
             </div>
           </div>
+
+          {/* Row 4: Digital Payment & Settlement Snapshot (separated from physical drawer cash) */}
+          <section
+            aria-label={lang === 'ID' ? 'Ringkasan Pembayaran Digital & Settlement' : 'Digital Payment & Settlement Summary'}
+            className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-[#151B28]"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div
+                  aria-hidden="true"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-50 text-[#C24615] dark:bg-orange-950/60 dark:text-orange-300"
+                >
+                  <QrCode className="h-4 w-4" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    {lang === 'ID'
+                      ? 'Ringkasan Saldo Digital, Settlement & MDR'
+                      : 'Digital Balance, Settlement & MDR Snapshot'}
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {lang === 'ID'
+                      ? 'Terpisah dari kas laci tunai fisik untuk mencegah pencampuran saldo.'
+                      : 'Kept strictly separate from physical drawer cash.'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/integrasi-qris-bank')}
+                className="min-h-[38px] rounded-xl border border-orange-200 bg-orange-50/70 px-3.5 py-1.5 text-xs font-bold text-[#C24615] hover:bg-orange-100 dark:border-orange-900/50 dark:bg-orange-950/40 dark:text-orange-300"
+              >
+                {lang === 'ID' ? 'Kelola QRIS & Bank' : 'Manage QRIS & Bank'}
+              </button>
+            </div>
+
+            <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-900/60">
+                <dt className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  {lang === 'ID' ? 'Total Pembayaran Digital (Bln Ini)' : 'Digital Gross (This Mo)'}
+                </dt>
+                <dd className="mt-1 text-sm font-extrabold text-slate-900 tabular-nums dark:text-white">
+                  {formatRupiah(paymentSummary.fees.monthlyGrossVolume, true)}
+                </dd>
+              </div>
+              <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-900/60">
+                <dt className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  {lang === 'ID' ? 'Saldo Digital Tersedia' : 'Available Digital Balance'}
+                </dt>
+                <dd className="mt-1 text-sm font-extrabold text-emerald-700 tabular-nums dark:text-emerald-400">
+                  {formatRupiah(paymentSummary.balance.totalAvailableDigital, true)}
+                </dd>
+              </div>
+              <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-900/60">
+                <dt className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  {lang === 'ID' ? 'Settlement Hari Ini' : 'Settlement Today'}
+                </dt>
+                <dd className="mt-1 text-sm font-extrabold text-sky-700 tabular-nums dark:text-sky-300">
+                  {formatRupiah(paymentSummary.settlement.todayTotal, true)}
+                </dd>
+              </div>
+              <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-900/60">
+                <dt className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  {lang === 'ID' ? 'Biaya MDR & Lainnya (Bln Ini)' : 'MDR & Fees (This Mo)'}
+                </dt>
+                <dd className="mt-1 text-sm font-extrabold text-rose-700 tabular-nums dark:text-rose-400">
+                  {formatRupiah(paymentSummary.fees.totalMonthlyFees, true)}
+                </dd>
+              </div>
+            </dl>
+          </section>
         </div>
       )}
 

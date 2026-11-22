@@ -5,6 +5,7 @@ import {
   INITIAL_TRANSACTIONS,
   SALES_CHART_SERIES,
 } from '../constants/dashboardData';
+import { getTransactionLedgerTotals } from './transactionService';
 
 export const API_ENDPOINTS = {
   SUMMARY: '/api/v1/dashboard/summary',
@@ -66,20 +67,109 @@ export function formatKpiValue(kpi, lang = 'ID') {
 }
 
 /**
- * Returns structured dashboard snapshot for a selected period and chart range.
- * Replace the return body with Axios GET requests to API_ENDPOINTS when the
- * Express backend is connected.
+ * Returns structured dashboard snapshot for a selected period and chart range,
+ * synchronizing live POS income and expense totals recorded in this session.
  */
 export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
   const periodDataset = DASHBOARD_DATASETS[period] || DASHBOARD_DATASETS.year;
-  const chartSeries = SALES_CHART_SERIES[chartRange] || SALES_CHART_SERIES['7d'];
+  const baseSeries = SALES_CHART_SERIES[chartRange] || SALES_CHART_SERIES['7d'];
+  const ledgerTotals = getTransactionLedgerTotals();
+
+  const kpis = periodDataset.kpis.map((kpi) => {
+    if (kpi.id === 'revenue' && ledgerTotals.incomeTotal > 0) {
+      return {
+        ...kpi,
+        value: kpi.value + ledgerTotals.incomeTotal,
+      };
+    }
+    if (
+      kpi.id === 'aov' &&
+      (ledgerTotals.incomeCount > 0 || ledgerTotals.incomeTotal > 0)
+    ) {
+      const revenueKpi = periodDataset.kpis.find((k) => k.id === 'revenue');
+      const baseRevenue = revenueKpi ? revenueKpi.value : 0;
+      const estimatedBaseOrders =
+        kpi.value > 0 ? Math.max(1, Math.round(baseRevenue / kpi.value)) : 1;
+      const updatedAov = Math.round(
+        (baseRevenue + ledgerTotals.incomeTotal) /
+          (estimatedBaseOrders + ledgerTotals.incomeCount),
+      );
+      return {
+        ...kpi,
+        value: updatedAov,
+      };
+    }
+    if (
+      kpi.id === 'net_margin' &&
+      (ledgerTotals.incomeTotal > 0 || ledgerTotals.expenseTotal > 0)
+    ) {
+      const revenueKpi = periodDataset.kpis.find((k) => k.id === 'revenue');
+      const baseRevenue = revenueKpi ? revenueKpi.value : 1;
+      const baseProfit = baseRevenue * (kpi.value / 100);
+      const updatedRevenue = baseRevenue + ledgerTotals.incomeTotal;
+      const updatedProfit = Math.max(
+        0,
+        baseProfit + ledgerTotals.incomeTotal - ledgerTotals.expenseTotal,
+      );
+      const updatedMargin = Number(
+        ((updatedProfit / Math.max(1, updatedRevenue)) * 100).toFixed(2),
+      );
+      return {
+        ...kpi,
+        value: updatedMargin,
+      };
+    }
+    return kpi;
+  });
+
+  const points = baseSeries.points.map((pt, index) => {
+    if (index !== baseSeries.points.length - 1) return pt;
+    return {
+      ...pt,
+      sales: Math.max(0, pt.sales + ledgerTotals.incomeTotal),
+      profit: Math.max(
+        0,
+        pt.profit + ledgerTotals.incomeTotal - ledgerTotals.expenseTotal,
+      ),
+    };
+  });
+
+  const maxPointValue = points.reduce(
+    (max, pt) => Math.max(max, pt.sales, pt.profit),
+    baseSeries.yMax,
+  );
+  const adjustedYMax =
+    maxPointValue > baseSeries.yMax
+      ? Math.ceil(maxPointValue / 1000000) * 1000000
+      : baseSeries.yMax;
+  const adjustedTicks =
+    adjustedYMax === baseSeries.yMax
+      ? baseSeries.yTicks
+      : [
+          0,
+          Math.round(adjustedYMax * 0.25),
+          Math.round(adjustedYMax * 0.5),
+          Math.round(adjustedYMax * 0.75),
+          adjustedYMax,
+        ];
 
   return {
     sourceMode: 'fallback',
     endpoints: API_ENDPOINTS,
-    kpis: periodDataset.kpis,
+    kpis,
     incentive: periodDataset.incentive,
-    chartSeries,
+    chartSeries: {
+      ...baseSeries,
+      yMax: adjustedYMax,
+      yTicks: adjustedTicks,
+      points,
+    },
+    expenseSummary: {
+      totalExpense: ledgerTotals.expenseTotal,
+      expenseCount: ledgerTotals.expenseCount,
+      totalIncome: ledgerTotals.incomeTotal,
+      incomeCount: ledgerTotals.incomeCount,
+    },
     topMenus: INITIAL_TOP_MENUS,
     transactions: INITIAL_TRANSACTIONS,
     staff: BEST_STAFF,
@@ -105,7 +195,7 @@ export function exportDashboardCsv({
   const rows = [];
   const generatedAt = new Date().toLocaleString(lang === 'ID' ? 'id-ID' : 'en-US');
 
-  rows.push(['PumpkinItuFood Finance - Laporan Keuangan Gerai']);
+  rows.push(['Pumpkinut Finance - Laporan Keuangan Gerai']);
   rows.push(['Periode Aktif', periodLabel]);
   rows.push(['Dibuat Pada', generatedAt]);
   rows.push([]);
@@ -161,7 +251,7 @@ export function exportDashboardCsv({
   const slug = periodLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
   link.href = url;
-  link.setAttribute('download', `Laporan-PumpkinItuFood-${slug}.csv`);
+  link.setAttribute('download', `Laporan-Pumpkinut-${slug}.csv`);
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

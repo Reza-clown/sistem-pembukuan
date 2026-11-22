@@ -1,0 +1,1472 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  AlertCircle,
+  AlertTriangle,
+  Box,
+  CheckCircle2,
+  ChevronDown,
+  Download,
+  Package,
+  Plus,
+  RefreshCw,
+  UtensilsCrossed,
+  X,
+} from 'lucide-react';
+import DashboardLayout from '../components/layout/DashboardLayout';
+import InventorySummaryCards from '../components/inventory/InventorySummaryCards';
+import InventoryCategoryTabs from '../components/inventory/InventoryCategoryTabs';
+import InventoryFilterBar from '../components/inventory/InventoryFilterBar';
+import InventoryTable from '../components/inventory/InventoryTable';
+import RestockPanel from '../components/inventory/RestockPanel';
+import RecipeSimulation from '../components/inventory/RecipeSimulation';
+import AddProductModal from '../components/inventory/AddProductModal';
+import AddMaterialModal from '../components/inventory/AddMaterialModal';
+import StockAdjustmentModal from '../components/inventory/StockAdjustmentModal';
+import PurchaseOrderModal from '../components/inventory/PurchaseOrderModal';
+import RecipeManagementModal from '../components/inventory/RecipeManagementModal';
+import InventoryItemModal from '../components/inventory/InventoryItemModal';
+import { BEST_STAFF, DASHBOARD_COPY } from '../constants/dashboardData';
+import {
+  INVENTORY_COPY,
+  INVENTORY_OUTLET_CONTEXT,
+} from '../constants/inventoryData';
+import {
+  createInventoryItem,
+  exportInventoryCsv,
+  fetchInventoryOverview,
+  getAllInventoryCategories,
+  getInventoryItems,
+  getStockMovements,
+  recordStockAdjustment,
+  toggleInventoryItemStatus,
+  updateInventoryItem,
+} from '../services/inventoryService';
+import {
+  createProduct,
+  duplicateProduct,
+  getProducts,
+  PRODUCTS_UPDATED_EVENT,
+  toggleProductStatus,
+  updateProduct,
+} from '../services/productService';
+import {
+  getRecipes,
+  saveRecipe,
+  syncProductHppFromRecipe,
+} from '../services/recipeService';
+import {
+  createPurchaseOrder,
+  getPendingPoQuantitiesByItem,
+  getPurchaseOrders,
+  PURCHASE_ORDERS_UPDATED_EVENT,
+  receivePurchaseOrder,
+  updatePurchaseOrderStatus,
+} from '../services/purchaseOrderService';
+import {
+  getSuppliers,
+  SUPPLIERS_UPDATED_EVENT,
+} from '../services/supplierService';
+import {
+  getRecentTransactions,
+  getSharedNotifications,
+  markAllSharedNotificationsRead,
+  markSharedNotificationRead,
+} from '../services/transactionService';
+import {
+  calculateGrossMargin,
+  calculateInventoryKpis,
+  calculateItemAssetValue,
+  resolveProductHpp,
+  resolveStockStatus,
+} from '../utils/inventoryCalculations';
+import { formatWibTimeOnly, toWibIsoString } from '../utils/transactionValidation';
+
+function InventoryPageSkeleton({ label }) {
+  return (
+    <div aria-busy="true" aria-label={label} className="space-y-5">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, idx) => (
+          <div
+            key={idx}
+            className="h-32 animate-pulse rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#151B28]"
+          >
+            <div className="h-3 w-28 rounded bg-slate-200 dark:bg-slate-700" />
+            <div className="mt-4 h-7 w-36 rounded bg-slate-200 dark:bg-slate-700" />
+            <div className="mt-3 h-3.5 w-32 rounded bg-slate-100 dark:bg-slate-800" />
+          </div>
+        ))}
+      </div>
+
+      <div className="h-[72px] animate-pulse rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#151B28]" />
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="h-[460px] animate-pulse rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#151B28] lg:col-span-8" />
+        <div className="space-y-5 lg:col-span-4">
+          <div className="h-[240px] animate-pulse rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#151B28]" />
+          <div className="h-[200px] animate-pulse rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#151B28]" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function FooterInfoDialog({ title, body, closeLabel, onClose }) {
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="inventory-footer-info-title"
+    >
+      <div
+        className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px]"
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      <div className="relative z-10 w-full max-w-md rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-[#151B28] sm:p-6">
+        <div className="mb-3 flex items-center justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
+          <h3
+            id="inventory-footer-info-title"
+            className="text-base font-extrabold text-slate-900 dark:text-white"
+          >
+            {title}
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={closeLabel}
+            className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+        <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+          {body}
+        </p>
+        <div className="mt-5 flex justify-end">
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-[40px] rounded-xl bg-[#121621] px-4 py-2 text-xs font-bold text-white hover:bg-[#1E2436] dark:bg-[#C24615] dark:hover:bg-[#D9531E]"
+          >
+            {closeLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function MenuInventarisPage({
+  lang,
+  setLang,
+  darkMode,
+  setDarkMode,
+}) {
+  const navigate = useNavigate();
+  const isId = lang === 'ID';
+  const shellCopy = DASHBOARD_COPY[lang] || DASHBOARD_COPY.ID;
+  const copy = INVENTORY_COPY[lang] || INVENTORY_COPY.ID;
+
+  const [uiState, setUiState] = useState('ready');
+  const [topbarSearch, setTopbarSearch] = useState('');
+  const [notifications, setNotifications] = useState(() =>
+    getSharedNotifications(),
+  );
+
+  const [products, setProducts] = useState(() => getProducts());
+  const [inventoryItems, setInventoryItems] = useState(() =>
+    getInventoryItems(),
+  );
+  const [recipes, setRecipes] = useState(() => getRecipes());
+  const [stockMovements, setStockMovements] = useState(() =>
+    getStockMovements(),
+  );
+  const [purchaseOrders, setPurchaseOrders] = useState(() =>
+    getPurchaseOrders(),
+  );
+  const [suppliers, setSuppliers] = useState(() => getSuppliers());
+  const [categories] = useState(() => getAllInventoryCategories());
+  const [lastSyncedAt, setLastSyncedAt] = useState(() => toWibIsoString());
+
+  // Tabs, search, filters, sorting, and pagination
+  const [activeTab, setActiveTab] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [sortBy, setSortBy] = useState('popular');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(9);
+
+  // Add dropdown & active modals
+  const [addMenuOpen, setAddMenuOpen] = useState(false);
+  const [productModalState, setProductModalState] = useState(null);
+  const [materialModalState, setMaterialModalState] = useState(null);
+  const [stockModalState, setStockModalState] = useState(null);
+  const [poModalState, setPoModalState] = useState(null);
+  const [recipeModalProduct, setRecipeModalProduct] = useState(null);
+  const [detailModalState, setDetailModalState] = useState(null);
+  const [simulatedProductId, setSimulatedProductId] = useState('PRD-001');
+  const [footerInfoTopic, setFooterInfoTopic] = useState(null);
+  const [toastState, setToastState] = useState(null);
+
+  const addMenuRef = useRef(null);
+  const toastTimerRef = useRef(null);
+
+  const showToast = useCallback((message, variant = 'success') => {
+    setToastState({ message, variant });
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
+      setToastState(null);
+    }, 4800);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!addMenuOpen) return undefined;
+    const handleOutside = (e) => {
+      if (addMenuRef.current && !addMenuRef.current.contains(e.target)) {
+        setAddMenuOpen(false);
+      }
+    };
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') setAddMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [addMenuOpen]);
+
+  const syncAllFromServices = useCallback(() => {
+    setProducts(getProducts());
+    setInventoryItems(getInventoryItems());
+    setRecipes(getRecipes());
+    setStockMovements(getStockMovements());
+    setPurchaseOrders(getPurchaseOrders());
+    setSuppliers(getSuppliers());
+    setNotifications(getSharedNotifications());
+    setLastSyncedAt(toWibIsoString());
+  }, []);
+
+  useEffect(() => {
+    const syncSuppliers = (event) => {
+      setSuppliers(event?.detail || getSuppliers());
+    };
+    const syncOrders = () => {
+      setPurchaseOrders(getPurchaseOrders());
+    };
+    const syncProducts = (event) => {
+      setProducts(Array.isArray(event?.detail) ? event.detail : getProducts());
+    };
+    window.addEventListener(SUPPLIERS_UPDATED_EVENT, syncSuppliers);
+    window.addEventListener(PURCHASE_ORDERS_UPDATED_EVENT, syncOrders);
+    window.addEventListener(PRODUCTS_UPDATED_EVENT, syncProducts);
+    return () => {
+      window.removeEventListener(SUPPLIERS_UPDATED_EVENT, syncSuppliers);
+      window.removeEventListener(PURCHASE_ORDERS_UPDATED_EVENT, syncOrders);
+      window.removeEventListener(PRODUCTS_UPDATED_EVENT, syncProducts);
+    };
+  }, []);
+
+  const reloadInventoryData = useCallback(async () => {
+    setUiState('loading');
+    try {
+      await fetchInventoryOverview();
+      syncAllFromServices();
+      setUiState('ready');
+    } catch {
+      setUiState('error');
+    }
+  }, [syncAllFromServices]);
+
+  const effectiveProducts = useMemo(
+    () => (uiState === 'empty' ? [] : products),
+    [uiState, products],
+  );
+  const effectiveInventory = useMemo(
+    () => (uiState === 'empty' ? [] : inventoryItems),
+    [uiState, inventoryItems],
+  );
+  const effectiveRecipes = useMemo(
+    () => (uiState === 'empty' ? [] : recipes),
+    [uiState, recipes],
+  );
+
+  const categoryMap = useMemo(
+    () => Object.fromEntries(categories.map((c) => [c.id, c])),
+    [categories],
+  );
+  const inventoryMap = useMemo(
+    () => Object.fromEntries(effectiveInventory.map((i) => [i.id, i])),
+    [effectiveInventory],
+  );
+  const supplierMap = useMemo(
+    () => Object.fromEntries(suppliers.map((s) => [s.id, s])),
+    [suppliers],
+  );
+  const recipesByProductId = useMemo(
+    () => Object.fromEntries(effectiveRecipes.map((r) => [r.productId, r])),
+    [effectiveRecipes],
+  );
+  const pendingPoByItem = useMemo(
+    () => getPendingPoQuantitiesByItem(purchaseOrders),
+    [purchaseOrders],
+  );
+
+  const kpis = useMemo(
+    () =>
+      calculateInventoryKpis({
+        products: effectiveProducts,
+        inventoryItems: effectiveInventory,
+        recipes: effectiveRecipes,
+      }),
+    [effectiveProducts, effectiveInventory, effectiveRecipes],
+  );
+
+  const tabCounts = useMemo(
+    () => ({
+      all: effectiveProducts.length + effectiveInventory.length,
+      menu: effectiveProducts.length,
+      raw_material: effectiveInventory.filter((i) => i.type === 'raw_material')
+        .length,
+      packaging: effectiveInventory.filter((i) => i.type === 'packaging')
+        .length,
+    }),
+    [effectiveProducts, effectiveInventory],
+  );
+
+  const normalizedCatalogRows = useMemo(() => {
+    const productRows = effectiveProducts.map((p) => {
+      const cat = categoryMap[p.categoryId];
+      const hpp = resolveProductHpp(p, recipesByProductId, inventoryMap);
+      const marginPct = calculateGrossMargin(p.sellingPrice, hpp);
+      const isActive = p.isActive !== false && p.salesType !== 'inactive';
+      return {
+        id: p.id,
+        kind: 'menu',
+        sku: p.sku,
+        name: p.name,
+        categoryId: p.categoryId,
+        categoryLabel: cat ? (isId ? cat.labelId : cat.labelEn) : p.categoryId,
+        itemTypeLabel: isId ? 'Menu Produk' : 'Menu Product',
+        costValue: hpp,
+        sellingPriceValue: p.sellingPrice,
+        marginPct,
+        quantity: null,
+        unit: null,
+        stockDisplayValue: p.salesType === 'preorder' ? 'Pre-order' : isId ? 'Siap Saji' : 'Ready',
+        unitDisplay: 'Porsi',
+        assetValue: 0,
+        minStockValue: null,
+        stockStatus: isActive ? 'safe' : 'inactive',
+        statusLabel: !isActive
+          ? isId
+            ? 'Tidak Aktif'
+            : 'Inactive'
+          : p.salesType === 'preorder'
+            ? 'Pre-order'
+            : isId
+              ? 'Aktif'
+              : 'Active',
+        salesType: p.salesType,
+        isActive,
+        vendorName: '-',
+        description: p.description || '',
+        monthlySold: p.monthlySold || 0,
+        catalogOrder: p.catalogOrder ?? 999,
+        iconKey: p.iconKey || 'pie',
+        raw: p,
+      };
+    });
+
+    const materialRows = effectiveInventory.map((item) => {
+      const cat = categoryMap[item.categoryId];
+      const stockStatus = resolveStockStatus(item.quantity, item.minStock);
+      const assetVal = calculateItemAssetValue(item);
+      const isPkg = item.type === 'packaging';
+      return {
+        id: item.id,
+        kind: isPkg ? 'packaging' : 'raw_material',
+        sku: item.sku,
+        name: item.name,
+        categoryId: item.categoryId,
+        categoryLabel: cat ? (isId ? cat.labelId : cat.labelEn) : item.categoryId,
+        itemTypeLabel: isPkg
+          ? isId
+            ? 'Kemasan & Packaging'
+            : 'Packaging'
+          : isId
+            ? 'Bahan Baku'
+            : 'Raw Material',
+        costValue: item.costPerUnit,
+        sellingPriceValue: 0,
+        marginPct: 0,
+        quantity: item.quantity,
+        unit: item.unit,
+        stockDisplayValue: item.quantity,
+        unitDisplay: item.unit,
+        assetValue: assetVal,
+        minStockValue: item.minStock,
+        stockStatus,
+        statusLabel:
+          item.isActive === false
+            ? isId
+              ? 'Tidak Aktif'
+              : 'Inactive'
+            : stockStatus === 'empty'
+              ? isId
+                ? 'Stok Habis'
+                : 'Out of Stock'
+              : stockStatus === 'low'
+                ? isId
+                  ? 'Stok Menipis'
+                  : 'Low Stock'
+                : isId
+                  ? 'Stok Aman'
+                  : 'Safe Stock',
+        salesType: null,
+        isActive: item.isActive !== false,
+        vendorName: supplierMap[item.supplierId]?.name || item.supplierName || '-',
+        description: item.notes || '',
+        monthlySold: 0,
+        catalogOrder: item.catalogOrder ?? 999,
+        iconKey: item.iconKey || (isPkg ? 'packaging' : 'ingredient'),
+        raw: item,
+      };
+    });
+
+    return [...productRows, ...materialRows];
+  }, [
+    effectiveProducts,
+    effectiveInventory,
+    categoryMap,
+    recipesByProductId,
+    inventoryMap,
+    supplierMap,
+    isId,
+  ]);
+
+  const categoryOptionsForTab = useMemo(() => {
+    if (activeTab === 'menu') {
+      return categories.filter((c) => c.group === 'menu');
+    }
+    if (activeTab === 'raw_material') {
+      return categories.filter((c) => c.group === 'raw_material');
+    }
+    if (activeTab === 'packaging') {
+      return categories.filter((c) => c.group === 'packaging');
+    }
+    return categories;
+  }, [categories, activeTab]);
+
+  const filteredRows = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return normalizedCatalogRows.filter((row) => {
+      if (activeTab === 'menu' && row.kind !== 'menu') return false;
+      if (activeTab === 'raw_material' && row.kind !== 'raw_material') return false;
+      if (activeTab === 'packaging' && row.kind !== 'packaging') return false;
+
+      if (categoryFilter !== 'all' && row.categoryId !== categoryFilter) {
+        return false;
+      }
+
+      if (statusFilter !== 'all') {
+        if (statusFilter === 'inactive' && row.isActive) return false;
+        if (statusFilter === 'active' && !row.isActive) return false;
+        if (statusFilter === 'ready' && (row.kind !== 'menu' || !row.isActive || row.salesType !== 'ready')) {
+          return false;
+        }
+        if (statusFilter === 'preorder' && (row.kind !== 'menu' || !row.isActive || row.salesType !== 'preorder')) {
+          return false;
+        }
+        if (statusFilter === 'safe' && (row.kind === 'menu' || !row.isActive || row.stockStatus !== 'safe')) {
+          return false;
+        }
+        if (statusFilter === 'low_stock' && (row.kind === 'menu' || !row.isActive || row.stockStatus !== 'low')) {
+          return false;
+        }
+        if (statusFilter === 'empty' && (row.kind === 'menu' || !row.isActive || row.stockStatus !== 'empty')) {
+          return false;
+        }
+      }
+
+      if (q) {
+        const haystack = [
+          row.name,
+          row.sku,
+          row.categoryLabel,
+          row.vendorName,
+          row.description,
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+
+      return true;
+    });
+  }, [normalizedCatalogRows, activeTab, categoryFilter, statusFilter, searchQuery]);
+
+  const sortedRows = useMemo(() => {
+    const copyList = [...filteredRows];
+    copyList.sort((a, b) => {
+      if (sortBy === 'name_asc') return a.name.localeCompare(b.name);
+      if (sortBy === 'name_desc') return b.name.localeCompare(a.name);
+      if (sortBy === 'hpp_asc') return a.costValue - b.costValue;
+      if (sortBy === 'hpp_desc') return b.costValue - a.costValue;
+      if (sortBy === 'stock_asc') {
+        const valA = a.quantity ?? Number.MAX_SAFE_INTEGER;
+        const valB = b.quantity ?? Number.MAX_SAFE_INTEGER;
+        return valA - valB;
+      }
+      if (sortBy === 'stock_desc') {
+        const valA = a.quantity ?? -1;
+        const valB = b.quantity ?? -1;
+        return valB - valA;
+      }
+      // 'popular' default preserves curated catalogOrder then sales volume
+      if (a.catalogOrder !== b.catalogOrder) {
+        return a.catalogOrder - b.catalogOrder;
+      }
+      return (b.monthlySold || 0) - (a.monthlySold || 0);
+    });
+    return copyList;
+  }, [filteredRows, sortBy]);
+
+  const totalPages = Math.max(1, Math.ceil(sortedRows.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+
+  const paginatedRows = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return sortedRows.slice(start, start + pageSize);
+  }, [sortedRows, safePage, pageSize]);
+
+  const hasActiveFilters = Boolean(
+    searchQuery.trim() ||
+      categoryFilter !== 'all' ||
+      statusFilter !== 'all' ||
+      sortBy !== 'popular',
+  );
+
+  const handleSelectTab = (nextTab) => {
+    setActiveTab(nextTab);
+    setCategoryFilter('all');
+    setStatusFilter('all');
+    setPage(1);
+  };
+
+  const handleResetFilters = () => {
+    setSearchQuery('');
+    setCategoryFilter('all');
+    setStatusFilter('all');
+    setSortBy('popular');
+    setPage(1);
+  };
+
+  const handleFilterLowStockFromKpi = () => {
+    setActiveTab('all');
+    setCategoryFilter('all');
+    setStatusFilter('low_stock');
+    setPage(1);
+  };
+
+  const handleExportCsv = () => {
+    try {
+      const result = exportInventoryCsv({
+        rows: sortedRows,
+        activeTab,
+        lang,
+      });
+      showToast(
+        isId
+          ? `Berhasil mengekspor ${result.exportedCount} item inventaris ke ${result.filename}.`
+          : `Exported ${result.exportedCount} inventory items to ${result.filename}.`,
+        'success',
+      );
+    } catch (err) {
+      showToast(
+        err?.message ||
+          (isId
+            ? 'Gagal mengekspor laporan inventaris.'
+            : 'Failed to export inventory report.'),
+        'error',
+      );
+    }
+  };
+
+  const handleSaveProduct = async (payload, isEdit) => {
+    if (isEdit) {
+      await updateProduct(
+        payload.id,
+        payload,
+        INVENTORY_OUTLET_CONTEXT.actorName,
+      );
+      showToast(
+        isId
+          ? `Produk "${payload.name}" berhasil diperbarui.`
+          : `Product "${payload.name}" updated.`,
+      );
+    } else {
+      await createProduct(payload, INVENTORY_OUTLET_CONTEXT.actorName);
+      showToast(
+        isId
+          ? `Menu baru "${payload.name}" berhasil ditambahkan ke katalog.`
+          : `New menu "${payload.name}" added to catalog.`,
+      );
+    }
+    syncAllFromServices();
+  };
+
+  const handleSaveMaterial = async (payload, isEdit) => {
+    if (isEdit) {
+      await updateInventoryItem(
+        payload.id,
+        payload,
+        INVENTORY_OUTLET_CONTEXT.actorName,
+      );
+      showToast(
+        isId
+          ? `Data "${payload.name}" berhasil diperbarui.`
+          : `"${payload.name}" updated.`,
+      );
+    } else {
+      await createInventoryItem(payload, INVENTORY_OUTLET_CONTEXT.actorName);
+      showToast(
+        isId
+          ? `Item "${payload.name}" berhasil ditambahkan ke inventaris.`
+          : `"${payload.name}" added to inventory.`,
+      );
+    }
+    syncAllFromServices();
+  };
+
+  const handleDuplicateProduct = async (prod) => {
+    try {
+      const res = await duplicateProduct(
+        prod.id,
+        INVENTORY_OUTLET_CONTEXT.actorName,
+      );
+      syncAllFromServices();
+      showToast(
+        isId
+          ? `Produk "${res.product.name}" berhasil diduplikasi.`
+          : `Product "${res.product.name}" duplicated.`,
+      );
+    } catch (err) {
+      showToast(err?.message || 'Gagal menduplikasi produk.', 'error');
+    }
+  };
+
+  const handleToggleItemStatus = async (row) => {
+    try {
+      const nextActive = !row.isActive;
+      if (row.kind === 'menu') {
+        await toggleProductStatus(
+          row.id,
+          nextActive,
+          INVENTORY_OUTLET_CONTEXT.actorName,
+        );
+      } else {
+        await toggleInventoryItemStatus(
+          row.id,
+          nextActive,
+          INVENTORY_OUTLET_CONTEXT.actorName,
+        );
+      }
+      syncAllFromServices();
+      showToast(
+        nextActive
+          ? isId
+            ? `"${row.name}" diaktifkan kembali.`
+            : `"${row.name}" reactivated.`
+          : isId
+            ? `"${row.name}" dinonaktifkan (diarsipkan).`
+            : `"${row.name}" deactivated (archived).`,
+      );
+    } catch (err) {
+      showToast(err?.message || 'Gagal mengubah status item.', 'error');
+    }
+  };
+
+  const handleSubmitStockAdjustment = async (itemId, adjustmentPayload) => {
+    const res = await recordStockAdjustment(
+      itemId,
+      adjustmentPayload,
+      INVENTORY_OUTLET_CONTEXT.actorName,
+    );
+    syncAllFromServices();
+    showToast(
+      isId
+        ? `Mutasi stok ${res.item.name} tercatat (${res.movement.stockBefore} -> ${res.movement.stockAfter} ${res.item.unit}).`
+        : `Stock movement recorded for ${res.item.name} (${res.movement.stockBefore} -> ${res.movement.stockAfter} ${res.item.unit}).`,
+    );
+  };
+
+  const handleCreatePo = async (payload) => {
+    const res = await createPurchaseOrder(
+      payload,
+      INVENTORY_OUTLET_CONTEXT.actorName,
+    );
+    syncAllFromServices();
+    showToast(
+      isId
+        ? `PO ${res.purchaseOrder.poNumber} dibuat (${res.purchaseOrder.supplierName}). Stok akan bertambah setelah barang diterima.`
+        : `PO ${res.purchaseOrder.poNumber} created. Stock increases upon goods receipt.`,
+    );
+  };
+
+  const handleUpdatePoStatus = async (poId, nextStatus) => {
+    const res = await updatePurchaseOrderStatus(
+      poId,
+      nextStatus,
+      INVENTORY_OUTLET_CONTEXT.actorName,
+    );
+    syncAllFromServices();
+    showToast(
+      isId
+        ? `Status ${res.purchaseOrder.poNumber} diperbarui.`
+        : `Status updated for ${res.purchaseOrder.poNumber}.`,
+    );
+  };
+
+  const handleReceivePo = async (poId, quantitiesMap, optionsOrNotes) => {
+    const res = await receivePurchaseOrder(
+      poId,
+      quantitiesMap,
+      optionsOrNotes,
+      INVENTORY_OUTLET_CONTEXT.actorName,
+    );
+    syncAllFromServices();
+    const receiptLabel =
+      res.goodsReceipt?.receiptNumber || res.purchaseOrder.poNumber;
+    showToast(
+      isId
+        ? `Penerimaan ${receiptLabel} (${res.purchaseOrder.poNumber}) berhasil dikonfirmasi & stok diperbarui.`
+        : `${receiptLabel} (${res.purchaseOrder.poNumber}) receipt confirmed & stock updated.`,
+    );
+  };
+
+  const handleSaveRecipe = async (payload) => {
+    const res = await saveRecipe(payload, INVENTORY_OUTLET_CONTEXT.actorName);
+    syncAllFromServices();
+    setSimulatedProductId(payload.productId);
+    showToast(
+      isId
+        ? `Resep "${res.recipe.name}" tersimpan. HPP terbaru diperbarui.`
+        : `Recipe "${res.recipe.name}" saved and COGS recalculated.`,
+    );
+  };
+
+  const handleSyncHppFromSim = async (productId) => {
+    await syncProductHppFromRecipe(
+      productId,
+      INVENTORY_OUTLET_CONTEXT.actorName,
+    );
+    syncAllFromServices();
+    showToast(
+      isId
+        ? 'HPP produk berhasil disinkronkan dengan harga bahan terbaru (harga jual tetap).'
+        : 'Product COGS synced to latest material prices (selling price unchanged).',
+    );
+  };
+
+  const handleSidebarNavigation = (menuId) => {
+    if (menuId === 'inventory') {
+      setUiState('ready');
+      return;
+    }
+    if (menuId === 'suppliers') {
+      navigate('/manajemen-supplier');
+      return;
+    }
+    if (menuId === 'pos-entry') {
+      navigate('/catat-transaksi');
+      return;
+    }
+    if (menuId === 'transactions') {
+      navigate('/riwayat-transaksi');
+      return;
+    }
+    if (menuId === 'staff') {
+      navigate('/mitra-gerai-staf');
+      return;
+    }
+    if (menuId === 'reports') {
+      navigate('/laporan-keuangan');
+      return;
+    }
+    if (menuId === 'reviews') {
+      navigate('/ulasan-kepuasan');
+      return;
+    }
+    if (menuId === 'integrations') {
+      navigate('/integrasi-qris-bank');
+      return;
+    }
+    if (menuId === 'outlet-settings') {
+      navigate('/pengaturan-gerai');
+      return;
+    }
+    if (menuId === 'access-control') {
+      navigate('/kelola-hak-akses');
+      return;
+    }
+    if (menuId === 'help-center') {
+      navigate('/pusat-bantuan');
+      return;
+    }
+    if (menuId === 'dashboard') {
+      navigate('/dashboard');
+      return;
+    }
+    navigate('/dashboard', { state: { openSection: menuId } });
+  };
+
+  const topbarTransactions = useMemo(
+    () =>
+      getRecentTransactions().map((trx) => ({
+        id: `#${trx.id}`,
+        menu: trx.description,
+        customer: trx.customerName || trx.paymentLabel,
+        cashier: trx.cashierName || INVENTORY_OUTLET_CONTEXT.actorName,
+        amount: trx.amount,
+        rawTransaction: trx,
+      })),
+    [],
+  );
+
+  const topbarMenus = useMemo(
+    () =>
+      products.map((p) => ({
+        id: p.id,
+        name: p.name,
+        sku: `#${p.sku}`,
+        price: p.sellingPrice,
+        iconKey: p.iconKey,
+        rawProduct: p,
+      })),
+    [products],
+  );
+
+  const footerTopicContent = {
+    guide: {
+      title: copy.footerGuide,
+      body: isId
+        ? 'Setiap produk menu yang terhubung dengan resep akan memotong stok bahan baku dan kemasan secara otomatis saat transaksi penjualan dicatat di menu Catat Transaksi.'
+        : 'Menu products linked to active recipes automatically deduct raw materials and packaging when sales are recorded in Record Transaction.',
+    },
+    tax: {
+      title: copy.footerTax,
+      body: isId
+        ? 'Valuasi aset stok dihitung murni berdasarkan harga beli bahan baku dan kemasan (HPP), tidak menggunakan harga jual agar laporan neraca persediaan UMKM tetap akurat.'
+        : 'Stock asset valuation strictly uses material and packaging cost rather than retail price to keep SME balance sheet inventory reporting accurate.',
+    },
+    privacy: {
+      title: copy.footerPrivacy,
+      body: isId
+        ? 'Mode demo menyimpan katalog menu, resep HPP, mutasi stok, dan Purchase Order di penyimpanan lokal browser (localStorage) hingga dihubungkan ke backend API.'
+        : 'Demo mode stores menu catalogs, recipes, stock movements, and Purchase Orders in local browser storage until connected to the backend API.',
+    },
+  };
+
+  const lastSyncedTimeWib = formatWibTimeOnly(lastSyncedAt);
+
+  return (
+    <DashboardLayout
+      lang={lang}
+      setLang={setLang}
+      darkMode={darkMode}
+      setDarkMode={setDarkMode}
+      copy={shellCopy}
+      activeMenu="inventory"
+      onSelectMenu={handleSidebarNavigation}
+      onLogout={() => navigate('/login')}
+      searchQuery={topbarSearch}
+      setSearchQuery={setTopbarSearch}
+      transactions={topbarTransactions}
+      menus={topbarMenus}
+      staff={BEST_STAFF}
+      notifications={notifications}
+      onMarkAllNotificationsRead={() =>
+        setNotifications(markAllSharedNotificationsRead())
+      }
+      onMarkNotificationRead={(id) =>
+        setNotifications(markSharedNotificationRead(id))
+      }
+      onInspectTransaction={() => navigate('/riwayat-transaksi')}
+      onOpenRecipeModal={(menuItem) => {
+        const prod = menuItem?.rawProduct || products[0];
+        if (prod) setRecipeModalProduct(prod);
+      }}
+      onInspectStaff={() =>
+        navigate('/dashboard', { state: { openSection: 'staff' } })
+      }
+      uiState={uiState}
+      onChangeUiState={setUiState}
+    >
+      {/* Toast Banner */}
+      {toastState && (
+        <div
+          role={toastState.variant === 'error' ? 'alert' : 'status'}
+          aria-live="polite"
+          className={`mb-4 flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-semibold shadow-xs ${
+            toastState.variant === 'error'
+              ? 'border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-800/60 dark:bg-rose-950/60 dark:text-rose-200'
+              : 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800/60 dark:bg-emerald-950/60 dark:text-emerald-200'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {toastState.variant === 'error' ? (
+              <AlertCircle
+                className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400"
+                aria-hidden="true"
+              />
+            ) : (
+              <CheckCircle2
+                className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+                aria-hidden="true"
+              />
+            )}
+            <span>{toastState.message}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setToastState(null)}
+            aria-label={isId ? 'Tutup notifikasi' : 'Dismiss notification'}
+            className="rounded-lg p-1 hover:bg-black/5 dark:hover:bg-white/10"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {/* Page Header */}
+      <header className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0">
+          <nav
+            aria-label="Breadcrumb"
+            className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold tracking-wider"
+          >
+            <button
+              type="button"
+              onClick={() => navigate('/dashboard')}
+              className="text-slate-500 transition-colors hover:text-[#C24615] dark:text-slate-400 dark:hover:text-orange-300"
+            >
+              {copy.breadcrumbParent}
+            </button>
+            <span aria-hidden="true" className="text-slate-400">
+              &gt;
+            </span>
+            <span className="text-[#C24615] dark:text-orange-400">
+              {copy.breadcrumbCurrent}
+            </span>
+          </nav>
+
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-[28px]">
+            {copy.pageTitle}
+          </h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+            {copy.pageSubtitle}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={uiState === 'loading' || uiState === 'error'}
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-800 shadow-2xs transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#C24615] disabled:opacity-50 dark:border-slate-700 dark:bg-[#151B28] dark:text-slate-100 dark:hover:bg-slate-800"
+          >
+            <Download
+              className="h-4 w-4 text-slate-500 dark:text-slate-300"
+              aria-hidden="true"
+            />
+            <span>{copy.exportExcelBtn}</span>
+          </button>
+
+          {/* Add Menu / Material Dropdown Button */}
+          <div ref={addMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setAddMenuOpen((prev) => !prev)}
+              aria-expanded={addMenuOpen}
+              aria-haspopup="menu"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#E65F2B] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#C24615] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C24615]"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>{copy.addBtn}</span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform ${
+                  addMenuOpen ? 'rotate-180' : ''
+                }`}
+                aria-hidden="true"
+              />
+            </button>
+
+            {addMenuOpen && (
+              <div
+                role="menu"
+                aria-label={copy.addBtn}
+                className="absolute right-0 top-[calc(100%+8px)] z-40 w-64 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-[#182032]"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setAddMenuOpen(false);
+                    setProductModalState({ editing: null });
+                  }}
+                  className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-orange-50/70 dark:hover:bg-slate-800"
+                >
+                  <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-[#C24615] dark:bg-orange-950/60 dark:text-orange-300">
+                    <UtensilsCrossed className="h-3.5 w-3.5" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-extrabold text-slate-900 dark:text-white">
+                      {copy.addOptProduct}
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {copy.addOptProductSub}
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setAddMenuOpen(false);
+                    setMaterialModalState({
+                      initialType: 'raw_material',
+                      editing: null,
+                    });
+                  }}
+                  className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-orange-50/70 dark:hover:bg-slate-800"
+                >
+                  <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300">
+                    <Package className="h-3.5 w-3.5" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-extrabold text-slate-900 dark:text-white">
+                      {copy.addOptMaterial}
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {copy.addOptMaterialSub}
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setAddMenuOpen(false);
+                    setMaterialModalState({
+                      initialType: 'packaging',
+                      editing: null,
+                    });
+                  }}
+                  className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-orange-50/70 dark:hover:bg-slate-800"
+                >
+                  <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300">
+                    <Box className="h-3.5 w-3.5" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-extrabold text-slate-900 dark:text-white">
+                      {copy.addOptPackaging}
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {copy.addOptPackagingSub}
+                    </p>
+                  </div>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content States */}
+      {uiState === 'loading' && (
+        <InventoryPageSkeleton
+          label={
+            isId
+              ? 'Memuat data menu & inventaris gerai'
+              : 'Loading menu and inventory data'
+          }
+        />
+      )}
+
+      {uiState === 'error' && (
+        <section
+          role="alert"
+          className="flex flex-col items-center justify-center rounded-2xl border border-rose-200 bg-white px-6 py-16 text-center shadow-xs dark:border-rose-900/50 dark:bg-[#151B28]"
+        >
+          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300">
+            <AlertTriangle className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <h2 className="max-w-md text-base font-bold text-slate-900 dark:text-white">
+            {isId
+              ? 'Gagal memuat data menu & inventaris'
+              : 'Unable to load menu & inventory data'}
+          </h2>
+          <p className="mt-1 max-w-md text-xs text-slate-500 dark:text-slate-400">
+            {isId
+              ? 'Layanan sinkronisasi stok dan katalog sedang terganggu sementara. Muat ulang untuk mencoba kembali.'
+              : 'Stock and catalog service encountered a temporary error. Retry to reload data.'}
+          </p>
+          <button
+            type="button"
+            onClick={reloadInventoryData}
+            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#C24615] px-4 py-2 text-xs font-bold text-white hover:bg-[#D9531E]"
+          >
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            <span>{shellCopy.retryBtn}</span>
+          </button>
+        </section>
+      )}
+
+      {(uiState === 'ready' || uiState === 'empty') && (
+        <div className="space-y-5">
+          {uiState === 'empty' && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs font-semibold text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+              <span>
+                {isId
+                  ? 'Mode Simulasi Kosong aktif untuk menguji tampilan saat katalog & stok belum memiliki data.'
+                  : 'Empty Simulation Mode active to verify zero-data catalog and inventory states.'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setUiState('ready')}
+                className="min-h-[36px] rounded-xl bg-[#C24615] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#D9531E]"
+              >
+                {isId ? 'Kembalikan Data Demo' : 'Restore Demo Data'}
+              </button>
+            </div>
+          )}
+
+          {/* 4 KPI Summary Cards */}
+          <InventorySummaryCards
+            kpis={kpis}
+            onFilterLowStock={handleFilterLowStockFromKpi}
+            lang={lang}
+            copy={copy}
+          />
+
+          {/* Category Filter Tabs */}
+          <InventoryCategoryTabs
+            activeTab={activeTab}
+            onSelectTab={handleSelectTab}
+            counts={tabCounts}
+            movementsCount={stockMovements.length}
+            onOpenStockReport={() => setDetailModalState({ mode: 'report' })}
+            copy={copy}
+          />
+
+          {/* Search, Category, Status, Sort & Reset Bar */}
+          <InventoryFilterBar
+            searchQuery={searchQuery}
+            onChangeSearch={(val) => {
+              setSearchQuery(val);
+              setPage(1);
+            }}
+            categoryFilter={categoryFilter}
+            onChangeCategoryFilter={(val) => {
+              setCategoryFilter(val);
+              setPage(1);
+            }}
+            categoryOptions={categoryOptionsForTab}
+            statusFilter={statusFilter}
+            onChangeStatusFilter={(val) => {
+              setStatusFilter(val);
+              setPage(1);
+            }}
+            activeTab={activeTab}
+            sortBy={sortBy}
+            onChangeSortBy={(val) => {
+              setSortBy(val);
+              setPage(1);
+            }}
+            onResetFilters={handleResetFilters}
+            hasActiveFilters={hasActiveFilters}
+            lang={lang}
+            copy={copy}
+          />
+
+          {/* Two-Column Main Workspace */}
+          <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+            <div className="lg:col-span-8">
+              <InventoryTable
+                rows={paginatedRows}
+                allItemsCount={normalizedCatalogRows.length}
+                totalEntries={sortedRows.length}
+                activeTab={activeTab}
+                page={safePage}
+                pageSize={pageSize}
+                totalPages={totalPages}
+                onChangePage={(nextPage) =>
+                  setPage(Math.max(1, Math.min(totalPages, nextPage)))
+                }
+                onChangePageSize={(nextSize) => {
+                  setPageSize(nextSize);
+                  setPage(1);
+                }}
+                lastSyncedTimeWib={lastSyncedTimeWib}
+                permissions={INVENTORY_OUTLET_CONTEXT.permissions}
+                onViewDetail={(row) =>
+                  setDetailModalState({ mode: 'detail', row })
+                }
+                onEditItem={(row) => {
+                  if (row.kind === 'menu') {
+                    setProductModalState({ editing: row.raw });
+                  } else {
+                    setMaterialModalState({
+                      initialType: row.kind,
+                      editing: row.raw,
+                    });
+                  }
+                }}
+                onDuplicateProduct={handleDuplicateProduct}
+                onToggleStatus={handleToggleItemStatus}
+                onManageRecipe={(prod) => setRecipeModalProduct(prod)}
+                onSimulateHpp={(prod) => {
+                  setSimulatedProductId(prod.id);
+                  showToast(
+                    isId
+                      ? `Panel Simulasi HPP diperbarui ke "${prod.name}".`
+                      : `COGS simulation updated to "${prod.name}".`,
+                  );
+                }}
+                onAdjustStock={(item, initialType) =>
+                  setStockModalState({ item, initialType })
+                }
+                onViewMovements={(item) =>
+                  setDetailModalState({
+                    mode: 'report',
+                    row: { id: item.id, kind: item.type },
+                  })
+                }
+                onCreatePoForItem={(item, suggestedQty = 0) =>
+                  setPoModalState({
+                    initialTab: 'create',
+                    prefillItem: item,
+                    prefillSuggestedQty: suggestedQty,
+                  })
+                }
+                onClearFilters={handleResetFilters}
+                onOpenAddMenu={() => setProductModalState({ editing: null })}
+                lang={lang}
+                copy={copy}
+              />
+            </div>
+
+            <aside
+              aria-label={
+                isId
+                  ? 'Restock Dapur dan Simulasi HPP'
+                  : 'Kitchen Restock and COGS Simulation'
+              }
+              className="space-y-5 lg:col-span-4"
+            >
+              <RestockPanel
+                inventoryItems={effectiveInventory}
+                purchaseOrders={purchaseOrders}
+                pendingPoByItem={pendingPoByItem}
+                onCreatePoForItem={(item, suggestedQty) =>
+                  setPoModalState({
+                    initialTab: 'create',
+                    prefillItem: item,
+                    prefillSuggestedQty: suggestedQty,
+                  })
+                }
+                onOpenReceivePo={(po) =>
+                  setPoModalState({ initialTab: 'list', focusedPo: po })
+                }
+                onOpenPoList={() => setPoModalState({ initialTab: 'list' })}
+                lang={lang}
+                copy={copy}
+              />
+
+              <RecipeSimulation
+                products={effectiveProducts}
+                recipes={effectiveRecipes}
+                inventoryItems={effectiveInventory}
+                selectedProductId={simulatedProductId}
+                onSelectProductId={setSimulatedProductId}
+                onSyncProductHpp={handleSyncHppFromSim}
+                onOpenRecipeModal={(prod) => setRecipeModalProduct(prod)}
+                lang={lang}
+                copy={copy}
+              />
+            </aside>
+          </div>
+        </div>
+      )}
+
+      {/* Page Footer */}
+      <footer className="mt-10 flex flex-col gap-3 border-t border-slate-200/80 pt-5 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+        <p>
+          <span className="font-bold text-slate-700 dark:text-slate-200">
+            {copy.footerBrand}
+          </span>{' '}
+          {copy.footerCopyright}
+        </p>
+
+        <div className="flex flex-wrap items-center gap-4">
+          <button
+            type="button"
+            onClick={() => setFooterInfoTopic('guide')}
+            className="font-medium hover:text-[#C24615] hover:underline dark:hover:text-orange-300"
+          >
+            {copy.footerGuide}
+          </button>
+          <button
+            type="button"
+            onClick={() => setFooterInfoTopic('tax')}
+            className="font-medium hover:text-[#C24615] hover:underline dark:hover:text-orange-300"
+          >
+            {copy.footerTax}
+          </button>
+          <button
+            type="button"
+            onClick={() => setFooterInfoTopic('privacy')}
+            className="font-medium hover:text-[#C24615] hover:underline dark:hover:text-orange-300"
+          >
+            {copy.footerPrivacy}
+          </button>
+        </div>
+      </footer>
+
+      {/* Modals */}
+      {productModalState && (
+        <AddProductModal
+          editingProduct={productModalState.editing}
+          existingProducts={products}
+          inventoryItems={inventoryItems}
+          categories={categories}
+          onSave={handleSaveProduct}
+          onClose={() => setProductModalState(null)}
+          lang={lang}
+        />
+      )}
+
+      {materialModalState && (
+        <AddMaterialModal
+          initialItemType={materialModalState.initialType}
+          editingItem={materialModalState.editing}
+          existingProducts={products}
+          existingInventory={inventoryItems}
+          categories={categories}
+          suppliers={suppliers}
+          onSave={handleSaveMaterial}
+          onClose={() => setMaterialModalState(null)}
+          lang={lang}
+        />
+      )}
+
+      {stockModalState && (
+        <StockAdjustmentModal
+          item={stockModalState.item}
+          initialType={stockModalState.initialType}
+          onSubmitAdjustment={handleSubmitStockAdjustment}
+          onClose={() => setStockModalState(null)}
+          lang={lang}
+        />
+      )}
+
+      {poModalState && (
+        <PurchaseOrderModal
+          initialTab={poModalState.initialTab}
+          prefillItem={poModalState.prefillItem}
+          prefillSuggestedQty={poModalState.prefillSuggestedQty}
+          focusedPo={poModalState.focusedPo}
+          suppliers={suppliers}
+          inventoryItems={inventoryItems}
+          purchaseOrders={purchaseOrders}
+          pendingPoByItem={pendingPoByItem}
+          onCreatePurchaseOrder={handleCreatePo}
+          onUpdatePoStatus={handleUpdatePoStatus}
+          onReceivePurchaseOrder={handleReceivePo}
+          onSupplierCreated={(createdSup, nextList) => {
+            setSuppliers(nextList);
+            showToast(
+              isId
+                ? `Supplier baru "${createdSup.name}" (${createdSup.code}) ditambahkan dan siap dipilih.`
+                : `New supplier "${createdSup.name}" (${createdSup.code}) added.`,
+            );
+          }}
+          onClose={() => setPoModalState(null)}
+          lang={lang}
+        />
+      )}
+
+      {recipeModalProduct && (
+        <RecipeManagementModal
+          initialProduct={recipeModalProduct}
+          products={products}
+          recipes={recipes}
+          inventoryItems={inventoryItems}
+          onSaveRecipe={handleSaveRecipe}
+          onClose={() => setRecipeModalProduct(null)}
+          lang={lang}
+        />
+      )}
+
+      {detailModalState && (
+        <InventoryItemModal
+          mode={detailModalState.mode}
+          selectedRow={detailModalState.row}
+          inventoryItems={inventoryItems}
+          recipes={recipes}
+          stockMovements={stockMovements}
+          purchaseOrders={purchaseOrders}
+          categories={categories}
+          suppliers={suppliers}
+          onEditItem={(row) => {
+            if (row.kind === 'menu') {
+              setProductModalState({ editing: row.raw });
+            } else {
+              setMaterialModalState({
+                initialType: row.kind,
+                editing: row.raw,
+              });
+            }
+          }}
+          onManageRecipe={(prod) => setRecipeModalProduct(prod)}
+          onAdjustStock={(item, initialType) =>
+            setStockModalState({ item, initialType })
+          }
+          onToggleStatus={handleToggleItemStatus}
+          onClose={() => setDetailModalState(null)}
+          lang={lang}
+        />
+      )}
+
+      {footerInfoTopic && footerTopicContent[footerInfoTopic] && (
+        <FooterInfoDialog
+          title={footerTopicContent[footerInfoTopic].title}
+          body={footerTopicContent[footerInfoTopic].body}
+          closeLabel={copy.closeBtn}
+          onClose={() => setFooterInfoTopic(null)}
+        />
+      )}
+    </DashboardLayout>
+  );
+}

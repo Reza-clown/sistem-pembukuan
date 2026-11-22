@@ -3,6 +3,7 @@ import {
   Bell,
   Check,
   ChevronDown,
+  LifeBuoy,
   LogOut,
   Menu,
   Moon,
@@ -13,7 +14,13 @@ import {
   X,
 } from 'lucide-react';
 import { USER_PROFILE } from '../../constants/dashboardData';
+import { ProductThumbnail } from '../dashboard/CulinaryIcons';
 import { formatRupiah } from '../../services/dashboardService';
+import { getProducts, PRODUCTS_UPDATED_EVENT } from '../../services/productService';
+import {
+  getOutletSettings,
+  OUTLET_SETTINGS_UPDATED_EVENT,
+} from '../../services/outletSettingsService';
 
 export default function Topbar({
   lang,
@@ -41,6 +48,38 @@ export default function Topbar({
   const [searchOpen, setSearchOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [outletSettings, setOutletSettings] = useState(() => getOutletSettings());
+  const [catalogProducts, setCatalogProducts] = useState(() => getProducts());
+
+  useEffect(() => {
+    const syncSettings = (event) => {
+      setOutletSettings(event?.detail || getOutletSettings());
+    };
+    const syncProducts = (event) => {
+      setCatalogProducts(
+        Array.isArray(event?.detail) ? event.detail : getProducts(),
+      );
+    };
+    window.addEventListener(OUTLET_SETTINGS_UPDATED_EVENT, syncSettings);
+    window.addEventListener(PRODUCTS_UPDATED_EVENT, syncProducts);
+    return () => {
+      window.removeEventListener(OUTLET_SETTINGS_UPDATED_EVENT, syncSettings);
+      window.removeEventListener(PRODUCTS_UPDATED_EVENT, syncProducts);
+    };
+  }, []);
+
+  const profileMeta = useMemo(
+    () => ({
+      name: outletSettings?.owner?.name || USER_PROFILE.name,
+      roleId: outletSettings?.owner?.roleId || USER_PROFILE.roleId,
+      roleEn: outletSettings?.owner?.roleEn || USER_PROFILE.roleEn,
+      initials: outletSettings?.owner?.initials || USER_PROFILE.initials,
+      email: outletSettings?.owner?.email || USER_PROFILE.email,
+      outletName: outletSettings?.profile?.displayName || USER_PROFILE.outletName,
+      outletAddress: outletSettings?.profile?.address || USER_PROFILE.outletAddress,
+    }),
+    [outletSettings],
+  );
 
   const searchWrapRef = useRef(null);
   const notifWrapRef = useRef(null);
@@ -50,6 +89,23 @@ export default function Topbar({
     () => notifications.filter((item) => item.unread).length,
     [notifications],
   );
+
+  const enrichedMenus = useMemo(() => {
+    const byId = new Map();
+    const bySku = new Map();
+    for (const prod of catalogProducts) {
+      byId.set(prod.id, prod);
+      bySku.set(String(prod.sku ?? '').trim().replace(/^#/, '').toUpperCase(), prod);
+    }
+    return menus.map((item) => {
+      if (item.rawProduct) return item;
+      const matched =
+        byId.get(item.id) ||
+        bySku.get(String(item.sku ?? '').trim().replace(/^#/, '').toUpperCase()) ||
+        null;
+      return matched ? { ...item, rawProduct: matched } : item;
+    });
+  }, [menus, catalogProducts]);
 
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -65,7 +121,7 @@ export default function Topbar({
       )
       .slice(0, 3);
 
-    const menu = menus
+    const menu = enrichedMenus
       .filter(
         (item) =>
           item.name.toLowerCase().includes(q) ||
@@ -88,7 +144,7 @@ export default function Topbar({
       people,
       total: trx.length + menu.length + people.length,
     };
-  }, [searchQuery, transactions, menus, staff]);
+  }, [searchQuery, transactions, enrichedMenus, staff]);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -129,7 +185,7 @@ export default function Topbar({
   }, []);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur-sm transition-colors dark:border-slate-800 dark:bg-[#131926]/95">
+    <header className="relative z-30 shrink-0 border-b border-slate-200/80 bg-white transition-colors dark:border-slate-800 dark:bg-[#131926]">
       <div className="flex min-h-[70px] items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6 lg:px-8">
         {/* Left: Mobile drawer trigger + search input */}
         <div className="flex flex-1 items-center gap-2 sm:gap-3 min-w-0">
@@ -237,13 +293,24 @@ export default function Topbar({
                             }}
                             className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition-colors hover:bg-slate-100 dark:hover:bg-slate-800"
                           >
-                            <div className="min-w-0">
-                              <p className="truncate font-semibold text-slate-800 dark:text-slate-100">
-                                {item.name}
-                              </p>
-                              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                                {item.sku}
-                              </p>
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <ProductThumbnail
+                                iconKey={
+                                  item.iconKey ||
+                                  item.rawProduct?.iconKey ||
+                                  'pie'
+                                }
+                                product={item.rawProduct || item}
+                                size="xs"
+                              />
+                              <div className="min-w-0">
+                                <p className="truncate font-semibold text-slate-800 dark:text-slate-100">
+                                  {item.name}
+                                </p>
+                                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  {item.sku}
+                                </p>
+                              </div>
                             </div>
                             <span className="shrink-0 font-medium text-slate-600 dark:text-slate-300 tabular-nums">
                               {formatRupiah(item.price)}
@@ -441,22 +508,22 @@ export default function Topbar({
               }}
               aria-expanded={profileOpen}
               aria-haspopup="true"
-              aria-label={`${USER_PROFILE.name}, ${
-                lang === 'ID' ? USER_PROFILE.roleId : USER_PROFILE.roleEn
+              aria-label={`${profileMeta.name}, ${
+                lang === 'ID' ? profileMeta.roleId : profileMeta.roleEn
               }`}
               className="flex h-11 items-center gap-2.5 rounded-xl border border-transparent px-1.5 py-1 text-left transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-[#D9531E] dark:hover:bg-slate-800"
             >
               <div className="hidden text-right md:block">
                 <p className="text-xs font-bold leading-tight text-slate-900 dark:text-white">
-                  {USER_PROFILE.name}
+                  {profileMeta.name}
                 </p>
                 <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                  {lang === 'ID' ? USER_PROFILE.roleId : USER_PROFILE.roleEn}
+                  {lang === 'ID' ? profileMeta.roleId : profileMeta.roleEn}
                 </p>
               </div>
 
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#F4722B] to-[#D9531E] text-xs font-bold text-white shadow-xs">
-                {USER_PROFILE.initials}
+                {profileMeta.initials}
               </div>
 
               <ChevronDown
@@ -473,13 +540,16 @@ export default function Topbar({
               >
                 <div className="border-b border-slate-100 px-3 py-2.5 dark:border-slate-800">
                   <p className="text-xs font-bold text-slate-900 dark:text-white">
-                    {USER_PROFILE.name}
+                    {profileMeta.name}
                   </p>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    {USER_PROFILE.email}
+                    {profileMeta.email}
                   </p>
                   <p className="mt-1 text-[10px] font-semibold text-[#C24615] dark:text-orange-400">
-                    {USER_PROFILE.outletName}
+                    {profileMeta.outletName}
+                  </p>
+                  <p className="mt-0.5 text-[10px] leading-snug text-slate-500 dark:text-slate-400">
+                    {profileMeta.outletAddress}
                   </p>
                 </div>
 
@@ -511,6 +581,22 @@ export default function Topbar({
                       aria-hidden="true"
                     />
                     <span>{copy.profileAccessControl}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      onSelectMenu('help-center');
+                      setProfileOpen(false);
+                    }}
+                    className="flex w-full min-h-[40px] items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    <LifeBuoy
+                      className="h-4 w-4 text-slate-400"
+                      aria-hidden="true"
+                    />
+                    <span>{copy.profileHelpCenter}</span>
                   </button>
                 </div>
 
