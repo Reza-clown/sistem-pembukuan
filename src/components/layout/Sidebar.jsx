@@ -1,6 +1,8 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import {
   BarChart3,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   History,
@@ -17,7 +19,15 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { SIDEBAR_NAVIGATION } from '../../constants/dashboardData';
+import {
+  SIDEBAR_CATEGORIES,
+  SIDEBAR_CATEGORY_STORAGE_KEY,
+  SIDEBAR_FOOTER_ITEMS,
+  filterCategoriesByAccess,
+  findCategoryIdByMenuId,
+  getDefaultOpenCategories,
+  resolveActiveMenuId,
+} from '../../constants/navigationData';
 
 const ICON_MAP = {
   LayoutGrid,
@@ -35,6 +45,37 @@ const ICON_MAP = {
   LogOut,
 };
 
+function readInitialOpenCategories(activeCategoryId) {
+  const defaults = getDefaultOpenCategories();
+  try {
+    const raw = window.localStorage.getItem(SIDEBAR_CATEGORY_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        const merged = { ...defaults, ...parsed };
+        if (activeCategoryId) {
+          merged[activeCategoryId] = true;
+        }
+        return merged;
+      }
+    }
+  } catch {
+    // Fall back to default open categories when storage is unavailable.
+  }
+  return defaults;
+}
+
+function writeOpenCategories(state) {
+  try {
+    window.localStorage.setItem(
+      SIDEBAR_CATEGORY_STORAGE_KEY,
+      JSON.stringify(state),
+    );
+  } catch {
+    // Ignore storage quota errors in restricted browser contexts.
+  }
+}
+
 export default function Sidebar({
   lang,
   copy,
@@ -45,7 +86,37 @@ export default function Sidebar({
   onToggleCollapse,
   mobileOpen,
   onCloseMobile,
+  userPermissions = null,
 }) {
+  const location = useLocation();
+  const resolvedActiveMenu = resolveActiveMenuId(activeMenu, location.pathname);
+  const activeCategoryId = useMemo(
+    () => findCategoryIdByMenuId(resolvedActiveMenu),
+    [resolvedActiveMenu],
+  );
+
+  const visibleCategories = useMemo(
+    () => filterCategoriesByAccess(SIDEBAR_CATEGORIES, userPermissions),
+    [userPermissions],
+  );
+
+  const [openCategories, setOpenCategories] = useState(() =>
+    readInitialOpenCategories(activeCategoryId),
+  );
+  const [prevActiveCategoryId, setPrevActiveCategoryId] =
+    useState(activeCategoryId);
+
+  if (activeCategoryId && activeCategoryId !== prevActiveCategoryId) {
+    setPrevActiveCategoryId(activeCategoryId);
+    if (!openCategories[activeCategoryId]) {
+      setOpenCategories((prev) => ({ ...prev, [activeCategoryId]: true }));
+    }
+  }
+
+  useEffect(() => {
+    writeOpenCategories(openCategories);
+  }, [openCategories]);
+
   useEffect(() => {
     if (!mobileOpen) return undefined;
     const handleKeyDown = (event) => {
@@ -57,72 +128,108 @@ export default function Sidebar({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [mobileOpen, onCloseMobile]);
 
-  const handleItemClick = (itemId) => {
-    if (itemId === 'logout') {
+  const handleToggleCategory = (categoryId) => {
+    setOpenCategories((prev) => ({
+      ...prev,
+      [categoryId]: !prev[categoryId],
+    }));
+  };
+
+  const handleItemClick = (event, item) => {
+    if (item.id === 'logout') {
       onCloseMobile();
       onLogout();
       return;
     }
-    onSelectMenu(itemId);
+
+    if (onSelectMenu) {
+      event.preventDefault();
+      onSelectMenu(item.id);
+    }
     onCloseMobile();
   };
 
   const renderNavItem = (item, isCollapsedView) => {
+    if (!item) return null;
     const IconComponent = ICON_MAP[item.icon] || LayoutGrid;
     const label = lang === 'ID' ? item.labelId : item.labelEn;
-    const isActive = activeMenu === item.id;
+    const isActive = resolvedActiveMenu === item.id;
     const isLogout = item.id === 'logout';
+
+    const sharedClasses = `group flex w-full min-h-[44px] lg:min-h-[38px] items-center rounded-xl px-3 py-2 text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F15A24] ${
+      isCollapsedView ? 'justify-center px-0' : 'justify-between gap-2.5'
+    } ${
+      isActive
+        ? 'bg-[#1D2333] font-semibold text-white'
+        : isLogout
+          ? 'text-slate-300 hover:bg-rose-500/10 hover:text-rose-300'
+          : 'text-slate-200 hover:bg-[#191F2E] hover:text-white'
+    }`;
+
+    const content = (
+      <>
+        <span
+          className={`flex items-center ${
+            isCollapsedView ? 'justify-center' : 'gap-3 min-w-0 flex-1'
+          }`}
+        >
+          <IconComponent
+            aria-hidden="true"
+            className={`h-[18px] w-[18px] shrink-0 transition-colors duration-150 ${
+              isActive
+                ? 'text-[#F15A24]'
+                : isLogout
+                  ? 'text-slate-400 group-hover:text-rose-300'
+                  : 'text-slate-400 group-hover:text-slate-200'
+            }`}
+          />
+          {!isCollapsedView && (
+            <span className="text-left leading-snug break-words">{label}</span>
+          )}
+        </span>
+        {!isCollapsedView && isActive && (
+          <span
+            aria-hidden="true"
+            className="h-2 w-2 shrink-0 rounded-full bg-[#F15A24]"
+          />
+        )}
+      </>
+    );
+
+    if (isLogout) {
+      return (
+        <li key={item.id}>
+          <button
+            type="button"
+            onClick={(event) => handleItemClick(event, item)}
+            title={isCollapsedView ? label : undefined}
+            aria-label={isCollapsedView ? label : undefined}
+            className={sharedClasses}
+          >
+            {content}
+          </button>
+        </li>
+      );
+    }
 
     return (
       <li key={item.id}>
-        <button
-          type="button"
-          onClick={() => handleItemClick(item.id)}
+        <Link
+          to={item.route}
+          onClick={(event) => handleItemClick(event, item)}
           aria-current={isActive ? 'page' : undefined}
           title={isCollapsedView ? label : undefined}
           aria-label={isCollapsedView ? label : undefined}
-          className={`group flex w-full min-h-[44px] items-center rounded-xl px-3 py-2.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F15A24] ${
-            isCollapsedView ? 'justify-center px-0' : 'justify-between gap-3'
-          } ${
-            isActive
-              ? 'bg-[#1D2333] font-semibold text-white'
-              : isLogout
-                ? 'text-slate-300 hover:bg-rose-500/10 hover:text-rose-300'
-                : 'text-slate-300 hover:bg-[#191F2E] hover:text-white'
-          }`}
+          className={sharedClasses}
         >
-          <span
-            className={`flex items-center ${
-              isCollapsedView ? 'justify-center' : 'gap-3 min-w-0'
-            }`}
-          >
-            <IconComponent
-              aria-hidden="true"
-              className={`h-[18px] w-[18px] shrink-0 transition-colors ${
-                isActive
-                  ? 'text-[#F15A24]'
-                  : isLogout
-                    ? 'text-slate-400 group-hover:text-rose-300'
-                    : 'text-slate-400 group-hover:text-slate-200'
-              }`}
-            />
-            {!isCollapsedView && (
-              <span className="truncate text-left">{label}</span>
-            )}
-          </span>
-          {!isCollapsedView && isActive && (
-            <span
-              aria-hidden="true"
-              className="h-2 w-2 shrink-0 rounded-full bg-[#F15A24]"
-            />
-          )}
-        </button>
+          {content}
+        </Link>
       </li>
     );
   };
 
-  const renderSidebarBody = (isCollapsedView, showMobileClose) => (
-    <div className="flex h-full flex-col bg-[#121621] text-slate-300">
+  const renderSidebarBody = (isCollapsedView, showMobileClose, idPrefix) => (
+    <div className="flex h-full flex-col bg-[#121621] text-slate-200">
       {/* Brand header */}
       <div
         className={`flex items-center border-b border-slate-800/80 px-4 py-4 ${
@@ -167,44 +274,89 @@ export default function Sidebar({
         )}
       </div>
 
-      {/* Scrollable navigation */}
+      {/* Scrollable categorized navigation */}
       <nav
         aria-label={lang === 'ID' ? 'Navigasi Utama' : 'Primary Navigation'}
-        className="flex-1 overflow-y-auto px-3 py-4 space-y-6"
+        className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-3.5 space-y-3"
       >
-        <div>
-          {!isCollapsedView && (
-            <p className="mb-2 px-3 text-[11px] font-semibold tracking-wider text-slate-400">
-              {copy.mainMenuTitle}
-            </p>
-          )}
-          <ul className="space-y-1">
-            {SIDEBAR_NAVIGATION.main.map((item) =>
-              renderNavItem(item, isCollapsedView),
-            )}
-          </ul>
-        </div>
+        {visibleCategories.map((category, index) => {
+          const categoryLabel =
+            lang === 'ID' ? category.labelId : category.labelEn;
+          const isOpen = Boolean(openCategories[category.id]);
+          const hasActiveItem = category.items.some(
+            (item) => item.id === resolvedActiveMenu,
+          );
+          const panelId = `${idPrefix}-category-panel-${category.id}`;
+          const dividerClass =
+            index > 0 ? 'border-t border-slate-800/75 pt-3' : '';
 
-        <div>
-          {!isCollapsedView && (
-            <p className="mb-2 px-3 text-[11px] font-semibold tracking-wider text-slate-400">
-              {copy.systemMenuTitle}
-            </p>
-          )}
-          <ul className="space-y-1">
-            {SIDEBAR_NAVIGATION.system
-              .filter((item) => item.id !== 'logout')
-              .map((item) => renderNavItem(item, isCollapsedView))}
-          </ul>
-        </div>
+          if (isCollapsedView) {
+            return (
+              <div key={category.id} className={dividerClass}>
+                <ul className="space-y-1">
+                  {category.items.map((item) => renderNavItem(item, true))}
+                </ul>
+              </div>
+            );
+          }
+
+          return (
+            <section
+              key={category.id}
+              aria-labelledby={`${idPrefix}-category-label-${category.id}`}
+              className={dividerClass}
+            >
+              <button
+                type="button"
+                id={`${idPrefix}-category-label-${category.id}`}
+                aria-expanded={isOpen}
+                aria-controls={panelId}
+                onClick={() => handleToggleCategory(category.id)}
+                className="group flex w-full min-h-[44px] lg:min-h-[30px] items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-left transition-colors hover:bg-slate-800/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F15A24]"
+              >
+                <span
+                  className={`text-[11px] font-semibold uppercase tracking-[0.06em] transition-colors ${
+                    hasActiveItem
+                      ? 'text-slate-300'
+                      : 'text-slate-400 group-hover:text-slate-200'
+                  }`}
+                >
+                  {categoryLabel}
+                </span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-200 ease-out group-hover:text-slate-200 ${
+                    isOpen ? 'rotate-0' : '-rotate-90'
+                  }`}
+                />
+              </button>
+
+              <div
+                id={panelId}
+                aria-hidden={!isOpen}
+                inert={!isOpen}
+                className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
+                  isOpen
+                    ? 'grid-rows-[1fr] opacity-100'
+                    : 'grid-rows-[0fr] opacity-0'
+                }`}
+              >
+                <div className="overflow-hidden">
+                  <ul className="space-y-0.5 pt-1">
+                    {category.items.map((item) => renderNavItem(item, false))}
+                  </ul>
+                </div>
+              </div>
+            </section>
+          );
+        })}
       </nav>
 
       {/* Footer logout & desktop collapse trigger */}
       <div className="border-t border-slate-800/80 px-3 py-3 space-y-1.5">
         <ul className="list-none p-0 m-0">
-          {renderNavItem(
-            SIDEBAR_NAVIGATION.system.find((item) => item.id === 'logout'),
-            isCollapsedView,
+          {SIDEBAR_FOOTER_ITEMS.map((item) =>
+            renderNavItem(item, isCollapsedView),
           )}
         </ul>
 
@@ -236,11 +388,11 @@ export default function Sidebar({
       {/* Desktop persistent sidebar */}
       <aside
         className={`hidden h-full lg:block shrink-0 border-r border-slate-800/90 transition-[width] duration-200 ${
-          collapsed ? 'w-[78px]' : 'w-[264px]'
+          collapsed ? 'w-[78px]' : 'w-[268px]'
         }`}
       >
         <div className="h-full">
-          {renderSidebarBody(collapsed, false)}
+          {renderSidebarBody(collapsed, false, 'desktop')}
         </div>
       </aside>
 
@@ -257,8 +409,8 @@ export default function Sidebar({
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <aside className="relative z-10 h-full w-[276px] max-w-[85vw] shadow-2xl">
-            {renderSidebarBody(false, true)}
+          <aside className="relative z-10 h-full w-[280px] max-w-[85vw] shadow-2xl">
+            {renderSidebarBody(false, true, 'mobile')}
           </aside>
         </div>
       )}

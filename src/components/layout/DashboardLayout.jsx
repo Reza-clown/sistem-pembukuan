@@ -24,6 +24,7 @@ export default function DashboardLayout({
   onInspectStaff,
   uiState,
   onChangeUiState,
+  userPermissions = null,
   children,
 }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -42,6 +43,7 @@ export default function DashboardLayout({
           onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
           mobileOpen={mobileMenuOpen}
           onCloseMobile={() => setMobileMenuOpen(false)}
+          userPermissions={userPermissions}
         />
 
         <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">

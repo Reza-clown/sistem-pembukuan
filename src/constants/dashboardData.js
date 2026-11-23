@@ -1,3 +1,8 @@
+import {
+  SIDEBAR_CATEGORIES,
+  SIDEBAR_FOOTER_ITEMS,
+} from './navigationData';
+
 export const USER_PROFILE = {
   name: 'Arif Yuridul Firdaus',
   roleId: 'Owner Gerai',
@@ -9,87 +14,13 @@ export const USER_PROFILE = {
 };
 
 export const SIDEBAR_NAVIGATION = {
-  main: [
-    {
-      id: 'dashboard',
-      icon: 'LayoutGrid',
-      labelId: 'Dashboard',
-      labelEn: 'Dashboard',
-    },
-    {
-      id: 'pos-entry',
-      icon: 'Receipt',
-      labelId: 'Catat Transaksi',
-      labelEn: 'Record Transaction',
-    },
-    {
-      id: 'transactions',
-      icon: 'History',
-      labelId: 'Riwayat Transaksi',
-      labelEn: 'Transaction History',
-    },
-    {
-      id: 'inventory',
-      icon: 'Package',
-      labelId: 'Menu & Inventaris',
-      labelEn: 'Menu & Inventory',
-    },
-    {
-      id: 'suppliers',
-      icon: 'Truck',
-      labelId: 'Manajemen Supplier',
-      labelEn: 'Supplier Management',
-    },
-    {
-      id: 'staff',
-      icon: 'Users',
-      labelId: 'Tim Gerai & Staf',
-      labelEn: 'Team & Staff',
-    },
-    {
-      id: 'reports',
-      icon: 'BarChart3',
-      labelId: 'Laporan Keuangan',
-      labelEn: 'Financial Reports',
-    },
-    {
-      id: 'reviews',
-      icon: 'Star',
-      labelId: 'Ulasan & Kepuasan',
-      labelEn: 'Reviews & Satisfaction',
-    },
-    {
-      id: 'integrations',
-      icon: 'QrCode',
-      labelId: 'Integrasi QRIS & Bank',
-      labelEn: 'QRIS & Bank Sync',
-    },
-  ],
+  main: SIDEBAR_CATEGORIES.filter((cat) => cat.id !== 'account-system').flatMap(
+    (cat) => cat.items,
+  ),
   system: [
-    {
-      id: 'outlet-settings',
-      icon: 'Settings',
-      labelId: 'Pengaturan Gerai',
-      labelEn: 'Outlet Settings',
-    },
-    {
-      id: 'access-control',
-      icon: 'ShieldCheck',
-      labelId: 'Kelola Hak Akses',
-      labelEn: 'Access Control',
-    },
-    {
-      id: 'help-center',
-      icon: 'LifeBuoy',
-      labelId: 'Pusat Bantuan',
-      labelEn: 'Help Center',
-    },
-    {
-      id: 'logout',
-      icon: 'LogOut',
-      labelId: 'Keluar Sistem',
-      labelEn: 'Sign Out',
-    },
+    ...(SIDEBAR_CATEGORIES.find((cat) => cat.id === 'account-system')?.items ||
+      []),
+    ...SIDEBAR_FOOTER_ITEMS,
   ],
 };
 
