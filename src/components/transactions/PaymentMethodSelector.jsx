@@ -59,8 +59,8 @@ export default function PaymentMethodSelector({
               onClick={() => onChangeMethod(method.id)}
               className={`flex min-h-[72px] items-start gap-3 rounded-2xl border p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tx-primary-accent)] ${
                 isSelected
-                  ? 'border-[var(--tx-primary)] bg-[var(--tx-primary-subtle)] ring-1 ring-[#B85C2A]/20 dark:border-[var(--tx-primary)] dark:bg-[#472A1F]/45 dark:ring-[#FDBA85]/20'
-                  : 'border-[var(--tx-border)] bg-[var(--tx-input-bg)] hover:border-[#CBD5E1] hover:bg-[var(--tx-surface-secondary)] dark:hover:border-[#475569]'
+                  ? 'border-[var(--tx-primary)] bg-[var(--tx-primary-subtle)] ring-1 ring-[var(--app-primary)]/20 dark:border-[var(--tx-primary)] dark:bg-[var(--app-primary-light)]/45 dark:ring-[var(--app-primary-accent)]/20'
+                  : 'border-[var(--tx-border)] bg-[var(--tx-input-bg)] hover:border-[var(--tx-border-hover)] hover:bg-[var(--tx-surface-secondary)]'
               }`}
             >
               {/* Radio indicator circle */}
@@ -122,8 +122,8 @@ export default function PaymentMethodSelector({
                   aria-pressed={active}
                   className={`min-h-[42px] rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] ${
                     active
-                      ? 'border-[#1D4ED8] bg-[#1D4ED8] text-white dark:border-[#60A5FA]/70 dark:bg-[#284D76] dark:text-[#F1F5F9]'
-                      : 'border-[var(--tx-border)] bg-[var(--tx-input-bg)] text-[var(--tx-text-primary)] hover:border-[#1D4ED8]/50 dark:hover:border-[#60A5FA]/50'
+                      ? 'border-[var(--app-info-solid)] bg-[var(--app-info-solid)] text-white dark:border-[var(--app-info-border)] dark:bg-[var(--app-info-bg)] dark:text-[var(--app-text-primary)]'
+                      : 'border-[var(--tx-border)] bg-[var(--tx-input-bg)] text-[var(--tx-text-primary)] hover:border-[var(--app-info-border)]'
                   }`}
                 >
                   {lang === 'ID' ? acc.labelId : acc.labelEn}

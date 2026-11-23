@@ -228,11 +228,7 @@ export default function TopReviewedProducts({
                   <button
                     type="button"
                     onClick={() => setSelectedProduct(prod)}
-                    className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
-                      isFirst
-                        ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-light)] hover:bg-[var(--app-primary-subtle)]'
-                        : 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-light)]'
-                    }`}
+                    className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3 text-left transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="relative shrink-0">

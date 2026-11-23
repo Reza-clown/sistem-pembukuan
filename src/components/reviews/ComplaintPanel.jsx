@@ -30,12 +30,12 @@ export function ComplaintSopCard({ onOpenComplaints, openComplaintsCount, lang =
   return (
     <section
       aria-labelledby="complaint-sop-heading"
-      className="rounded-2xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] p-5 shadow-xs transition-colors"
+      className="rounded-2xl border border-[var(--app-primary-border)] bg-[var(--app-primary-subtle)] p-5 shadow-xs transition-colors dark:border-[var(--app-border)] dark:bg-[var(--app-surface-secondary)]"
     >
       <div className="flex items-start gap-3">
         <div
           aria-hidden="true"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--app-primary-subtle)] text-[var(--app-primary-accent)]"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
         >
           <ShieldAlert className="h-4 w-4" />
         </div>
@@ -61,7 +61,7 @@ export function ComplaintSopCard({ onOpenComplaints, openComplaintsCount, lang =
           <ol className="mt-3 space-y-2">
             {steps.map((step, index) => (
               <li key={index} className="flex items-start gap-2 text-[11px] leading-relaxed text-[var(--app-text-secondary)]">
-                <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[var(--app-primary-subtle)] text-[10px] font-extrabold text-[var(--app-primary-accent)]">
+                <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[var(--app-primary-light)] text-[10px] font-extrabold text-[var(--app-primary-accent)]">
                   {index + 1}
                 </span>
                 <span>{step}</span>
@@ -237,7 +237,7 @@ export default function ComplaintManagementModal({
             {showNewForm && canManage && (
               <form
                 onSubmit={handleCreateTicket}
-                className="space-y-3 rounded-2xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] p-4"
+                className="space-y-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4"
               >
                 <h4 className="text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]">
                   {isId ? 'Buat Tiket Komplain Baru' : 'Create Complaint Ticket'}
@@ -503,7 +503,7 @@ export default function ComplaintManagementModal({
         {/* Tab 2: Complete SOP Guide */}
         {tab === 'sop' && (
           <div className="space-y-4 text-xs">
-            <div className="rounded-2xl border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] p-4">
+            <div className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4">
               <h4 className="font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]">
                 {isId ? 'Alur Penanganan 6 Langkah & Kebijakan Gerai' : '6-Step Handling Flow & Outlet Policy'}
               </h4>
@@ -511,7 +511,7 @@ export default function ComplaintManagementModal({
                 {(isId ? COMPLAINT_SOP_CONTENT.quickStepsId : COMPLAINT_SOP_CONTENT.quickStepsEn).map(
                   (step, idx) => (
                     <li key={idx} className="flex items-start gap-2.5">
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--app-primary-subtle)] text-[11px] font-extrabold text-[var(--app-primary-accent)]">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--app-primary-light)] text-[11px] font-extrabold text-[var(--app-primary-accent)]">
                         {idx + 1}
                       </span>
                       <span className="leading-relaxed">{step}</span>

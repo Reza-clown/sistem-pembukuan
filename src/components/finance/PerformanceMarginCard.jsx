@@ -55,7 +55,7 @@ export default function PerformanceMarginCard({
           <button
             type="button"
             onClick={onInspectProfitLoss}
-            className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] p-3 text-left transition-colors hover:border-[var(--app-primary-border)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+            className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3 text-left transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             <div className="flex items-center gap-2.5 min-w-0">
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--app-primary-light)] text-[11px] font-extrabold text-[var(--app-primary-accent)] tabular-nums">

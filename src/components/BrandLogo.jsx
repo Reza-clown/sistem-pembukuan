@@ -10,11 +10,11 @@ export default function BrandLogo({ variant = 'light', showBadge = true }) {
         alt="Logo Pumpkinut"
         width={36}
         height={36}
-        className="w-9 h-9 rounded-xl object-contain shrink-0 shadow-sm"
+        className="w-9 h-9 rounded-xl object-contain shrink-0 shadow-2xs"
       />
       <span
         className={`font-bold text-lg tracking-tight ${
-          isWhite ? 'text-white' : 'text-[#D9531E]'
+          isWhite ? 'text-white' : 'text-[var(--app-text-primary)]'
         }`}
       >
         Pumpkinutfood
@@ -22,7 +22,9 @@ export default function BrandLogo({ variant = 'light', showBadge = true }) {
       {showBadge && (
         <span
           className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
-            isWhite ? 'bg-white/20 text-white' : 'bg-[#D9531E] text-white'
+            isWhite
+              ? 'bg-white/20 text-white'
+              : 'border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]'
           }`}
         >
           FINANCE

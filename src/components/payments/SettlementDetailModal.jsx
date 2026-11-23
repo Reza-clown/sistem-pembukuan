@@ -301,7 +301,7 @@ export function MdrCalculatorModal({ accounts, feeSummary, onClose, lang }) {
         </div>
 
         {/* Formula Output */}
-        <div className="grid grid-cols-1 gap-3 rounded-2xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] p-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4 sm:grid-cols-3">
           <div>
             <p className="text-[10px] font-bold uppercase text-[var(--app-text-muted)]">
               Gross Payment

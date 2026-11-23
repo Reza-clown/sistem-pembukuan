@@ -6,7 +6,7 @@ export function SopSecurityCard({ onOpenPermissions, lang, copy }) {
   return (
     <section
       aria-labelledby="sop-access-heading"
-      className="rounded-2xl border border-[var(--app-primary-border)] bg-[var(--app-primary-subtle)] p-5 shadow-xs transition-colors"
+      className="rounded-2xl border border-[var(--app-primary-border)] bg-[var(--app-primary-subtle)] p-5 shadow-xs transition-colors dark:border-[var(--app-border)] dark:bg-[var(--app-surface-secondary)]"
     >
       <div className="flex items-start gap-3">
         <div

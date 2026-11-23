@@ -70,15 +70,14 @@ export default function TransactionAmountInput({
     onChangeAmount(Math.min(500000000, current + delta));
   };
 
-  const containerTheme = isIncome
-    ? 'border-[var(--tx-border)] bg-[var(--tx-primary-subtle)] dark:border-[var(--tx-border)] dark:bg-[var(--tx-surface-secondary)]'
-    : 'border-[var(--tx-danger-border)] bg-[#FEF2F2]/45 dark:border-[var(--tx-danger-border)] dark:bg-[var(--tx-surface-secondary)]';
+  const containerTheme =
+    'border-[var(--tx-border)] bg-[var(--tx-surface-secondary)]';
 
   const inputBorderTheme = error
-    ? 'border-[#B91C1C] ring-2 ring-[#B91C1C]/20 dark:border-[#F87171] dark:ring-[#F87171]/20'
+    ? 'border-[var(--tx-danger-text)] ring-2 ring-[var(--app-danger)]/20'
     : isIncome
-      ? 'border-[var(--tx-border)] focus-within:border-[var(--tx-primary)] focus-within:ring-2 focus-within:ring-[#B85C2A]/15 dark:focus-within:border-[var(--tx-primary-accent)] dark:focus-within:ring-[#FDBA85]/15'
-      : 'border-[var(--tx-border)] focus-within:border-[#B91C1C] focus-within:ring-2 focus-within:ring-[#B91C1C]/15 dark:focus-within:border-[#F87171] dark:focus-within:ring-[#F87171]/15';
+      ? 'border-[var(--tx-border)] focus-within:border-[var(--tx-primary)] focus-within:ring-2 focus-within:ring-[var(--app-primary)]/15 dark:focus-within:border-[var(--tx-primary-accent)] dark:focus-within:ring-[var(--app-primary-accent)]/15'
+      : 'border-[var(--tx-border)] focus-within:border-[var(--tx-danger-text)] focus-within:ring-2 focus-within:ring-[var(--app-danger)]/15';
 
   const badgeTheme = isIncome
     ? 'border-[var(--tx-success-border)] bg-[var(--tx-success-bg)] text-[var(--tx-success-text)]'
@@ -174,7 +173,7 @@ export default function TransactionAmountInput({
           <button
             type="button"
             onClick={() => onChangeAmount(defaultPreset.value)}
-            className="min-h-[32px] rounded-xl border border-[var(--tx-primary-border)] bg-[var(--tx-primary-light)] px-3 py-1 text-xs font-bold text-[var(--tx-primary-accent)] transition-colors hover:bg-[#FFE5D0] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] dark:hover:bg-[#5A3527]"
+            className="min-h-[32px] rounded-xl border border-[var(--tx-primary-border)] bg-[var(--tx-primary-light)] px-3 py-1 text-xs font-bold text-[var(--tx-primary-accent)] transition-colors hover:bg-[var(--tx-primary-light-hover)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)]"
           >
             {lang === 'ID' ? defaultPreset.labelId : defaultPreset.labelEn}
           </button>

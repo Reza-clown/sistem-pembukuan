@@ -211,7 +211,7 @@ export default function PaymentAccountDetail({
           )}
 
           {editMode ? (
-            <form onSubmit={handleSave} className="space-y-4 rounded-2xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] p-4">
+            <form onSubmit={handleSave} className="space-y-4 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--app-primary-accent)]">
                   {isId ? 'Edit Pengaturan Saluran' : 'Edit Channel Settings'}

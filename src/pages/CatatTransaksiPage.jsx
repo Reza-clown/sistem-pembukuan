@@ -658,7 +658,7 @@ export default function CatatTransaksiPage({
           <button
             type="button"
             onClick={() => navigate('/riwayat-transaksi')}
-            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[var(--tx-primary-border)] bg-[var(--tx-primary-light)] px-4 py-2 text-xs font-bold text-[var(--tx-primary-accent)] transition-colors hover:bg-[#FFE5D0] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] dark:hover:bg-[#5A3527]"
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[var(--tx-primary-border)] bg-[var(--tx-primary-light)] px-4 py-2 text-xs font-bold text-[var(--tx-primary-accent)] transition-colors hover:bg-[var(--tx-primary-light-hover)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)]"
           >
             <History className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{copy.viewHistoryBtn}</span>
@@ -790,7 +790,7 @@ export default function CatatTransaksiPage({
                     <button
                       type="button"
                       onClick={() => setSopModalOpen(true)}
-                      className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[var(--tx-primary-accent)] transition-colors hover:text-[var(--tx-primary-hover)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] dark:hover:text-[#FFF1E6]"
+                      className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[var(--tx-primary-accent)] transition-colors hover:text-[var(--tx-primary-hover)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] dark:hover:text-[var(--app-text-primary)]"
                     >
                       <span>{copy.openSopBtn} &rarr;</span>
                     </button>
@@ -884,7 +884,7 @@ export default function CatatTransaksiPage({
             <button
               type="button"
               onClick={handleConfirmReset}
-              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-[#B91C1C] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#991B1B] dark:hover:bg-[#DC2626]"
+              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-[var(--app-danger-solid)] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[var(--app-danger-solid-hover)]"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{lang === 'ID' ? 'Ya, Reset Formulir' : 'Yes, Reset Form'}</span>

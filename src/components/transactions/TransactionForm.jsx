@@ -305,7 +305,7 @@ export default function TransactionForm({
           tabIndex={-1}
           role="alert"
           aria-labelledby="form-error-summary-title"
-          className="mb-5 rounded-2xl border border-[var(--tx-danger-border)] bg-[var(--tx-danger-bg)] p-4 text-[var(--tx-danger-text)] focus:outline-2 focus:outline-[#B91C1C]"
+          className="mb-5 rounded-2xl border border-[var(--tx-danger-border)] bg-[var(--tx-danger-bg)] p-4 text-[var(--tx-danger-text)] focus:outline-2 focus:outline-[var(--tx-danger-text)]"
         >
           <div className="flex items-start gap-2.5">
             <AlertCircle
@@ -392,7 +392,7 @@ export default function TransactionForm({
                         ? formData.type === 'expense'
                           ? 'border-[var(--tx-danger-border)] bg-[var(--tx-danger-bg)] text-[var(--tx-danger-text)]'
                           : 'border-[var(--tx-primary)] bg-[var(--tx-primary-light)] text-[var(--tx-primary-accent)]'
-                        : 'border-[var(--tx-border)] bg-[var(--tx-card-bg)] text-[var(--tx-text-primary)] hover:border-[#CBD5E1] hover:bg-[var(--tx-surface-elevated)] dark:hover:border-[#475569]'
+                        : 'border-[var(--tx-border)] bg-[var(--tx-card-bg)] text-[var(--tx-text-primary)] hover:border-[var(--tx-border-hover)] hover:bg-[var(--tx-surface-elevated)]'
                     }`}
                   >
                     {lang === 'ID' ? tpl.labelId : tpl.labelEn}
@@ -501,9 +501,9 @@ export default function TransactionForm({
             </div>
 
             <div
-              className={`flex min-h-[46px] items-center gap-2.5 rounded-xl border bg-[var(--tx-input-bg)] px-3 transition-colors focus-within:border-[var(--tx-primary-accent)] focus-within:ring-2 focus-within:ring-[#B85C2A]/15 dark:focus-within:ring-[#FDBA85]/15 ${
+              className={`flex min-h-[46px] items-center gap-2.5 rounded-xl border bg-[var(--tx-input-bg)] px-3 transition-colors focus-within:border-[var(--tx-primary-accent)] focus-within:ring-2 focus-within:ring-[var(--app-primary)]/15 dark:focus-within:ring-[var(--app-primary-accent)]/15 ${
                 errors.transactionDate
-                  ? 'border-[#B91C1C] dark:border-[#F87171]'
+                  ? 'border-[var(--tx-danger-text)]'
                   : 'border-[var(--tx-border)]'
               }`}
             >
@@ -560,7 +560,7 @@ export default function TransactionForm({
               aria-invalid={Boolean(errors.category)}
               className={`flex min-h-[46px] w-full items-center justify-between gap-2 rounded-xl border bg-[var(--tx-input-bg)] px-3 py-2 text-left text-sm font-semibold text-[var(--tx-text-primary)] transition-colors hover:bg-[var(--tx-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] ${
                 errors.category
-                  ? 'border-[#B91C1C] dark:border-[#F87171]'
+                  ? 'border-[var(--tx-danger-text)]'
                   : 'border-[var(--tx-border)]'
               }`}
             >
@@ -695,9 +695,9 @@ export default function TransactionForm({
             {copy.descriptionLabel}
           </label>
           <div
-            className={`flex min-h-[46px] items-center gap-2.5 rounded-xl border bg-[var(--tx-input-bg)] px-3 transition-colors focus-within:border-[var(--tx-primary-accent)] focus-within:ring-2 focus-within:ring-[#B85C2A]/15 dark:focus-within:ring-[#FDBA85]/15 ${
+            className={`flex min-h-[46px] items-center gap-2.5 rounded-xl border bg-[var(--tx-input-bg)] px-3 transition-colors focus-within:border-[var(--tx-primary-accent)] focus-within:ring-2 focus-within:ring-[var(--app-primary)]/15 dark:focus-within:ring-[var(--app-primary-accent)]/15 ${
               errors.description
-                ? 'border-[#B91C1C] dark:border-[#F87171]'
+                ? 'border-[var(--tx-danger-text)]'
                 : 'border-[var(--tx-border)]'
             }`}
           >
@@ -787,9 +787,9 @@ export default function TransactionForm({
               </span>
             </label>
             <div
-              className={`flex min-h-[46px] items-center gap-2.5 rounded-xl border bg-[var(--tx-input-bg)] px-3 transition-colors focus-within:border-[var(--tx-primary-accent)] focus-within:ring-2 focus-within:ring-[#B85C2A]/15 dark:focus-within:ring-[#FDBA85]/15 ${
+              className={`flex min-h-[46px] items-center gap-2.5 rounded-xl border bg-[var(--tx-input-bg)] px-3 transition-colors focus-within:border-[var(--tx-primary-accent)] focus-within:ring-2 focus-within:ring-[var(--app-primary)]/15 dark:focus-within:ring-[var(--app-primary-accent)]/15 ${
                 errors.receiptNumber
-                  ? 'border-[#B91C1C] dark:border-[#F87171]'
+                  ? 'border-[var(--tx-danger-text)]'
                   : 'border-[var(--tx-border)]'
               }`}
             >
@@ -834,7 +834,7 @@ export default function TransactionForm({
                 {copy.optionalLabel}
               </span>
             </label>
-            <div className="flex min-h-[46px] items-center gap-2.5 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] px-3 transition-colors focus-within:border-[var(--tx-primary-accent)] focus-within:ring-2 focus-within:ring-[#B85C2A]/15 dark:focus-within:ring-[#FDBA85]/15">
+            <div className="flex min-h-[46px] items-center gap-2.5 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] px-3 transition-colors focus-within:border-[var(--tx-primary-accent)] focus-within:ring-2 focus-within:ring-[var(--app-primary)]/15 dark:focus-within:ring-[var(--app-primary-accent)]/15">
               <User
                 aria-hidden="true"
                 className="h-4 w-4 shrink-0 text-[var(--tx-text-muted)]"
@@ -891,7 +891,7 @@ export default function TransactionForm({
               clearFieldError('notes');
             }}
             placeholder={copy.notesPlaceholder}
-            className="w-full resize-none rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] p-3.5 text-sm text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] transition-colors focus:border-[var(--tx-primary-accent)] focus:outline-none focus:ring-2 focus:ring-[#B85C2A]/15 dark:focus:ring-[#FDBA85]/15"
+            className="w-full resize-none rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] p-3.5 text-sm text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] transition-colors focus:border-[var(--tx-primary-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--app-primary)]/15 dark:focus:ring-[var(--app-primary-accent)]/15"
           />
           {errors.notes && (
             <p
@@ -931,7 +931,7 @@ export default function TransactionForm({
               disabled={isSubmitting}
               className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white shadow-2xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tx-primary-accent)] disabled:opacity-65 ${
                 formData.type === 'expense'
-                  ? 'bg-[#B91C1C] hover:bg-[#991B1B] dark:hover:bg-[#DC2626]'
+                  ? 'bg-[var(--app-danger-solid)] hover:bg-[var(--app-danger-solid-hover)]'
                   : 'bg-[var(--tx-primary)] hover:bg-[var(--tx-primary-hover)]'
               }`}
             >

@@ -166,7 +166,7 @@ export default function BestStaff({
                   type="button"
                   onClick={() => onInspectStaff(person)}
                   aria-label={`${copy.viewStaffBtn} ${person.name}`}
-                  className="min-h-[36px] shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold text-[var(--app-info-text)] transition-colors hover:bg-[var(--app-info-bg)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+                  className="min-h-[34px] shrink-0 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 py-1 text-xs font-bold text-[var(--app-text-secondary)] transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-light)] hover:text-[var(--app-primary-accent)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                 >
                   {copy.viewStaffBtn}
                 </button>
@@ -177,7 +177,7 @@ export default function BestStaff({
       </div>
 
       {/* Incentive Bonus Card */}
-      <div className="mt-5 rounded-2xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] p-4">
+      <div className="mt-5 rounded-2xl border border-[var(--app-primary-border)] bg-[var(--app-primary-subtle)] p-4 dark:border-[var(--app-border)] dark:bg-[var(--app-surface-secondary)]">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs font-bold text-[var(--app-text-primary)]">

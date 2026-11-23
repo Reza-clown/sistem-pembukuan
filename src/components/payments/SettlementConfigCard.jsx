@@ -178,7 +178,7 @@ export default function SettlementConfigCard({
             </div>
           </>
         ) : (
-          <form onSubmit={handleSaveConfig} className="mt-2 space-y-3 rounded-xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] p-3">
+          <form onSubmit={handleSaveConfig} className="mt-2 space-y-3 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3">
             <div>
               <label className="mb-1 block text-[11px] font-bold text-[var(--app-text-secondary)]">
                 {copy.destinationLabel}

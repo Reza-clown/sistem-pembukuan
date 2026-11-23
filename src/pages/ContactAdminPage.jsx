@@ -77,31 +77,21 @@ export default function ContactAdminPage({
       <div className="w-full max-w-[460px]">
         <Link
           to="/login"
-          className="inline-flex min-h-[40px] items-center gap-1 text-xs font-semibold text-[#C24615] hover:underline mb-4 dark:text-orange-300"
+          className="mb-4 inline-flex min-h-[40px] items-center gap-1 text-xs font-semibold text-[var(--app-primary-accent)] hover:underline"
         >
-          <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           <span>{isId ? 'Kembali ke Masuk' : 'Back to Sign In'}</span>
         </Link>
 
-        <div
-          className={`rounded-3xl p-7 sm:p-9 shadow-xl border transition-colors ${
-            darkMode
-              ? 'bg-slate-800/90 border-slate-700'
-              : 'bg-white border-slate-100 shadow-slate-200/60'
-          }`}
-        >
-          <p className="text-[11px] font-extrabold tracking-wider text-[#C24615] uppercase mb-1.5 dark:text-orange-300">
+        <div className="rounded-3xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-7 shadow-sm transition-colors sm:p-9">
+          <p className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[var(--app-primary-accent)]">
             PUMPKINUTFOOD FINANCE
           </p>
 
-          <h1 className="text-2xl font-extrabold mb-1.5">
+          <h1 className="mb-1.5 text-2xl font-extrabold text-[var(--app-text-primary)]">
             {isId ? 'Hubungi Admin' : 'Contact Admin'}
           </h1>
-          <p
-            className={`text-xs leading-relaxed mb-6 ${
-              darkMode ? 'text-slate-300' : 'text-slate-600'
-            }`}
-          >
+          <p className="mb-6 text-xs leading-relaxed text-[var(--app-text-secondary)]">
             {isId
               ? 'Tulis pesan kepada admin Pumpkinutfood Finance. Pesan Anda langsung tercatat ke daftar tiket di Pusat Bantuan gerai.'
               : 'Write a message to Pumpkinutfood Finance admin. Submissions are tracked directly in the outlet Help Center ticket list.'}
@@ -112,7 +102,7 @@ export default function ContactAdminPage({
               {errorMessage && (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-900 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200"
+                  className="flex items-start gap-2 rounded-xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-3.5 py-2.5 text-xs font-semibold text-[var(--app-danger-text)]"
                 >
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{errorMessage}</span>
@@ -175,12 +165,12 @@ export default function ContactAdminPage({
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full min-h-[44px] py-3 rounded-xl bg-[#C24615] hover:bg-[#D9531E] text-white font-semibold text-sm shadow-md shadow-orange-600/20 transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--app-primary)] py-3 text-sm font-semibold text-white shadow-2xs transition-colors hover:bg-[var(--app-primary-hover)] disabled:opacity-50"
               >
                 {isSubmitting ? (
-                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                 ) : (
-                  <Send className="w-4 h-4" aria-hidden="true" />
+                  <Send className="h-4 w-4" aria-hidden="true" />
                 )}
                 <span>
                   {isSubmitting
@@ -193,16 +183,12 @@ export default function ContactAdminPage({
                 </span>
               </button>
 
-              <p
-                className={`text-[11px] text-center leading-relaxed pt-1 ${
-                  darkMode ? 'text-slate-300' : 'text-slate-500'
-                }`}
-              >
+              <p className="pt-1 text-center text-[11px] leading-relaxed text-[var(--app-text-secondary)]">
                 {isId ? 'Dengan mengirim pesan, Anda menyetujui ' : 'By submitting, you agree to our '}
                 <button
                   type="button"
                   onClick={() => setPolicyModal('terms')}
-                  className="font-semibold text-[#C24615] hover:underline dark:text-orange-300"
+                  className="font-semibold text-[var(--app-primary-accent)] hover:underline"
                 >
                   {isId ? 'Ketentuan Penggunaan' : 'Terms of Use'}
                 </button>
@@ -210,7 +196,7 @@ export default function ContactAdminPage({
                 <button
                   type="button"
                   onClick={() => setPolicyModal('privacy')}
-                  className="font-semibold text-[#C24615] hover:underline dark:text-orange-300"
+                  className="font-semibold text-[var(--app-primary-accent)] hover:underline"
                 >
                   {isId ? 'Kebijakan Privasi' : 'Privacy Policy'}
                 </button>
@@ -218,22 +204,18 @@ export default function ContactAdminPage({
               </p>
             </form>
           ) : (
-            <div className="text-center py-6">
+            <div className="py-6 text-center">
               <CheckCircle2
-                className="w-12 h-12 text-emerald-500 mx-auto mb-3"
+                className="mx-auto mb-3 h-12 w-12 text-[var(--app-success-text)]"
                 aria-hidden="true"
               />
-              <h2 className="text-lg font-bold mb-1">
+              <h2 className="mb-1 text-lg font-bold text-[var(--app-text-primary)]">
                 {isId ? 'Pesan Terkirim!' : 'Message Sent!'}
               </h2>
-              <p className="inline-block rounded-lg border border-orange-200 bg-orange-50 px-3 py-1 font-mono text-xs font-bold text-[#C24615] mb-3 dark:border-orange-800 dark:bg-orange-950/50 dark:text-orange-300">
+              <p className="mb-3 inline-block rounded-lg border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] px-3 py-1 font-mono text-xs font-bold text-[var(--app-primary-accent)]">
                 {submittedTicketId}
               </p>
-              <p
-                className={`text-xs mb-5 leading-relaxed ${
-                  darkMode ? 'text-slate-300' : 'text-slate-600'
-                }`}
-              >
+              <p className="mb-5 text-xs leading-relaxed text-[var(--app-text-secondary)]">
                 {isId ? (
                   <>
                     Terima kasih, <strong>{contactForm.nama}</strong>. Tiket Anda sudah tercatat dan balasan akan diarahkan ke{' '}
@@ -249,14 +231,14 @@ export default function ContactAdminPage({
               <div className="flex flex-wrap justify-center gap-2">
                 <Link
                   to="/login"
-                  className="inline-flex min-h-[42px] items-center px-5 py-2 rounded-xl bg-[#C24615] text-white text-xs font-semibold hover:bg-[#D9531E]"
+                  className="inline-flex min-h-[42px] items-center rounded-xl bg-[var(--app-primary)] px-5 py-2 text-xs font-semibold text-white hover:bg-[var(--app-primary-hover)]"
                 >
                   {isId ? 'Kembali ke Halaman Masuk' : 'Back to Sign In'}
                 </Link>
                 <Link
                   to="/pusat-bantuan"
                   state={{ initialTab: 'tickets' }}
-                  className="inline-flex min-h-[42px] items-center px-5 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  className="inline-flex min-h-[42px] items-center rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-5 py-2 text-xs font-semibold text-[var(--app-text-primary)] hover:bg-[var(--app-card-bg)]"
                 >
                   {isId ? 'Lihat di Pusat Bantuan' : 'View in Help Center'}
                 </Link>
@@ -273,13 +255,13 @@ export default function ContactAdminPage({
           maxWidthClass="max-w-md"
           onClose={() => setPolicyModal(null)}
         >
-          <div className="space-y-4 text-xs text-slate-600 dark:text-slate-300">
+          <div className="space-y-4 text-xs text-[var(--app-text-secondary)]">
             <p className="leading-relaxed">{policyContent[policyModal].body}</p>
             <div className="flex justify-end">
               <button
                 type="button"
                 onClick={() => setPolicyModal(null)}
-                className="min-h-[40px] rounded-xl bg-[#121621] px-4 py-2 font-bold text-white hover:bg-[#1E2436] dark:bg-[#C24615] dark:hover:bg-[#D9531E]"
+                className="min-h-[40px] rounded-xl bg-[var(--app-primary)] px-4 py-2 font-bold text-white hover:bg-[var(--app-primary-hover)]"
               >
                 {isId ? 'Tutup' : 'Close'}
               </button>

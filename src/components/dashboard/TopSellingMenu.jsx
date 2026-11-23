@@ -120,7 +120,7 @@ export default function TopSellingMenu({
                 <button
                   type="button"
                   onClick={() => onOpenRecipeModal(item)}
-                  className="group flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--app-divider)] bg-[var(--app-surface-secondary)]/60 p-2.5 text-left transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+                  className="group flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-2.5 text-left transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <div className="relative">

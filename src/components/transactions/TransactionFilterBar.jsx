@@ -104,11 +104,7 @@ export default function TransactionFilterBar({
                   aria-pressed={active}
                   className={`h-9 rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
                     active
-                      ? seg.id === 'income'
-                        ? 'bg-[var(--app-success-solid)] text-white shadow-xs'
-                        : seg.id === 'expense'
-                          ? 'bg-[var(--app-danger-solid)] text-white shadow-xs'
-                          : 'bg-[var(--app-card-bg)] text-[var(--app-text-primary)] shadow-xs'
+                      ? 'bg-[var(--app-primary)] text-white shadow-2xs'
                       : 'text-[var(--app-text-secondary)] hover:text-[var(--app-text-primary)]'
                   }`}
                 >

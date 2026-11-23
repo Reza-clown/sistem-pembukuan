@@ -334,7 +334,7 @@ export default function FinancialSummaryCards({
 
       {/* Expandable Operating Profit & Net Profit Calculation Note */}
       {showProfitNote && (
-        <div className="flex flex-col gap-2 rounded-2xl border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-4 py-3 text-xs text-[var(--app-text-primary)] sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 py-3 text-xs text-[var(--app-text-primary)] sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-2.5">
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--app-primary-accent)]" aria-hidden="true" />
             <div className="space-y-0.5">
@@ -362,7 +362,7 @@ export default function FinancialSummaryCards({
 
       {/* Expandable 7-Part Cost & COGS Breakdown Drawer */}
       {showCostBreakdown && (
-        <div className="rounded-2xl border border-[var(--app-success-border)] bg-[var(--app-success-bg)] p-4">
+        <div className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]">

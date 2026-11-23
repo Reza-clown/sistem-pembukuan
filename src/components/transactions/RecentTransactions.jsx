@@ -47,7 +47,7 @@ export default function RecentTransactions({
         <button
           type="button"
           onClick={onViewAll}
-          className="inline-flex items-center gap-0.5 text-xs font-bold text-[var(--tx-primary-accent)] transition-colors hover:text-[var(--tx-primary-hover)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] dark:hover:text-[#FFF1E6]"
+          className="inline-flex items-center gap-0.5 text-xs font-bold text-[var(--tx-primary-accent)] transition-colors hover:text-[var(--tx-primary-hover)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] dark:hover:text-[var(--app-text-primary)]"
         >
           <span>{copy.seeAllLink}</span>
           <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -81,7 +81,7 @@ export default function RecentTransactions({
                 <button
                   type="button"
                   onClick={() => onSelectTransaction(trx)}
-                  className="flex w-full items-start justify-between gap-3 rounded-2xl border border-[var(--tx-border)] bg-[var(--tx-surface-secondary)] p-3 text-left transition-colors hover:border-[var(--tx-primary-border)] hover:bg-[var(--tx-primary-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] dark:hover:border-[#FDBA85]/35 dark:hover:bg-[var(--tx-surface-elevated)]"
+                  className="flex w-full items-start justify-between gap-3 rounded-2xl border border-[var(--tx-border)] bg-[var(--tx-surface-secondary)] p-3 text-left transition-colors hover:border-[var(--tx-primary-border)] hover:bg-[var(--tx-primary-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] dark:hover:border-[var(--app-primary-border)] dark:hover:bg-[var(--tx-surface-elevated)]"
                 >
                   <div className="flex min-w-0 items-start gap-2.5">
                     <div

@@ -11,13 +11,17 @@
   color-scheme: light;
 
   /* Core Light Mode Surfaces & Borders */
-  --app-page-bg: #F8FAFC;
+  --app-page-bg: #F4F7FB;
   --app-card-bg: #FFFFFF;
-  --app-surface-secondary: #F1F5F9;
+  --app-surface-secondary: #F8FAFC;
+  --app-surface-soft: #F1F5F9;
   --app-surface-elevated: #FFFFFF;
   --app-input-bg: #FFFFFF;
+  --app-input-disabled: #F1F5F9;
   --app-border: #E2E8F0;
-  --app-divider: #EDF1F5;
+  --app-border-soft: #EDF1F5;
+  --app-border-hover: #CBD5E1;
+  --app-divider: #E9EEF4;
 
   /* Core Light Mode Typography */
   --app-text-primary: #1F2937;
@@ -28,45 +32,46 @@
   --app-primary: #B85C2A;
   --app-primary-hover: #A34F22;
   --app-primary-light: #FFF1E6;
+  --app-primary-light-hover: #FFE5D0;
   --app-primary-subtle: #FFFAF5;
   --app-primary-accent: #B85C2A;
   --app-primary-border: #F2CDB4;
 
   /* Semantic Status Tokens (Light - AA contrast on tinted surfaces) */
-  --app-success: #16A34A;
-  --app-success-solid: #16A34A;
-  --app-success-solid-hover: #15803D;
+  --app-success: #15803D;
+  --app-success-solid: #15803D;
+  --app-success-solid-hover: #166534;
   --app-success-text: #15803D;
   --app-success-bg: #ECFDF3;
   --app-success-border: #BBF7D0;
 
-  --app-danger: #DC2626;
-  --app-danger-solid: #DC2626;
-  --app-danger-solid-hover: #B91C1C;
+  --app-danger: #B91C1C;
+  --app-danger-solid: #B91C1C;
+  --app-danger-solid-hover: #991B1B;
   --app-danger-text: #B91C1C;
   --app-danger-bg: #FEF2F2;
   --app-danger-border: #FECACA;
 
-  --app-warning: #D97706;
-  --app-warning-solid: #D97706;
-  --app-warning-solid-hover: #B45309;
-  --app-warning-text: #B45309;
+  --app-warning: #A16207;
+  --app-warning-solid: #A16207;
+  --app-warning-solid-hover: #854D0E;
+  --app-warning-text: #A16207;
   --app-warning-bg: #FFFBEB;
   --app-warning-border: #FDE68A;
 
-  --app-info: #2563EB;
-  --app-info-solid: #2563EB;
-  --app-info-solid-hover: #1D4ED8;
+  --app-info: #1D4ED8;
+  --app-info-solid: #1D4ED8;
+  --app-info-solid-hover: #1E40AF;
   --app-info-text: #1D4ED8;
   --app-info-bg: #EFF6FF;
   --app-info-border: #BFDBFE;
 
-  /* Subtle KPI Card Tints (Light) */
-  --app-kpi-primary-bg: #FFFAF5;
-  --app-kpi-success-bg: #F4FCF7;
-  --app-kpi-info-bg: #F4F9FF;
-  --app-kpi-warning-bg: #FEFDF2;
-  --app-kpi-danger-bg: #FFF6F6;
+  /* Unified White KPI Card Surfaces (Light) */
+  --app-kpi-primary-bg: var(--app-card-bg);
+  --app-kpi-success-bg: var(--app-card-bg);
+  --app-kpi-info-bg: var(--app-card-bg);
+  --app-kpi-warning-bg: var(--app-card-bg);
+  --app-kpi-danger-bg: var(--app-card-bg);
 
   /* Chart Palette (Light) */
   --chart-sales: #2563EB;
@@ -93,10 +98,13 @@
   /* Scoped Transaction Page Tokens (aliased to centralized tokens) */
   --tx-page-bg: var(--app-page-bg);
   --tx-card-bg: var(--app-card-bg);
-  --tx-surface-secondary: #F5F7FA;
+  --tx-surface-secondary: var(--app-surface-secondary);
+  --tx-surface-soft: var(--app-surface-soft);
   --tx-surface-elevated: var(--app-surface-elevated);
   --tx-input-bg: var(--app-input-bg);
   --tx-border: var(--app-border);
+  --tx-border-soft: var(--app-border-soft);
+  --tx-border-hover: var(--app-border-hover);
   --tx-divider: var(--app-divider);
   --tx-text-primary: var(--app-text-primary);
   --tx-text-secondary: var(--app-text-secondary);
@@ -104,6 +112,7 @@
   --tx-primary: var(--app-primary);
   --tx-primary-hover: var(--app-primary-hover);
   --tx-primary-light: var(--app-primary-light);
+  --tx-primary-light-hover: var(--app-primary-light-hover);
   --tx-primary-subtle: var(--app-primary-subtle);
   --tx-primary-accent: var(--app-primary-accent);
   --tx-primary-border: var(--app-primary-border);
@@ -129,9 +138,13 @@
   --app-page-bg: #0F172A;
   --app-card-bg: #172033;
   --app-surface-secondary: #1E293B;
+  --app-surface-soft: #1E293B;
   --app-surface-elevated: #243247;
   --app-input-bg: #111C2F;
+  --app-input-disabled: #1E293B;
   --app-border: #334155;
+  --app-border-soft: #29384D;
+  --app-border-hover: #475569;
   --app-divider: #29384D;
 
   /* Core Dark Mode Typography */
@@ -143,7 +156,8 @@
   --app-primary: #B85C2A;
   --app-primary-hover: #C66A35;
   --app-primary-light: #472A1F;
-  --app-primary-subtle: #202B3F;
+  --app-primary-light-hover: #5A3527;
+  --app-primary-subtle: #1E293B;
   --app-primary-accent: #FDBA85;
   --app-primary-border: #6E3E29;
 
@@ -176,36 +190,39 @@
   --app-info-bg: #172D49;
   --app-info-border: #284D76;
 
-  /* Subtle KPI Card Tints (Dark - calm slate surface with tinted border) */
-  --app-kpi-primary-bg: #172033;
-  --app-kpi-success-bg: #172033;
-  --app-kpi-info-bg: #172033;
-  --app-kpi-warning-bg: #172033;
-  --app-kpi-danger-bg: #172033;
+  /* Unified Dark KPI Card Surfaces */
+  --app-kpi-primary-bg: var(--app-card-bg);
+  --app-kpi-success-bg: var(--app-card-bg);
+  --app-kpi-info-bg: var(--app-card-bg);
+  --app-kpi-warning-bg: var(--app-card-bg);
+  --app-kpi-danger-bg: var(--app-card-bg);
 
   /* Chart Palette (Dark) */
   --chart-sales: #60A5FA;
   --chart-profit: #4ADE80;
 
-  /* Sidebar Tokens (Dark Mode) */
-  --sidebar-bg: #111827;
-  --sidebar-text: #E2E8F0;
+  /* Sidebar Tokens (Dark Mode - harmonized with main surface #172033) */
+  --sidebar-bg: #172033;
+  --sidebar-text: #CBD5E1;
   --sidebar-text-secondary: #94A3B8;
   --sidebar-icon: #94A3B8;
-  --sidebar-hover-bg: #192234;
+  --sidebar-hover-bg: #1E293B;
   --sidebar-hover-text: #F1F5F9;
-  --sidebar-active-bg: #1E293B;
-  --sidebar-active-text: #FFFFFF;
+  --sidebar-active-bg: #472A1F;
+  --sidebar-active-text: #F1F5F9;
   --sidebar-active-icon: #FDBA85;
-  --sidebar-accent-indicator: #EA7A34;
-  --sidebar-divider: #263449;
-  --sidebar-collapse-bg: #172033;
-  --sidebar-collapse-hover: #1E293B;
+  --sidebar-accent-indicator: #FDBA85;
+  --sidebar-divider: #29384D;
+  --sidebar-collapse-bg: #1E293B;
+  --sidebar-collapse-hover: #243247;
   --sidebar-badge-bg: #472A1F;
   --sidebar-badge-text: #FDBA85;
   --sidebar-badge-border: #6E3E29;
 
   --tx-surface-secondary: var(--app-surface-secondary);
+  --tx-surface-soft: var(--app-surface-soft);
+  --tx-border-hover: var(--app-border-hover);
+  --tx-primary-light-hover: var(--app-primary-light-hover);
 }
 
 body {

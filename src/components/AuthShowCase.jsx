@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Play, Leaf, Star } from 'lucide-react';
+import { Croissant, Leaf, Play, Star } from 'lucide-react';
 import BrandLogo from './BrandLogo';
 import { SLIDES } from '../constants/slidesData';
 
@@ -14,15 +14,15 @@ export default function AuthShowcase({ lang }) {
   }, []);
 
   return (
-    <div className="relative lg:w-1/2 bg-gradient-to-br from-[#E25A1C] via-[#C84611] to-[#8C2B06] text-white p-8 lg:p-12 flex flex-col justify-between overflow-hidden min-h-[520px] lg:min-h-screen">
-      {/* Dekorasi Partikel Latar Belakang */}
-      <div className="absolute top-16 left-10 w-3 h-7 rounded-full bg-amber-300/30 -rotate-45 pointer-events-none" />
-      <div className="absolute top-28 right-14 w-3.5 h-7 rounded-full bg-orange-300/25 -rotate-12 pointer-events-none" />
-      <div className="absolute top-1/2 left-8 w-3 h-3 rounded-full bg-amber-300/80 pointer-events-none" />
-      <div className="absolute top-[55%] right-10 w-3 h-6 rounded-full bg-lime-400/50 -rotate-45 pointer-events-none" />
-      <div className="absolute bottom-28 left-12 w-3 h-7 rounded-full bg-amber-300/40 rotate-45 pointer-events-none" />
-      <div className="absolute bottom-24 right-16 w-3 h-6 rounded-full bg-orange-200/20 -rotate-12 pointer-events-none" />
-      <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-amber-500/20 rounded-full blur-3xl pointer-events-none" />
+    <div className="relative flex min-h-[520px] flex-col justify-between overflow-hidden bg-gradient-to-br from-[#E25A1C] via-[#C84611] to-[#8C2B06] p-8 text-white lg:min-h-screen lg:w-1/2 lg:p-12">
+      {/* Decorative background accents */}
+      <div aria-hidden="true" className="pointer-events-none absolute top-16 left-10 h-7 w-3 -rotate-45 rounded-full bg-amber-300/30" />
+      <div aria-hidden="true" className="pointer-events-none absolute top-28 right-14 h-7 w-3.5 -rotate-12 rounded-full bg-orange-300/25" />
+      <div aria-hidden="true" className="pointer-events-none absolute top-1/2 left-8 h-3 w-3 rounded-full bg-amber-300/80" />
+      <div aria-hidden="true" className="pointer-events-none absolute top-[55%] right-10 h-6 w-3 -rotate-45 rounded-full bg-lime-400/50" />
+      <div aria-hidden="true" className="pointer-events-none absolute bottom-28 left-12 h-7 w-3 rotate-45 rounded-full bg-amber-300/40" />
+      <div aria-hidden="true" className="pointer-events-none absolute bottom-24 right-16 h-6 w-3 -rotate-12 rounded-full bg-orange-200/20" />
+      <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 -left-24 h-96 w-96 rounded-full bg-amber-500/20 blur-3xl" />
 
       {/* Header Brand */}
       <div className="relative z-10">
@@ -30,55 +30,57 @@ export default function AuthShowcase({ lang }) {
       </div>
 
       {/* Floating Mockup Cards */}
-      <div className="relative z-10 my-10 mx-auto w-full max-w-[400px] h-[290px] flex items-center justify-center">
-        {/* Kartu Utama: Paket Menu */}
+      <div className="relative z-10 my-10 mx-auto flex h-[290px] w-full max-w-[400px] items-center justify-center">
+        {/* Main Card: Menu Package */}
         <div
-          className={`w-[235px] bg-white text-slate-800 rounded-2xl p-3.5 shadow-2xl transition-transform duration-500 -translate-x-8 -translate-y-6 ${
+          className={`w-[235px] -translate-x-8 -translate-y-6 rounded-2xl bg-white p-3.5 text-slate-800 shadow-2xl transition-transform duration-500 ${
             activeSlide === 0
               ? '-rotate-2 scale-100'
               : activeSlide === 1
-              ? 'rotate-0 scale-95'
-              : '-rotate-3 scale-100'
+                ? 'rotate-0 scale-95'
+                : '-rotate-3 scale-100'
           }`}
         >
-          <div className="bg-gradient-to-r from-[#F9B256] to-[#FDE2B8] rounded-xl p-3 flex items-center justify-between mb-3">
+          <div className="mb-3 flex items-center justify-between rounded-xl bg-gradient-to-r from-[#F9B256] to-[#FDE2B8] p-3">
             <div>
-              <span className="inline-block bg-[#D9531E] text-white text-[9px] font-extrabold px-2 py-0.5 rounded uppercase tracking-wider mb-1">
+              <span className="mb-1 inline-block rounded bg-[#D9531E] px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-white">
                 YUMMY!
               </span>
               <p className="text-xs font-bold text-slate-900">Pumpkin Bakery</p>
             </div>
-            <span className="text-2xl drop-shadow">🥐</span>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/75 text-[#C84611] shadow-2xs">
+              <Croissant className="h-5 w-5" aria-hidden="true" />
+            </div>
           </div>
 
-          <div className="flex items-center justify-between mb-2">
+          <div className="mb-2 flex items-center justify-between gap-2">
             <p className="text-[11px] font-bold text-slate-800">
-              Paket Bolu Kukus & Dimsum
+              Paket Bolu Kukus &amp; Dimsum
             </p>
-            <span className="flex items-center gap-0.5 bg-emerald-50 text-emerald-600 text-[10px] font-bold px-1.5 py-0.5 rounded">
-              <Star className="w-2.5 h-2.5 fill-emerald-500 text-emerald-500" />
+            <span className="flex items-center gap-0.5 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
+              <Star className="h-2.5 w-2.5 fill-emerald-500 text-emerald-500" aria-hidden="true" />
               4.9
             </span>
           </div>
 
-          <ul className="space-y-1.5 text-[10px] text-slate-500 border-t border-slate-100 pt-2">
+          <ul className="space-y-1.5 border-t border-slate-100 pt-2 text-[10px] text-slate-500">
             <li className="flex items-center justify-between">
               <span className="flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-orange-400" />
+                <span className="h-1.5 w-1.5 rounded-full bg-orange-400" />
                 Pumpkin Roll Cake
               </span>
               <span className="font-medium text-slate-400">500g</span>
             </li>
             <li className="flex items-center justify-between">
               <span className="flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
                 Dimsum Ayam Hangat
               </span>
               <span className="font-medium text-slate-400">300g</span>
             </li>
             <li className="flex items-center justify-between">
               <span className="flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
+                <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />
                 Pumpkin Spiced Latte
               </span>
               <span className="font-medium text-slate-400">250ml</span>
@@ -86,58 +88,58 @@ export default function AuthShowcase({ lang }) {
           </ul>
         </div>
 
-        {/* Floating Badge Daun */}
-        <div className="absolute top-6 right-5 w-11 h-11 bg-white rounded-2xl shadow-xl flex items-center justify-center rotate-6">
-          <Leaf className="w-5 h-5 text-emerald-500 fill-emerald-500/20" />
+        {/* Floating Leaf Badge */}
+        <div className="absolute top-6 right-5 flex h-11 w-11 rotate-6 items-center justify-center rounded-2xl bg-white shadow-xl">
+          <Leaf className="h-5 w-5 fill-emerald-500/20 text-emerald-500" aria-hidden="true" />
         </div>
 
-        {/* Floating Pill: POS Kasir Aktif */}
-        <div className="absolute bottom-14 left-0 bg-white text-slate-800 rounded-xl px-3 py-2 shadow-xl flex items-center gap-2.5 -rotate-1">
-          <div className="w-6 h-6 rounded-lg bg-orange-100 text-[#D9531E] flex items-center justify-center">
-            <Play className="w-3 h-3 fill-current" />
+        {/* Floating Pill: Active POS Cashier */}
+        <div className="absolute bottom-14 left-0 flex -rotate-1 items-center gap-2.5 rounded-xl bg-white px-3 py-2 text-slate-800 shadow-xl">
+          <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-orange-100 text-[#D9531E]">
+            <Play className="h-3 w-3 fill-current" aria-hidden="true" />
           </div>
           <div>
-            <p className="text-[10px] font-bold text-slate-800 leading-tight">
+            <p className="text-[10px] font-bold leading-tight text-slate-800">
               POS Kasir Aktif
             </p>
-            <p className="text-[9px] text-slate-400 leading-tight">
+            <p className="text-[9px] leading-tight text-slate-400">
               Sinkronisasi otomatis
             </p>
           </div>
         </div>
 
-        {/* Floating Card: Ringkasan Kas */}
+        {/* Floating Card: Cash Summary */}
         <div
-          className={`absolute bottom-0 right-1 w-[195px] bg-white text-slate-800 rounded-2xl p-3.5 shadow-2xl transition-transform duration-500 ${
+          className={`absolute bottom-0 right-1 w-[195px] rounded-2xl bg-white p-3.5 text-slate-800 shadow-2xl transition-transform duration-500 ${
             activeSlide === 1 ? 'scale-105 rotate-0' : 'rotate-1'
           }`}
         >
-          <div className="flex items-center gap-2 mb-2.5">
-            <span className="w-6 h-6 rounded-lg bg-orange-50 text-[#D9531E] font-bold text-[10px] flex items-center justify-center">
+          <div className="mb-2.5 flex items-center gap-2">
+            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-orange-50 text-[10px] font-bold text-[#D9531E]">
               Rp
             </span>
             <div>
-              <p className="text-[10px] font-bold text-slate-800 leading-tight">
+              <p className="text-[10px] font-bold leading-tight text-slate-800">
                 Ringkasan Kas
               </p>
-              <p className="text-[8px] text-slate-400 leading-tight">
+              <p className="text-[8px] leading-tight text-slate-400">
                 Hari Ini • Shift Pagi
               </p>
             </div>
           </div>
 
-          <div className="bg-orange-50/70 rounded-xl p-2.5 mb-2">
-            <p className="text-[8px] font-semibold text-slate-400 uppercase tracking-wider">
+          <div className="mb-2 rounded-xl bg-orange-50/70 p-2.5">
+            <p className="text-[8px] font-semibold uppercase tracking-wider text-slate-500">
               TOTAL OMZET BERSIH
             </p>
-            <p className="text-sm font-extrabold text-[#D9531E]">
+            <p className="text-sm font-extrabold text-[#D9531E] tabular-nums">
               Rp 4.250.000
             </p>
           </div>
 
           <div className="flex items-center justify-between text-[9px] font-semibold">
-            <span className="flex items-center gap-1 text-emerald-600">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+            <span className="flex items-center gap-1 text-emerald-700">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
               100% Akurat
             </span>
             <span className="text-slate-400">28 Transaksi</span>
@@ -145,14 +147,14 @@ export default function AuthShowcase({ lang }) {
         </div>
       </div>
 
-      {/* Teks Slide & Indikator */}
-      <div className="relative z-10 text-center max-w-md mx-auto">
-        <h2 className="text-xl lg:text-2xl font-bold leading-snug mb-2">
+      {/* Slide Text & Indicators */}
+      <div className="relative z-10 mx-auto max-w-md text-center">
+        <h2 className="mb-2 text-xl font-bold leading-snug text-white lg:text-2xl">
           {lang === 'ID'
             ? SLIDES[activeSlide].title
             : SLIDES[activeSlide].titleEn}
         </h2>
-        <p className="text-xs lg:text-sm text-orange-100/90 leading-relaxed mb-6">
+        <p className="mb-6 text-xs leading-relaxed text-orange-100/95 lg:text-sm">
           {lang === 'ID'
             ? SLIDES[activeSlide].subtitle
             : SLIDES[activeSlide].subtitleEn}

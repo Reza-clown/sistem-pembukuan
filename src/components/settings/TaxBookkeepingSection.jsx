@@ -92,7 +92,7 @@ export default function TaxBookkeepingSection({
       >
         <div className="space-y-5">
           {/* Live Tax Impact Strip */}
-          <div className="rounded-2xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] p-4">
+          <div className="rounded-2xl border border-[var(--app-primary-border)] bg-[var(--app-primary-subtle)] p-4 dark:border-[var(--app-border)] dark:bg-[var(--app-surface-secondary)]">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-primary-accent)]">

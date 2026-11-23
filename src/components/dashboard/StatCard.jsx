@@ -2,19 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowDownRight, ArrowUpRight, Info } from 'lucide-react';
 import { formatKpiValue } from '../../services/dashboardService';
 
-const TONE_CLASSES = {
-  orange:
-    'bg-[var(--app-kpi-primary-bg)] border-[var(--app-primary-border)]',
-  emerald:
-    'bg-[var(--app-kpi-success-bg)] border-[var(--app-success-border)]',
-  sky:
-    'bg-[var(--app-kpi-info-bg)] border-[var(--app-info-border)]',
-  amber:
-    'bg-[var(--app-kpi-warning-bg)] border-[var(--app-warning-border)]',
-  rose:
-    'bg-[var(--app-kpi-danger-bg)] border-[var(--app-danger-border)]',
-};
-
 export default function StatCard({ kpi, lang }) {
   const [tooltipOpen, setTooltipOpen] = useState(false);
   const wrapRef = useRef(null);
@@ -24,7 +11,6 @@ export default function StatCard({ kpi, lang }) {
   const secondaryText = lang === 'ID' ? kpi.secondaryId : kpi.secondaryEn;
   const changeText = lang === 'ID' ? kpi.change : kpi.changeEn;
   const formattedValue = formatKpiValue(kpi, lang);
-  const toneClass = TONE_CLASSES[kpi.tone] || TONE_CLASSES.orange;
 
   useEffect(() => {
     if (!tooltipOpen) return undefined;
@@ -50,7 +36,7 @@ export default function StatCard({ kpi, lang }) {
 
   return (
     <article
-      className={`relative flex flex-col justify-between rounded-2xl border p-4 shadow-2xs transition-colors ${toneClass}`}
+      className="relative flex flex-col justify-between rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-2xs transition-colors"
     >
       {/* Top row: Label + Info Tooltip */}
       <div className="flex items-start justify-between gap-2">

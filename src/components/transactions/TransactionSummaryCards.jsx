@@ -277,7 +277,7 @@ export default function TransactionSummaryCards({
             className={`text-2xl font-extrabold tracking-tight tabular-nums ${
               kpis.netSurplus < 0
                 ? 'text-[var(--app-danger-text)]'
-                : 'text-[var(--app-primary-accent)]'
+                : 'text-[var(--app-text-primary)]'
             }`}
           >
             {formatSurplusCurrency(kpis.netSurplus)}

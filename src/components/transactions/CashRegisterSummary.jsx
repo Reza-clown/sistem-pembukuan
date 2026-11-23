@@ -266,7 +266,7 @@ export default function CashRegisterSummary({
           type="button"
           onClick={onOpenOpname}
           disabled={!summary.isShiftOpened}
-          className="text-xs font-bold text-[var(--tx-primary-accent)] transition-colors hover:text-[var(--tx-primary-hover)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] disabled:cursor-not-allowed disabled:opacity-50 dark:hover:text-[#FFF1E6]"
+          className="text-xs font-bold text-[var(--tx-primary-accent)] transition-colors hover:text-[var(--tx-primary-hover)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] disabled:cursor-not-allowed disabled:opacity-50 dark:hover:text-[var(--app-text-primary)]"
         >
           {copy.cashOpnameBtn}
         </button>

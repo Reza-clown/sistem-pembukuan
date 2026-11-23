@@ -28,13 +28,13 @@ function ChannelBrandBadge({ account }) {
   let content = <QrCode className="h-4 w-4" aria-hidden="true" />;
 
   if (provider.includes('bca') && isBankAccount(account)) {
-    tone = 'bg-sky-600 text-white border-sky-700';
+    tone = 'bg-[var(--app-info-bg)] text-[var(--app-info-text)] border-[var(--app-info-border)]';
     content = <span className="text-[11px] font-extrabold tracking-tight">BCA</span>;
   } else if (provider.includes('mandiri')) {
-    tone = 'bg-amber-500 text-slate-950 border-amber-600';
+    tone = 'bg-[var(--app-warning-bg)] text-[var(--app-warning-text)] border-[var(--app-warning-border)]';
     content = <span className="text-[10px] font-extrabold tracking-tight">MNDR</span>;
   } else if (provider.includes('gopay')) {
-    tone = 'bg-teal-600 text-white border-teal-700';
+    tone = 'bg-[var(--app-success-bg)] text-[var(--app-success-text)] border-[var(--app-success-border)]';
     content = <span className="text-[10px] font-extrabold tracking-tight">GOPAY</span>;
   } else if (isBankAccount(account)) {
     tone = 'bg-[var(--app-info-bg)] text-[var(--app-info-text)] border-[var(--app-info-border)]';

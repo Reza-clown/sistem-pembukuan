@@ -223,7 +223,7 @@ export default function RecentTransactions({
                           </span>
                         </button>
                       </td>
-                      <td className="px-3 py-3.5 text-xs font-medium text-[var(--app-info-text)]">
+                      <td className="px-3 py-3.5 text-xs font-medium text-[var(--app-text-secondary)]">
                         {trx.customer}
                       </td>
                       <td className="px-3 py-3.5 text-xs font-medium text-[var(--app-text-muted)] tabular-nums">
@@ -283,7 +283,7 @@ export default function RecentTransactions({
                           <p className="truncate text-xs font-bold text-[var(--app-text-primary)]">
                             {trx.menu}
                           </p>
-                          <p className="truncate text-[11px] font-medium text-[var(--app-info-text)]">
+                          <p className="truncate text-[11px] font-medium text-[var(--app-text-secondary)]">
                             {trx.customer}
                           </p>
                         </div>

@@ -12,16 +12,10 @@ export default function AuthLayout({
 }) {
   return (
     <div
-      className={`min-h-screen flex flex-col justify-between p-6 sm:p-8 relative overflow-hidden transition-colors duration-300 ${
-        darkMode ? 'dark ' : ''
-      }${
-        darkMode ? 'bg-slate-900 text-white' : 'bg-[#FFFDFB] text-slate-900'
+      className={`min-h-screen flex flex-col justify-between bg-[var(--app-page-bg)] p-6 text-[var(--app-text-primary)] transition-colors duration-200 sm:p-8 relative overflow-hidden ${
+        darkMode ? 'dark' : ''
       }`}
     >
-      {/* Ambient Glow Background */}
-      <div className="absolute -top-24 -left-24 w-96 h-96 bg-orange-200/40 dark:bg-orange-900/20 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute top-1/3 -right-24 w-96 h-96 bg-amber-200/40 dark:bg-amber-900/15 rounded-full blur-3xl pointer-events-none" />
-
       {/* Header */}
       <header className="flex items-center justify-between relative z-10 max-w-7xl w-full mx-auto">
         <Link to="/login">

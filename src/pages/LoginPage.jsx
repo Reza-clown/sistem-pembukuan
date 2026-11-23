@@ -60,7 +60,7 @@ export default function LoginPage({
     >
       <AuthShowcase lang={lang} />
 
-      <section className="relative flex min-h-screen flex-1 flex-col bg-[#FFFDFB] text-slate-900 transition-colors dark:bg-slate-950 dark:text-white">
+      <section className="relative flex min-h-screen flex-1 flex-col bg-[#FFFDFB] text-slate-900 transition-colors dark:bg-[var(--app-page-bg)] dark:text-[var(--app-text-primary)]">
         <div className="flex justify-end p-6 sm:p-8">
           <TopRightControls
             lang={lang}
@@ -73,14 +73,14 @@ export default function LoginPage({
         <main className="flex flex-1 items-center justify-center px-6 pb-12 sm:px-12 lg:px-16">
           <div className="w-full max-w-md">
             <div className="mb-8">
-              <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-[#D9531E] dark:bg-orange-950/50 dark:text-orange-300">
-                <ShieldCheck className="h-4 w-4" />
+              <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-[#D9531E] dark:bg-[var(--app-primary-light)] dark:text-[var(--app-primary-accent)]">
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                 <span>PUMPKINUTFOOD FINANCE</span>
               </div>
-              <h1 className="mb-2 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
+              <h1 className="mb-2 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-[var(--app-text-primary)] sm:text-4xl">
                 {lang === 'ID' ? 'Selamat datang' : 'Welcome back'}
               </h1>
-              <p className="text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+              <p className="text-sm leading-relaxed text-slate-500 dark:text-[var(--app-text-secondary)]">
                 {lang === 'ID'
                   ? 'Masuk untuk mengelola pembukuan dan laporan keuangan gerai Anda.'
                   : 'Sign in to manage your outlet bookkeeping and financial reports.'}
@@ -91,7 +91,7 @@ export default function LoginPage({
               {loginError && (
                 <div
                   role="alert"
-                  className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/60 dark:text-rose-200"
+                  className="rounded-xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-3.5 py-2.5 text-xs font-semibold text-[var(--app-danger-text)]"
                 >
                   {loginError}
                 </div>
@@ -111,22 +111,20 @@ export default function LoginPage({
                 }}
                 placeholder="nama@pumpkinutfood.id"
                 darkMode={darkMode}
-                rightIcon={<Mail className="h-4 w-4 text-slate-400" aria-hidden="true" />}
+                rightIcon={<Mail className="h-4 w-4 text-slate-400 dark:text-[var(--app-text-muted)]" aria-hidden="true" />}
               />
 
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
                   <label
                     htmlFor="login-password"
-                    className={`text-xs font-semibold ${
-                      darkMode ? 'text-slate-300' : 'text-slate-700'
-                    }`}
+                    className="text-xs font-semibold text-slate-700 dark:text-[var(--app-text-secondary)]"
                   >
                     {lang === 'ID' ? 'Kata sandi' : 'Password'}
                   </label>
                   <Link
                     to="/forgot-password"
-                    className="text-xs font-semibold text-[#C24615] transition-colors hover:text-[#D9531E] dark:text-orange-300"
+                    className="text-xs font-semibold text-[#C24615] transition-colors hover:text-[#D9531E] hover:underline dark:text-[var(--app-primary-accent)]"
                   >
                     {lang === 'ID' ? 'Lupa kata sandi?' : 'Forgot password?'}
                   </Link>
@@ -160,7 +158,7 @@ export default function LoginPage({
                             ? 'Tampilkan kata sandi'
                             : 'Show password'
                       }
-                      className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:text-slate-300 dark:hover:text-white"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:text-[var(--app-text-secondary)] dark:hover:text-[var(--app-text-primary)]"
                     >
                       {showPassword ? (
                         <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -181,13 +179,13 @@ export default function LoginPage({
               </button>
             </form>
 
-            <p className="mt-8 text-center text-sm text-slate-500 dark:text-slate-400">
+            <p className="mt-8 text-center text-sm text-slate-500 dark:text-[var(--app-text-secondary)]">
               {lang === 'ID'
                 ? 'Mengalami kendala saat masuk?'
                 : 'Having trouble signing in?'}{' '}
               <Link
                 to="/contact-admin"
-                className="font-semibold text-[#D9531E] hover:underline"
+                className="font-semibold text-[#D9531E] hover:underline dark:text-[var(--app-primary-accent)]"
               >
                 {lang === 'ID' ? 'Hubungi admin' : 'Contact admin'}
               </Link>

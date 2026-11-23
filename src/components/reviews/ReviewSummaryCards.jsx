@@ -343,7 +343,7 @@ export default function ReviewSummaryCards({
 
       {/* Expandable Weighted Rating Breakdown by Channel */}
       {showChannelRatings && (
-        <div className="rounded-2xl border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] p-4">
+        <div className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]">

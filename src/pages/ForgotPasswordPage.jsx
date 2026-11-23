@@ -26,18 +26,12 @@ export default function ForgotPasswordPage({
       darkMode={darkMode}
       setDarkMode={setDarkMode}
     >
-      <div
-        className={`w-full max-w-[420px] rounded-3xl p-8 sm:p-10 shadow-xl border transition-colors ${
-          darkMode
-            ? 'bg-slate-800/90 border-slate-700'
-            : 'bg-white border-slate-100 shadow-slate-200/60'
-        }`}
-      >
-        {/* Ikon Gembok Oranye */}
-        <div className="flex justify-center mb-6">
-          <div className="relative w-16 h-16 rounded-2xl bg-gradient-to-br from-[#F4722B] to-[#D9531E] flex items-center justify-center text-white shadow-lg shadow-orange-500/30">
-            <Lock className="w-7 h-7" />
-            <span className="absolute -bottom-1.5 right-1.5 bg-white text-[#D9531E] text-[9px] font-black px-1.5 py-0.2 rounded-full shadow">
+      <div className="w-full max-w-[420px] rounded-3xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-8 shadow-sm transition-colors sm:p-10">
+        {/* Icon */}
+        <div className="mb-6 flex justify-center">
+          <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]">
+            <Lock className="h-7 w-7" aria-hidden="true" />
+            <span className="absolute -bottom-1.5 right-1.5 rounded-full bg-[var(--app-primary)] px-1.5 py-0.5 text-[9px] font-black text-white shadow-2xs">
               ••••
             </span>
           </div>
@@ -45,18 +39,14 @@ export default function ForgotPasswordPage({
 
         {!resetSent ? (
           <>
-            <div className="text-center mb-6">
-              <h1 className="text-2xl font-extrabold mb-2">
+            <div className="mb-6 text-center">
+              <h1 className="mb-2 text-2xl font-extrabold text-[var(--app-text-primary)]">
                 {lang === 'ID' ? 'Lupa kata sandi?' : 'Forgot password?'}
               </h1>
-              <p
-                className={`text-xs sm:text-sm leading-relaxed ${
-                  darkMode ? 'text-slate-400' : 'text-slate-500'
-                }`}
-              >
+              <p className="text-xs leading-relaxed text-[var(--app-text-secondary)] sm:text-sm">
                 {lang === 'ID'
-                  ? 'Jangan khawatir — kami akan mengirimkan tautan reset agar Anda dapat kembali masuk.'
-                  : "Don't worry — we'll send you a reset link so you can get back in."}
+                  ? 'Jangan khawatir, kami akan mengirimkan tautan reset agar Anda dapat kembali masuk.'
+                  : "Don't worry, we'll send you a reset link so you can get back in."}
               </p>
             </div>
 
@@ -73,19 +63,19 @@ export default function ForgotPasswordPage({
 
               <button
                 type="submit"
-                className="w-full py-3 rounded-xl bg-[#D9531E] hover:bg-[#c24615] text-white font-semibold text-sm shadow-md shadow-orange-600/20 transition-all cursor-pointer"
+                className="w-full min-h-[44px] cursor-pointer rounded-xl bg-[var(--app-primary)] py-3 text-sm font-semibold text-white shadow-2xs transition-colors hover:bg-[var(--app-primary-hover)]"
               >
                 {lang === 'ID' ? 'Kirim tautan reset' : 'Send reset link'}
               </button>
             </form>
           </>
         ) : (
-          <div className="text-center py-4">
-            <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto mb-3" />
-            <h2 className="text-lg font-bold mb-1">
+          <div className="py-4 text-center">
+            <CheckCircle2 className="mx-auto mb-3 h-12 w-12 text-[var(--app-success-text)]" aria-hidden="true" />
+            <h2 className="mb-1 text-lg font-bold text-[var(--app-text-primary)]">
               {lang === 'ID' ? 'Tautan Terkirim!' : 'Reset Link Sent!'}
             </h2>
-            <p className="text-xs text-slate-500 mb-4">
+            <p className="mb-4 text-xs text-[var(--app-text-secondary)]">
               {lang === 'ID'
                 ? `Silakan periksa kotak masuk email ${resetEmail} untuk mengatur ulang kata sandi Anda.`
                 : `Please check your inbox at ${resetEmail} to reset your password.`}
@@ -96,13 +86,9 @@ export default function ForgotPasswordPage({
         <div className="mt-6 text-center">
           <Link
             to="/login"
-            className={`inline-flex items-center gap-1.5 text-xs font-semibold transition-colors ${
-              darkMode
-                ? 'text-slate-300 hover:text-white'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--app-text-secondary)] transition-colors hover:text-[var(--app-text-primary)]"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>
               {lang === 'ID'
                 ? 'Kembali ke halaman masuk'

@@ -193,7 +193,7 @@ export default function SupplierSummaryCards({
           </div>
         </div>
         <div className="mt-2.5">
-          <p className="text-xl font-extrabold tracking-tight text-[var(--app-primary-accent)] tabular-nums sm:text-2xl">
+          <p className="text-xl font-extrabold tracking-tight text-[var(--app-text-primary)] tabular-nums sm:text-2xl">
             {formatRupiah(kpis.totalPurchaseValue, true)}
           </p>
           <p className="mt-1 text-xs font-medium text-[var(--app-text-secondary)] tabular-nums">
