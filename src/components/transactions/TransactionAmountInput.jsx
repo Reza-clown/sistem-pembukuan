@@ -71,25 +71,25 @@ export default function TransactionAmountInput({
   };
 
   const containerTheme = isIncome
-    ? 'border-[#FDE2CE] bg-[#FFF8F2] dark:border-orange-500/30 dark:bg-[#1C1815]'
-    : 'border-rose-200 bg-[#FFF5F5] dark:border-rose-500/30 dark:bg-[#1E1518]';
+    ? 'border-[var(--tx-border)] bg-[var(--tx-primary-subtle)] dark:border-[var(--tx-border)] dark:bg-[var(--tx-surface-secondary)]'
+    : 'border-[var(--tx-danger-border)] bg-[#FEF2F2]/45 dark:border-[var(--tx-danger-border)] dark:bg-[var(--tx-surface-secondary)]';
 
   const inputBorderTheme = error
-    ? 'border-rose-500 ring-2 ring-rose-500/20 dark:border-rose-400'
+    ? 'border-[#B91C1C] ring-2 ring-[#B91C1C]/20 dark:border-[#F87171] dark:ring-[#F87171]/20'
     : isIncome
-      ? 'border-[#E8C5B0] focus-within:border-[#C24615] focus-within:ring-2 focus-within:ring-[#C24615]/15 dark:border-orange-500/40 dark:focus-within:border-orange-400'
-      : 'border-rose-300 focus-within:border-rose-600 focus-within:ring-2 focus-within:ring-rose-500/15 dark:border-rose-500/40 dark:focus-within:border-rose-400';
+      ? 'border-[var(--tx-border)] focus-within:border-[var(--tx-primary)] focus-within:ring-2 focus-within:ring-[#B85C2A]/15 dark:focus-within:border-[var(--tx-primary-accent)] dark:focus-within:ring-[#FDBA85]/15'
+      : 'border-[var(--tx-border)] focus-within:border-[#B91C1C] focus-within:ring-2 focus-within:ring-[#B91C1C]/15 dark:focus-within:border-[#F87171] dark:focus-within:ring-[#F87171]/15';
 
   const badgeTheme = isIncome
-    ? 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-800/60'
-    : 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/70 dark:text-rose-300 dark:border-rose-800/60';
+    ? 'border-[var(--tx-success-border)] bg-[var(--tx-success-bg)] text-[var(--tx-success-text)]'
+    : 'border-[var(--tx-danger-border)] bg-[var(--tx-danger-bg)] text-[var(--tx-danger-text)]';
 
   return (
     <div className={`rounded-2xl border p-4 sm:p-5 transition-colors ${containerTheme}`}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <label
           htmlFor="transaction-amount-input"
-          className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300"
+          className="text-[11px] font-bold uppercase tracking-wider text-[var(--tx-text-secondary)]"
         >
           {copy.amountLabel}
         </label>
@@ -99,9 +99,7 @@ export default function TransactionAmountInput({
         >
           <span
             aria-hidden="true"
-            className={`h-1.5 w-1.5 rounded-full ${
-              isIncome ? 'bg-emerald-500' : 'bg-rose-500'
-            }`}
+            className="h-1.5 w-1.5 rounded-full bg-current"
           />
           <span>{isIncome ? copy.cashInBadge : copy.cashOutBadge}</span>
         </span>
@@ -109,11 +107,11 @@ export default function TransactionAmountInput({
 
       {/* Prominent Rupiah numeric field */}
       <div
-        className={`flex min-h-[64px] items-center gap-2 rounded-2xl border bg-white px-4 py-2 transition-colors dark:bg-[#121722] ${inputBorderTheme}`}
+        className={`flex min-h-[64px] items-center gap-2 rounded-2xl border bg-[var(--tx-input-bg)] px-4 py-2 transition-colors ${inputBorderTheme}`}
       >
         <span
           aria-hidden="true"
-          className="text-lg font-extrabold text-slate-700 select-none dark:text-slate-300 sm:text-xl"
+          className="text-lg font-extrabold text-[var(--tx-text-secondary)] select-none sm:text-xl"
         >
           Rp
         </span>
@@ -130,14 +128,14 @@ export default function TransactionAmountInput({
           placeholder="0"
           aria-invalid={Boolean(error)}
           aria-describedby={error ? 'transaction-amount-error' : undefined}
-          className="w-full min-w-0 bg-transparent text-2xl font-extrabold tracking-tight text-slate-900 placeholder:text-slate-300 focus:outline-none tabular-nums dark:text-white dark:placeholder:text-slate-600 sm:text-[30px]"
+          className="w-full min-w-0 bg-transparent text-2xl font-extrabold tracking-tight text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] focus:outline-none tabular-nums sm:text-[30px]"
         />
         {amount > 0 && (
           <button
             type="button"
             onClick={() => onChangeAmount(0)}
             aria-label={copy.clearAmountLabel}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--tx-border)] bg-[var(--tx-surface-secondary)] text-[var(--tx-text-secondary)] transition-colors hover:bg-[var(--tx-border)] hover:text-[var(--tx-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -148,7 +146,7 @@ export default function TransactionAmountInput({
         <p
           id="transaction-amount-error"
           role="alert"
-          className="mt-2 text-xs font-semibold text-rose-700 dark:text-rose-400"
+          className="mt-2 text-xs font-semibold text-[var(--tx-danger-text)]"
         >
           {error}
         </p>
@@ -157,7 +155,7 @@ export default function TransactionAmountInput({
       {/* Quick additive nominal buttons */}
       <div className="mt-3.5 space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
+          <span className="text-xs font-medium text-[var(--tx-text-secondary)]">
             {copy.quickPresetLabel}
           </span>
           {AMOUNT_PRESETS.additive.map((preset) => (
@@ -165,7 +163,7 @@ export default function TransactionAmountInput({
               key={preset.value}
               type="button"
               onClick={() => handleAddPreset(preset.value)}
-              className="min-h-[34px] rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition-colors hover:border-[#C24615] hover:text-[#C24615] focus-visible:outline-2 focus-visible:outline-[#C24615] tabular-nums dark:border-slate-700 dark:bg-[#151B28] dark:text-slate-200 dark:hover:border-orange-400 dark:hover:text-orange-300"
+              className="min-h-[34px] rounded-xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--tx-text-primary)] transition-colors hover:border-[var(--tx-primary)] hover:text-[var(--tx-primary-accent)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] tabular-nums"
             >
               {lang === 'ID' ? preset.labelId : preset.labelEn}
             </button>
@@ -176,7 +174,7 @@ export default function TransactionAmountInput({
           <button
             type="button"
             onClick={() => onChangeAmount(defaultPreset.value)}
-            className="min-h-[32px] rounded-xl border border-[#F3C5A8] bg-[#FFEFE5] px-3 py-1 text-xs font-bold text-[#9A3412] transition-colors hover:bg-[#FDE2CE] focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-orange-500/40 dark:bg-orange-950/60 dark:text-orange-300 dark:hover:bg-orange-950"
+            className="min-h-[32px] rounded-xl border border-[var(--tx-primary-border)] bg-[var(--tx-primary-light)] px-3 py-1 text-xs font-bold text-[var(--tx-primary-accent)] transition-colors hover:bg-[#FFE5D0] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] dark:hover:bg-[#5A3527]"
           >
             {lang === 'ID' ? defaultPreset.labelId : defaultPreset.labelEn}
           </button>
@@ -184,7 +182,7 @@ export default function TransactionAmountInput({
             <button
               type="button"
               onClick={() => onChangeAmount(0)}
-              className="inline-flex min-h-[32px] items-center gap-1 rounded-xl border border-slate-200 bg-white/80 px-2.5 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-white hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="inline-flex min-h-[32px] items-center gap-1 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)] px-2.5 py-1 text-xs font-medium text-[var(--tx-text-secondary)] transition-colors hover:bg-[var(--tx-surface-secondary)] hover:text-[var(--tx-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)]"
             >
               <RotateCcw className="h-3 w-3" aria-hidden="true" />
               <span>{lang === 'ID' ? 'Nolkan' : 'Zero'}</span>

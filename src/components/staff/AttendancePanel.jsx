@@ -19,12 +19,12 @@ import {
 } from '../../services/attendanceService';
 
 const STATUS_LABELS = {
-  present: { id: 'Hadir', en: 'Present', cls: 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300' },
-  late: { id: 'Terlambat', en: 'Late', cls: 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300' },
-  excused: { id: 'Izin', en: 'Excused', cls: 'bg-sky-50 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300' },
-  leave: { id: 'Cuti', en: 'Leave', cls: 'bg-indigo-50 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300' },
-  off: { id: 'Libur', en: 'Off', cls: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300' },
-  absent: { id: 'Tidak Hadir', en: 'Absent', cls: 'bg-rose-50 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300' },
+  present: { id: 'Hadir', en: 'Present', cls: 'bg-[var(--app-success-bg)] text-[var(--app-success-text)]' },
+  late: { id: 'Terlambat', en: 'Late', cls: 'bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]' },
+  excused: { id: 'Izin', en: 'Excused', cls: 'bg-[var(--app-info-bg)] text-[var(--app-info-text)]' },
+  leave: { id: 'Cuti', en: 'Leave', cls: 'bg-[var(--app-info-bg)] text-[var(--app-info-text)]' },
+  off: { id: 'Libur', en: 'Off', cls: 'bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]' },
+  absent: { id: 'Tidak Hadir', en: 'Absent', cls: 'bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]' },
 };
 
 export default function AttendancePanel({
@@ -116,7 +116,7 @@ export default function AttendancePanel({
     >
       <div className="space-y-4">
         {/* Honest Demo Notice */}
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-[11px] font-semibold text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-3.5 py-2.5 text-[11px] font-semibold text-[var(--app-warning-text)]">
           <div className="flex items-center gap-2">
             <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
@@ -128,7 +128,7 @@ export default function AttendancePanel({
         </div>
 
         {/* Sub-tabs */}
-        <div className="flex flex-wrap gap-1.5 border-b border-slate-100 pb-3 dark:border-slate-800">
+        <div className="flex flex-wrap gap-1.5 border-b border-[var(--app-divider)] pb-3">
           {[
             { id: 'today', label: isId ? 'Sesi Hari Ini' : 'Today Session' },
             { id: 'history', label: isId ? 'Riwayat Presensi' : 'Attendance History' },
@@ -140,8 +140,8 @@ export default function AttendancePanel({
               onClick={() => setTab(item.id)}
               className={`min-h-[38px] rounded-xl px-3.5 py-1.5 text-xs font-bold transition-colors ${
                 tab === item.id
-                  ? 'bg-[#C24615] text-white'
-                  : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                  ? 'bg-[var(--app-primary)] text-white hover:bg-[var(--app-primary-hover)]'
+                  : 'border border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)] hover:text-[var(--app-text-primary)]'
               }`}
             >
               {item.label}
@@ -154,8 +154,8 @@ export default function AttendancePanel({
             role={feedback.type === 'error' ? 'alert' : 'status'}
             className={`rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
               feedback.type === 'error'
-                ? 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/50 dark:text-rose-200'
-                : 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/50 dark:text-emerald-200'
+                ? 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
+                : 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
             }`}
           >
             {feedback.text}
@@ -182,8 +182,8 @@ export default function AttendancePanel({
                     key={member.id}
                     className={`flex flex-col gap-3 rounded-2xl border p-3.5 sm:flex-row sm:items-center sm:justify-between ${
                       selectedStaff?.id === member.id
-                        ? 'border-[#C24615] bg-orange-50/40 dark:border-orange-500/50 dark:bg-orange-950/20'
-                        : 'border-slate-200 dark:border-slate-800'
+                        ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-light)]'
+                        : 'border-[var(--app-border)] bg-[var(--app-card-bg)]'
                     }`}
                   >
                     <button
@@ -192,10 +192,10 @@ export default function AttendancePanel({
                       className="text-left"
                     >
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-extrabold text-slate-900 dark:text-white">
+                        <span className="text-xs font-extrabold text-[var(--app-text-primary)]">
                           {member.name}
                         </span>
-                        <span className="text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+                        <span className="text-[11px] text-[var(--app-text-secondary)] tabular-nums">
                           #{member.id}
                         </span>
                         {statusMeta && (
@@ -204,7 +204,7 @@ export default function AttendancePanel({
                           </span>
                         )}
                       </div>
-                      <p className="mt-1 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+                      <p className="mt-1 text-[11px] text-[var(--app-text-secondary)] tabular-nums">
                         {isId ? member.shiftLabelId : member.shiftLabelEn}
                         {hasIn && ` • In: ${formatWibTime(todayLog.checkInAt)}`}
                         {onBreak && ` • ${isId ? 'Sedang Istirahat' : 'On Break'}`}
@@ -225,7 +225,7 @@ export default function AttendancePanel({
                             }),
                           )
                         }
-                        className="inline-flex min-h-[36px] items-center gap-1 rounded-xl bg-emerald-600 px-2.5 text-[11px] font-bold text-white hover:bg-emerald-700 disabled:opacity-40"
+                        className="inline-flex min-h-[36px] items-center gap-1 rounded-xl bg-[var(--app-success-solid)] px-2.5 text-[11px] font-bold text-white hover:bg-[var(--app-success-solid-hover)] disabled:opacity-40"
                       >
                         <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Check-in</span>
@@ -243,7 +243,7 @@ export default function AttendancePanel({
                               }),
                             )
                           }
-                          className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 text-[11px] font-bold text-amber-800 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-300"
+                          className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-2.5 text-[11px] font-bold text-[var(--app-warning-text)] hover:opacity-90"
                         >
                           <Coffee className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>
@@ -266,7 +266,7 @@ export default function AttendancePanel({
                             onCheckOut({ staffMember: member }),
                           )
                         }
-                        className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-slate-300 bg-white px-2.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-2.5 text-[11px] font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-card-bg)] disabled:opacity-40"
                       >
                         <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Check-out</span>
@@ -281,9 +281,9 @@ export default function AttendancePanel({
             {canEditStatus && selectedStaff && (
               <form
                 onSubmit={handleManualSubmit}
-                className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-900/40"
+                className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4"
               >
-                <p className="mb-2.5 text-xs font-extrabold text-slate-900 dark:text-white">
+                <p className="mb-2.5 text-xs font-extrabold text-[var(--app-text-primary)]">
                   {isId
                     ? `Koreksi Status Kehadiran Manual: ${selectedStaff.name}`
                     : `Manual Attendance Adjustment: ${selectedStaff.name}`}
@@ -292,7 +292,7 @@ export default function AttendancePanel({
                   <select
                     value={manualStatus}
                     onChange={(e) => setManualStatus(e.target.value)}
-                    className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    className="h-10 rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-semibold text-[var(--app-text-primary)]"
                   >
                     <option value="present">{isId ? 'Hadir' : 'Present'}</option>
                     <option value="late">{isId ? 'Terlambat' : 'Late'}</option>
@@ -312,13 +312,13 @@ export default function AttendancePanel({
                         ? 'Wajib isi alasan koreksi (audit trail)...'
                         : 'Required adjustment reason (audit trail)...'
                     }
-                    className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 sm:col-span-2"
+                    className="h-10 rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] sm:col-span-2"
                   />
 
                   <button
                     type="submit"
                     disabled={busyId === 'manual'}
-                    className="h-10 rounded-xl bg-[#C24615] px-4 text-xs font-bold text-white hover:bg-[#D9531E]"
+                    className="h-10 rounded-xl bg-[var(--app-primary)] px-4 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
                   >
                     {isId ? 'Simpan Status' : 'Update Status'}
                   </button>
@@ -331,13 +331,13 @@ export default function AttendancePanel({
         {tab === 'history' && (
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
+              <p className="text-xs font-bold text-[var(--app-text-primary)]">
                 {isId ? 'Filter Status Kehadiran' : 'Filter Attendance Status'}
               </p>
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                className="h-9 rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-semibold text-[var(--app-text-primary)]"
               >
                 <option value="all">{isId ? 'Semua Status' : 'All Statuses'}</option>
                 <option value="present">{isId ? 'Hadir' : 'Present'}</option>
@@ -356,29 +356,29 @@ export default function AttendancePanel({
                 return (
                   <li
                     key={log.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 p-3 text-xs dark:border-slate-800"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-3 text-xs"
                   >
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-slate-900 dark:text-white">
+                        <span className="font-bold text-[var(--app-text-primary)]">
                           {st?.name || log.staffId}
                         </span>
                         <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${badge.cls}`}>
                           {isId ? badge.id : badge.en}
                         </span>
                       </div>
-                      <p className="mt-1 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+                      <p className="mt-1 text-[11px] text-[var(--app-text-secondary)] tabular-nums">
                         {formatWibDate(log.workDate, lang)} • In:{' '}
                         {log.checkInAt ? formatWibTime(log.checkInAt) : '-'} • Out:{' '}
                         {log.checkOutAt ? formatWibTime(log.checkOutAt) : '-'}
                       </p>
                       {log.notes && (
-                        <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">
+                        <p className="mt-0.5 text-[11px] text-[var(--app-text-secondary)]">
                           {log.notes}
                         </p>
                       )}
                     </div>
-                    <span className="text-[10px] font-medium text-slate-400">
+                    <span className="text-[10px] font-medium text-[var(--app-text-muted)]">
                       {log.source}
                     </span>
                   </li>
@@ -393,20 +393,20 @@ export default function AttendancePanel({
             {auditLogs.map((entry) => (
               <li
                 key={entry.id}
-                className="flex items-start justify-between gap-3 rounded-2xl border border-slate-200 p-3 text-xs dark:border-slate-800"
+                className="flex items-start justify-between gap-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-3 text-xs"
               >
                 <div className="flex items-start gap-2">
-                  <History className="mt-0.5 h-4 w-4 text-[#C24615]" aria-hidden="true" />
+                  <History className="mt-0.5 h-4 w-4 text-[var(--app-primary-accent)]" aria-hidden="true" />
                   <div>
-                    <p className="font-bold text-slate-900 dark:text-white">
+                    <p className="font-bold text-[var(--app-text-primary)]">
                       {entry.staffName}: {isId ? entry.noteId : entry.noteEn}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    <p className="mt-0.5 text-[11px] text-[var(--app-text-secondary)]">
                       {isId ? 'Dicatat oleh:' : 'Actor:'} {entry.actor}
                     </p>
                   </div>
                 </div>
-                <span className="shrink-0 text-[10px] text-slate-500 tabular-nums dark:text-slate-400">
+                <span className="shrink-0 text-[10px] text-[var(--app-text-muted)] tabular-nums">
                   {formatWibDateTime(entry.at, lang)}
                 </span>
               </li>

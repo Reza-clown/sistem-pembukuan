@@ -26,28 +26,28 @@ export default function SupplierSummaryCards({
       className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"
     >
       {/* 1. Total Supplier */}
-      <article className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-colors dark:border-slate-800 dark:bg-[#151B28]">
+      <article className="flex flex-col justify-between rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors">
         <div className="flex items-start justify-between gap-3">
-          <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <h2 className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
             {copy.kpiTotalLabel}
           </h2>
           <div
             aria-hidden="true"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-[#C24615] dark:bg-orange-950/60 dark:text-orange-300"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
           >
             <Building2 className="h-4 w-4" />
           </div>
         </div>
         <div className="mt-2.5">
           <p className="flex items-baseline gap-1.5">
-            <span className="text-2xl font-extrabold tracking-tight text-slate-900 tabular-nums dark:text-white">
+            <span className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] tabular-nums">
               {kpis.totalSuppliers}
             </span>
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-semibold text-[var(--app-text-secondary)]">
               {isId ? 'Pemasok' : 'Vendors'}
             </span>
           </p>
-          <p className="mt-1 text-xs font-medium text-slate-500 tabular-nums dark:text-slate-400">
+          <p className="mt-1 text-xs font-medium text-[var(--app-text-secondary)] tabular-nums">
             {isId
               ? `${rawCount} Bahan Baku • ${packCount} Kemasan`
               : `${rawCount} Ingredients • ${packCount} Packaging`}
@@ -57,29 +57,29 @@ export default function SupplierSummaryCards({
 
       {/* 2. Supplier Aktif */}
       <article
-        className={`flex flex-col justify-between rounded-2xl border bg-white p-5 shadow-xs transition-colors dark:bg-[#151B28] ${
+        className={`flex flex-col justify-between rounded-2xl border bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors ${
           statusFilter === 'active'
-            ? 'border-emerald-400 ring-2 ring-emerald-500/20 dark:border-emerald-600'
-            : 'border-slate-200/80 dark:border-slate-800'
+            ? 'border-[var(--app-success-border)] ring-2 ring-[var(--app-success-text)]/20'
+            : 'border-[var(--app-border)]'
         }`}
       >
         <div className="flex items-start justify-between gap-3">
-          <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <h2 className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
             {copy.kpiActiveLabel}
           </h2>
           <div
             aria-hidden="true"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]"
           >
             <CheckCircle2 className="h-4 w-4" />
           </div>
         </div>
         <div className="mt-2.5">
           <p className="flex items-baseline gap-1.5">
-            <span className="text-2xl font-extrabold tracking-tight text-emerald-700 tabular-nums dark:text-emerald-400">
+            <span className="text-2xl font-extrabold tracking-tight text-[var(--app-success-text)] tabular-nums">
               {kpis.activeSuppliers}
             </span>
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-semibold text-[var(--app-text-secondary)]">
               {isId ? 'Siap PO' : 'PO Ready'}
             </span>
           </p>
@@ -88,7 +88,7 @@ export default function SupplierSummaryCards({
             onClick={() =>
               onToggleStatusFilter(statusFilter === 'active' ? 'all' : 'active')
             }
-            className="mt-2 inline-flex min-h-[28px] items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 transition-colors hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
+            className="mt-2 inline-flex min-h-[28px] items-center rounded-full border border-[var(--app-success-border)] bg-[var(--app-success-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--app-success-text)] transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             {statusFilter === 'active'
               ? isId
@@ -103,29 +103,29 @@ export default function SupplierSummaryCards({
 
       {/* 3. Supplier Nonaktif */}
       <article
-        className={`flex flex-col justify-between rounded-2xl border bg-white p-5 shadow-xs transition-colors dark:bg-[#151B28] ${
+        className={`flex flex-col justify-between rounded-2xl border bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors ${
           statusFilter === 'inactive'
-            ? 'border-slate-400 ring-2 ring-slate-400/20 dark:border-slate-500'
-            : 'border-slate-200/80 dark:border-slate-800'
+            ? 'border-[var(--app-primary-border)] ring-2 ring-[var(--app-primary-accent)]/20'
+            : 'border-[var(--app-border)]'
         }`}
       >
         <div className="flex items-start justify-between gap-3">
-          <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <h2 className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
             {copy.kpiInactiveLabel}
           </h2>
           <div
             aria-hidden="true"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]"
           >
             <Archive className="h-4 w-4" />
           </div>
         </div>
         <div className="mt-2.5">
           <p className="flex items-baseline gap-1.5">
-            <span className="text-2xl font-extrabold tracking-tight text-slate-800 tabular-nums dark:text-white">
+            <span className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] tabular-nums">
               {kpis.inactiveSuppliers}
             </span>
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-semibold text-[var(--app-text-secondary)]">
               {isId ? 'Diarsipkan' : 'Archived'}
             </span>
           </p>
@@ -136,7 +136,7 @@ export default function SupplierSummaryCards({
                 statusFilter === 'inactive' ? 'all' : 'inactive',
               )
             }
-            className="mt-2 inline-flex min-h-[28px] items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700 transition-colors hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+            className="mt-2 inline-flex min-h-[28px] items-center rounded-full border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--app-text-secondary)] transition-colors hover:text-[var(--app-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             {statusFilter === 'inactive'
               ? isId
@@ -150,28 +150,28 @@ export default function SupplierSummaryCards({
       </article>
 
       {/* 4. Total Purchase Order */}
-      <article className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-colors dark:border-slate-800 dark:bg-[#151B28]">
+      <article className="flex flex-col justify-between rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors">
         <div className="flex items-start justify-between gap-3">
-          <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <h2 className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
             {copy.kpiTotalPoLabel}
           </h2>
           <div
             aria-hidden="true"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--app-info-border)] bg-[var(--app-info-bg)] text-[var(--app-info-text)]"
           >
             <ClipboardList className="h-4 w-4" />
           </div>
         </div>
         <div className="mt-2.5">
           <p className="flex items-baseline gap-1.5">
-            <span className="text-2xl font-extrabold tracking-tight text-slate-900 tabular-nums dark:text-white">
+            <span className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] tabular-nums">
               {kpis.nonCancelledPurchaseOrders}
             </span>
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-semibold text-[var(--app-text-secondary)]">
               PO
             </span>
           </p>
-          <p className="mt-1 text-xs font-medium text-slate-500 tabular-nums dark:text-slate-400">
+          <p className="mt-1 text-xs font-medium text-[var(--app-text-secondary)] tabular-nums">
             {isId
               ? `${kpis.activePurchaseOrders} Berjalan • ${kpis.completedPurchaseOrders} Selesai`
               : `${kpis.activePurchaseOrders} Open • ${kpis.completedPurchaseOrders} Completed`}
@@ -180,25 +180,25 @@ export default function SupplierSummaryCards({
       </article>
 
       {/* 5. Total Nilai Pembelian */}
-      <article className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-colors dark:border-slate-800 dark:bg-[#151B28]">
+      <article className="flex flex-col justify-between rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors">
         <div className="flex items-start justify-between gap-3">
-          <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <h2 className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
             {copy.kpiTotalValueLabel}
           </h2>
           <div
             aria-hidden="true"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]"
           >
             <Wallet className="h-4 w-4" />
           </div>
         </div>
         <div className="mt-2.5">
-          <p className="text-xl font-extrabold tracking-tight text-[#C24615] tabular-nums dark:text-orange-400 sm:text-2xl">
+          <p className="text-xl font-extrabold tracking-tight text-[var(--app-primary-accent)] tabular-nums sm:text-2xl">
             {formatRupiah(kpis.totalPurchaseValue, true)}
           </p>
-          <p className="mt-1 text-xs font-medium text-slate-500 tabular-nums dark:text-slate-400">
+          <p className="mt-1 text-xs font-medium text-[var(--app-text-secondary)] tabular-nums">
             {isId ? 'Nilai Diterima:' : 'Received:'}{' '}
-            <span className="font-bold text-emerald-700 dark:text-emerald-400">
+            <span className="font-bold text-[var(--app-success-text)]">
               {formatRupiah(kpis.totalReceivedValue, true)}
             </span>
           </p>

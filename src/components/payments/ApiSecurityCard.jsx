@@ -73,16 +73,16 @@ function SecurityCredentialsModal({
         aria-hidden="true"
       />
 
-      <div className="relative z-10 flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-[#151B28]">
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-6 py-4 dark:border-slate-800">
+      <div className="relative z-10 flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-[var(--app-border)] bg-[var(--app-card-bg)] shadow-2xl">
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--app-divider)] px-6 py-4">
           <div>
             <h2
               id="security-credentials-modal-title"
-              className="text-base font-extrabold text-slate-900 dark:text-white"
+              className="text-base font-extrabold text-[var(--app-text-primary)]"
             >
               {isId ? 'Kelola Kredensial API & Webhook' : 'Manage API Credentials & Webhooks'}
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-0.5 text-xs text-[var(--app-text-muted)]">
               {isId
                 ? 'Hanya preview ter-masking yang ditampilkan. Nilai secret penuh dikelola di sisi server / secret manager.'
                 : 'Only masked previews are shown. Full secret values reside in server-side secret storage.'}
@@ -92,7 +92,7 @@ function SecurityCredentialsModal({
             type="button"
             onClick={onClose}
             aria-label={isId ? 'Tutup pengelolaan kredensial' : 'Close credential manager'}
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+            className="flex h-10 w-10 items-center justify-center rounded-xl text-[var(--app-text-muted)] hover:bg-[var(--app-surface-secondary)]"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -104,8 +104,8 @@ function SecurityCredentialsModal({
               role={feedback.type === 'error' ? 'alert' : 'status'}
               className={`rounded-2xl border px-3.5 py-2.5 text-xs font-semibold ${
                 feedback.type === 'error'
-                  ? 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/50 dark:text-rose-200'
-                  : 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-200'
+                  ? 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
+                  : 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
               }`}
             >
               {feedback.text}
@@ -113,17 +113,17 @@ function SecurityCredentialsModal({
           )}
 
           {/* Channel Secret Rotation */}
-          <section className="rounded-2xl border border-slate-200/80 p-4 dark:border-slate-800">
+          <section className="rounded-2xl border border-[var(--app-border)] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                <KeyRound className="h-3.5 w-3.5 text-[#C24615]" aria-hidden="true" />
+              <h3 className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-secondary)]">
+                <KeyRound className="h-3.5 w-3.5 text-[var(--app-primary-accent)]" aria-hidden="true" />
                 <span>{isId ? 'Rotasi Signing Secret Kanal' : 'Channel Signing Secret Rotation'}</span>
               </h3>
               <select
                 value={selectedAccountId}
                 onChange={(e) => setSelectedAccountId(e.target.value)}
                 aria-label={isId ? 'Pilih kanal pembayaran' : 'Select payment channel'}
-                className="min-h-[36px] rounded-xl border border-slate-200 bg-[#F8FAFC] px-2.5 py-1 text-xs font-bold text-slate-800 dark:border-slate-700 dark:bg-[#0F1420] dark:text-slate-100"
+                className="min-h-[36px] rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2.5 py-1 text-xs font-bold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
               >
                 {accounts.map((acc) => (
                   <option key={acc.id} value={acc.id}>
@@ -133,22 +133,22 @@ function SecurityCredentialsModal({
               </select>
             </div>
 
-            <dl className="mt-3 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 text-xs sm:grid-cols-3 dark:bg-slate-900/60">
+            <dl className="mt-3 grid grid-cols-2 gap-3 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3 text-xs sm:grid-cols-3">
               <div>
-                <dt className="text-slate-500 dark:text-slate-400">Client ID</dt>
-                <dd className="mt-0.5 font-mono font-bold text-slate-900 dark:text-white">
+                <dt className="text-[var(--app-text-muted)]">Client ID</dt>
+                <dd className="mt-0.5 font-mono font-bold text-[var(--app-text-primary)]">
                   {activeCred.clientIdMasked || '-'}
                 </dd>
               </div>
               <div>
-                <dt className="text-slate-500 dark:text-slate-400">API Key</dt>
-                <dd className="mt-0.5 font-mono font-bold text-slate-900 dark:text-white">
+                <dt className="text-[var(--app-text-muted)]">API Key</dt>
+                <dd className="mt-0.5 font-mono font-bold text-[var(--app-text-primary)]">
                   {activeCred.apiKeyLast4 ? `••••••••${activeCred.apiKeyLast4}` : '-'}
                 </dd>
               </div>
               <div>
-                <dt className="text-slate-500 dark:text-slate-400">Signing Secret</dt>
-                <dd className="mt-0.5 font-mono font-bold text-slate-900 dark:text-white">
+                <dt className="text-[var(--app-text-muted)]">Signing Secret</dt>
+                <dd className="mt-0.5 font-mono font-bold text-[var(--app-text-primary)]">
                   {activeCred.signingSecretLast4
                     ? `••••••••${activeCred.signingSecretLast4}`
                     : '-'}
@@ -157,7 +157,7 @@ function SecurityCredentialsModal({
             </dl>
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+              <span className="text-[11px] text-[var(--app-text-muted)] tabular-nums">
                 {isId ? 'Rotasi terakhir:' : 'Last rotated:'}{' '}
                 {activeCred.rotatedAt ? formatWibDateTime(activeCred.rotatedAt, lang) : '-'}
               </span>
@@ -172,7 +172,7 @@ function SecurityCredentialsModal({
                       : `Sandbox signing secret rotated for ${selectedAccountId}.`,
                   )
                 }
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#C24615] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#D9531E] disabled:opacity-50"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)] disabled:opacity-50"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{isId ? 'Rotasi Secret (Sandbox)' : 'Rotate Secret (Sandbox)'}</span>
@@ -181,14 +181,14 @@ function SecurityCredentialsModal({
           </section>
 
           {/* Webhook Endpoints */}
-          <section className="space-y-3 rounded-2xl border border-slate-200/80 p-4 dark:border-slate-800">
-            <h3 className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-              <Webhook className="h-3.5 w-3.5 text-sky-600" aria-hidden="true" />
+          <section className="space-y-3 rounded-2xl border border-[var(--app-border)] p-4">
+            <h3 className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-secondary)]">
+              <Webhook className="h-3.5 w-3.5 text-[var(--app-info-text)]" aria-hidden="true" />
               <span>{isId ? 'Endpoint Webhook (Wajib HTTPS)' : 'Webhook Endpoints (HTTPS Required)'}</span>
             </h3>
             <div className="space-y-2.5">
               <div>
-                <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                <label className="mb-1 block text-[11px] font-bold text-[var(--app-text-secondary)]">
                   Payment Webhook URL
                 </label>
                 <input
@@ -196,11 +196,11 @@ function SecurityCredentialsModal({
                   value={paymentWebhook}
                   disabled={!canManage}
                   onChange={(e) => setPaymentWebhook(e.target.value)}
-                  className="min-h-[38px] w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-1.5 font-mono text-xs text-slate-800 dark:border-slate-700 dark:bg-[#0F1420] dark:text-slate-100"
+                  className="min-h-[38px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 py-1.5 font-mono text-xs text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                <label className="mb-1 block text-[11px] font-bold text-[var(--app-text-secondary)]">
                   Settlement Webhook URL
                 </label>
                 <input
@@ -208,7 +208,7 @@ function SecurityCredentialsModal({
                   value={settlementWebhook}
                   disabled={!canManage}
                   onChange={(e) => setSettlementWebhook(e.target.value)}
-                  className="min-h-[38px] w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-1.5 font-mono text-xs text-slate-800 dark:border-slate-700 dark:bg-[#0F1420] dark:text-slate-100"
+                  className="min-h-[38px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 py-1.5 font-mono text-xs text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
                 />
               </div>
             </div>
@@ -226,7 +226,7 @@ function SecurityCredentialsModal({
                     isId ? 'Endpoint webhook diperbarui.' : 'Webhook endpoints saved.',
                   )
                 }
-                className="min-h-[38px] rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                className="min-h-[38px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3.5 py-1.5 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-card-bg)]"
               >
                 {isId ? 'Simpan Endpoint' : 'Save Endpoints'}
               </button>
@@ -241,7 +241,7 @@ function SecurityCredentialsModal({
                       : 'Sandbox HMAC-SHA256 webhook signature verified (200 OK).',
                   )
                 }
-                className="min-h-[38px] rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                className="min-h-[38px] rounded-xl bg-[var(--app-success-solid)] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[var(--app-success-solid-hover)] disabled:opacity-50"
               >
                 {isId ? 'Uji Webhook Signature' : 'Test Webhook Signature'}
               </button>
@@ -249,9 +249,9 @@ function SecurityCredentialsModal({
           </section>
 
           {/* IP Allowlist */}
-          <section className="space-y-2.5 rounded-2xl border border-slate-200/80 p-4 dark:border-slate-800">
-            <h3 className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-              <Lock className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+          <section className="space-y-2.5 rounded-2xl border border-[var(--app-border)] p-4">
+            <h3 className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-secondary)]">
+              <Lock className="h-3.5 w-3.5 text-[var(--app-success-text)]" aria-hidden="true" />
               <span>{isId ? 'IP Server Allowlist (Satu per baris)' : 'Server IP Allowlist (One per line)'}</span>
             </h3>
             <textarea
@@ -259,7 +259,7 @@ function SecurityCredentialsModal({
               value={ipText}
               disabled={!canManage}
               onChange={(e) => setIpText(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] p-3 font-mono text-xs text-slate-800 dark:border-slate-700 dark:bg-[#0F1420] dark:text-slate-100"
+              className="w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] p-3 font-mono text-xs text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             />
             <button
               type="button"
@@ -270,32 +270,32 @@ function SecurityCredentialsModal({
                   isId ? 'IP allowlist diperbarui.' : 'IP allowlist updated.',
                 )
               }
-              className="min-h-[38px] rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              className="min-h-[38px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3.5 py-1.5 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-card-bg)]"
             >
               {isId ? 'Simpan IP Allowlist' : 'Save IP Allowlist'}
             </button>
           </section>
 
           {/* Access Audit Log */}
-          <section className="rounded-2xl border border-slate-200/80 p-4 dark:border-slate-800">
-            <h3 className="mb-2.5 text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+          <section className="rounded-2xl border border-[var(--app-border)] p-4">
+            <h3 className="mb-2.5 text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-secondary)]">
               {isId ? 'Log Akses & Perubahan Kredensial' : 'Credential Access & Change Audit Log'}
             </h3>
             <ul className="space-y-2 text-xs">
               {(securityConfig.accessLogs || []).slice(0, 8).map((log) => (
                 <li
                   key={log.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-900/50"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 py-2"
                 >
                   <div className="min-w-0">
-                    <p className="font-semibold text-slate-800 dark:text-slate-100">
+                    <p className="font-semibold text-[var(--app-text-primary)]">
                       {isId ? log.actionId : log.actionEn}
                     </p>
-                    <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                    <p className="text-[10px] text-[var(--app-text-muted)]">
                       {log.actor}
                     </p>
                   </div>
-                  <span className="text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+                  <span className="text-[11px] text-[var(--app-text-muted)] tabular-nums">
                     {formatWibDateTime(log.at, lang)}
                   </span>
                 </li>
@@ -329,37 +329,37 @@ export default function ApiSecurityCard({
     <>
       <section
         aria-label={copy.securityTitle}
-        className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-colors dark:border-slate-800 dark:bg-[#151B28]"
+        className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors"
       >
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <div
               aria-hidden="true"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]"
             >
               <ShieldCheck className="h-4 w-4" />
             </div>
-            <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
+            <h2 className="text-sm font-extrabold text-[var(--app-text-primary)]">
               {copy.securityTitle}
             </h2>
           </div>
 
-          <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+          <span className="rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-2 py-0.5 text-[11px] font-bold text-[var(--app-text-secondary)]">
             {securityConfig.apiVersion}
           </span>
         </div>
 
         {/* Honest Verifiable Security States */}
-        <div className="mt-4 rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-3 dark:border-emerald-900/50 dark:bg-emerald-950/25">
-          <div className="flex items-center gap-2 text-xs font-extrabold text-emerald-900 dark:text-emerald-200">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+        <div className="mt-4 rounded-xl border border-[var(--app-success-border)] bg-[var(--app-success-bg)] p-3">
+          <div className="flex items-center gap-2 text-xs font-extrabold text-[var(--app-success-text)]">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--app-success-text)]" aria-hidden="true" />
             <span>
               {isId
                 ? 'Credential Protected & Webhook Signature Active'
                 : 'Credential Protected & Webhook Signature Active'}
             </span>
           </div>
-          <p className="mt-1 text-[11px] leading-snug text-emerald-800/90 dark:text-emerald-300/90">
+          <p className="mt-1 text-[11px] leading-snug text-[var(--app-success-text)] opacity-90">
             {isId
               ? 'Secret API tidak disimpan di browser. Produksi wajib HTTPS TLS + verifikasi HMAC backend.'
               : 'API secrets are excluded from browser storage. Production requires HTTPS TLS + backend HMAC verification.'}
@@ -368,45 +368,45 @@ export default function ApiSecurityCard({
 
         <ul className="mt-3 flex flex-wrap gap-1.5 text-[10px] font-bold">
           {checks.tlsConnection && (
-            <li className="rounded-md bg-slate-100 px-2 py-1 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+            <li className="rounded-md border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-2 py-1 text-[var(--app-text-secondary)]">
               TLS Enforced (Prod)
             </li>
           )}
           {checks.webhookSignatureActive && (
-            <li className="rounded-md bg-slate-100 px-2 py-1 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+            <li className="rounded-md border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-2 py-1 text-[var(--app-text-secondary)]">
               Webhook Signature Active
             </li>
           )}
           {checks.securityReviewRequired && (
-            <li className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-1 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+            <li className="inline-flex items-center gap-1 rounded-md border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-2 py-1 text-[var(--app-warning-text)]">
               <ShieldAlert className="h-3 w-3" aria-hidden="true" />
               <span>Security Review Required</span>
             </li>
           )}
         </ul>
 
-        <dl className="mt-3.5 space-y-2 border-t border-slate-100 pt-3 text-[11px] dark:border-slate-800">
+        <dl className="mt-3.5 space-y-2 border-t border-[var(--app-divider)] pt-3 text-[11px]">
           <div className="flex items-center justify-between gap-2">
-            <dt className="text-slate-500 dark:text-slate-400">
+            <dt className="text-[var(--app-text-muted)]">
               {isId ? 'IP Allowlist Sandbox' : 'Sandbox IP Allowlist'}
             </dt>
-            <dd className="font-mono font-bold text-slate-800 dark:text-slate-200">
+            <dd className="font-mono font-bold text-[var(--app-text-primary)]">
               {(securityConfig.ipAllowlist?.[0] || '-').split(' ')[0]}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <dt className="text-slate-500 dark:text-slate-400">
+            <dt className="text-[var(--app-text-muted)]">
               {isId ? 'Rotasi Secret Terakhir' : 'Last Key Rotation'}
             </dt>
-            <dd className="font-bold text-slate-800 tabular-nums dark:text-slate-200">
+            <dd className="font-bold text-[var(--app-text-primary)] tabular-nums">
               {formatWibDate(securityConfig.lastKeyRotationAt, lang)}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <dt className="text-slate-500 dark:text-slate-400">
+            <dt className="text-[var(--app-text-muted)]">
               {isId ? 'Kedaluwarsa Kredensial' : 'Credential Expiry'}
             </dt>
-            <dd className="font-bold text-slate-800 tabular-nums dark:text-slate-200">
+            <dd className="font-bold text-[var(--app-text-primary)] tabular-nums">
               {formatWibDate(securityConfig.credentialExpiresAt, lang)}
             </dd>
           </div>
@@ -415,7 +415,7 @@ export default function ApiSecurityCard({
         <button
           type="button"
           onClick={() => setModalOpen(true)}
-          className="mt-4 flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border border-orange-200 bg-orange-50/70 px-3 py-2 text-xs font-bold text-[#C24615] transition-colors hover:bg-orange-100 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-orange-900/50 dark:bg-orange-950/40 dark:text-orange-300 dark:hover:bg-orange-950/70"
+          className="mt-4 flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] px-3 py-2 text-xs font-bold text-[var(--app-primary-accent)] transition-colors hover:bg-[var(--app-primary-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
         >
           <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{copy.securityManageBtn}</span>

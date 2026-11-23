@@ -86,15 +86,15 @@ export default function SupplierDetailModal({
         {/* Section 1: Informasi Supplier */}
         <section
           aria-labelledby="sup-detail-info-heading"
-          className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-900/50"
+          className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4"
         >
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-2.5 dark:border-slate-800">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-divider)] pb-2.5">
             <h4
               id="sup-detail-info-heading"
-              className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-slate-900 dark:text-white"
+              className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]"
             >
               <Building2
-                className="h-3.5 w-3.5 text-[#C24615]"
+                className="h-3.5 w-3.5 text-[var(--app-primary-accent)]"
                 aria-hidden="true"
               />
               <span>{isId ? 'Informasi Supplier' : 'Supplier Information'}</span>
@@ -108,8 +108,8 @@ export default function SupplierDetailModal({
               <span
                 className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
                   isActive
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/60 dark:text-emerald-300'
-                    : 'border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                    ? 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
+                    : 'border-[var(--app-border)] bg-[var(--app-card-bg)] text-[var(--app-text-secondary)]'
                 }`}
               >
                 {isActive
@@ -125,41 +125,41 @@ export default function SupplierDetailModal({
 
           <div className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-3">
             <div className="space-y-1.5">
-              <p className="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">
+              <p className="text-[11px] font-bold uppercase text-[var(--app-text-secondary)]">
                 {isId ? 'Kontak & Identitas' : 'Contact & Identity'}
               </p>
-              <p className="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-100">
-                <User className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+              <p className="flex items-center gap-1.5 font-semibold text-[var(--app-text-primary)]">
+                <User className="h-3.5 w-3.5 text-[var(--app-text-muted)]" aria-hidden="true" />
                 <span>{supplier.contactPerson || '-'}</span>
               </p>
-              <p className="flex items-center gap-1.5 text-slate-700 tabular-nums dark:text-slate-300">
-                <Phone className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+              <p className="flex items-center gap-1.5 text-[var(--app-text-secondary)] tabular-nums">
+                <Phone className="h-3.5 w-3.5 text-[var(--app-text-muted)]" aria-hidden="true" />
                 <span>{supplier.phone || '-'}</span>
               </p>
-              <p className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
-                <Mail className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+              <p className="flex items-center gap-1.5 text-[var(--app-text-secondary)]">
+                <Mail className="h-3.5 w-3.5 text-[var(--app-text-muted)]" aria-hidden="true" />
                 <span>{supplier.email || '-'}</span>
               </p>
               {supplier.npwp && (
-                <p className="text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+                <p className="text-[11px] text-[var(--app-text-secondary)] tabular-nums">
                   NPWP: {supplier.npwp}
                 </p>
               )}
             </div>
 
             <div className="space-y-1.5">
-              <p className="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">
+              <p className="text-[11px] font-bold uppercase text-[var(--app-text-secondary)]">
                 {isId ? 'Alamat Pemasok' : 'Supplier Address'}
               </p>
-              <p className="flex items-start gap-1.5 text-slate-700 dark:text-slate-200">
+              <p className="flex items-start gap-1.5 text-[var(--app-text-primary)]">
                 <MapPin
-                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400"
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--app-text-muted)]"
                   aria-hidden="true"
                 />
                 <span>
                   {supplier.address || '-'}
                   {(supplier.city || supplier.province) && (
-                    <span className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                    <span className="block text-[11px] font-semibold text-[var(--app-text-secondary)]">
                       {[supplier.city, supplier.province]
                         .filter(Boolean)
                         .join(', ')}
@@ -170,12 +170,12 @@ export default function SupplierDetailModal({
             </div>
 
             <div className="space-y-1.5">
-              <p className="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">
+              <p className="text-[11px] font-bold uppercase text-[var(--app-text-secondary)]">
                 {isId ? 'Informasi Rekening' : 'Bank Account'}
               </p>
-              <p className="flex items-start gap-1.5 text-slate-700 dark:text-slate-200">
+              <p className="flex items-start gap-1.5 text-[var(--app-text-primary)]">
                 <Banknote
-                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400"
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--app-text-muted)]"
                   aria-hidden="true"
                 />
                 <span>
@@ -186,20 +186,20 @@ export default function SupplierDetailModal({
                         {supplier.bankAccountNumber || ''}
                       </span>
                       {supplier.bankAccountHolder && (
-                        <span className="block text-[11px] text-slate-500 dark:text-slate-400">
+                        <span className="block text-[11px] text-[var(--app-text-secondary)]">
                           a.n. {supplier.bankAccountHolder}
                         </span>
                       )}
                     </>
                   ) : (
-                    <span className="text-slate-500 dark:text-slate-400">
+                    <span className="text-[var(--app-text-secondary)]">
                       {isId ? 'Belum dilengkapi' : 'Not provided'}
                     </span>
                   )}
                 </span>
               </p>
               {supplier.notes && (
-                <p className="pt-1 text-[11px] italic text-slate-600 dark:text-slate-300">
+                <p className="pt-1 text-[11px] italic text-[var(--app-text-secondary)]">
                   {supplier.notes}
                 </p>
               )}
@@ -211,48 +211,48 @@ export default function SupplierDetailModal({
         <section aria-labelledby="sup-detail-stats-heading">
           <h4
             id="sup-detail-stats-heading"
-            className="mb-2.5 text-xs font-extrabold uppercase tracking-wider text-slate-900 dark:text-white"
+            className="mb-2.5 text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]"
           >
             {isId ? 'Statistik Pembelian Aktual' : 'Actual Purchase Statistics'}
           </h4>
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
-            <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900/60">
-              <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+            <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3">
+              <p className="text-[11px] font-semibold text-[var(--app-text-secondary)]">
                 {isId ? 'Total PO' : 'Total POs'}
               </p>
-              <p className="mt-1 text-base font-extrabold text-slate-900 tabular-nums dark:text-white">
+              <p className="mt-1 text-base font-extrabold text-[var(--app-text-primary)] tabular-nums">
                 {metrics.totalPo}
               </p>
             </div>
-            <div className="rounded-xl border border-orange-200/80 bg-orange-50/50 p-3 dark:border-orange-900/50 dark:bg-orange-950/30">
-              <p className="text-[11px] font-semibold text-[#C24615] dark:text-orange-300">
+            <div className="rounded-xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] p-3">
+              <p className="text-[11px] font-semibold text-[var(--app-primary-accent)]">
                 {isId ? 'Nilai Pembelian' : 'Purchase Value'}
               </p>
-              <p className="mt-1 text-base font-extrabold text-slate-900 tabular-nums dark:text-white">
+              <p className="mt-1 text-base font-extrabold text-[var(--app-text-primary)] tabular-nums">
                 {formatRupiah(metrics.totalPurchaseValue, true)}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900/60">
-              <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+            <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3">
+              <p className="text-[11px] font-semibold text-[var(--app-text-secondary)]">
                 {isId ? 'Total Dipesan' : 'Ordered Qty'}
               </p>
-              <p className="mt-1 text-base font-extrabold text-slate-900 tabular-nums dark:text-white">
+              <p className="mt-1 text-base font-extrabold text-[var(--app-text-primary)] tabular-nums">
                 {metrics.totalOrderedQty}
               </p>
             </div>
-            <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-3 dark:border-emerald-900/50 dark:bg-emerald-950/30">
-              <p className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+            <div className="rounded-xl border border-[var(--app-success-border)] bg-[var(--app-success-bg)] p-3">
+              <p className="text-[11px] font-semibold text-[var(--app-success-text)]">
                 {isId ? 'Total Diterima' : 'Received Qty'}
               </p>
-              <p className="mt-1 text-base font-extrabold text-emerald-900 tabular-nums dark:text-white">
+              <p className="mt-1 text-base font-extrabold text-[var(--app-text-primary)] tabular-nums">
                 {metrics.totalReceivedQty}
               </p>
             </div>
-            <div className="col-span-2 rounded-xl border border-sky-200/80 bg-sky-50/50 p-3 dark:border-sky-900/50 dark:bg-sky-950/30 sm:col-span-1">
-              <p className="text-[11px] font-semibold text-sky-800 dark:text-sky-300">
+            <div className="col-span-2 rounded-xl border border-[var(--app-info-border)] bg-[var(--app-info-bg)] p-3 sm:col-span-1">
+              <p className="text-[11px] font-semibold text-[var(--app-info-text)]">
                 {isId ? 'PO Berjalan' : 'Open POs'}
               </p>
-              <p className="mt-1 text-base font-extrabold text-sky-900 tabular-nums dark:text-white">
+              <p className="mt-1 text-base font-extrabold text-[var(--app-text-primary)] tabular-nums">
                 {metrics.activePoCount}
               </p>
             </div>
@@ -263,9 +263,9 @@ export default function SupplierDetailModal({
         <section aria-labelledby="sup-detail-po-heading">
           <h4
             id="sup-detail-po-heading"
-            className="mb-2.5 flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-slate-900 dark:text-white"
+            className="mb-2.5 flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]"
           >
-            <ClipboardList className="h-3.5 w-3.5 text-[#C24615]" aria-hidden="true" />
+            <ClipboardList className="h-3.5 w-3.5 text-[var(--app-primary-accent)]" aria-hidden="true" />
             <span>
               {isId ? 'Riwayat Purchase Order' : 'Purchase Order History'} (
               {supplierOrders.length})
@@ -273,15 +273,15 @@ export default function SupplierDetailModal({
           </h4>
 
           {supplierOrders.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+            <p className="rounded-xl border border-dashed border-[var(--app-border)] py-6 text-center text-xs text-[var(--app-text-secondary)]">
               {isId
                 ? 'Belum ada transaksi Purchase Order untuk supplier ini.'
                 : 'No Purchase Orders recorded for this supplier yet.'}
             </p>
           ) : (
-            <div className="max-h-60 overflow-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+            <div className="max-h-60 overflow-auto rounded-2xl border border-[var(--app-border)]">
               <table className="w-full min-w-[700px] border-collapse text-left text-xs">
-                <thead className="sticky top-0 bg-slate-50 text-[11px] font-bold uppercase text-slate-500 dark:bg-slate-900 dark:text-slate-400">
+                <thead className="sticky top-0 bg-[var(--app-surface-secondary)] text-[11px] font-bold uppercase text-[var(--app-text-secondary)]">
                   <tr>
                     <th className="px-3 py-2.5">{isId ? 'Nomor PO' : 'PO Number'}</th>
                     <th className="px-3 py-2.5">{isId ? 'Tanggal' : 'Order Date'}</th>
@@ -293,7 +293,7 @@ export default function SupplierDetailModal({
                     <th className="px-3 py-2.5 text-right">{isId ? 'Aksi' : 'Action'}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                <tbody className="divide-y divide-[var(--app-divider)]">
                   {supplierOrders.map((po) => {
                     const statusMeta =
                       PO_STATUS_META[po.status] || PO_STATUS_META.ordered;
@@ -309,21 +309,21 @@ export default function SupplierDetailModal({
                     return (
                       <tr
                         key={po.id}
-                        className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                        className="hover:bg-[var(--app-surface-secondary)]"
                       >
-                        <td className="whitespace-nowrap px-3 py-2.5 font-extrabold text-slate-900 tabular-nums dark:text-white">
+                        <td className="whitespace-nowrap px-3 py-2.5 font-extrabold text-[var(--app-text-primary)] tabular-nums">
                           {po.poNumber}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 tabular-nums text-slate-600 dark:text-slate-300">
+                        <td className="whitespace-nowrap px-3 py-2.5 tabular-nums text-[var(--app-text-secondary)]">
                           {po.orderDate}
                         </td>
-                        <td className="max-w-[200px] truncate px-3 py-2.5 text-slate-700 dark:text-slate-200" title={itemNames}>
+                        <td className="max-w-[200px] truncate px-3 py-2.5 text-[var(--app-text-primary)]" title={itemNames}>
                           {itemNames || '-'}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-right font-bold tabular-nums text-slate-800 dark:text-slate-200">
+                        <td className="whitespace-nowrap px-3 py-2.5 text-right font-bold tabular-nums text-[var(--app-text-primary)]">
                           {totalQty}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-right font-extrabold tabular-nums text-[#C24615] dark:text-orange-400">
+                        <td className="whitespace-nowrap px-3 py-2.5 text-right font-extrabold tabular-nums text-[var(--app-primary-accent)]">
                           {formatRupiah(po.totalCost, true)}
                         </td>
                         <td className="whitespace-nowrap px-3 py-2.5">
@@ -333,7 +333,7 @@ export default function SupplierDetailModal({
                             {isId ? statusMeta.labelId : statusMeta.labelEn}
                           </span>
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-[11px] tabular-nums text-slate-600 dark:text-slate-300">
+                        <td className="whitespace-nowrap px-3 py-2.5 text-[11px] tabular-nums text-[var(--app-text-secondary)]">
                           {latestReceipt
                             ? latestReceipt.receivedDate ||
                               String(latestReceipt.receivedAt).slice(0, 10)
@@ -343,7 +343,7 @@ export default function SupplierDetailModal({
                           <button
                             type="button"
                             onClick={() => onInspectPo(po)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                            className="inline-flex items-center gap-1 rounded-lg border border-[var(--app-border)] bg-[var(--app-card-bg)] px-2.5 py-1 text-[11px] font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-elevated)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                           >
                             <span>{isId ? 'Buka PO' : 'Open PO'}</span>
                             <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -362,10 +362,10 @@ export default function SupplierDetailModal({
         <section aria-labelledby="sup-detail-receipts-heading">
           <h4
             id="sup-detail-receipts-heading"
-            className="mb-2.5 flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-slate-900 dark:text-white"
+            className="mb-2.5 flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]"
           >
             <PackageCheck
-              className="h-3.5 w-3.5 text-emerald-600"
+              className="h-3.5 w-3.5 text-[var(--app-success-text)]"
               aria-hidden="true"
             />
             <span>
@@ -375,15 +375,15 @@ export default function SupplierDetailModal({
           </h4>
 
           {supplierReceipts.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+            <p className="rounded-xl border border-dashed border-[var(--app-border)] py-6 text-center text-xs text-[var(--app-text-secondary)]">
               {isId
                 ? 'Belum ada penerimaan barang yang dikonfirmasi dari supplier ini.'
                 : 'No confirmed goods receipts from this supplier yet.'}
             </p>
           ) : (
-            <div className="max-h-56 overflow-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+            <div className="max-h-56 overflow-auto rounded-2xl border border-[var(--app-border)]">
               <table className="w-full min-w-[680px] border-collapse text-left text-xs">
-                <thead className="sticky top-0 bg-slate-50 text-[11px] font-bold uppercase text-slate-500 dark:bg-slate-900 dark:text-slate-400">
+                <thead className="sticky top-0 bg-[var(--app-surface-secondary)] text-[11px] font-bold uppercase text-[var(--app-text-secondary)]">
                   <tr>
                     <th className="px-3 py-2.5">{isId ? 'No. Penerimaan' : 'Receipt No.'}</th>
                     <th className="px-3 py-2.5">{isId ? 'Nomor PO' : 'PO Number'}</th>
@@ -393,7 +393,7 @@ export default function SupplierDetailModal({
                     <th className="px-3 py-2.5">{isId ? 'Petugas' : 'Receiver'}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                <tbody className="divide-y divide-[var(--app-divider)]">
                   {supplierReceipts.map((grn) => {
                     const itemsSummary = (grn.items || [])
                       .map((l) => `${l.itemName} (+${l.quantity} ${l.unit})`)
@@ -401,24 +401,24 @@ export default function SupplierDetailModal({
                     return (
                       <tr
                         key={grn.id}
-                        className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                        className="hover:bg-[var(--app-surface-secondary)]"
                       >
-                        <td className="whitespace-nowrap px-3 py-2.5 font-extrabold text-emerald-700 tabular-nums dark:text-emerald-400">
+                        <td className="whitespace-nowrap px-3 py-2.5 font-extrabold text-[var(--app-success-text)] tabular-nums">
                           {grn.receiptNumber}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 font-bold tabular-nums text-slate-800 dark:text-slate-200">
+                        <td className="whitespace-nowrap px-3 py-2.5 font-bold tabular-nums text-[var(--app-text-primary)]">
                           {grn.poNumber}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 tabular-nums text-slate-600 dark:text-slate-300">
+                        <td className="whitespace-nowrap px-3 py-2.5 tabular-nums text-[var(--app-text-secondary)]">
                           {formatWibDateTimeDisplay(grn.receivedAt, lang)}
                         </td>
-                        <td className="max-w-[220px] truncate px-3 py-2.5 text-slate-700 dark:text-slate-200" title={itemsSummary}>
+                        <td className="max-w-[220px] truncate px-3 py-2.5 text-[var(--app-text-primary)]" title={itemsSummary}>
                           {itemsSummary}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-right font-extrabold tabular-nums text-slate-900 dark:text-white">
+                        <td className="whitespace-nowrap px-3 py-2.5 text-right font-extrabold tabular-nums text-[var(--app-text-primary)]">
                           {grn.totalQuantity}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 font-medium text-slate-700 dark:text-slate-300">
+                        <td className="whitespace-nowrap px-3 py-2.5 font-medium text-[var(--app-text-secondary)]">
                           {grn.actor}
                         </td>
                       </tr>
@@ -431,7 +431,7 @@ export default function SupplierDetailModal({
         </section>
 
         {/* Footer Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--app-divider)] pt-4">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -439,10 +439,10 @@ export default function SupplierDetailModal({
                 onClose();
                 onToggleStatus(supplier);
               }}
-              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[#C24615] ${
+              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
                 isActive
-                  ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300'
-                  : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-300'
+                  ? 'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]'
+                  : 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
               }`}
             >
               {isActive ? (
@@ -467,7 +467,7 @@ export default function SupplierDetailModal({
                 onClose();
                 onEdit(supplier);
               }}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3.5 py-2 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-elevated)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
             >
               <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{isId ? 'Edit Supplier' : 'Edit Supplier'}</span>
@@ -481,7 +481,7 @@ export default function SupplierDetailModal({
                 onClose();
                 onCreatePoForSupplier(supplier);
               }}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#C24615] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#D9531E] focus-visible:outline-2 focus-visible:outline-[#C24615]"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
             >
               <ShoppingCart className="h-3.5 w-3.5" aria-hidden="true" />
               <span>
@@ -489,7 +489,7 @@ export default function SupplierDetailModal({
               </span>
             </button>
           ) : (
-            <span className="rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+            <span className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 py-2 text-[11px] font-semibold text-[var(--app-text-secondary)]">
               {isId
                 ? 'Supplier nonaktif tidak bisa dipilih untuk PO baru'
                 : 'Inactive suppliers cannot receive new POs'}

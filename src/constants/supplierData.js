@@ -14,28 +14,28 @@ export const SUPPLIER_CATEGORIES = [
     labelId: 'Bahan Baku',
     labelEn: 'Raw Materials',
     badgeClass:
-      'border-orange-200 bg-orange-50 text-[#C24615] dark:border-orange-800/60 dark:bg-orange-950/60 dark:text-orange-300',
+      'border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]',
   },
   {
     id: 'packaging',
     labelId: 'Kemasan',
     labelEn: 'Packaging',
     badgeClass:
-      'border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-800/60 dark:bg-sky-950/60 dark:text-sky-300',
+      'border-[var(--app-info-border)] bg-[var(--app-info-bg)] text-[var(--app-info-text)]',
   },
   {
     id: 'both',
     labelId: 'Bahan Baku & Kemasan',
     labelEn: 'Ingredients & Packaging',
     badgeClass:
-      'border-indigo-200 bg-indigo-50 text-indigo-800 dark:border-indigo-800/60 dark:bg-indigo-950/60 dark:text-indigo-300',
+      'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]',
   },
   {
     id: 'other',
     labelId: 'Lainnya',
     labelEn: 'Others',
     badgeClass:
-      'border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300',
+      'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]',
   },
 ];
 
@@ -44,49 +44,49 @@ export const PO_STATUS_META = {
     labelId: 'Draft',
     labelEn: 'Draft',
     badge:
-      'border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300',
+      'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]',
   },
   pending_approval: {
     labelId: 'Menunggu Persetujuan',
     labelEn: 'Pending Approval',
     badge:
-      'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/60 dark:text-amber-300',
+      'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]',
   },
   ordered: {
     labelId: 'Dipesan',
     labelEn: 'Ordered',
     badge:
-      'border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-800/60 dark:bg-sky-950/60 dark:text-sky-300',
+      'border-[var(--app-info-border)] bg-[var(--app-info-bg)] text-[var(--app-info-text)]',
   },
   processing: {
     labelId: 'Diproses Supplier',
     labelEn: 'Processing by Supplier',
     badge:
-      'border-indigo-200 bg-indigo-50 text-indigo-800 dark:border-indigo-800/60 dark:bg-indigo-950/60 dark:text-indigo-300',
+      'border-[var(--app-info-border)] bg-[var(--app-info-bg)] text-[var(--app-info-text)]',
   },
   shipped: {
     labelId: 'Dikirim',
     labelEn: 'Shipped',
     badge:
-      'border-violet-200 bg-violet-50 text-violet-800 dark:border-violet-800/60 dark:bg-violet-950/60 dark:text-violet-300',
+      'border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]',
   },
   partial_received: {
     labelId: 'Diterima Sebagian',
     labelEn: 'Partially Received',
     badge:
-      'border-orange-200 bg-orange-50 text-[#C24615] dark:border-orange-800/60 dark:bg-orange-950/60 dark:text-orange-300',
+      'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]',
   },
   received: {
     labelId: 'Selesai Diterima',
     labelEn: 'Fully Received',
     badge:
-      'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/60 dark:text-emerald-300',
+      'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]',
   },
   cancelled: {
     labelId: 'Dibatalkan',
     labelEn: 'Cancelled',
     badge:
-      'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/60 dark:text-rose-300',
+      'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]',
   },
 };
 

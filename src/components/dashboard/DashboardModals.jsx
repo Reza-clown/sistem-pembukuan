@@ -34,17 +34,17 @@ function ModalShell({ titleId, title, subtitle, onClose, children }) {
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className="relative z-10 w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-[#151B28] sm:p-6">
-        <div className="mb-4 flex items-start justify-between gap-3 border-b border-slate-100 pb-3.5 dark:border-slate-800">
+      <div className="relative z-10 w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-2xl sm:p-6">
+        <div className="mb-4 flex items-start justify-between gap-3 border-b border-[var(--app-divider)] pb-3.5">
           <div className="min-w-0">
             <h3
               id={titleId}
-              className="text-base font-extrabold text-slate-900 dark:text-white sm:text-lg"
+              className="text-base font-extrabold text-[var(--app-text-primary)] sm:text-lg"
             >
               {title}
             </h3>
             {subtitle && (
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-0.5 text-xs text-[var(--app-text-secondary)]">
                 {subtitle}
               </p>
             )}
@@ -53,7 +53,7 @@ function ModalShell({ titleId, title, subtitle, onClose, children }) {
             type="button"
             onClick={onClose}
             aria-label="Tutup modal"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-[#D9531E] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[var(--app-text-muted)] transition-colors hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -106,8 +106,8 @@ export function RecipeModal({
               onClick={() => onSelectMenuId(item.id)}
               className={`min-h-[36px] rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
                 isSelected
-                  ? 'bg-[#C24615] text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
+                  ? 'bg-[var(--app-primary)] text-white'
+                  : 'border border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-primary)] hover:bg-[var(--app-surface-elevated)]'
               }`}
             >
               {item.name}
@@ -117,7 +117,7 @@ export function RecipeModal({
       </div>
 
       {/* Selected Menu Summary */}
-      <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-slate-700 dark:bg-slate-900/50">
+      <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3.5">
         <div className="flex min-w-0 items-center gap-3">
           <ProductThumbnail
             iconKey={activeMenu.iconKey}
@@ -125,10 +125,10 @@ export function RecipeModal({
             size="md"
           />
           <div className="min-w-0">
-            <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
+            <p className="truncate text-sm font-bold text-[var(--app-text-primary)]">
               {activeMenu.name}
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-[var(--app-text-muted)]">
               SKU {activeMenu.sku}
             </p>
           </div>
@@ -139,8 +139,8 @@ export function RecipeModal({
           onClick={() => onToggleStockStatus(activeMenu.id)}
           className={`min-h-[36px] shrink-0 rounded-xl border px-3 py-1 text-xs font-bold transition-colors ${
             activeMenu.isLowStock
-              ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-800/60 dark:bg-amber-950/60 dark:text-amber-300'
-              : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800/60 dark:bg-emerald-950/60 dark:text-emerald-300'
+              ? 'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]'
+              : 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
           }`}
         >
           {lang === 'ID'
@@ -151,27 +151,27 @@ export function RecipeModal({
 
       {/* Financial Breakdown */}
       <div className="mb-4 grid grid-cols-3 gap-2.5">
-        <div className="rounded-xl border border-slate-200/80 p-3 dark:border-slate-800">
-          <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+        <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)]/50 p-3">
+          <p className="text-[11px] font-medium text-[var(--app-text-secondary)]">
             {lang === 'ID' ? 'Harga Jual' : 'Selling Price'}
           </p>
-          <p className="mt-1 text-sm font-extrabold text-slate-900 tabular-nums dark:text-white">
+          <p className="mt-1 text-sm font-extrabold text-[var(--app-text-primary)] tabular-nums">
             {formatRupiah(activeMenu.price)}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200/80 p-3 dark:border-slate-800">
-          <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+        <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)]/50 p-3">
+          <p className="text-[11px] font-medium text-[var(--app-text-secondary)]">
             {lang === 'ID' ? 'HPP Bahan' : 'Recipe COGS'}
           </p>
-          <p className="mt-1 text-sm font-extrabold text-slate-900 tabular-nums dark:text-white">
+          <p className="mt-1 text-sm font-extrabold text-[var(--app-text-primary)] tabular-nums">
             {formatRupiah(activeMenu.hpp)}
           </p>
         </div>
-        <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-3 dark:border-emerald-900/50 dark:bg-emerald-950/30">
-          <p className="text-[11px] font-medium text-emerald-800 dark:text-emerald-300">
+        <div className="rounded-xl border border-[var(--app-success-border)] bg-[var(--app-success-bg)] p-3">
+          <p className="text-[11px] font-medium text-[var(--app-success-text)]">
             {lang === 'ID' ? 'Margin Kotor' : 'Gross Margin'}
           </p>
-          <p className="mt-1 text-sm font-extrabold text-emerald-700 tabular-nums dark:text-emerald-300">
+          <p className="mt-1 text-sm font-extrabold text-[var(--app-success-text)] tabular-nums">
             {marginPct}%
           </p>
         </div>
@@ -179,21 +179,21 @@ export function RecipeModal({
 
       {/* Recipe Ingredients */}
       <div>
-        <h4 className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        <h4 className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
           <Layers className="h-3.5 w-3.5" aria-hidden="true" />
           <span>
             {lang === 'ID' ? 'Takaran Bahan Baku Utama' : 'Core Recipe Bill'}
           </span>
         </h4>
-        <ul className="space-y-1.5 rounded-xl border border-slate-200/80 p-3 dark:border-slate-800">
+        <ul className="space-y-1.5 rounded-xl border border-[var(--app-border)] p-3">
           {activeMenu.ingredients.map((ingredient) => (
             <li
               key={ingredient}
-              className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200"
+              className="flex items-center gap-2 text-xs font-medium text-[var(--app-text-primary)]"
             >
               <span
                 aria-hidden="true"
-                className="h-1.5 w-1.5 rounded-full bg-[#F15A24]"
+                className="h-1.5 w-1.5 rounded-full bg-[var(--app-primary-accent)]"
               />
               <span>{ingredient}</span>
             </li>
@@ -205,7 +205,7 @@ export function RecipeModal({
         <button
           type="button"
           onClick={onClose}
-          className="min-h-[42px] rounded-xl bg-[#121621] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E2436] dark:bg-[#C24615] dark:hover:bg-[#D9531E]"
+          className="min-h-[42px] rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--app-primary-hover)]"
         >
           {lang === 'ID' ? 'Selesai' : 'Done'}
         </button>
@@ -234,25 +234,25 @@ export function TransactionDetailModal({
       subtitle={`${transaction.time} • ${transaction.channel}`}
       onClose={onClose}
     >
-      <div className="mb-4 flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-slate-700 dark:bg-slate-900/50">
+      <div className="mb-4 flex items-center gap-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3.5">
         <ProductThumbnail
           iconKey={transaction.iconKey}
           product={transaction.product || null}
           size="md"
         />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
+          <p className="truncate text-sm font-bold text-[var(--app-text-primary)]">
             {transaction.menu}
           </p>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-[var(--app-text-secondary)]">
             {transaction.customer}
           </p>
         </div>
         <p
           className={`shrink-0 text-sm font-extrabold tabular-nums ${
             transaction.type === 'expense'
-              ? 'text-rose-700 dark:text-rose-400'
-              : 'text-[#C24615] dark:text-orange-300'
+              ? 'text-[var(--app-danger-text)]'
+              : 'text-[var(--app-primary-accent)]'
           }`}
         >
           {transaction.type === 'expense' ? '-' : ''}
@@ -260,36 +260,36 @@ export function TransactionDetailModal({
         </p>
       </div>
 
-      <dl className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200/80 p-3.5 text-xs dark:border-slate-800">
+      <dl className="grid grid-cols-2 gap-3 rounded-xl border border-[var(--app-border)] p-3.5 text-xs">
         <div>
-          <dt className="text-slate-500 dark:text-slate-400">
+          <dt className="text-[var(--app-text-secondary)]">
             {lang === 'ID' ? 'Kasir Bertugas' : 'Cashier'}
           </dt>
-          <dd className="mt-0.5 font-semibold text-slate-900 dark:text-white">
+          <dd className="mt-0.5 font-semibold text-[var(--app-text-primary)]">
             {transaction.cashier}
           </dd>
         </div>
         <div>
-          <dt className="text-slate-500 dark:text-slate-400">
+          <dt className="text-[var(--app-text-secondary)]">
             {lang === 'ID' ? 'Metode Pembayaran' : 'Payment Method'}
           </dt>
-          <dd className="mt-0.5 font-semibold text-slate-900 dark:text-white">
+          <dd className="mt-0.5 font-semibold text-[var(--app-text-primary)]">
             {transaction.paymentMethod}
           </dd>
         </div>
         <div>
-          <dt className="text-slate-500 dark:text-slate-400">
+          <dt className="text-[var(--app-text-secondary)]">
             {lang === 'ID' ? 'Kanal Pesanan' : 'Order Channel'}
           </dt>
-          <dd className="mt-0.5 font-semibold text-slate-900 dark:text-white">
+          <dd className="mt-0.5 font-semibold text-[var(--app-text-primary)]">
             {transaction.channel}
           </dd>
         </div>
         <div>
-          <dt className="text-slate-500 dark:text-slate-400">
+          <dt className="text-[var(--app-text-secondary)]">
             {lang === 'ID' ? 'Status Pembukuan' : 'Status'}
           </dt>
-          <dd className="mt-0.5 font-bold text-slate-900 dark:text-white">
+          <dd className="mt-0.5 font-bold text-[var(--app-text-primary)]">
             {copy.statusLabels[transaction.status]}
           </dd>
         </div>
@@ -301,7 +301,7 @@ export function TransactionDetailModal({
             <button
               type="button"
               onClick={() => onUpdateStatus(transaction.id, 'completed')}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-700"
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[var(--app-success-solid)] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--app-success-solid-hover)]"
             >
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
               <span>
@@ -313,7 +313,7 @@ export function TransactionDetailModal({
             <button
               type="button"
               onClick={() => onUpdateStatus(transaction.id, 'cancelled')}
-              className="min-h-[42px] rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 dark:border-rose-800/60 dark:bg-rose-950/50 dark:text-rose-300"
+              className="min-h-[42px] rounded-xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-3.5 py-2 text-xs font-semibold text-[var(--app-danger-text)] transition-colors hover:opacity-90"
             >
               {lang === 'ID' ? 'Batalkan' : 'Cancel Order'}
             </button>
@@ -323,7 +323,7 @@ export function TransactionDetailModal({
         <button
           type="button"
           onClick={onClose}
-          className="min-h-[42px] rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+          className="min-h-[42px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 py-2 text-xs font-semibold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-elevated)]"
         >
           {lang === 'ID' ? 'Tutup' : 'Close'}
         </button>
@@ -392,7 +392,7 @@ export function RecordSaleModal({ lang, menus, staff, onAddSale, onClose }) {
         <div>
           <label
             htmlFor="pos-menu-select"
-            className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+            className="mb-1.5 block text-xs font-semibold text-[var(--app-text-primary)]"
           >
             {lang === 'ID' ? 'Pilih Menu / Paket' : 'Select Menu / Package'}
           </label>
@@ -400,7 +400,7 @@ export function RecordSaleModal({ lang, menus, staff, onAddSale, onClose }) {
             id="pos-menu-select"
             value={menuId}
             onChange={(e) => setMenuId(e.target.value)}
-            className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-800 focus:border-[#D9531E] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-sm text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
           >
             {menus.map((item) => (
               <option key={item.id} value={item.id}>
@@ -414,7 +414,7 @@ export function RecordSaleModal({ lang, menus, staff, onAddSale, onClose }) {
           <div>
             <label
               htmlFor="pos-customer-input"
-              className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              className="mb-1.5 block text-xs font-semibold text-[var(--app-text-primary)]"
             >
               {lang === 'ID'
                 ? 'Pelanggan / Meja'
@@ -429,14 +429,14 @@ export function RecordSaleModal({ lang, menus, staff, onAddSale, onClose }) {
                 setErrorMsg('');
               }}
               placeholder={lang === 'ID' ? 'Misal: Meja 05 / Raka' : 'e.g. Table 05 / Raka'}
-              className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-800 focus:border-[#D9531E] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-sm text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             />
           </div>
 
           <div>
             <label
               htmlFor="pos-qty-input"
-              className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              className="mb-1.5 block text-xs font-semibold text-[var(--app-text-primary)]"
             >
               {lang === 'ID' ? 'Jumlah Porsi' : 'Quantity'}
             </label>
@@ -447,7 +447,7 @@ export function RecordSaleModal({ lang, menus, staff, onAddSale, onClose }) {
               max={50}
               value={quantity}
               onChange={(e) => setQuantity(Math.max(1, Number(e.target.value)))}
-              className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-800 tabular-nums focus:border-[#D9531E] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-sm text-[var(--app-text-primary)] tabular-nums focus:border-[var(--app-primary-accent)] focus:outline-none"
             />
           </div>
         </div>
@@ -456,7 +456,7 @@ export function RecordSaleModal({ lang, menus, staff, onAddSale, onClose }) {
           <div>
             <label
               htmlFor="pos-channel-select"
-              className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              className="mb-1.5 block text-xs font-semibold text-[var(--app-text-primary)]"
             >
               {lang === 'ID' ? 'Kanal' : 'Channel'}
             </label>
@@ -464,7 +464,7 @@ export function RecordSaleModal({ lang, menus, staff, onAddSale, onClose }) {
               id="pos-channel-select"
               value={channel}
               onChange={(e) => setChannel(e.target.value)}
-              className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-800 focus:border-[#D9531E] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-medium text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             >
               <option value="Dine-in">Dine-in</option>
               <option value="Drive-thru">Drive-thru</option>
@@ -476,7 +476,7 @@ export function RecordSaleModal({ lang, menus, staff, onAddSale, onClose }) {
           <div>
             <label
               htmlFor="pos-payment-select"
-              className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              className="mb-1.5 block text-xs font-semibold text-[var(--app-text-primary)]"
             >
               {lang === 'ID' ? 'Pembayaran' : 'Payment'}
             </label>
@@ -484,7 +484,7 @@ export function RecordSaleModal({ lang, menus, staff, onAddSale, onClose }) {
               id="pos-payment-select"
               value={paymentMethod}
               onChange={(e) => setPaymentMethod(e.target.value)}
-              className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-800 focus:border-[#D9531E] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-medium text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             >
               <option value="QRIS Dinamis">QRIS Dinamis</option>
               <option value="Tunai Kasir">Tunai Kasir</option>
@@ -496,7 +496,7 @@ export function RecordSaleModal({ lang, menus, staff, onAddSale, onClose }) {
           <div>
             <label
               htmlFor="pos-cashier-select"
-              className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              className="mb-1.5 block text-xs font-semibold text-[var(--app-text-primary)]"
             >
               {lang === 'ID' ? 'Kasir' : 'Cashier'}
             </label>
@@ -504,7 +504,7 @@ export function RecordSaleModal({ lang, menus, staff, onAddSale, onClose }) {
               id="pos-cashier-select"
               value={cashierName}
               onChange={(e) => setCashierName(e.target.value)}
-              className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-800 focus:border-[#D9531E] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-medium text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             >
               {staff.map((person) => (
                 <option key={person.id} value={person.name}>
@@ -516,16 +516,16 @@ export function RecordSaleModal({ lang, menus, staff, onAddSale, onClose }) {
         </div>
 
         {errorMsg && (
-          <p role="alert" className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+          <p role="alert" className="text-xs font-semibold text-[var(--app-danger-text)]">
             {errorMsg}
           </p>
         )}
 
-        <div className="flex items-center justify-between rounded-xl bg-orange-50 px-4 py-3 dark:bg-orange-950/40">
-          <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+        <div className="flex items-center justify-between rounded-xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] px-4 py-3">
+          <span className="text-xs font-semibold text-[var(--app-text-primary)]">
             {lang === 'ID' ? 'Total Tagihan Struk' : 'Total Receipt Amount'}
           </span>
-          <span className="text-base font-extrabold text-[#C24615] tabular-nums dark:text-orange-300">
+          <span className="text-base font-extrabold text-[var(--app-primary-accent)] tabular-nums">
             {formatRupiah(estimatedTotal)}
           </span>
         </div>
@@ -534,13 +534,13 @@ export function RecordSaleModal({ lang, menus, staff, onAddSale, onClose }) {
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[42px] rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="min-h-[42px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 py-2 text-xs font-semibold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-elevated)]"
           >
             {lang === 'ID' ? 'Batal' : 'Cancel'}
           </button>
           <button
             type="submit"
-            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#C24615] px-4 py-2 text-xs font-semibold text-white hover:bg-[#D9531E]"
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--app-primary-hover)]"
           >
             <Receipt className="h-4 w-4" aria-hidden="true" />
             <span>{lang === 'ID' ? 'Simpan Transaksi' : 'Save Sale'}</span>
@@ -563,42 +563,42 @@ export function StaffDetailModal({ lang, person, onClose }) {
       onClose={onClose}
     >
       <div className="grid grid-cols-2 gap-3">
-        <div className="rounded-xl border border-slate-200/80 p-3 dark:border-slate-800">
-          <p className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+        <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)]/50 p-3">
+          <p className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--app-text-secondary)]">
             <Receipt className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{lang === 'ID' ? 'Transaksi Diproses' : 'Orders Processed'}</span>
           </p>
-          <p className="mt-1 text-base font-extrabold text-slate-900 tabular-nums dark:text-white">
+          <p className="mt-1 text-base font-extrabold text-[var(--app-text-primary)] tabular-nums">
             {person.transactions}
           </p>
         </div>
 
-        <div className="rounded-xl border border-slate-200/80 p-3 dark:border-slate-800">
-          <p className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+        <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)]/50 p-3">
+          <p className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--app-text-secondary)]">
             <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{lang === 'ID' ? 'Total Omzet Shift' : 'Shift Revenue'}</span>
           </p>
-          <p className="mt-1 text-base font-extrabold text-[#C24615] tabular-nums dark:text-orange-300">
+          <p className="mt-1 text-base font-extrabold text-[var(--app-primary-accent)] tabular-nums">
             {formatRupiah(person.salesHandled)}
           </p>
         </div>
 
-        <div className="rounded-xl border border-slate-200/80 p-3 dark:border-slate-800">
-          <p className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+        <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)]/50 p-3">
+          <p className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--app-text-secondary)]">
             <Clock className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{lang === 'ID' ? 'Jadwal Shift' : 'Shift Hours'}</span>
           </p>
-          <p className="mt-1 text-sm font-bold text-slate-900 tabular-nums dark:text-white">
+          <p className="mt-1 text-sm font-bold text-[var(--app-text-primary)] tabular-nums">
             {person.shift}
           </p>
         </div>
 
-        <div className="rounded-xl border border-slate-200/80 p-3 dark:border-slate-800">
-          <p className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+        <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)]/50 p-3">
+          <p className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--app-text-secondary)]">
             <Star className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{lang === 'ID' ? 'Akurasi & Rating' : 'Accuracy & Rating'}</span>
           </p>
-          <p className="mt-1 text-sm font-bold text-emerald-700 tabular-nums dark:text-emerald-300">
+          <p className="mt-1 text-sm font-bold text-[var(--app-success-text)] tabular-nums">
             {person.accuracy} • {person.rating}/5
           </p>
         </div>
@@ -608,7 +608,7 @@ export function StaffDetailModal({ lang, person, onClose }) {
         <button
           type="button"
           onClick={onClose}
-          className="min-h-[42px] rounded-xl bg-[#121621] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E2436] dark:bg-[#C24615] dark:hover:bg-[#D9531E]"
+          className="min-h-[42px] rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--app-primary-hover)]"
         >
           {lang === 'ID' ? 'Tutup' : 'Close'}
         </button>

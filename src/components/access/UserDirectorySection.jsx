@@ -28,15 +28,15 @@ import { formatWibDateTime } from '../../utils/dateFormatter';
 
 const AVATAR_STYLES = {
   amber:
-    'bg-amber-100 text-amber-900 dark:bg-amber-950/80 dark:text-amber-200',
+    'border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]',
   emerald:
-    'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/80 dark:text-emerald-200',
-  sky: 'bg-sky-100 text-sky-900 dark:bg-sky-950/80 dark:text-sky-200',
-  rose: 'bg-rose-100 text-rose-900 dark:bg-rose-950/80 dark:text-rose-200',
+    'border border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]',
+  sky: 'border border-[var(--app-info-border)] bg-[var(--app-info-bg)] text-[var(--app-info-text)]',
+  rose: 'border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]',
   indigo:
-    'bg-indigo-100 text-indigo-900 dark:bg-indigo-950/80 dark:text-indigo-200',
+    'border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]',
   slate:
-    'bg-slate-200 text-slate-900 dark:bg-slate-800 dark:text-slate-200',
+    'border border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]',
 };
 
 function getPageNumbers(currentPage, totalPages) {
@@ -95,25 +95,25 @@ export default function UserDirectorySection({
   return (
     <section
       aria-labelledby="user-directory-heading"
-      className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs dark:border-slate-800 dark:bg-[#151B28]"
+      className="overflow-hidden rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] shadow-xs"
     >
       {/* Filter & Toolbar */}
-      <div className="flex flex-col gap-3 border-b border-slate-100 p-4 dark:border-slate-800 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-3 border-b border-[var(--app-divider)] p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-2.5">
           <div
             aria-hidden="true"
-            className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-50 text-[#C24615] dark:bg-orange-950/60 dark:text-orange-300"
+            className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
           >
             <Users className="h-4 w-4" />
           </div>
           <div>
             <h2
               id="user-directory-heading"
-              className="text-sm font-extrabold text-slate-900 dark:text-white"
+              className="text-sm font-extrabold text-[var(--app-text-primary)]"
             >
               {isId ? 'Daftar Akun Pengguna Sistem' : 'System User Accounts'}
             </h2>
-            <p className="text-xs text-slate-600 dark:text-slate-300">
+            <p className="text-xs text-[var(--app-text-secondary)]">
               {isId
                 ? `${totalEntries} akun ditampilkan dari total ${allUsersCount} pengguna terdaftar`
                 : `Showing ${totalEntries} of ${allUsersCount} registered accounts`}
@@ -130,7 +130,7 @@ export default function UserDirectorySection({
             </label>
             <Search
               aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 dark:text-slate-400"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--app-text-muted)]"
             />
             <input
               id="access-user-search"
@@ -142,14 +142,14 @@ export default function UserDirectorySection({
                   ? 'Cari email, nama, atau ID...'
                   : 'Search email, name, or ID...'
               }
-              className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] pl-9 pr-9 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:border-[#C24615] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C24615]/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-400"
+              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] pl-9 pr-9 text-xs font-medium text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--app-primary-accent)]/20"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => onChangeSearch('')}
                 aria-label={isId ? 'Hapus pencarian pengguna' : 'Clear user search'}
-                className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white"
+                className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-[var(--app-text-muted)] hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)]"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -165,7 +165,7 @@ export default function UserDirectorySection({
                 id="access-role-filter"
                 value={roleFilter}
                 onChange={(e) => onChangeRoleFilter(e.target.value)}
-                className="h-11 rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 text-xs font-semibold text-slate-800 focus:border-[#C24615] focus:outline-none focus:ring-2 focus:ring-[#C24615]/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                className="h-11 rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--app-primary-accent)]/20"
               >
                 <option value="all">
                   {isId ? 'Semua Role' : 'All Roles'}
@@ -186,7 +186,7 @@ export default function UserDirectorySection({
                 id="access-status-filter"
                 value={statusFilter}
                 onChange={(e) => onChangeStatusFilter(e.target.value)}
-                className="h-11 rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 text-xs font-semibold text-slate-800 focus:border-[#C24615] focus:outline-none focus:ring-2 focus:ring-[#C24615]/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                className="h-11 rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--app-primary-accent)]/20"
               >
                 <option value="all">
                   {isId ? 'Semua Status' : 'All Statuses'}
@@ -207,7 +207,7 @@ export default function UserDirectorySection({
               <button
                 type="button"
                 onClick={onResetFilters}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 text-xs font-bold text-[var(--app-text-secondary)] transition-colors hover:bg-[var(--app-card-bg)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{isId ? 'Reset' : 'Reset'}</span>
@@ -220,13 +220,13 @@ export default function UserDirectorySection({
       {/* Empty States */}
       {allUsersCount === 0 ? (
         <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50 text-[#C24615] dark:bg-orange-950/50 dark:text-orange-300">
+          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]">
             <Users className="h-6 w-6" aria-hidden="true" />
           </div>
-          <h3 className="text-base font-bold text-slate-900 dark:text-white">
+          <h3 className="text-base font-bold text-[var(--app-text-primary)]">
             {isId ? 'Belum Ada Akun Pengguna Sistem' : 'No System User Accounts Yet'}
           </h3>
-          <p className="mt-1 max-w-md text-xs text-slate-600 dark:text-slate-300">
+          <p className="mt-1 max-w-md text-xs text-[var(--app-text-secondary)]">
             {isId
               ? 'Tambahkan akun pengguna berbasis email untuk mengatur informasi dasar, role RBAC, dan password akses.'
               : 'Add an email-based user account to configure basic info, RBAC role, and login password.'}
@@ -234,7 +234,7 @@ export default function UserDirectorySection({
           <button
             type="button"
             onClick={onOpenCreateUser}
-            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#C24615] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#D9531E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C24615]"
+            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span>{isId ? 'Tambah User Baru' : 'Add New User'}</span>
@@ -242,15 +242,15 @@ export default function UserDirectorySection({
         </div>
       ) : totalEntries === 0 ? (
         <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]">
             <SearchX className="h-6 w-6" aria-hidden="true" />
           </div>
-          <h3 className="text-base font-bold text-slate-900 dark:text-white">
+          <h3 className="text-base font-bold text-[var(--app-text-primary)]">
             {isId
               ? 'Tidak ada akun pengguna yang sesuai filter'
               : 'No matching user accounts found'}
           </h3>
-          <p className="mt-1 max-w-md text-xs text-slate-600 dark:text-slate-300">
+          <p className="mt-1 max-w-md text-xs text-[var(--app-text-secondary)]">
             {isId
               ? 'Ubah kata kunci email/nama atau atur ulang filter role dan status akun.'
               : 'Adjust your email/name query or reset role and account status filters.'}
@@ -258,7 +258,7 @@ export default function UserDirectorySection({
           <button
             type="button"
             onClick={onResetFilters}
-            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-800 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-card-bg)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{isId ? 'Reset Filter' : 'Reset Filters'}</span>
@@ -270,7 +270,7 @@ export default function UserDirectorySection({
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[820px] border-collapse text-left">
               <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/80 text-xs font-bold text-slate-700 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-200">
+                <tr className="border-b border-[var(--app-divider)] bg-[var(--app-surface-secondary)] text-xs font-bold text-[var(--app-text-secondary)]">
                   <th scope="col" className="py-3.5 pl-5 pr-3">
                     {isId ? 'Pengguna & Email' : 'User & Email'}
                   </th>
@@ -288,7 +288,7 @@ export default function UserDirectorySection({
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+              <tbody className="divide-y divide-[var(--app-divider)]">
                 {paginatedUsers.map((user) => {
                   const avatarCls =
                     AVATAR_STYLES[user.avatarTone] || AVATAR_STYLES.slate;
@@ -306,8 +306,8 @@ export default function UserDirectorySection({
                       key={user.id}
                       className={`transition-colors ${
                         isInactive
-                          ? 'bg-slate-50/70 opacity-80 dark:bg-slate-900/35'
-                          : 'hover:bg-orange-50/30 dark:hover:bg-slate-800/40'
+                          ? 'bg-[var(--app-surface-secondary)] opacity-80'
+                          : 'hover:bg-[var(--app-primary-subtle)]'
                       }`}
                     >
                       {/* Pengguna & Email */}
@@ -321,24 +321,24 @@ export default function UserDirectorySection({
                           </div>
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-xs font-extrabold text-slate-900 dark:text-white">
+                              <span className="text-xs font-extrabold text-[var(--app-text-primary)]">
                                 {user.name}
                               </span>
-                              <span className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] font-bold text-slate-700 tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                              <span className="rounded-md border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--app-text-secondary)] tabular-nums">
                                 #{user.id}
                               </span>
                             </div>
                             <div className="mt-0.5 flex items-center gap-1.5 text-xs">
                               <Mail
-                                className="h-3.5 w-3.5 shrink-0 text-slate-500 dark:text-slate-400"
+                                className="h-3.5 w-3.5 shrink-0 text-[var(--app-text-muted)]"
                                 aria-hidden="true"
                               />
                               {user.email ? (
-                                <span className="truncate font-semibold text-slate-700 dark:text-slate-200">
+                                <span className="truncate font-semibold text-[var(--app-text-secondary)]">
                                   {user.email}
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                                <span className="inline-flex items-center gap-1 rounded-md bg-[var(--app-warning-bg)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--app-warning-text)]">
                                   <AlertTriangle
                                     className="h-3 w-3"
                                     aria-hidden="true"
@@ -349,7 +349,7 @@ export default function UserDirectorySection({
                                 </span>
                               )}
                             </div>
-                            <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-400">
+                            <p className="mt-0.5 text-[11px] text-[var(--app-text-muted)]">
                               {user.position}
                             </p>
                           </div>
@@ -362,19 +362,19 @@ export default function UserDirectorySection({
                           <span
                             className={`inline-flex items-center rounded-lg border px-2 py-0.5 text-[11px] font-bold ${
                               effectiveRole === 'owner'
-                                ? 'border-orange-200 bg-orange-50 text-[#C24615] dark:border-orange-500/30 dark:bg-orange-950/60 dark:text-orange-300'
-                                : 'border-slate-200 bg-slate-50 text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                                ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]'
+                                : 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]'
                             }`}
                           >
                             {getRoleLabel(effectiveRole)}
                           </span>
                           {customDiff.isCustom && (
-                            <span className="inline-flex items-center rounded-lg border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800 dark:border-amber-700/60 dark:bg-amber-950/60 dark:text-amber-300">
+                            <span className="inline-flex items-center rounded-lg border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-2 py-0.5 text-[11px] font-bold text-[var(--app-warning-text)]">
                               {isId ? 'Kustom' : 'Custom'}
                             </span>
                           )}
                         </div>
-                        <p className="mt-1 text-[11px] font-medium text-slate-600 tabular-nums dark:text-slate-300">
+                        <p className="mt-1 text-[11px] font-medium text-[var(--app-text-secondary)] tabular-nums">
                           {enabledCount}/{PERMISSION_CAPABILITIES.length}{' '}
                           {isId ? 'izin aktif' : 'active permissions'}
                         </p>
@@ -387,10 +387,10 @@ export default function UserDirectorySection({
                             <span
                               className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold ${
                                 pwdPolicy.hasSessionDigest
-                                  ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                  ? 'bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
                                   : pwdPolicy.passwordConfigured
-                                    ? 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
-                                    : 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                                    ? 'bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]'
+                                    : 'bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]'
                               }`}
                             >
                               {pwdPolicy.hasSessionDigest
@@ -406,12 +406,12 @@ export default function UserDirectorySection({
                                     : 'Needs password'}
                             </span>
                             {pwdPolicy.mustChangeOnNextLogin && (
-                              <span className="rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                              <span className="rounded-md bg-[var(--app-warning-bg)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--app-warning-text)]">
                                 {isId ? 'Wajib ganti' : 'Must change'}
                               </span>
                             )}
                           </div>
-                          <p className="text-[11px] text-slate-600 tabular-nums dark:text-slate-400">
+                          <p className="text-[11px] text-[var(--app-text-muted)] tabular-nums">
                             {isId ? 'Login:' : 'Login:'}{' '}
                             {user.lastLoginAt
                               ? formatWibDateTime(user.lastLoginAt, lang)
@@ -427,14 +427,14 @@ export default function UserDirectorySection({
                         <span
                           className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-bold ${
                             isInactive
-                              ? 'border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                              : 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/60 dark:text-emerald-300'
+                              ? 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]'
+                              : 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
                           }`}
                         >
                           <span
                             aria-hidden="true"
                             className={`h-1.5 w-1.5 rounded-full ${
-                              isInactive ? 'bg-slate-500' : 'bg-emerald-600'
+                              isInactive ? 'bg-[var(--app-text-muted)]' : 'bg-[var(--app-success)]'
                             }`}
                           />
                           <span>
@@ -456,7 +456,7 @@ export default function UserDirectorySection({
                             type="button"
                             onClick={() => onOpenEditor(user, 'basic')}
                             aria-label={`${isId ? 'Kelola akun' : 'Manage account'}: ${user.name}`}
-                            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-800 transition-colors hover:border-[#C24615]/50 hover:bg-orange-50/60 hover:text-[#C24615] focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-orange-400/50 dark:hover:bg-slate-800 dark:hover:text-orange-300"
+                            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 text-xs font-bold text-[var(--app-text-primary)] transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-light)] hover:text-[var(--app-primary-accent)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                           >
                             <UserCog className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>{isId ? 'Kelola Akun' : 'Account'}</span>
@@ -465,7 +465,7 @@ export default function UserDirectorySection({
                             type="button"
                             onClick={() => onOpenEditor(user, 'permissions')}
                             aria-label={`${isId ? 'Atur role dan permissions' : 'Edit role and permissions'}: ${user.name}`}
-                            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-800 transition-colors hover:border-[#C24615]/50 hover:bg-orange-50/60 hover:text-[#C24615] focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-orange-400/50 dark:hover:bg-slate-800 dark:hover:text-orange-300"
+                            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 text-xs font-bold text-[var(--app-text-primary)] transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-light)] hover:text-[var(--app-primary-accent)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                           >
                             <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>{isId ? 'Role & Izin' : 'Role & Perms'}</span>
@@ -474,7 +474,7 @@ export default function UserDirectorySection({
                             type="button"
                             onClick={() => onOpenEditor(user, 'password')}
                             aria-label={`${isId ? 'Ganti password akun' : 'Change password'}: ${user.name}`}
-                            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-800 transition-colors hover:border-[#C24615]/50 hover:bg-orange-50/60 hover:text-[#C24615] focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-orange-400/50 dark:hover:bg-slate-800 dark:hover:text-orange-300"
+                            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 text-xs font-bold text-[var(--app-text-primary)] transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-light)] hover:text-[var(--app-primary-accent)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                           >
                             <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>{isId ? 'Password' : 'Password'}</span>
@@ -489,7 +489,7 @@ export default function UserDirectorySection({
           </div>
 
           {/* Mobile Card List */}
-          <ul className="divide-y divide-slate-100 md:hidden dark:divide-slate-800">
+          <ul className="divide-y divide-[var(--app-divider)] md:hidden">
             {paginatedUsers.map((user) => {
               const avatarCls =
                 AVATAR_STYLES[user.avatarTone] || AVATAR_STYLES.slate;
@@ -514,17 +514,17 @@ export default function UserDirectorySection({
                       </div>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="truncate text-sm font-extrabold text-slate-900 dark:text-white">
+                          <span className="truncate text-sm font-extrabold text-[var(--app-text-primary)]">
                             {user.name}
                           </span>
-                          <span className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] font-bold text-slate-700 tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                          <span className="rounded-md border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--app-text-secondary)] tabular-nums">
                             #{user.id}
                           </span>
                         </div>
-                        <p className="mt-0.5 truncate text-xs font-semibold text-slate-700 dark:text-slate-200">
+                        <p className="mt-0.5 truncate text-xs font-semibold text-[var(--app-text-secondary)]">
                           {user.email || (isId ? 'Email belum diatur' : 'Email missing')}
                         </p>
-                        <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                        <p className="text-[11px] text-[var(--app-text-muted)]">
                           {user.position}
                         </p>
                       </div>
@@ -533,8 +533,8 @@ export default function UserDirectorySection({
                     <span
                       className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-bold ${
                         isInactive
-                          ? 'border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                          : 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/60 dark:text-emerald-300'
+                          ? 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]'
+                          : 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
                       }`}
                     >
                       {isInactive
@@ -548,17 +548,17 @@ export default function UserDirectorySection({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                    <span className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                    <span className="rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-2 py-0.5 font-bold text-[var(--app-text-secondary)]">
                       {getRoleLabel(effectiveRole)} ({enabledCount}/
                       {PERMISSION_CAPABILITIES.length})
                     </span>
                     {customDiff.isCustom && (
-                      <span className="rounded-lg border border-amber-200 bg-amber-50 px-2 py-0.5 font-bold text-amber-800 dark:border-amber-700/60 dark:bg-amber-950/60 dark:text-amber-300">
+                      <span className="rounded-lg border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-2 py-0.5 font-bold text-[var(--app-warning-text)]">
                         {isId ? 'Izin Kustom' : 'Custom'}
                       </span>
                     )}
                     {pwdPolicy.mustChangeOnNextLogin && (
-                      <span className="rounded-lg bg-amber-50 px-2 py-0.5 font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                      <span className="rounded-lg bg-[var(--app-warning-bg)] px-2 py-0.5 font-bold text-[var(--app-warning-text)]">
                         {isId ? 'Wajib ganti password' : 'Must change password'}
                       </span>
                     )}
@@ -568,7 +568,7 @@ export default function UserDirectorySection({
                     <button
                       type="button"
                       onClick={() => onOpenEditor(user, 'basic')}
-                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-800 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                     >
                       <UserCog className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{isId ? 'Info Dasar' : 'Basic Info'}</span>
@@ -576,7 +576,7 @@ export default function UserDirectorySection({
                     <button
                       type="button"
                       onClick={() => onOpenEditor(user, 'permissions')}
-                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-800 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                     >
                       <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{isId ? 'Role & Izin' : 'Role & Perms'}</span>
@@ -584,7 +584,7 @@ export default function UserDirectorySection({
                     <button
                       type="button"
                       onClick={() => onOpenEditor(user, 'password')}
-                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-800 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                     >
                       <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{isId ? 'Password' : 'Password'}</span>
@@ -596,14 +596,14 @@ export default function UserDirectorySection({
           </ul>
 
           {/* Pagination */}
-          <div className="flex flex-col gap-3 border-t border-slate-100 px-5 py-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-slate-600 tabular-nums dark:text-slate-300">
+          <div className="flex flex-col gap-3 border-t border-[var(--app-divider)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs text-[var(--app-text-secondary)] tabular-nums">
               {isId ? 'Menampilkan' : 'Showing'}{' '}
-              <span className="font-bold text-slate-900 dark:text-white">
+              <span className="font-bold text-[var(--app-text-primary)]">
                 {startIndex}-{endIndex}
               </span>{' '}
               {isId ? 'dari' : 'of'}{' '}
-              <span className="font-bold text-slate-900 dark:text-white">
+              <span className="font-bold text-[var(--app-text-primary)]">
                 {totalEntries}
               </span>{' '}
               {isId ? 'akun pengguna' : 'user accounts'}
@@ -617,7 +617,7 @@ export default function UserDirectorySection({
                 type="button"
                 onClick={() => onChangePage(safePage - 1)}
                 disabled={safePage <= 1}
-                className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 text-xs font-semibold text-[var(--app-text-secondary)] transition-colors hover:bg-[var(--app-surface-secondary)] disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
               >
                 <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{isId ? 'Sebelumnya' : 'Prev'}</span>
@@ -628,7 +628,7 @@ export default function UserDirectorySection({
                   return (
                     <span
                       key={item}
-                      className="px-1.5 text-xs font-bold text-slate-500 dark:text-slate-400"
+                      className="px-1.5 text-xs font-bold text-[var(--app-text-muted)]"
                     >
                       ...
                     </span>
@@ -641,10 +641,10 @@ export default function UserDirectorySection({
                     type="button"
                     onClick={() => onChangePage(item)}
                     aria-current={isActivePage ? 'page' : undefined}
-                    className={`flex h-10 min-w-[40px] items-center justify-center rounded-xl px-2.5 text-xs font-bold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-[#C24615] ${
+                    className={`flex h-10 min-w-[40px] items-center justify-center rounded-xl px-2.5 text-xs font-bold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
                       isActivePage
-                        ? 'bg-[#C24615] text-white shadow-xs'
-                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
+                        ? 'bg-[var(--app-primary)] text-white shadow-xs'
+                        : 'border border-[var(--app-border)] bg-[var(--app-card-bg)] text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)]'
                     }`}
                   >
                     {item}
@@ -656,7 +656,7 @@ export default function UserDirectorySection({
                 type="button"
                 onClick={() => onChangePage(safePage + 1)}
                 disabled={safePage >= totalPages}
-                className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 text-xs font-semibold text-[var(--app-text-secondary)] transition-colors hover:bg-[var(--app-surface-secondary)] disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
               >
                 <span>{isId ? 'Berikutnya' : 'Next'}</span>
                 <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />

@@ -119,7 +119,7 @@ export default function SupplierFormModal({
   };
 
   const inputBaseClass =
-    'h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 text-sm font-medium text-slate-900 placeholder:text-slate-400 transition-colors focus:border-[#C24615] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C24615]/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:placeholder:text-slate-500';
+    'h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3.5 text-sm font-medium text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] transition-colors focus:border-[var(--app-primary-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--app-primary-accent)]/20';
 
   return (
     <InventoryModalShell
@@ -153,7 +153,7 @@ export default function SupplierFormModal({
             tabIndex={-1}
             role="alert"
             aria-labelledby="supplier-error-summary-title"
-            className="rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-900 focus:outline-none focus:ring-2 focus:ring-rose-500 dark:border-rose-800/60 dark:bg-rose-950/60 dark:text-rose-200"
+            className="rounded-2xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] p-3.5 text-xs text-[var(--app-danger-text)] focus:outline-none focus:ring-2 focus:ring-[var(--app-danger-text)]"
           >
             <p
               id="supplier-error-summary-title"
@@ -172,7 +172,7 @@ export default function SupplierFormModal({
                   <button
                     type="button"
                     onClick={() => focusField(key)}
-                    className="text-left font-semibold underline hover:text-rose-700 dark:hover:text-rose-100"
+                    className="text-left font-semibold underline hover:opacity-80"
                   >
                     {msg}
                   </button>
@@ -185,7 +185,7 @@ export default function SupplierFormModal({
         {submitError && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/50 dark:text-rose-200"
+            className="flex items-start gap-2 rounded-xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] p-3 text-xs font-semibold text-[var(--app-danger-text)]"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{submitError}</span>
@@ -193,8 +193,8 @@ export default function SupplierFormModal({
         )}
 
         {/* Informasi Utama */}
-        <fieldset className="space-y-3.5 rounded-2xl border border-slate-200/80 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-900/40">
-          <legend className="px-1.5 text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+        <fieldset className="space-y-3.5 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4">
+          <legend className="px-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]">
             {isId ? 'Informasi Utama' : 'Primary Information'}
           </legend>
 
@@ -202,7 +202,7 @@ export default function SupplierFormModal({
             <div>
               <label
                 htmlFor="sup-code-input"
-                className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
               >
                 {isId ? 'Kode Supplier (Otomatis)' : 'Supplier Code'} *
               </label>
@@ -223,7 +223,7 @@ export default function SupplierFormModal({
               {errors.code && (
                 <p
                   id="sup-code-error"
-                  className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400"
+                  className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]"
                 >
                   {errors.code}
                 </p>
@@ -233,7 +233,7 @@ export default function SupplierFormModal({
             <div>
               <label
                 htmlFor="sup-category-select"
-                className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
               >
                 {isId ? 'Kategori Supplier' : 'Supplier Category'}
               </label>
@@ -257,7 +257,7 @@ export default function SupplierFormModal({
             <div className="sm:col-span-2">
               <label
                 htmlFor="sup-name-input"
-                className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
               >
                 {isId ? 'Nama Supplier / Perusahaan' : 'Supplier Name'} *
               </label>
@@ -280,7 +280,7 @@ export default function SupplierFormModal({
               {errors.name && (
                 <p
                   id="sup-name-error"
-                  className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400"
+                  className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]"
                 >
                   {errors.name}
                 </p>
@@ -290,7 +290,7 @@ export default function SupplierFormModal({
             <div>
               <label
                 htmlFor="sup-contact-input"
-                className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
               >
                 {isId ? 'Nama Kontak Person' : 'Contact Person'}
               </label>
@@ -312,7 +312,7 @@ export default function SupplierFormModal({
             <div>
               <label
                 htmlFor="sup-phone-input"
-                className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
               >
                 {isId ? 'Nomor Telepon' : 'Phone Number'}
               </label>
@@ -331,7 +331,7 @@ export default function SupplierFormModal({
               {errors.phone && (
                 <p
                   id="sup-phone-error"
-                  className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400"
+                  className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]"
                 >
                   {errors.phone}
                 </p>
@@ -341,7 +341,7 @@ export default function SupplierFormModal({
             <div className="sm:col-span-2">
               <label
                 htmlFor="sup-email-input"
-                className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
               >
                 Email
               </label>
@@ -360,7 +360,7 @@ export default function SupplierFormModal({
               {errors.email && (
                 <p
                   id="sup-email-error"
-                  className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400"
+                  className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]"
                 >
                   {errors.email}
                 </p>
@@ -370,7 +370,7 @@ export default function SupplierFormModal({
             <div className="sm:col-span-2">
               <label
                 htmlFor="sup-address-input"
-                className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
               >
                 {isId ? 'Alamat Lengkap' : 'Full Address'}
               </label>
@@ -391,7 +391,7 @@ export default function SupplierFormModal({
             <div>
               <label
                 htmlFor="sup-city-input"
-                className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
               >
                 {isId ? 'Kota/Kabupaten' : 'City / Regency'}
               </label>
@@ -410,7 +410,7 @@ export default function SupplierFormModal({
             <div>
               <label
                 htmlFor="sup-province-input"
-                className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
               >
                 {isId ? 'Provinsi' : 'Province'}
               </label>
@@ -429,8 +429,8 @@ export default function SupplierFormModal({
         </fieldset>
 
         {/* Informasi Tambahan */}
-        <fieldset className="space-y-3.5 rounded-2xl border border-slate-200/80 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-900/40">
-          <legend className="px-1.5 text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+        <fieldset className="space-y-3.5 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4">
+          <legend className="px-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]">
             {isId ? 'Informasi Tambahan (Opsional)' : 'Additional Information (Optional)'}
           </legend>
 
@@ -438,7 +438,7 @@ export default function SupplierFormModal({
             <div>
               <label
                 htmlFor="sup-npwp-input"
-                className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
               >
                 NPWP
               </label>
@@ -457,7 +457,7 @@ export default function SupplierFormModal({
               {errors.npwp && (
                 <p
                   id="sup-npwp-error"
-                  className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400"
+                  className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]"
                 >
                   {errors.npwp}
                 </p>
@@ -467,7 +467,7 @@ export default function SupplierFormModal({
             <div>
               <label
                 htmlFor="sup-bank-name-input"
-                className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
               >
                 {isId ? 'Nama Bank' : 'Bank Name'}
               </label>
@@ -486,7 +486,7 @@ export default function SupplierFormModal({
             <div>
               <label
                 htmlFor="sup-bank-account-input"
-                className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
               >
                 {isId ? 'Nomor Rekening' : 'Account Number'}
               </label>
@@ -511,7 +511,7 @@ export default function SupplierFormModal({
               {errors.bankAccountNumber && (
                 <p
                   id="sup-bank-acc-error"
-                  className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400"
+                  className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]"
                 >
                   {errors.bankAccountNumber}
                 </p>
@@ -521,7 +521,7 @@ export default function SupplierFormModal({
             <div>
               <label
                 htmlFor="sup-bank-holder-input"
-                className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
               >
                 {isId ? 'Atas Nama Rekening' : 'Account Holder'}
               </label>
@@ -543,7 +543,7 @@ export default function SupplierFormModal({
             <div>
               <label
                 htmlFor="sup-status-select"
-                className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
               >
                 {isId ? 'Status Supplier' : 'Supplier Status'}
               </label>
@@ -564,7 +564,7 @@ export default function SupplierFormModal({
             <div className="sm:col-span-2">
               <label
                 htmlFor="sup-notes-input"
-                className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
               >
                 {isId ? 'Catatan Supplier' : 'Supplier Notes'}
               </label>
@@ -580,24 +580,24 @@ export default function SupplierFormModal({
                     ? 'Jadwal pengiriman, syarat mutu, atau syarat pembayaran...'
                     : 'Delivery schedule, quality notes, or payment terms...'
                 }
-                className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] p-3 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:border-[#C24615] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C24615]/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:placeholder:text-slate-500"
+                className="w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] p-3 text-xs font-medium text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--app-primary-accent)]/20"
               />
             </div>
           </div>
         </fieldset>
 
-        <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 dark:border-slate-800 sm:flex-row sm:justify-end">
+        <div className="flex flex-col-reverse gap-2 border-t border-[var(--app-divider)] pt-4 sm:flex-row sm:justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            className="min-h-[44px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-elevated)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             {isId ? 'Batal' : 'Cancel'}
           </button>
           <button
             type="submit"
             disabled={isSubmitting}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#C24615] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#D9531E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C24615] disabled:opacity-60"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--app-primary)] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] disabled:opacity-60"
           >
             {isSubmitting && (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

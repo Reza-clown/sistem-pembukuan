@@ -473,7 +473,7 @@ export default function PurchaseOrderModal({
         <div
           role="tablist"
           aria-label={isId ? 'Mode Purchase Order' : 'Purchase Order Mode'}
-          className="mb-4 flex flex-wrap gap-2 border-b border-slate-100 pb-3 dark:border-slate-800"
+          className="mb-4 flex flex-wrap gap-2 border-b border-[var(--app-divider)] pb-3"
         >
           <button
             type="button"
@@ -483,10 +483,10 @@ export default function PurchaseOrderModal({
               setActiveTab('create');
               setSubmitError('');
             }}
-            className={`inline-flex min-h-[38px] items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[#C24615] ${
+            className={`inline-flex min-h-[38px] items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
               activeTab === 'create'
-                ? 'bg-[#C24615] text-white'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200'
+                ? 'bg-[var(--app-primary)] text-white hover:bg-[var(--app-primary-hover)]'
+                : 'border border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)] hover:text-[var(--app-text-primary)]'
             }`}
           >
             <ShoppingCart className="h-3.5 w-3.5" aria-hidden="true" />
@@ -501,10 +501,10 @@ export default function PurchaseOrderModal({
               setActiveTab('list');
               setSubmitError('');
             }}
-            className={`inline-flex min-h-[38px] items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[#C24615] ${
+            className={`inline-flex min-h-[38px] items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
               activeTab === 'list'
-                ? 'bg-[#C24615] text-white'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200'
+                ? 'bg-[var(--app-primary)] text-white hover:bg-[var(--app-primary-hover)]'
+                : 'border border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)] hover:text-[var(--app-text-primary)]'
             }`}
           >
             <ClipboardList className="h-3.5 w-3.5" aria-hidden="true" />
@@ -518,7 +518,7 @@ export default function PurchaseOrderModal({
         {inlineNotice && (
           <div
             role="status"
-            className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-900 dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-200"
+            className="mb-4 flex items-center gap-2 rounded-xl border border-[var(--app-success-border)] bg-[var(--app-success-bg)] p-3 text-xs font-semibold text-[var(--app-success-text)]"
           >
             <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{inlineNotice}</span>
@@ -528,7 +528,7 @@ export default function PurchaseOrderModal({
         {submitError && (
           <div
             role="alert"
-            className="mb-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/50 dark:text-rose-200"
+            className="mb-4 flex items-start gap-2 rounded-xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] p-3 text-xs font-semibold text-[var(--app-danger-text)]"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{submitError}</span>
@@ -537,7 +537,7 @@ export default function PurchaseOrderModal({
 
         {activeTab === 'create' ? (
           <form onSubmit={handleCreateSubmit} noValidate className="space-y-4">
-            <div className="rounded-xl border border-sky-200 bg-sky-50/70 px-3.5 py-2.5 text-xs font-medium text-sky-900 dark:border-sky-800/60 dark:bg-sky-950/40 dark:text-sky-200">
+            <div className="rounded-xl border border-[var(--app-info-border)] bg-[var(--app-info-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--app-info-text)]">
               {isId
                 ? 'Catatan: Menyimpan PO tidak langsung menambah stok gudang. Gunakan tombol "Terima Barang" saat kiriman supplier tiba.'
                 : 'Note: Creating a PO does not immediately add stock. Confirm receipt via "Receive Goods" once delivered.'}
@@ -546,7 +546,7 @@ export default function PurchaseOrderModal({
             {prefillItemSupplierInactive && (
               <div
                 role="alert"
-                className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200"
+                className="rounded-xl border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-3.5 py-2.5 text-xs font-semibold text-[var(--app-warning-text)]"
               >
                 {isId
                   ? `Pemasok utama item "${prefillItem?.name}" saat ini berstatus Nonaktif. Silakan pilih supplier aktif lain atau tambahkan supplier baru.`
@@ -558,7 +558,7 @@ export default function PurchaseOrderModal({
               <div>
                 <label
                   htmlFor="po-number-input"
-                  className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                  className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
                 >
                   {isId ? 'Nomor PO' : 'PO Number'}
                 </label>
@@ -572,7 +572,7 @@ export default function PurchaseOrderModal({
                       poNumber: e.target.value.toUpperCase(),
                     }))
                   }
-                  className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 text-sm font-bold tabular-nums text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C24615]/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                  className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3.5 text-sm font-bold tabular-nums text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--app-primary-accent)]/20"
                 />
               </div>
 
@@ -580,14 +580,14 @@ export default function PurchaseOrderModal({
                 <div className="mb-1 flex items-center justify-between gap-2">
                   <label
                     htmlFor="po-supplier-select"
-                    className="block text-xs font-bold text-slate-700 dark:text-slate-200"
+                    className="block text-xs font-bold text-[var(--app-text-primary)]"
                   >
                     Supplier *
                   </label>
                   <button
                     type="button"
                     onClick={() => setQuickAddOpen(true)}
-                    className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-bold text-[#C24615] hover:bg-orange-50 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:text-orange-300 dark:hover:bg-orange-950/40"
+                    className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-bold text-[var(--app-primary-accent)] hover:bg-[var(--app-primary-light)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                   >
                     <Plus className="h-3 w-3" aria-hidden="true" />
                     <span>{isId ? 'Supplier Baru' : 'New Supplier'}</span>
@@ -598,7 +598,7 @@ export default function PurchaseOrderModal({
                   value={formData.supplierId}
                   onChange={(e) => handleChangeSupplier(e.target.value)}
                   aria-invalid={Boolean(errors.supplierId)}
-                  className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 text-sm font-semibold text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C24615]/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                  className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-sm font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--app-primary-accent)]/20"
                 >
                   {activeSuppliers.length === 0 && (
                     <option value="">
@@ -628,7 +628,7 @@ export default function PurchaseOrderModal({
                   </option>
                 </select>
                 {errors.supplierId && (
-                  <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+                  <p className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]">
                     {errors.supplierId}
                   </p>
                 )}
@@ -637,17 +637,17 @@ export default function PurchaseOrderModal({
               {/* Selected Supplier Summary Card */}
               <div className="sm:col-span-2">
                 {selectedSupplier ? (
-                  <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 text-xs dark:border-slate-800 dark:bg-slate-900/50">
+                  <div className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3.5 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <Building2
-                          className="h-4 w-4 text-[#C24615]"
+                          className="h-4 w-4 text-[var(--app-primary-accent)]"
                           aria-hidden="true"
                         />
-                        <span className="font-extrabold text-slate-900 dark:text-white">
+                        <span className="font-extrabold text-[var(--app-text-primary)]">
                           {selectedSupplier.name}
                         </span>
-                        <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-slate-600 tabular-nums ring-1 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700">
+                        <span className="rounded border border-[var(--app-border)] bg-[var(--app-card-bg)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--app-text-secondary)] tabular-nums">
                           {selectedSupplier.code}
                         </span>
                       </div>
@@ -661,10 +661,10 @@ export default function PurchaseOrderModal({
                         </span>
                       )}
                     </div>
-                    <div className="mt-2 grid grid-cols-1 gap-1.5 text-[11px] text-slate-600 dark:text-slate-300 sm:grid-cols-3">
+                    <div className="mt-2 grid grid-cols-1 gap-1.5 text-[11px] text-[var(--app-text-secondary)] sm:grid-cols-3">
                       <p className="flex items-center gap-1.5">
                         <User
-                          className="h-3.5 w-3.5 shrink-0 text-slate-400"
+                          className="h-3.5 w-3.5 shrink-0 text-[var(--app-text-muted)]"
                           aria-hidden="true"
                         />
                         <span className="truncate">
@@ -673,14 +673,14 @@ export default function PurchaseOrderModal({
                       </p>
                       <p className="flex items-center gap-1.5 tabular-nums">
                         <Phone
-                          className="h-3.5 w-3.5 shrink-0 text-slate-400"
+                          className="h-3.5 w-3.5 shrink-0 text-[var(--app-text-muted)]"
                           aria-hidden="true"
                         />
                         <span>{selectedSupplier.phone || '-'}</span>
                       </p>
                       <p className="flex items-center gap-1.5">
                         <MapPin
-                          className="h-3.5 w-3.5 shrink-0 text-slate-400"
+                          className="h-3.5 w-3.5 shrink-0 text-[var(--app-text-muted)]"
                           aria-hidden="true"
                         />
                         <span className="truncate">
@@ -696,7 +696,7 @@ export default function PurchaseOrderModal({
                     </div>
                   </div>
                 ) : (
-                  <div className="flex items-center justify-between gap-2 rounded-xl border border-dashed border-amber-300 bg-amber-50/70 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-dashed border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] p-3 text-xs text-[var(--app-warning-text)]">
                     <span>
                       {isId
                         ? 'Belum ada supplier aktif terpilih.'
@@ -705,7 +705,7 @@ export default function PurchaseOrderModal({
                     <button
                       type="button"
                       onClick={() => setQuickAddOpen(true)}
-                      className="rounded-lg bg-[#C24615] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#D9531E]"
+                      className="rounded-lg bg-[var(--app-primary)] px-3 py-1.5 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
                     >
                       {isId ? '+ Tambah Supplier Baru' : '+ Add New Supplier'}
                     </button>
@@ -716,7 +716,7 @@ export default function PurchaseOrderModal({
               <div>
                 <label
                   htmlFor="po-order-date"
-                  className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                  className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
                 >
                   {isId ? 'Tanggal Pemesanan' : 'Order Date'} *
                 </label>
@@ -730,10 +730,10 @@ export default function PurchaseOrderModal({
                       orderDate: e.target.value,
                     }))
                   }
-                  className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 text-sm font-semibold text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C24615]/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                  className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-sm font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--app-primary-accent)]/20"
                 />
                 {errors.orderDate && (
-                  <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+                  <p className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]">
                     {errors.orderDate}
                   </p>
                 )}
@@ -742,7 +742,7 @@ export default function PurchaseOrderModal({
               <div>
                 <label
                   htmlFor="po-expected-date"
-                  className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                  className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
                 >
                   {isId ? 'Estimasi Kedatangan' : 'Expected Arrival'} *
                 </label>
@@ -756,10 +756,10 @@ export default function PurchaseOrderModal({
                       expectedDate: e.target.value,
                     }))
                   }
-                  className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 text-sm font-semibold text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C24615]/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                  className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-sm font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--app-primary-accent)]/20"
                 />
                 {errors.expectedDate && (
-                  <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+                  <p className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]">
                     {errors.expectedDate}
                   </p>
                 )}
@@ -767,16 +767,16 @@ export default function PurchaseOrderModal({
             </div>
 
             {/* Order Items */}
-            <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-900/50">
+            <div className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4">
               <div className="mb-3 flex items-center justify-between gap-2">
-                <h4 className="text-xs font-extrabold text-slate-900 dark:text-white">
+                <h4 className="text-xs font-extrabold text-[var(--app-text-primary)]">
                   {isId ? 'Daftar Bahan / Kemasan Dipesan' : 'Ordered Items'}
                 </h4>
                 <button
                   type="button"
                   onClick={handleAddPoLine}
                   disabled={formData.items.length >= activeInventory.length}
-                  className="inline-flex min-h-[34px] items-center gap-1 rounded-xl border border-[#F3C5A8] bg-white px-3 py-1 text-xs font-bold text-[#C24615] hover:bg-[#FFF8F2] focus-visible:outline-2 focus-visible:outline-[#C24615] disabled:opacity-40 dark:border-orange-500/40 dark:bg-slate-800 dark:text-orange-300"
+                  className="inline-flex min-h-[34px] items-center gap-1 rounded-xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] px-3 py-1 text-xs font-bold text-[var(--app-primary-accent)] hover:bg-[var(--app-primary-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] disabled:opacity-40"
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{isId ? 'Tambah Baris' : 'Add Item'}</span>
@@ -793,7 +793,7 @@ export default function PurchaseOrderModal({
                   return (
                     <div
                       key={idx}
-                      className="grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-800 sm:grid-cols-12 sm:items-center"
+                      className="grid grid-cols-1 gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-2.5 sm:grid-cols-12 sm:items-center"
                     >
                       <select
                         aria-label={isId ? 'Pilih item bahan' : 'Select item'}
@@ -803,7 +803,7 @@ export default function PurchaseOrderModal({
                             inventoryItemId: e.target.value,
                           })
                         }
-                        className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-2 text-xs font-semibold text-slate-800 focus:border-[#C24615] focus:outline-none focus:ring-2 focus:ring-[#C24615]/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 sm:col-span-5"
+                        className="h-9 rounded-lg border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--app-primary-accent)]/20 sm:col-span-5"
                       >
                         {activeInventory.map((item) => (
                           <option key={item.id} value={item.id}>
@@ -823,9 +823,9 @@ export default function PurchaseOrderModal({
                           onChange={(e) =>
                             handleUpdateLine(idx, { orderedQty: e.target.value })
                           }
-                          className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-2 text-xs font-bold tabular-nums text-slate-900 focus:border-[#C24615] focus:outline-none focus:ring-2 focus:ring-[#C24615]/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                          className="h-9 w-full rounded-lg border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2 text-xs font-bold tabular-nums text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--app-primary-accent)]/20"
                         />
-                        <span className="shrink-0 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        <span className="shrink-0 text-[11px] font-semibold text-[var(--app-text-secondary)]">
                           {invItem?.unit}
                         </span>
                       </div>
@@ -840,10 +840,10 @@ export default function PurchaseOrderModal({
                             unitCost: parseRupiahInput(e.target.value),
                           })
                         }
-                        className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-2 text-xs font-bold tabular-nums text-slate-900 focus:border-[#C24615] focus:outline-none focus:ring-2 focus:ring-[#C24615]/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white sm:col-span-2"
+                        className="h-9 rounded-lg border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2 text-xs font-bold tabular-nums text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--app-primary-accent)]/20 sm:col-span-2"
                       />
 
-                      <span className="text-right text-xs font-extrabold text-slate-800 tabular-nums dark:text-slate-100 sm:col-span-2">
+                      <span className="text-right text-xs font-extrabold text-[var(--app-text-primary)] tabular-nums sm:col-span-2">
                         {formatRupiah(lineTotal, true)}
                       </span>
 
@@ -852,7 +852,7 @@ export default function PurchaseOrderModal({
                         onClick={() => handleRemoveLine(idx)}
                         disabled={formData.items.length <= 1}
                         aria-label={isId ? 'Hapus item PO' : 'Remove PO line'}
-                        className="flex h-9 w-9 items-center justify-center rounded-lg text-rose-600 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-[#C24615] disabled:opacity-30 dark:text-rose-400 sm:col-span-1"
+                        className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--app-danger-text)] hover:bg-[var(--app-danger-bg)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] disabled:opacity-30 sm:col-span-1"
                       >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -861,16 +861,16 @@ export default function PurchaseOrderModal({
                 })}
               </div>
               {errors.items && (
-                <p className="mt-2 text-xs font-semibold text-rose-600 dark:text-rose-400">
+                <p className="mt-2 text-xs font-semibold text-[var(--app-danger-text)]">
                   {errors.items}
                 </p>
               )}
 
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 dark:border-slate-700">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--app-divider)] pt-3">
                 <div className="flex items-center gap-2">
                   <label
                     htmlFor="po-status-select"
-                    className="text-xs font-bold text-slate-600 dark:text-slate-300"
+                    className="text-xs font-bold text-[var(--app-text-secondary)]"
                   >
                     {isId ? 'Status Awal PO:' : 'Initial Status:'}
                   </label>
@@ -880,7 +880,7 @@ export default function PurchaseOrderModal({
                     onChange={(e) =>
                       setFormData((prev) => ({ ...prev, status: e.target.value }))
                     }
-                    className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-800 focus:border-[#C24615] focus:outline-none focus:ring-2 focus:ring-[#C24615]/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    className="h-9 rounded-lg border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2.5 text-xs font-bold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--app-primary-accent)]/20"
                   >
                     <option value="ordered">
                       {isId ? 'Dipesan' : 'Ordered'}
@@ -896,10 +896,10 @@ export default function PurchaseOrderModal({
                 </div>
 
                 <div className="text-right">
-                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  <span className="text-xs font-medium text-[var(--app-text-secondary)]">
                     {isId ? 'Total Biaya PO: ' : 'Total PO Cost: '}
                   </span>
-                  <span className="text-base font-extrabold text-[#C24615] tabular-nums dark:text-orange-400">
+                  <span className="text-base font-extrabold text-[var(--app-primary-accent)] tabular-nums">
                     {formatRupiah(totalPoCost, true)}
                   </span>
                 </div>
@@ -909,7 +909,7 @@ export default function PurchaseOrderModal({
             <div>
               <label
                 htmlFor="po-notes-input"
-                className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
               >
                 {isId ? 'Catatan ke Supplier' : 'Notes for Supplier'}
               </label>
@@ -925,22 +925,22 @@ export default function PurchaseOrderModal({
                     ? 'Instruksi waktu kirim, syarat mutu kesegaran, atau nomor kontak penerima...'
                     : 'Delivery window, freshness requirements, or receiver contact...'
                 }
-                className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] p-3 text-xs font-medium text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C24615]/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                className="w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] p-3 text-xs font-medium text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--app-primary-accent)]/20"
               />
             </div>
 
-            <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 dark:border-slate-800 sm:flex-row sm:justify-end">
+            <div className="flex flex-col-reverse gap-2 border-t border-[var(--app-divider)] pt-4 sm:flex-row sm:justify-end">
               <button
                 type="button"
                 onClick={onClose}
-                className="min-h-[44px] rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                className="min-h-[44px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-elevated)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
               >
                 {isId ? 'Tutup' : 'Close'}
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting || activeSuppliers.length === 0}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#C24615] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#D9531E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C24615] disabled:opacity-60"
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--app-primary)] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] disabled:opacity-60"
               >
                 {isSubmitting && (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -954,13 +954,13 @@ export default function PurchaseOrderModal({
         ) : (
           <div className="space-y-3.5">
             {/* List Filter Strip */}
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-slate-900/50">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-2.5">
               <div className="flex flex-wrap items-center gap-2">
                 <select
                   aria-label={isId ? 'Filter status PO' : 'Filter PO status'}
                   value={listStatusFilter}
                   onChange={(e) => setListStatusFilter(e.target.value)}
-                  className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 focus:border-[#C24615] focus:outline-none focus:ring-2 focus:ring-[#C24615]/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                  className="h-9 rounded-lg border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2.5 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--app-primary-accent)]/20"
                 >
                   <option value="all">
                     {isId ? 'Semua Status PO' : 'All PO Statuses'}
@@ -976,7 +976,7 @@ export default function PurchaseOrderModal({
                   aria-label={isId ? 'Filter supplier PO' : 'Filter PO supplier'}
                   value={listSupplierFilter}
                   onChange={(e) => setListSupplierFilter(e.target.value)}
-                  className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 focus:border-[#C24615] focus:outline-none focus:ring-2 focus:ring-[#C24615]/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                  className="h-9 rounded-lg border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2.5 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--app-primary-accent)]/20"
                 >
                   <option value="all">
                     {isId ? 'Semua Supplier' : 'All Suppliers'}
@@ -988,13 +988,13 @@ export default function PurchaseOrderModal({
                   ))}
                 </select>
               </div>
-              <span className="px-1 text-[11px] font-semibold text-slate-500 tabular-nums dark:text-slate-400">
+              <span className="px-1 text-[11px] font-semibold text-[var(--app-text-secondary)] tabular-nums">
                 {filteredPurchaseOrders.length} PO
               </span>
             </div>
 
             {filteredPurchaseOrders.length === 0 ? (
-              <p className="py-10 text-center text-xs text-slate-500 dark:text-slate-400">
+              <p className="py-10 text-center text-xs text-[var(--app-text-secondary)]">
                 {isId
                   ? 'Tidak ada Purchase Order yang sesuai filter.'
                   : 'No Purchase Orders match the selected filter.'}
@@ -1033,14 +1033,14 @@ export default function PurchaseOrderModal({
                     key={po.id}
                     className={`rounded-2xl border p-4 transition-colors ${
                       focusedPo?.id === po.id
-                        ? 'border-[#F3C5A8] bg-orange-50/30 dark:border-orange-500/40 dark:bg-orange-950/15'
-                        : 'border-slate-200 bg-slate-50/50 dark:border-slate-800 dark:bg-slate-900/40'
+                        ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-subtle)]'
+                        : 'border-[var(--app-border)] bg-[var(--app-surface-secondary)]'
                     }`}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-xs font-extrabold text-slate-900 tabular-nums dark:text-white">
+                          <span className="text-xs font-extrabold text-[var(--app-text-primary)] tabular-nums">
                             {po.poNumber}
                           </span>
                           <span
@@ -1049,33 +1049,33 @@ export default function PurchaseOrderModal({
                             {isId ? statusMeta.labelId : statusMeta.labelEn}
                           </span>
                           {isSupplierInactiveNow && (
-                            <span className="rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                            <span className="rounded-full border border-[var(--app-border)] bg-[var(--app-card-bg)] px-2 py-0.5 text-[10px] font-semibold text-[var(--app-text-secondary)]">
                               {isId
                                 ? 'Supplier saat ini nonaktif'
                                 : 'Vendor currently inactive'}
                             </span>
                           )}
                         </div>
-                        <p className="mt-1 text-xs font-bold text-slate-800 dark:text-slate-100">
+                        <p className="mt-1 text-xs font-bold text-[var(--app-text-primary)]">
                           {snapshot.name || po.supplierName}
                           {snapshot.code && snapshot.code !== '-'
                             ? ` (${snapshot.code})`
                             : ''}
                         </p>
                         {(snapshot.contactPerson || snapshot.phone) && (
-                          <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                          <p className="mt-0.5 text-[11px] text-[var(--app-text-secondary)]">
                             {snapshot.contactPerson || '-'} •{' '}
                             {snapshot.phone || '-'}
                           </p>
                         )}
-                        <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+                        <p className="mt-0.5 text-[11px] text-[var(--app-text-secondary)] tabular-nums">
                           {isId ? 'Pesan:' : 'Ordered:'} {po.orderDate} •{' '}
                           {isId ? 'Estimasi tiba:' : 'ETA:'} {po.expectedDate}
                         </p>
                       </div>
 
                       <div className="text-right">
-                        <p className="text-sm font-extrabold text-[#C24615] tabular-nums dark:text-orange-400">
+                        <p className="text-sm font-extrabold text-[var(--app-primary-accent)] tabular-nums">
                           {formatRupiah(po.totalCost, true)}
                         </p>
                         <div className="mt-2 flex flex-wrap justify-end gap-1.5">
@@ -1083,7 +1083,7 @@ export default function PurchaseOrderModal({
                             <button
                               type="button"
                               onClick={() => onUpdatePoStatus(po.id, 'ordered')}
-                              className="min-h-[32px] rounded-lg bg-sky-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-sky-700 focus-visible:outline-2 focus-visible:outline-[#C24615]"
+                              className="min-h-[32px] rounded-lg border border-[var(--app-info-border)] bg-[var(--app-info-bg)] px-2.5 py-1 text-[11px] font-bold text-[var(--app-info-text)] hover:opacity-90 focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                             >
                               {isId ? 'Tandai Dipesan' : 'Mark Ordered'}
                             </button>
@@ -1095,7 +1095,7 @@ export default function PurchaseOrderModal({
                               onClick={() =>
                                 onUpdatePoStatus(po.id, 'processing')
                               }
-                              className="min-h-[32px] rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-800 hover:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-indigo-800/60 dark:bg-indigo-950/40 dark:text-indigo-300"
+                              className="min-h-[32px] rounded-lg border border-[var(--app-info-border)] bg-[var(--app-info-bg)] px-2.5 py-1 text-[11px] font-bold text-[var(--app-info-text)] hover:opacity-90 focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                             >
                               {isId ? 'Diproses Supplier' : 'Mark Processing'}
                             </button>
@@ -1105,7 +1105,7 @@ export default function PurchaseOrderModal({
                             <button
                               type="button"
                               onClick={() => onUpdatePoStatus(po.id, 'shipped')}
-                              className="min-h-[32px] rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1 text-[11px] font-bold text-violet-800 hover:bg-violet-100 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-violet-800/60 dark:bg-violet-950/40 dark:text-violet-300"
+                              className="min-h-[32px] rounded-lg border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] px-2.5 py-1 text-[11px] font-bold text-[var(--app-primary-accent)] hover:opacity-90 focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                             >
                               {isId ? 'Dikirim' : 'Mark Shipped'}
                             </button>
@@ -1115,7 +1115,7 @@ export default function PurchaseOrderModal({
                             <button
                               type="button"
                               onClick={() => handleOpenReceiveForm(po)}
-                              className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-[#C24615]"
+                              className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-[var(--app-primary)] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                             >
                               <PackageCheck
                                 className="h-3.5 w-3.5"
@@ -1143,7 +1143,7 @@ export default function PurchaseOrderModal({
                             <button
                               type="button"
                               onClick={() => onUpdatePoStatus(po.id, 'cancelled')}
-                              className="min-h-[32px] rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300"
+                              className="min-h-[32px] rounded-lg border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-2.5 py-1 text-[11px] font-bold text-[var(--app-danger-text)] hover:opacity-90 focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                             >
                               {isId ? 'Batalkan' : 'Cancel'}
                             </button>
@@ -1153,18 +1153,18 @@ export default function PurchaseOrderModal({
                     </div>
 
                     {/* Line Items */}
-                    <ul className="mt-3 space-y-1.5 border-t border-slate-200/70 pt-2.5 text-xs dark:border-slate-800">
+                    <ul className="mt-3 space-y-1.5 border-t border-[var(--app-divider)] pt-2.5 text-xs">
                       {(po.items || []).map((line) => (
                         <li
                           key={line.inventoryItemId}
                           className="flex flex-wrap items-center justify-between gap-2"
                         >
-                          <span className="font-semibold text-slate-700 dark:text-slate-200">
+                          <span className="font-semibold text-[var(--app-text-primary)]">
                             {line.itemName} ({line.sku})
                           </span>
-                          <span className="font-medium text-slate-600 tabular-nums dark:text-slate-300">
+                          <span className="font-medium text-[var(--app-text-secondary)] tabular-nums">
                             {isId ? 'Diterima' : 'Received'}:{' '}
-                            <strong className="text-slate-900 dark:text-white">
+                            <strong className="text-[var(--app-text-primary)]">
                               {line.receivedQty || 0}/{line.orderedQty}{' '}
                               {line.unit}
                             </strong>{' '}
@@ -1176,9 +1176,9 @@ export default function PurchaseOrderModal({
 
                     {/* Goods Receipt Confirmation Form */}
                     {isReceiving && (
-                      <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 dark:border-emerald-800/60 dark:bg-emerald-950/30">
+                      <div className="mt-3 rounded-xl border border-[var(--app-success-border)] bg-[var(--app-success-bg)] p-3.5">
                         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                          <p className="text-xs font-extrabold text-emerald-900 dark:text-emerald-200">
+                          <p className="text-xs font-extrabold text-[var(--app-success-text)]">
                             {isId
                               ? 'Konfirmasi Penerimaan Barang ke Stok Gudang'
                               : 'Confirm Goods Receipt into Warehouse Stock'}
@@ -1186,17 +1186,17 @@ export default function PurchaseOrderModal({
                           <button
                             type="button"
                             onClick={() => handleFillAllRemaining(po)}
-                            className="rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-emerald-700 dark:bg-slate-900 dark:text-emerald-300"
+                            className="rounded-lg border border-[var(--app-success-border)] bg-[var(--app-card-bg)] px-2.5 py-1 text-[11px] font-bold text-[var(--app-success-text)] hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                           >
                             {isId ? 'Isi Semua Sisa' : 'Fill All Remaining'}
                           </button>
                         </div>
 
                         {/* Locked Supplier Banner */}
-                        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200/80 bg-white/90 px-3 py-2 text-[11px] dark:border-emerald-800/60 dark:bg-slate-900/90">
-                          <span className="inline-flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-100">
+                        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--app-success-border)] bg-[var(--app-card-bg)] px-3 py-2 text-[11px]">
+                          <span className="inline-flex items-center gap-1.5 font-bold text-[var(--app-text-primary)]">
                             <Lock
-                              className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400"
+                              className="h-3.5 w-3.5 text-[var(--app-success-text)]"
                               aria-hidden="true"
                             />
                             <span>
@@ -1204,7 +1204,7 @@ export default function PurchaseOrderModal({
                               {snapshot.name || po.supplierName}
                             </span>
                           </span>
-                          <span className="font-semibold text-slate-500 dark:text-slate-400">
+                          <span className="font-semibold text-[var(--app-text-secondary)]">
                             {isId ? 'Petugas:' : 'Receiver:'}{' '}
                             {INVENTORY_OUTLET_CONTEXT.actorName}
                           </span>
@@ -1224,13 +1224,13 @@ export default function PurchaseOrderModal({
                             return (
                               <div
                                 key={line.inventoryItemId}
-                                className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 text-xs dark:bg-slate-900"
+                                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 py-2 text-xs"
                               >
                                 <div className="min-w-0">
-                                  <p className="font-bold text-slate-800 dark:text-slate-100">
+                                  <p className="font-bold text-[var(--app-text-primary)]">
                                     {line.itemName}
                                   </p>
-                                  <p className="text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+                                  <p className="text-[11px] text-[var(--app-text-secondary)] tabular-nums">
                                     {isId ? 'Dipesan:' : 'Ordered:'}{' '}
                                     {line.orderedQty} •{' '}
                                     {isId ? 'Sudah diterima:' : 'Received:'}{' '}
@@ -1242,7 +1242,7 @@ export default function PurchaseOrderModal({
                                 <div className="flex items-center gap-1.5">
                                   <label
                                     htmlFor={`rcv-${po.id}-${line.inventoryItemId}`}
-                                    className="text-[11px] font-semibold text-slate-600 dark:text-slate-300"
+                                    className="text-[11px] font-semibold text-[var(--app-text-secondary)]"
                                   >
                                     {isId ? 'Terima Sekarang:' : 'Receive Now:'}
                                   </label>
@@ -1262,9 +1262,9 @@ export default function PurchaseOrderModal({
                                         [line.inventoryItemId]: e.target.value,
                                       }))
                                     }
-                                    className="h-9 w-24 rounded-lg border border-slate-200 bg-slate-50 px-2 text-xs font-extrabold tabular-nums text-slate-900 focus:border-[#C24615] focus:outline-none focus:ring-2 focus:ring-[#C24615]/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                                    className="h-9 w-24 rounded-lg border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2 text-xs font-extrabold tabular-nums text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--app-primary-accent)]/20"
                                   />
-                                  <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                                  <span className="text-[11px] font-bold text-[var(--app-text-secondary)]">
                                     {line.unit}
                                   </span>
                                 </div>
@@ -1276,7 +1276,7 @@ export default function PurchaseOrderModal({
                             <div>
                               <label
                                 htmlFor={`rcv-date-${po.id}`}
-                                className="mb-1 block text-[11px] font-bold text-emerald-900 dark:text-emerald-200"
+                                className="mb-1 block text-[11px] font-bold text-[var(--app-success-text)]"
                               >
                                 {isId ? 'Tanggal Penerimaan' : 'Receipt Date'}
                               </label>
@@ -1285,13 +1285,13 @@ export default function PurchaseOrderModal({
                                 type="date"
                                 value={receiveDate}
                                 onChange={(e) => setReceiveDate(e.target.value)}
-                                className="h-9 w-full rounded-lg border border-emerald-200 bg-white px-2.5 text-xs font-semibold text-slate-800 focus:border-[#C24615] focus:outline-none focus:ring-2 focus:ring-[#C24615]/20 dark:border-emerald-800 dark:bg-slate-900 dark:text-slate-100"
+                                className="h-9 w-full rounded-lg border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2.5 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--app-primary-accent)]/20"
                               />
                             </div>
                             <div className="sm:col-span-2">
                               <label
                                 htmlFor={`rcv-notes-${po.id}`}
-                                className="mb-1 block text-[11px] font-bold text-emerald-900 dark:text-emerald-200"
+                                className="mb-1 block text-[11px] font-bold text-[var(--app-success-text)]"
                               >
                                 {isId ? 'Catatan Penerimaan' : 'Receipt Notes'}
                               </label>
@@ -1305,13 +1305,13 @@ export default function PurchaseOrderModal({
                                     ? 'Kondisi barang / nomor surat jalan...'
                                     : 'Condition / delivery note number...'
                                 }
-                                className="h-9 w-full rounded-lg border border-emerald-200 bg-white px-3 text-xs text-slate-800 focus:border-[#C24615] focus:outline-none focus:ring-2 focus:ring-[#C24615]/20 dark:border-emerald-800 dark:bg-slate-900 dark:text-slate-100"
+                                className="h-9 w-full rounded-lg border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--app-primary-accent)]/20"
                               />
                             </div>
                           </div>
 
                           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                            <span className="text-[11px] font-bold text-emerald-900 tabular-nums dark:text-emerald-200">
+                            <span className="text-[11px] font-bold text-[var(--app-success-text)] tabular-nums">
                               {incomingQtyTotal > 0
                                 ? isId
                                   ? `Status sesudah konfirmasi: ${
@@ -1336,7 +1336,7 @@ export default function PurchaseOrderModal({
                                   setReceivingPoId(null);
                                   setReceiveAttemptKey('');
                                 }}
-                                className="min-h-[36px] rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-700 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                                className="min-h-[36px] rounded-lg border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 py-1 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                               >
                                 {isId ? 'Batal' : 'Cancel'}
                               </button>
@@ -1344,7 +1344,7 @@ export default function PurchaseOrderModal({
                                 type="button"
                                 disabled={isSubmitting}
                                 onClick={() => handleConfirmReceive(po)}
-                                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1 text-xs font-bold text-white hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-[#C24615] disabled:opacity-60"
+                                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[var(--app-primary)] px-3.5 py-1 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] disabled:opacity-60"
                               >
                                 <CheckCircle2
                                   className="h-3.5 w-3.5"
@@ -1364,13 +1364,13 @@ export default function PurchaseOrderModal({
 
                     {/* Receipt History */}
                     {po.receiptHistory?.length > 0 && (
-                      <div className="mt-2.5 border-t border-slate-200/60 pt-2 text-[11px] text-slate-600 dark:border-slate-800 dark:text-slate-300">
-                        <p className="font-bold text-slate-700 dark:text-slate-200">
+                      <div className="mt-2.5 border-t border-[var(--app-divider)] pt-2 text-[11px] text-[var(--app-text-secondary)]">
+                        <p className="font-bold text-[var(--app-text-primary)]">
                           {isId ? 'Riwayat Penerimaan:' : 'Receipt Log:'}
                         </p>
                         {po.receiptHistory.map((rcv) => (
                           <p key={rcv.id} className="mt-0.5 tabular-nums">
-                            <span className="font-bold text-emerald-700 dark:text-emerald-400">
+                            <span className="font-bold text-[var(--app-success-text)]">
                               {rcv.receiptNumber || rcv.id}
                             </span>{' '}
                             • {formatWibDateTimeDisplay(rcv.receivedAt, lang)} (

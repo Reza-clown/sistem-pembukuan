@@ -86,13 +86,13 @@ function SettingsPageSkeleton({ label }) {
         {Array.from({ length: 5 }).map((_, idx) => (
           <div
             key={idx}
-            className="h-16 animate-pulse rounded-2xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-[#151B28]"
+            className="h-16 animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-3.5"
           />
         ))}
       </div>
       <div className="space-y-6 lg:col-span-9">
-        <div className="h-[360px] animate-pulse rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#151B28]" />
-        <div className="h-[260px] animate-pulse rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#151B28]" />
+        <div className="h-[360px] animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-6" />
+        <div className="h-[260px] animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-6" />
       </div>
     </div>
   );
@@ -621,17 +621,17 @@ export default function PengaturanGeraiPage({
 
   const statusPillTone =
     scheduleSummary.tone === 'rose'
-      ? 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/50 dark:text-rose-300'
+      ? 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
       : scheduleSummary.tone === 'amber'
-        ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300'
-        : 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-300';
+        ? 'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]'
+        : 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]';
 
   const statusDotTone =
     scheduleSummary.tone === 'rose'
-      ? 'bg-rose-600 dark:bg-rose-400'
+      ? 'bg-[var(--app-danger)]'
       : scheduleSummary.tone === 'amber'
-        ? 'bg-amber-500'
-        : 'bg-emerald-600 dark:bg-emerald-400';
+        ? 'bg-[var(--app-warning)]'
+        : 'bg-[var(--app-success)]';
 
   const footerTopicContent = {
     guide: {
@@ -689,19 +689,19 @@ export default function PengaturanGeraiPage({
           aria-live="polite"
           className={`mb-4 flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-semibold shadow-xs ${
             toastState.variant === 'error'
-              ? 'border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-800/60 dark:bg-rose-950/60 dark:text-rose-200'
-              : 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800/60 dark:bg-emerald-950/60 dark:text-emerald-200'
+              ? 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
+              : 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
           }`}
         >
           <div className="flex items-center gap-2">
             {toastState.variant === 'error' ? (
               <AlertCircle
-                className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400"
+                className="h-4 w-4 shrink-0 text-[var(--app-danger-text)]"
                 aria-hidden="true"
               />
             ) : (
               <CheckCircle2
-                className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+                className="h-4 w-4 shrink-0 text-[var(--app-success-text)]"
                 aria-hidden="true"
               />
             )}
@@ -728,20 +728,20 @@ export default function PengaturanGeraiPage({
             <button
               type="button"
               onClick={() => navigate('/dashboard')}
-              className="text-slate-500 transition-colors hover:text-[#C24615] dark:text-slate-400 dark:hover:text-orange-300"
+              className="text-[var(--app-text-secondary)] transition-colors hover:text-[var(--app-primary-accent)]"
             >
               {copy.breadcrumbParent}
             </button>
-            <span aria-hidden="true" className="text-slate-400">
+            <span aria-hidden="true" className="text-[var(--app-text-muted)]">
               &gt;
             </span>
-            <span className="text-[#C24615] dark:text-orange-400">
+            <span className="text-[var(--app-primary-accent)]">
               {copy.breadcrumbCurrent}
             </span>
           </nav>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-[28px]">
+            <h1 className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] sm:text-[28px]">
               {copy.pageTitle}
             </h1>
             <span
@@ -758,7 +758,7 @@ export default function PengaturanGeraiPage({
             <SingleOutletBadge outlet={activeOutlet} lang={lang} />
           </div>
 
-          <p className="mt-1.5 max-w-3xl text-sm text-slate-600 dark:text-slate-300">
+          <p className="mt-1.5 max-w-3xl text-sm text-[var(--app-text-secondary)]">
             {copy.pageSubtitle}
           </p>
         </div>
@@ -768,7 +768,7 @@ export default function PengaturanGeraiPage({
             type="button"
             onClick={() => handleSaveActiveSection(activeTab)}
             disabled={uiState !== 'ready' || isSaving || !isActiveTabDirty}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#C24615] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#D9531E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C24615] disabled:opacity-45"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] disabled:opacity-45"
           >
             {isSaving ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -786,21 +786,21 @@ export default function PengaturanGeraiPage({
       {uiState === 'error' && (
         <section
           role="alert"
-          className="flex flex-col items-center justify-center rounded-2xl border border-rose-200 bg-white px-6 py-16 text-center shadow-xs dark:border-rose-900/50 dark:bg-[#151B28]"
+          className="flex flex-col items-center justify-center rounded-2xl border border-[var(--app-danger-border)] bg-[var(--app-card-bg)] px-6 py-16 text-center shadow-xs"
         >
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300">
+          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]">
             <AlertTriangle className="h-6 w-6" aria-hidden="true" />
           </div>
-          <h2 className="text-base font-bold text-slate-900 dark:text-white">
+          <h2 className="text-base font-bold text-[var(--app-text-primary)]">
             {copy.errorTitle}
           </h2>
-          <p className="mt-1 max-w-md text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-1 max-w-md text-xs text-[var(--app-text-muted)]">
             {copy.errorDesc}
           </p>
           <button
             type="button"
             onClick={handleReloadAll}
-            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#C24615] px-4 py-2 text-xs font-bold text-white hover:bg-[#D9531E]"
+            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
           >
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
             <span>{copy.retryBtn}</span>
@@ -809,28 +809,28 @@ export default function PengaturanGeraiPage({
       )}
 
       {uiState === 'empty' && (
-        <section className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center dark:border-slate-700 dark:bg-[#151B28]">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50 text-[#C24615] dark:bg-orange-950/50 dark:text-orange-300">
+        <section className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--app-border)] bg-[var(--app-card-bg)] px-6 py-16 text-center">
+          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]">
             <FolderOpen className="h-6 w-6" aria-hidden="true" />
           </div>
-          <h2 className="text-base font-bold text-slate-900 dark:text-white">
+          <h2 className="text-base font-bold text-[var(--app-text-primary)]">
             {copy.emptyTitle}
           </h2>
-          <p className="mt-1 max-w-md text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-1 max-w-md text-xs text-[var(--app-text-muted)]">
             {copy.emptyDesc}
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-2.5">
             <button
               type="button"
               onClick={handleApplyCepuBaseline}
-              className="min-h-[44px] rounded-xl bg-[#C24615] px-4 py-2 text-xs font-bold text-white hover:bg-[#D9531E]"
+              className="min-h-[44px] rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
             >
               {copy.applyBaselineBtn}
             </button>
             <button
               type="button"
               onClick={() => setUiState('ready')}
-              className="min-h-[44px] rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className="min-h-[44px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-card-bg)]"
             >
               {copy.startFreshBtn}
             </button>
@@ -861,18 +861,18 @@ export default function PengaturanGeraiPage({
                     aria-selected={isActive}
                     aria-controls={`settings-panel-${tab.id}`}
                     onClick={() => handleRequestTabSwitch(tab.id)}
-                    className={`flex min-h-[48px] shrink-0 items-start gap-3 rounded-2xl border px-3.5 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C24615] lg:w-full ${
+                    className={`flex min-h-[48px] shrink-0 items-start gap-3 rounded-2xl border px-3.5 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] lg:w-full ${
                       isActive
-                        ? 'border-[#C24615] bg-white shadow-xs dark:border-orange-500 dark:bg-[#151B28]'
-                        : 'border-slate-200/80 bg-white/70 hover:border-slate-300 hover:bg-white dark:border-slate-800 dark:bg-[#131926] dark:hover:border-slate-700 dark:hover:bg-[#151B28]'
+                        ? 'border-[var(--app-primary-border)] bg-[var(--app-card-bg)] shadow-xs'
+                        : 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] hover:bg-[var(--app-card-bg)]'
                     }`}
                   >
                     <div
                       aria-hidden="true"
                       className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
                         isActive
-                          ? 'bg-[#C24615] text-white'
-                          : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                          ? 'bg-[var(--app-primary)] text-white'
+                          : 'bg-[var(--app-card-bg)] text-[var(--app-text-secondary)]'
                       }`}
                     >
                       <IconComp className="h-4 w-4" />
@@ -882,8 +882,8 @@ export default function PengaturanGeraiPage({
                         <span
                           className={`truncate text-xs font-extrabold ${
                             isActive
-                              ? 'text-[#C24615] dark:text-orange-300'
-                              : 'text-slate-800 dark:text-slate-100'
+                              ? 'text-[var(--app-primary-accent)]'
+                              : 'text-[var(--app-text-primary)]'
                           }`}
                         >
                           {isId ? tab.labelId : tab.labelEn}
@@ -892,11 +892,11 @@ export default function PengaturanGeraiPage({
                           <span
                             title={isId ? 'Ada perubahan belum disimpan' : 'Unsaved changes'}
                             aria-label={isId ? 'Belum disimpan' : 'Unsaved'}
-                            className="h-2 w-2 shrink-0 rounded-full bg-amber-500"
+                            className="h-2 w-2 shrink-0 rounded-full bg-[var(--app-warning)]"
                           />
                         )}
                       </div>
-                      <p className="mt-0.5 hidden text-[11px] leading-snug text-slate-500 dark:text-slate-400 lg:line-clamp-2">
+                      <p className="mt-0.5 hidden text-[11px] leading-snug text-[var(--app-text-muted)] lg:line-clamp-2">
                         {isId ? tab.descId : tab.descEn}
                       </p>
                     </div>
@@ -1070,12 +1070,12 @@ export default function PengaturanGeraiPage({
                 <div
                   role="region"
                   aria-label={isId ? 'Aksi simpan perubahan' : 'Save changes bar'}
-                  className="sticky bottom-4 z-20 mt-6 flex flex-col gap-3 rounded-2xl border border-amber-300 bg-white/95 p-4 shadow-xl dark:border-amber-700/70 dark:bg-[#182032]/95 sm:flex-row sm:items-center sm:justify-between"
+                  className="sticky bottom-4 z-20 mt-6 flex flex-col gap-3 rounded-2xl border border-[var(--app-warning-border)] bg-[var(--app-surface-elevated)] p-4 shadow-xl sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <div className="flex items-center gap-2.5 text-xs font-bold text-amber-900 dark:text-amber-200">
+                  <div className="flex items-center gap-2.5 text-xs font-bold text-[var(--app-warning-text)]">
                     <span
                       aria-hidden="true"
-                      className="h-2.5 w-2.5 shrink-0 rounded-full bg-amber-500"
+                      className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--app-warning)]"
                     />
                     <span>{copy.unsavedBannerText}</span>
                   </div>
@@ -1083,14 +1083,14 @@ export default function PengaturanGeraiPage({
                     <button
                       type="button"
                       onClick={() => handleDiscardSection(activeTab)}
-                      className="min-h-[42px] rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      className="min-h-[42px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 py-2 text-xs font-bold text-[var(--app-text-secondary)] transition-colors hover:bg-[var(--app-card-bg)]"
                     >
                       {copy.discardBtn}
                     </button>
                     <button
                       type="submit"
                       disabled={isSaving}
-                      className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#C24615] px-5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#D9531E] disabled:opacity-50"
+                      className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[var(--app-primary)] px-5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[var(--app-primary-hover)] disabled:opacity-50"
                     >
                       {isSaving ? (
                         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -1108,9 +1108,9 @@ export default function PengaturanGeraiPage({
       )}
 
       {/* Page Footer */}
-      <footer className="mt-10 flex flex-col gap-3 border-t border-slate-200/80 pt-5 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+      <footer className="mt-10 flex flex-col gap-3 border-t border-[var(--app-divider)] pt-5 text-xs text-[var(--app-text-muted)] sm:flex-row sm:items-center sm:justify-between">
         <p>
-          <span className="font-bold text-slate-700 dark:text-slate-200">
+          <span className="font-bold text-[var(--app-text-secondary)]">
             {copy.footerBrand}
           </span>{' '}
           {copy.footerCopyright}
@@ -1120,21 +1120,21 @@ export default function PengaturanGeraiPage({
           <button
             type="button"
             onClick={() => setFooterInfoTopic('guide')}
-            className="font-medium hover:text-[#C24615] hover:underline dark:hover:text-orange-300"
+            className="font-medium hover:text-[var(--app-primary-accent)] hover:underline"
           >
             {copy.footerGuide}
           </button>
           <button
             type="button"
             onClick={() => setFooterInfoTopic('tax')}
-            className="font-medium hover:text-[#C24615] hover:underline dark:hover:text-orange-300"
+            className="font-medium hover:text-[var(--app-primary-accent)] hover:underline"
           >
             {copy.footerTax}
           </button>
           <button
             type="button"
             onClick={() => setFooterInfoTopic('privacy')}
-            className="font-medium hover:text-[#C24615] hover:underline dark:hover:text-orange-300"
+            className="font-medium hover:text-[var(--app-primary-accent)] hover:underline"
           >
             {copy.footerPrivacy}
           </button>
@@ -1151,7 +1151,7 @@ export default function PengaturanGeraiPage({
           maxWidthClass="max-w-md"
           onClose={() => setPendingTabSwitch(null)}
         >
-          <div className="space-y-4 text-xs text-slate-600 dark:text-slate-300">
+          <div className="space-y-4 text-xs text-[var(--app-text-secondary)]">
             <p className="leading-relaxed">
               {isId
                 ? 'Anda memiliki perubahan yang belum disimpan pada bagian pengaturan ini. Pilih untuk menyimpan sekarang atau membuang perubahan tersebut.'
@@ -1161,14 +1161,14 @@ export default function PengaturanGeraiPage({
               <button
                 type="button"
                 onClick={handleConfirmSwitchDiscard}
-                className="min-h-[42px] rounded-xl border border-slate-200 px-4 font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+                className="min-h-[42px] rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 font-bold text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)]"
               >
                 {copy.discardBtn}
               </button>
               <button
                 type="button"
                 onClick={handleConfirmSwitchSave}
-                className="min-h-[42px] rounded-xl bg-[#C24615] px-4 font-bold text-white hover:bg-[#D9531E]"
+                className="min-h-[42px] rounded-xl bg-[var(--app-primary)] px-4 font-bold text-white hover:bg-[var(--app-primary-hover)]"
               >
                 {isId ? 'Simpan & Lanjutkan' : 'Save & Continue'}
               </button>
@@ -1185,7 +1185,7 @@ export default function PengaturanGeraiPage({
           maxWidthClass="max-w-md"
           onClose={() => setFooterInfoTopic(null)}
         >
-          <div className="space-y-4 text-xs text-slate-600 dark:text-slate-300">
+          <div className="space-y-4 text-xs text-[var(--app-text-secondary)]">
             <p className="leading-relaxed">
               {footerTopicContent[footerInfoTopic].body}
             </p>
@@ -1193,7 +1193,7 @@ export default function PengaturanGeraiPage({
               <button
                 type="button"
                 onClick={() => setFooterInfoTopic(null)}
-                className="min-h-[40px] rounded-xl bg-[#121621] px-4 py-2 font-bold text-white hover:bg-[#1E2436] dark:bg-[#C24615] dark:hover:bg-[#D9531E]"
+                className="min-h-[40px] rounded-xl bg-[var(--app-primary)] px-4 py-2 font-bold text-white hover:bg-[var(--app-primary-hover)]"
               >
                 {copy.closeBtn}
               </button>

@@ -36,48 +36,48 @@ export function PumpkinBrandIcon({ className = 'w-5 h-5' }) {
 
 const THUMB_CONFIG = {
   latte: {
-    bg: 'bg-amber-50 dark:bg-amber-950/40 border-amber-100 dark:border-amber-900/50',
-    accent: 'text-amber-700 dark:text-amber-300',
+    bg: 'bg-[var(--app-warning-bg)] border-[var(--app-warning-border)]',
+    accent: 'text-[var(--app-warning-text)]',
   },
   rotiboy: {
-    bg: 'bg-orange-50 dark:bg-orange-950/40 border-orange-100 dark:border-orange-900/50',
-    accent: 'text-[#D9531E] dark:text-orange-300',
+    bg: 'bg-[var(--app-primary-light)] border-[var(--app-primary-border)]',
+    accent: 'text-[var(--app-primary-accent)]',
   },
   pie: {
-    bg: 'bg-orange-50 dark:bg-orange-950/40 border-orange-100 dark:border-orange-900/50',
-    accent: 'text-[#C24615] dark:text-orange-300',
+    bg: 'bg-[var(--app-primary-light)] border-[var(--app-primary-border)]',
+    accent: 'text-[var(--app-primary-accent)]',
   },
   box: {
-    bg: 'bg-sky-50 dark:bg-sky-950/40 border-sky-100 dark:border-sky-900/50',
-    accent: 'text-sky-700 dark:text-sky-300',
+    bg: 'bg-[var(--app-info-bg)] border-[var(--app-info-border)]',
+    accent: 'text-[var(--app-info-text)]',
   },
   coldbrew: {
-    bg: 'bg-sky-50 dark:bg-sky-950/40 border-sky-100 dark:border-sky-900/50',
-    accent: 'text-sky-700 dark:text-sky-300',
+    bg: 'bg-[var(--app-info-bg)] border-[var(--app-info-border)]',
+    accent: 'text-[var(--app-info-text)]',
   },
   croissant: {
-    bg: 'bg-amber-50 dark:bg-amber-950/40 border-amber-100 dark:border-amber-900/50',
-    accent: 'text-amber-700 dark:text-amber-300',
+    bg: 'bg-[var(--app-warning-bg)] border-[var(--app-warning-border)]',
+    accent: 'text-[var(--app-warning-text)]',
   },
   chips: {
-    bg: 'bg-orange-50 dark:bg-orange-950/40 border-orange-100 dark:border-orange-900/50',
-    accent: 'text-orange-700 dark:text-orange-300',
+    bg: 'bg-[var(--app-primary-light)] border-[var(--app-primary-border)]',
+    accent: 'text-[var(--app-primary-accent)]',
   },
   donut: {
-    bg: 'bg-indigo-50 dark:bg-indigo-950/40 border-indigo-100 dark:border-indigo-900/50',
-    accent: 'text-indigo-700 dark:text-indigo-300',
+    bg: 'bg-[var(--app-primary-light)] border-[var(--app-primary-border)]',
+    accent: 'text-[var(--app-primary-accent)]',
   },
   ingredient: {
-    bg: 'bg-rose-50 dark:bg-rose-950/40 border-rose-100 dark:border-rose-900/50',
-    accent: 'text-rose-600 dark:text-rose-300',
+    bg: 'bg-[var(--app-danger-bg)] border-[var(--app-danger-border)]',
+    accent: 'text-[var(--app-danger-text)]',
   },
   dairy: {
-    bg: 'bg-amber-50 dark:bg-amber-950/40 border-amber-100 dark:border-amber-900/50',
-    accent: 'text-amber-700 dark:text-amber-300',
+    bg: 'bg-[var(--app-warning-bg)] border-[var(--app-warning-border)]',
+    accent: 'text-[var(--app-warning-text)]',
   },
   packaging: {
-    bg: 'bg-blue-50 dark:bg-blue-950/40 border-blue-100 dark:border-blue-900/50',
-    accent: 'text-blue-700 dark:text-blue-300',
+    bg: 'bg-[var(--app-info-bg)] border-[var(--app-info-border)]',
+    accent: 'text-[var(--app-info-text)]',
   },
 };
 
@@ -108,7 +108,7 @@ export function ProductThumbnail({
   if (resolvedSrc && failedSrc !== resolvedSrc) {
     return (
       <div
-        className={`${sizeClass} relative shrink-0 overflow-hidden border border-slate-200/80 bg-slate-100 dark:border-slate-700 dark:bg-slate-800 ${className}`}
+        className={`${sizeClass} relative shrink-0 overflow-hidden border border-[var(--app-border)] bg-[var(--app-surface-secondary)] ${className}`}
         aria-hidden={alt ? undefined : 'true'}
       >
         <img
@@ -299,7 +299,7 @@ export function ProductThumbnail({
             cx="12"
             cy="12"
             r="2.6"
-            fill="white"
+            fill="var(--app-card-bg)"
             stroke="currentColor"
             strokeWidth="1.6"
           />

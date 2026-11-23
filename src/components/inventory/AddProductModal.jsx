@@ -400,7 +400,7 @@ export default function AddProductModal({
         {submitError && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/50 dark:text-rose-200"
+            className="flex items-start gap-2 rounded-xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] p-3 text-xs font-semibold text-[var(--app-danger-text)]"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{submitError}</span>
@@ -411,7 +411,7 @@ export default function AddProductModal({
           <div className="sm:col-span-2">
             <label
               htmlFor="prd-name-input"
-              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
               {isId ? 'Nama Menu Produk' : 'Menu Product Name'} *
             </label>
@@ -427,10 +427,10 @@ export default function AddProductModal({
                   ? 'Contoh: Pie Labu Madu Special'
                   : 'Example: Honey Pumpkin Pie Special'
               }
-              className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 text-sm font-semibold text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3.5 text-sm font-semibold text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             />
             {errors.name && (
-              <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+              <p className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]">
                 {errors.name}
               </p>
             )}
@@ -439,7 +439,7 @@ export default function AddProductModal({
           <div>
             <label
               htmlFor="prd-sku-input"
-              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
               SKU *
             </label>
@@ -450,10 +450,10 @@ export default function AddProductModal({
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, sku: e.target.value.toUpperCase() }))
               }
-              className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 text-sm font-bold uppercase tabular-nums text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3.5 text-sm font-bold uppercase tabular-nums text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             />
             {errors.sku && (
-              <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+              <p className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]">
                 {errors.sku}
               </p>
             )}
@@ -462,7 +462,7 @@ export default function AddProductModal({
           <div>
             <label
               htmlFor="prd-cat-select"
-              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
               {isId ? 'Kategori' : 'Category'} *
             </label>
@@ -472,7 +472,7 @@ export default function AddProductModal({
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, categoryId: e.target.value }))
               }
-              className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 text-sm font-semibold text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-sm font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             >
               {menuCategories.map((cat) => (
                 <option key={cat.id} value={cat.id}>
@@ -481,7 +481,7 @@ export default function AddProductModal({
               ))}
             </select>
             {errors.categoryId && (
-              <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+              <p className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]">
                 {errors.categoryId}
               </p>
             )}
@@ -490,7 +490,7 @@ export default function AddProductModal({
           <div>
             <label
               htmlFor="prd-price-input"
-              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
               {isId ? 'Harga Jual Gerai (Rp)' : 'Selling Price (Rp)'} *
             </label>
@@ -505,10 +505,10 @@ export default function AddProductModal({
                   sellingPrice: parseRupiahInput(e.target.value),
                 }))
               }
-              className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 text-sm font-extrabold tabular-nums text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3.5 text-sm font-extrabold tabular-nums text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             />
             {errors.sellingPrice && (
-              <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+              <p className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]">
                 {errors.sellingPrice}
               </p>
             )}
@@ -517,7 +517,7 @@ export default function AddProductModal({
           <div>
             <label
               htmlFor="prd-sales-type"
-              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
               {isId ? 'Jenis Penjualan & Status' : 'Sales Type & Status'}
             </label>
@@ -527,7 +527,7 @@ export default function AddProductModal({
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, salesType: e.target.value }))
               }
-              className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 text-sm font-semibold text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-sm font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             >
               <option value="ready">{isId ? 'Siap Saji (Aktif)' : 'Ready to Serve (Active)'}</option>
               <option value="preorder">Pre-order</option>
@@ -538,7 +538,7 @@ export default function AddProductModal({
           <div>
             <label
               htmlFor="prd-icon-select"
-              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
               {isId ? 'Ikon Tampilan Katalog' : 'Catalog Thumbnail Icon'}
             </label>
@@ -548,7 +548,7 @@ export default function AddProductModal({
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, iconKey: e.target.value }))
               }
-              className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 text-sm font-semibold text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-sm font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             >
               {ICON_OPTIONS.map((opt) => (
                 <option key={opt.id} value={opt.id}>
@@ -559,13 +559,13 @@ export default function AddProductModal({
           </div>
 
           <div className="flex items-end">
-            <div className="flex h-11 w-full items-center gap-2.5 rounded-xl border border-slate-200/80 bg-[#F8FAFC] px-3 dark:border-slate-700 dark:bg-slate-900/60">
+            <div className="flex h-11 w-full items-center gap-2.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3">
               <ProductThumbnail iconKey={formData.iconKey} size="xs" />
               <div className="min-w-0">
-                <p className="truncate text-xs font-bold text-slate-800 dark:text-slate-100">
+                <p className="truncate text-xs font-bold text-[var(--app-text-primary)]">
                   {selectedIconLabel}
                 </p>
-                <p className="truncate text-[10px] text-slate-500 dark:text-slate-400">
+                <p className="truncate text-[10px] text-[var(--app-text-secondary)]">
                   {isId ? 'Ikon fallback tanpa foto' : 'Fallback icon without photo'}
                 </p>
               </div>
@@ -598,7 +598,7 @@ export default function AddProductModal({
           <div className="sm:col-span-2">
             <label
               htmlFor="prd-desc-input"
-              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
               {isId ? 'Deskripsi Menu' : 'Menu Description'}
             </label>
@@ -614,19 +614,19 @@ export default function AddProductModal({
                   ? 'Catatan singkat rasa, ukuran porsi, atau kemasan produk...'
                   : 'Short description of portion size, ingredients, or packaging...'
               }
-              className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] p-3 text-xs font-medium text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              className="w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] p-3 text-xs font-medium text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             />
           </div>
         </div>
 
         {/* Inline Recipe & HPP Estimator */}
-        <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-900/50">
+        <div className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h4 className="text-xs font-extrabold text-slate-900 dark:text-white">
+              <h4 className="text-xs font-extrabold text-[var(--app-text-primary)]">
                 {isId ? 'Resep Bahan Baku & Estimasi HPP' : 'Recipe Ingredients & Estimated COGS'}
               </h4>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="text-[11px] text-[var(--app-text-secondary)]">
                 {isId
                   ? 'Tambahkan bahan dari inventaris agar HPP dan pemotongan stok POS terhitung otomatis.'
                   : 'Link ingredients from inventory to auto-calculate COGS and deduct POS stock.'}
@@ -637,7 +637,7 @@ export default function AddProductModal({
               <button
                 type="button"
                 onClick={handleAddIngredientRow}
-                className="inline-flex min-h-[34px] items-center gap-1 rounded-xl border border-[#F3C5A8] bg-white px-3 py-1.5 text-xs font-bold text-[#C24615] hover:bg-[#FFF8F2] dark:border-orange-500/40 dark:bg-slate-800 dark:text-orange-300"
+                className="inline-flex min-h-[34px] items-center gap-1 rounded-xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] px-3 py-1.5 text-xs font-bold text-[var(--app-primary-accent)] hover:bg-[var(--app-primary-subtle)]"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{isId ? 'Tambah Bahan' : 'Add Ingredient'}</span>
@@ -654,7 +654,7 @@ export default function AddProductModal({
                 return (
                   <div
                     key={idx}
-                    className="grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-800 sm:grid-cols-12 sm:items-center"
+                    className="grid grid-cols-1 gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-2.5 sm:grid-cols-12 sm:items-center"
                   >
                     <select
                       aria-label={isId ? 'Pilih bahan' : 'Select ingredient'}
@@ -664,7 +664,7 @@ export default function AddProductModal({
                           inventoryItemId: e.target.value,
                         })
                       }
-                      className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-2 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 sm:col-span-5"
+                      className="h-9 rounded-lg border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none sm:col-span-5"
                     >
                       {activeInventory.map((item) => (
                         <option key={item.id} value={item.id}>
@@ -684,7 +684,7 @@ export default function AddProductModal({
                           quantity: e.target.value,
                         })
                       }
-                      className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-2 text-xs font-bold tabular-nums text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white sm:col-span-2"
+                      className="h-9 rounded-lg border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2 text-xs font-bold tabular-nums text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none sm:col-span-2"
                     />
 
                     <select
@@ -693,7 +693,7 @@ export default function AddProductModal({
                       onChange={(e) =>
                         handleUpdateIngredientRow(idx, { unit: e.target.value })
                       }
-                      className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-2 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 sm:col-span-2"
+                      className="h-9 rounded-lg border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none sm:col-span-2"
                     >
                       {units.map((u) => (
                         <option key={u} value={u}>
@@ -702,7 +702,7 @@ export default function AddProductModal({
                       ))}
                     </select>
 
-                    <span className="text-right text-xs font-bold text-slate-700 tabular-nums dark:text-slate-200 sm:col-span-2">
+                    <span className="text-right text-xs font-bold text-[var(--app-text-primary)] tabular-nums sm:col-span-2">
                       {formatRupiah(rowCost, true)}
                     </span>
 
@@ -710,7 +710,7 @@ export default function AddProductModal({
                       type="button"
                       onClick={() => handleRemoveIngredientRow(idx)}
                       aria-label={isId ? 'Hapus baris bahan' : 'Remove ingredient'}
-                      className="flex h-9 w-9 items-center justify-center rounded-lg text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50 sm:col-span-1"
+                      className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--app-danger-text)] hover:bg-[var(--app-danger-bg)] sm:col-span-1"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -718,7 +718,7 @@ export default function AddProductModal({
                 );
               })}
               {errors.recipeIngredients && (
-                <p className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+                <p className="text-xs font-semibold text-[var(--app-danger-text)]">
                   {errors.recipeIngredients}
                 </p>
               )}
@@ -727,7 +727,7 @@ export default function AddProductModal({
             <div className="mt-3">
               <label
                 htmlFor="prd-manual-hpp"
-                className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-300"
+                className="mb-1 block text-[11px] font-bold text-[var(--app-text-secondary)]"
               >
                 {isId ? 'Estimasi HPP Manual (Rp)' : 'Manual Estimated COGS (Rp)'}
               </label>
@@ -743,47 +743,47 @@ export default function AddProductModal({
                   }))
                 }
                 placeholder="15000"
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold tabular-nums text-slate-900 focus:border-[#C24615] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                className="h-10 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-bold tabular-nums text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
               />
             </div>
           )}
 
           {/* Margin Summary Preview */}
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white px-3.5 py-2.5 text-xs dark:bg-slate-800">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3.5 py-2.5 text-xs">
             <div>
-              <span className="text-slate-500 dark:text-slate-400">
+              <span className="text-[var(--app-text-secondary)]">
                 {isId ? 'Estimasi HPP:' : 'Est. COGS:'}{' '}
               </span>
-              <span className="font-extrabold text-[#C24615] tabular-nums dark:text-orange-400">
+              <span className="font-extrabold text-[var(--app-primary-accent)] tabular-nums">
                 {formatRupiah(computedHpp, true)}
               </span>
             </div>
             <div>
-              <span className="text-slate-500 dark:text-slate-400">
+              <span className="text-[var(--app-text-secondary)]">
                 {isId ? 'Laba Kotor:' : 'Gross Profit:'}{' '}
               </span>
-              <span className="font-extrabold text-slate-900 tabular-nums dark:text-white">
+              <span className="font-extrabold text-[var(--app-text-primary)] tabular-nums">
                 {formatRupiah(Math.max(0, formData.sellingPrice - computedHpp), true)}
               </span>
             </div>
-            <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-700 tabular-nums dark:bg-emerald-950/60 dark:text-emerald-300">
+            <span className="rounded-full border border-[var(--app-success-border)] bg-[var(--app-success-bg)] px-2.5 py-0.5 text-[11px] font-extrabold text-[var(--app-success-text)] tabular-nums">
               Margin {grossMargin}%
             </span>
           </div>
         </div>
 
-        <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 dark:border-slate-800 sm:flex-row sm:justify-end">
+        <div className="flex flex-col-reverse gap-2 border-t border-[var(--app-divider)] pt-4 sm:flex-row sm:justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            className="min-h-[44px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-elevated)]"
           >
             {isId ? 'Batal' : 'Cancel'}
           </button>
           <button
             type="submit"
             disabled={isSubmitting || isProcessingFile}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#C24615] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#D9531E] disabled:opacity-60"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--app-primary)] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[var(--app-primary-hover)] disabled:opacity-60"
           >
             {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
             <span>

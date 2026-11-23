@@ -597,8 +597,8 @@ export default function ManajemenSupplierPage({
           aria-live="polite"
           className={`mb-4 flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-semibold shadow-xs ${
             toastState.variant === 'error'
-              ? 'border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-800/60 dark:bg-rose-950/60 dark:text-rose-200'
-              : 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800/60 dark:bg-emerald-950/60 dark:text-emerald-200'
+              ? 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
+              : 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
           }`}
         >
           <div className="flex items-center gap-2">
@@ -612,7 +612,7 @@ export default function ManajemenSupplierPage({
           <button
             type="button"
             onClick={() => setToastState(null)}
-            className="rounded-lg px-2 py-1 text-[11px] font-bold hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:hover:bg-white/10"
+            className="rounded-lg px-2 py-1 text-[11px] font-bold hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] dark:hover:bg-white/10"
           >
             {copy.closeBtn}
           </button>
@@ -622,17 +622,17 @@ export default function ManajemenSupplierPage({
       {/* Page Header */}
       <header className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
             {copy.breadcrumbParent}
-            <span className="mx-1.5 text-slate-300 dark:text-slate-600">/</span>
-            <span className="text-[#C24615] dark:text-orange-400">
+            <span className="mx-1.5 text-[var(--app-text-muted)]">/</span>
+            <span className="text-[var(--app-primary-accent)]">
               {copy.breadcrumbCurrent}
             </span>
           </p>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
+          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] sm:text-3xl">
             {copy.pageTitle}
           </h1>
-          <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-slate-600 dark:text-slate-300 sm:text-sm">
+          <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-[var(--app-text-secondary)] sm:text-sm">
             {copy.pageSubtitle}
           </p>
         </div>
@@ -642,7 +642,7 @@ export default function ManajemenSupplierPage({
             type="button"
             onClick={handleExportCsv}
             disabled={uiState === 'loading' || filteredAndSortedRows.length === 0}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 shadow-xs transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#C24615] disabled:opacity-50 dark:border-slate-700 dark:bg-[#151B28] dark:text-slate-200 dark:hover:bg-slate-800"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] shadow-xs transition-colors hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] disabled:opacity-50"
           >
             <Download className="h-4 w-4" aria-hidden="true" />
             <span>{copy.exportCsvBtn}</span>
@@ -651,9 +651,9 @@ export default function ManajemenSupplierPage({
           <button
             type="button"
             onClick={() => setPoModalState({ initialTab: 'list' })}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 shadow-xs transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-700 dark:bg-[#151B28] dark:text-slate-200 dark:hover:bg-slate-800"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] shadow-xs transition-colors hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
-            <ClipboardList className="h-4 w-4 text-[#C24615]" aria-hidden="true" />
+            <ClipboardList className="h-4 w-4 text-[var(--app-primary-accent)]" aria-hidden="true" />
             <span>
               {copy.poListBtn} ({purchaseOrders.length})
             </span>
@@ -662,7 +662,7 @@ export default function ManajemenSupplierPage({
           <button
             type="button"
             onClick={() => setFormModalState({ mode: 'create', supplier: null })}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#C24615] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#D9531E] focus-visible:outline-2 focus-visible:outline-[#C24615]"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span>{copy.addSupplierBtn}</span>
@@ -681,29 +681,29 @@ export default function ManajemenSupplierPage({
             {Array.from({ length: 5 }).map((_, idx) => (
               <div
                 key={idx}
-                className="h-32 animate-pulse rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-slate-800 dark:bg-[#151B28]"
+                className="h-32 animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5"
               >
-                <div className="h-3 w-24 rounded bg-slate-200 dark:bg-slate-700" />
-                <div className="mt-4 h-7 w-20 rounded bg-slate-200 dark:bg-slate-700" />
-                <div className="mt-3 h-3 w-32 rounded bg-slate-100 dark:bg-slate-800" />
+                <div className="h-3 w-24 rounded bg-[var(--app-surface-secondary)]" />
+                <div className="mt-4 h-7 w-20 rounded bg-[var(--app-surface-secondary)]" />
+                <div className="mt-3 h-3 w-32 rounded bg-[var(--app-surface-secondary)]" />
               </div>
             ))}
           </div>
-          <div className="h-20 animate-pulse rounded-2xl border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-[#151B28]" />
-          <div className="h-96 animate-pulse rounded-2xl border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-[#151B28]" />
+          <div className="h-20 animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)]" />
+          <div className="h-96 animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)]" />
         </div>
       ) : uiState === 'error' ? (
         <section
           role="alert"
-          className="flex flex-col items-center justify-center rounded-2xl border border-rose-200 bg-white px-6 py-16 text-center shadow-xs dark:border-rose-900/50 dark:bg-[#151B28]"
+          className="flex flex-col items-center justify-center rounded-2xl border border-[var(--app-danger-border)] bg-[var(--app-card-bg)] px-6 py-16 text-center shadow-xs"
         >
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">
+          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]">
             <AlertCircle className="h-6 w-6" aria-hidden="true" />
           </div>
-          <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+          <h2 className="text-base font-extrabold text-[var(--app-text-primary)]">
             {isId ? 'Gagal Memuat Master Supplier' : 'Failed to Load Suppliers'}
           </h2>
-          <p className="mt-1.5 max-w-md text-xs text-slate-600 dark:text-slate-300">
+          <p className="mt-1.5 max-w-md text-xs text-[var(--app-text-secondary)]">
             {loadError ||
               (isId
                 ? 'Terjadi kendala saat membaca data supplier dari penyimpanan lokal.'
@@ -712,7 +712,7 @@ export default function ManajemenSupplierPage({
           <button
             type="button"
             onClick={loadInitialData}
-            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#C24615] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#D9531E] focus-visible:outline-2 focus-visible:outline-[#C24615]"
+            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--app-primary)] px-5 py-2.5 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
             <span>{isId ? 'Muat Ulang Data' : 'Retry'}</span>
@@ -774,9 +774,9 @@ export default function ManajemenSupplierPage({
       )}
 
       {/* Footer */}
-      <footer className="mt-10 flex flex-col gap-3 border-t border-slate-200/80 pt-5 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+      <footer className="mt-10 flex flex-col gap-3 border-t border-[var(--app-divider)] pt-5 text-xs text-[var(--app-text-secondary)] sm:flex-row sm:items-center sm:justify-between">
         <p>
-          <span className="font-bold text-slate-700 dark:text-slate-200">
+          <span className="font-bold text-[var(--app-text-primary)]">
             {copy.footerBrand}
           </span>{' '}
           <span>{copy.footerCopyright}</span>
@@ -785,21 +785,21 @@ export default function ManajemenSupplierPage({
           <button
             type="button"
             onClick={() => setInfoModalType('guide')}
-            className="font-semibold hover:text-[#C24615] focus-visible:outline-2 focus-visible:outline-[#C24615] dark:hover:text-orange-400"
+            className="font-semibold hover:text-[var(--app-primary-accent)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             {copy.footerGuide}
           </button>
           <button
             type="button"
             onClick={() => setInfoModalType('sync')}
-            className="font-semibold hover:text-[#C24615] focus-visible:outline-2 focus-visible:outline-[#C24615] dark:hover:text-orange-400"
+            className="font-semibold hover:text-[var(--app-primary-accent)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             {copy.footerSync}
           </button>
           <button
             type="button"
             onClick={() => setInfoModalType('privacy')}
-            className="font-semibold hover:text-[#C24615] focus-visible:outline-2 focus-visible:outline-[#C24615] dark:hover:text-orange-400"
+            className="font-semibold hover:text-[var(--app-primary-accent)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             {copy.footerPrivacy}
           </button>
@@ -895,7 +895,7 @@ export default function ManajemenSupplierPage({
           }}
         >
           <div className="space-y-4">
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-300">
+            <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3.5 text-xs leading-relaxed text-[var(--app-text-secondary)]">
               {confirmModal.type === 'delete' ? (
                 <p>
                   {isId
@@ -920,7 +920,7 @@ export default function ManajemenSupplierPage({
             {confirmError && (
               <div
                 role="alert"
-                className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-semibold text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/50 dark:text-rose-200"
+                className="flex items-start gap-2 rounded-xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-3 py-2.5 text-xs font-semibold text-[var(--app-danger-text)]"
               >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{confirmError}</span>
@@ -932,7 +932,7 @@ export default function ManajemenSupplierPage({
                 type="button"
                 disabled={confirmBusy}
                 onClick={() => setConfirmModal(null)}
-                className="min-h-[44px] rounded-xl border border-slate-200 px-4 text-xs font-bold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#C24615] disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="min-h-[44px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-elevated)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] disabled:opacity-50"
               >
                 {isId ? 'Batal' : 'Cancel'}
               </button>
@@ -940,12 +940,12 @@ export default function ManajemenSupplierPage({
                 type="button"
                 disabled={confirmBusy}
                 onClick={handleConfirmAction}
-                className={`min-h-[44px] rounded-xl px-4 text-xs font-bold text-white shadow-xs focus-visible:outline-2 focus-visible:outline-[#C24615] disabled:opacity-60 ${
+                className={`min-h-[44px] rounded-xl px-4 text-xs font-bold text-white shadow-xs focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] disabled:opacity-60 ${
                   confirmModal.type === 'delete'
-                    ? 'bg-rose-600 hover:bg-rose-700'
+                    ? 'bg-[var(--app-danger-solid)] hover:bg-[var(--app-danger-solid-hover)]'
                     : confirmModal.supplier.status === 'active'
-                      ? 'bg-amber-600 hover:bg-amber-700'
-                      : 'bg-emerald-600 hover:bg-emerald-700'
+                      ? 'bg-[var(--app-warning-solid)] hover:bg-[var(--app-warning-solid-hover)]'
+                      : 'bg-[var(--app-success-solid)] hover:bg-[var(--app-success-solid-hover)]'
                 }`}
               >
                 {confirmBusy
@@ -983,7 +983,7 @@ export default function ManajemenSupplierPage({
           maxWidthClass="max-w-lg"
           onClose={() => setInfoModalType(null)}
         >
-          <div className="space-y-3 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+          <div className="space-y-3 text-xs leading-relaxed text-[var(--app-text-secondary)]">
             {infoModalType === 'guide' && (
               <>
                 <p>
@@ -1013,7 +1013,7 @@ export default function ManajemenSupplierPage({
               </>
             )}
             {infoModalType === 'privacy' && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 text-emerald-900 dark:border-emerald-800/60 dark:bg-emerald-950/30 dark:text-emerald-200">
+              <div className="flex items-start gap-2.5 rounded-xl border border-[var(--app-success-border)] bg-[var(--app-success-bg)] p-3 text-[var(--app-success-text)]">
                 <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <p>
                   {isId
@@ -1026,7 +1026,7 @@ export default function ManajemenSupplierPage({
               <button
                 type="button"
                 onClick={() => setInfoModalType(null)}
-                className="min-h-[40px] rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:bg-slate-700 dark:hover:bg-slate-600"
+                className="min-h-[40px] rounded-xl bg-[var(--app-primary)] px-4 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
               >
                 {copy.closeBtn}
               </button>

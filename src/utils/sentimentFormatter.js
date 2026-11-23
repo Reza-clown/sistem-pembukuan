@@ -219,27 +219,27 @@ export function getSentimentBadgeMeta(sentimentLabel, lang = 'ID') {
     return {
       label: isId ? 'Positif' : 'Positive',
       classes:
-        'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/60 dark:text-emerald-300',
+        'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]',
     };
   }
   if (sentimentLabel === 'negative') {
     return {
       label: isId ? 'Negatif' : 'Negative',
       classes:
-        'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/60 dark:text-rose-300',
+        'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]',
     };
   }
   if (sentimentLabel === 'neutral') {
     return {
       label: isId ? 'Netral' : 'Neutral',
       classes:
-        'border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300',
+        'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]',
     };
   }
   return {
     label: isId ? 'Belum Dianalisis' : 'Unanalyzed',
     classes:
-      'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300',
+      'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]',
   };
 }
 
@@ -250,37 +250,37 @@ export function getResponseStatusMeta(status, lang = 'ID') {
       return {
         label: isId ? 'Sudah Dibalas' : 'Replied',
         classes:
-          'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/60 dark:text-emerald-300',
+          'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]',
       };
     case 'resolved':
       return {
         label: isId ? 'Ditandai Selesai' : 'Resolved',
         classes:
-          'border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-800/60 dark:bg-sky-950/60 dark:text-sky-300',
+          'border-[var(--app-info-border)] bg-[var(--app-info-bg)] text-[var(--app-info-text)]',
       };
     case 'draft':
       return {
         label: isId ? 'Draft Respons' : 'Draft Reply',
         classes:
-          'border-indigo-200 bg-indigo-50 text-indigo-800 dark:border-indigo-800/60 dark:bg-indigo-950/60 dark:text-indigo-300',
+          'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-primary)]',
       };
     case 'awaiting_sync':
       return {
         label: isId ? 'Menunggu Sinkronisasi' : 'Awaiting Sync',
         classes:
-          'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300',
+          'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]',
       };
     case 'needs_review':
       return {
         label: isId ? 'Perlu Tinjauan' : 'Needs Review',
         classes:
-          'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/60 dark:text-rose-300',
+          'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]',
       };
     default:
       return {
         label: isId ? 'Belum Dibalas' : 'Pending Reply',
         classes:
-          'border-orange-200 bg-orange-50 text-[#C24615] dark:border-orange-500/40 dark:bg-orange-950/60 dark:text-orange-300',
+          'border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]',
       };
   }
 }
@@ -292,43 +292,43 @@ export function getIntegrationStatusMeta(status, lang = 'ID') {
       return {
         label: isId ? 'Terhubung' : 'Connected',
         classes:
-          'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/60 dark:text-emerald-300',
-        dotClass: 'bg-emerald-500',
+          'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]',
+        dotClass: 'bg-[var(--app-success)]',
       };
     case 'simulated':
       return {
         label: isId ? 'Simulasi Integrasi' : 'Simulated Sync',
         classes:
-          'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300',
-        dotClass: 'bg-amber-500',
+          'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]',
+        dotClass: 'bg-[var(--app-warning)]',
       };
     case 'manual_import':
       return {
         label: isId ? 'Impor Manual / CSV' : 'Manual / CSV Import',
         classes:
-          'border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300',
-        dotClass: 'bg-slate-400',
+          'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]',
+        dotClass: 'bg-[var(--app-text-muted)]',
       };
     case 'error':
       return {
         label: isId ? 'Gangguan' : 'Error',
         classes:
-          'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/60 dark:text-rose-300',
-        dotClass: 'bg-rose-500',
+          'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]',
+        dotClass: 'bg-[var(--app-danger)]',
       };
     case 'pending_setup':
       return {
         label: isId ? 'Belum Dikonfigurasi' : 'Pending Setup',
         classes:
-          'border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-800/60 dark:bg-sky-950/60 dark:text-sky-300',
-        dotClass: 'bg-sky-500',
+          'border-[var(--app-info-border)] bg-[var(--app-info-bg)] text-[var(--app-info-text)]',
+        dotClass: 'bg-[var(--app-info)]',
       };
     default:
       return {
         label: isId ? 'Tidak Terhubung' : 'Disconnected',
         classes:
-          'border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400',
-        dotClass: 'bg-slate-400',
+          'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]',
+        dotClass: 'bg-[var(--app-text-muted)]',
       };
   }
 }
@@ -347,27 +347,27 @@ export function getComplaintPriorityMeta(priorityId, lang = 'ID') {
     return {
       label,
       classes:
-        'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/60 dark:text-rose-300',
+        'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]',
     };
   }
   if (priorityId === 'high') {
     return {
       label,
       classes:
-        'border-orange-200 bg-orange-50 text-[#C24615] dark:border-orange-500/40 dark:bg-orange-950/60 dark:text-orange-300',
+        'border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]',
     };
   }
   if (priorityId === 'medium') {
     return {
       label,
       classes:
-        'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300',
+        'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]',
     };
   }
   return {
     label,
     classes:
-      'border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300',
+      'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]',
   };
 }
 
@@ -379,26 +379,26 @@ export function getComplaintStatusMeta(statusId, lang = 'ID') {
     return {
       label,
       classes:
-        'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/60 dark:text-emerald-300',
+        'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]',
     };
   }
   if (statusId === 'awaiting_supervisor') {
     return {
       label,
       classes:
-        'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/60 dark:text-rose-300',
+        'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]',
     };
   }
   if (statusId === 'in_progress') {
     return {
       label,
       classes:
-        'border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-800/60 dark:bg-sky-950/60 dark:text-sky-300',
+        'border-[var(--app-info-border)] bg-[var(--app-info-bg)] text-[var(--app-info-text)]',
     };
   }
   return {
     label,
     classes:
-      'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300',
+      'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]',
   };
 }

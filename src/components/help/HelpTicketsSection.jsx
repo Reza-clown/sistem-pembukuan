@@ -34,12 +34,12 @@ const STATUS_FILTERS = [
 
 function getStatusBadgeClass(status) {
   if (status === 'resolved') {
-    return 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-300';
+    return 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]';
   }
   if (status === 'in_progress') {
-    return 'border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-800/60 dark:bg-sky-950/50 dark:text-sky-300';
+    return 'border-[var(--app-info-border)] bg-[var(--app-info-bg)] text-[var(--app-info-text)]';
   }
-  return 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300';
+  return 'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]';
 }
 
 export default function HelpTicketsSection({
@@ -72,10 +72,10 @@ export default function HelpTicketsSection({
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
 
   const inputClass = (hasError) =>
-    `h-11 w-full rounded-xl border bg-[#F8FAFC] px-3.5 text-sm font-medium text-slate-900 transition-colors focus:bg-white focus:outline-none focus:ring-2 dark:bg-[#0F1420] dark:text-slate-100 dark:focus:bg-slate-900 ${
+    `h-11 w-full rounded-xl border bg-[var(--app-input-bg)] px-3.5 text-sm font-medium text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] transition-colors focus:outline-none focus:ring-2 ${
       hasError
-        ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-600'
-        : 'border-slate-200 focus:border-[#C24615] focus:ring-[#C24615]/15 dark:border-slate-700 dark:focus:border-orange-400'
+        ? 'border-[var(--app-danger-border)] focus:border-[var(--app-danger)] focus:ring-[var(--app-danger)]/20'
+        : 'border-[var(--app-border)] focus:border-[var(--app-primary-accent)] focus:ring-[var(--app-primary-accent)]/15'
     }`;
 
   const getCategoryLabel = (catId) => {
@@ -150,10 +150,10 @@ export default function HelpTicketsSection({
               <div>
                 <label
                   htmlFor="help-ticket-category"
-                  className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
                 >
                   {isId ? 'Kategori Kendala' : 'Issue Category'}{' '}
-                  <span className="text-rose-600">*</span>
+                  <span className="text-[var(--app-danger-text)]">*</span>
                 </label>
                 <select
                   id="help-ticket-category"
@@ -179,10 +179,10 @@ export default function HelpTicketsSection({
               <div>
                 <label
                   htmlFor="help-ticket-priority"
-                  className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
                 >
                   {isId ? 'Prioritas' : 'Priority'}{' '}
-                  <span className="text-rose-600">*</span>
+                  <span className="text-[var(--app-danger-text)]">*</span>
                 </label>
                 <select
                   id="help-ticket-priority"
@@ -208,10 +208,10 @@ export default function HelpTicketsSection({
               <div>
                 <label
                   htmlFor="help-ticket-subject"
-                  className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
                 >
                   {isId ? 'Judul Kendala' : 'Ticket Subject'}{' '}
-                  <span className="text-rose-600">*</span>
+                  <span className="text-[var(--app-danger-text)]">*</span>
                 </label>
                 <input
                   ref={subjectInputRef}
@@ -239,7 +239,7 @@ export default function HelpTicketsSection({
               <div>
                 <label
                   htmlFor="help-ticket-reference"
-                  className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
                 >
                   {isId
                     ? 'Referensi Transaksi / Kanal (Opsional)'
@@ -264,10 +264,10 @@ export default function HelpTicketsSection({
               <div>
                 <label
                   htmlFor="help-ticket-description"
-                  className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
                 >
                   {isId ? 'Detail Kronologi Kendala' : 'Issue Details'}{' '}
-                  <span className="text-rose-600">*</span>
+                  <span className="text-[var(--app-danger-text)]">*</span>
                 </label>
                 <textarea
                   id="help-ticket-description"
@@ -283,10 +283,10 @@ export default function HelpTicketsSection({
                   aria-describedby={
                     ticketErrors.description ? 'err-ticket-description' : undefined
                   }
-                  className={`w-full rounded-xl border bg-[#F8FAFC] p-3 text-sm font-medium text-slate-900 transition-colors focus:bg-white focus:outline-none focus:ring-2 dark:bg-[#0F1420] dark:text-slate-100 dark:focus:bg-slate-900 ${
+                  className={`w-full rounded-xl border bg-[var(--app-input-bg)] p-3 text-sm font-medium text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] transition-colors focus:outline-none focus:ring-2 ${
                     ticketErrors.description
-                      ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-600'
-                      : 'border-slate-200 focus:border-[#C24615] focus:ring-[#C24615]/15 dark:border-slate-700 dark:focus:border-orange-400'
+                      ? 'border-[var(--app-danger-border)] focus:border-[var(--app-danger)] focus:ring-[var(--app-danger)]/20'
+                      : 'border-[var(--app-border)] focus:border-[var(--app-primary-accent)] focus:ring-[var(--app-primary-accent)]/15'
                   }`}
                 />
                 <FieldError
@@ -299,10 +299,10 @@ export default function HelpTicketsSection({
                 <div>
                   <label
                     htmlFor="help-ticket-reporter-name"
-                    className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                    className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
                   >
                     {isId ? 'Nama Pelapor' : 'Reporter Name'}{' '}
-                    <span className="text-rose-600">*</span>
+                    <span className="text-[var(--app-danger-text)]">*</span>
                   </label>
                   <input
                     id="help-ticket-reporter-name"
@@ -326,10 +326,10 @@ export default function HelpTicketsSection({
                 <div>
                   <label
                     htmlFor="help-ticket-reporter-email"
-                    className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                    className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
                   >
                     {isId ? 'Email Balasan' : 'Reply Email'}{' '}
-                    <span className="text-rose-600">*</span>
+                    <span className="text-[var(--app-danger-text)]">*</span>
                   </label>
                   <input
                     id="help-ticket-reporter-email"
@@ -354,7 +354,7 @@ export default function HelpTicketsSection({
 
               <label
                 htmlFor="help-ticket-attach-diag"
-                className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200/80 bg-[#F8FAFC] px-3.5 py-2.5 dark:border-slate-800 dark:bg-[#0F1420]"
+                className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3.5 py-2.5"
               >
                 <input
                   id="help-ticket-attach-diag"
@@ -363,9 +363,9 @@ export default function HelpTicketsSection({
                   onChange={(e) =>
                     onChangeTicketField('attachDiagnostics', e.target.checked)
                   }
-                  className="h-4 w-4 rounded border-slate-300 text-[#C24615] focus:ring-[#C24615]"
+                  className="h-4 w-4 rounded border-[var(--app-border)] accent-[var(--app-primary)]"
                 />
-                <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                <span className="text-xs font-semibold text-[var(--app-text-secondary)]">
                   {isId
                     ? 'Lampirkan ringkasan diagnostik gerai saat ini'
                     : 'Attach live outlet diagnostic snapshot'}
@@ -375,7 +375,7 @@ export default function HelpTicketsSection({
               <button
                 type="submit"
                 disabled={isSubmittingTicket}
-                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#C24615] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#D9531E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C24615] disabled:opacity-50"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] disabled:opacity-50"
               >
                 {isSubmittingTicket ? (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -417,10 +417,10 @@ export default function HelpTicketsSection({
                     type="button"
                     aria-pressed={active}
                     onClick={() => onChangeStatusFilter(opt.id)}
-                    className={`min-h-[38px] rounded-xl border px-3 py-1 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[#C24615] ${
+                    className={`min-h-[38px] rounded-xl border px-3 py-1 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
                       active
-                        ? 'border-[#C24615] bg-[#C24615] text-white'
-                        : 'border-slate-200 bg-[#F8FAFC] text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#0F1420] dark:text-slate-200 dark:hover:bg-slate-800'
+                        ? 'border-[var(--app-primary)] bg-[var(--app-primary)] text-white'
+                        : 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)] hover:bg-[var(--app-card-bg)]'
                     }`}
                   >
                     {isId ? opt.labelId : opt.labelEn}
@@ -430,11 +430,11 @@ export default function HelpTicketsSection({
             </div>
 
             {tickets.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-300 bg-[#F8FAFC] px-5 py-10 text-center dark:border-slate-700 dark:bg-[#0F1420]">
-                <p className="text-sm font-bold text-slate-900 dark:text-white">
+              <div className="rounded-2xl border border-dashed border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-5 py-10 text-center">
+                <p className="text-sm font-bold text-[var(--app-text-primary)]">
                   {isId ? 'Tidak ada tiket pada status ini' : 'No tickets match this filter'}
                 </p>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                <p className="mt-1 text-xs text-[var(--app-text-muted)]">
                   {isId
                     ? 'Pilih status Semua untuk melihat tiket lain atau buat tiket baru melalui formulir di samping.'
                     : 'Switch filter to All or submit a new support ticket using the form.'}
@@ -443,7 +443,7 @@ export default function HelpTicketsSection({
                   <button
                     type="button"
                     onClick={() => onChangeStatusFilter('all')}
-                    className="mt-4 min-h-[40px] rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    className="mt-4 min-h-[40px] rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 text-xs font-bold text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)]"
                   >
                     {isId ? 'Tampilkan Semua Tiket' : 'Show All Tickets'}
                   </button>
@@ -459,11 +459,11 @@ export default function HelpTicketsSection({
                       <button
                         type="button"
                         onClick={() => onOpenTicket(ticket)}
-                        className="w-full rounded-2xl border border-slate-200/90 bg-[#F8FAFC] p-4 text-left transition-colors hover:border-[#C24615]/60 hover:bg-white focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-800 dark:bg-[#0F1420] dark:hover:border-orange-500/50 dark:hover:bg-[#131926]"
+                        className="w-full rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4 text-left transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-card-bg)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-xs font-bold text-[#C24615] dark:text-orange-300 tabular-nums">
+                            <span className="font-mono text-xs font-bold text-[var(--app-primary-accent)] tabular-nums">
                               {ticket.id}
                             </span>
                             <span
@@ -474,21 +474,21 @@ export default function HelpTicketsSection({
                               {isId ? statusMeta.labelId : statusMeta.labelEn}
                             </span>
                             {ticket.isDemoSeed && (
-                              <span className="rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                              <span className="rounded-lg border border-[var(--app-border)] bg-[var(--app-card-bg)] px-2 py-0.5 text-[10px] font-semibold text-[var(--app-text-secondary)]">
                                 {copy.sampleTicketNotice}
                               </span>
                             )}
                           </div>
-                          <span className="text-[11px] font-semibold text-slate-500 tabular-nums dark:text-slate-400">
+                          <span className="text-[11px] font-semibold text-[var(--app-text-muted)] tabular-nums">
                             {formatWibDateTime(ticket.updatedAt || ticket.createdAt, lang)}
                           </span>
                         </div>
 
-                        <p className="mt-2 text-sm font-extrabold text-slate-900 dark:text-white">
+                        <p className="mt-2 text-sm font-extrabold text-[var(--app-text-primary)]">
                           {ticket.subject}
                         </p>
 
-                        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
+                        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[var(--app-text-muted)]">
                           <span>{getCategoryLabel(ticket.category)}</span>
                           <span>
                             {isId ? 'Pelapor: ' : 'Reporter: '}
@@ -521,13 +521,13 @@ export default function HelpTicketsSection({
                 : 'Reference this outlet identifier when contacting central admin via email or the pre-login contact form.'
             }
           >
-            <div className="flex flex-col gap-3 rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-4 dark:border-slate-800 dark:bg-[#0F1420] sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
-                <p className="text-xs font-extrabold text-slate-900 dark:text-white">
+                <p className="text-xs font-extrabold text-[var(--app-text-primary)]">
                   {outletProfile?.displayName || 'Gerai Produksi Khas Cepu'} (
                   {outletProfile?.code || 'CPU-01'})
                 </p>
-                <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+                <p className="mt-0.5 text-xs text-[var(--app-text-secondary)]">
                   {outletProfile?.address ||
                     'Jl. Giyanti 40, Kali Gagakan, Ngroto, Kec. Cepu, Kabupaten Blora'}
                 </p>
@@ -542,7 +542,7 @@ export default function HelpTicketsSection({
                       : 'Outlet identity copied to clipboard.',
                   )
                 }
-                className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 py-1.5 text-xs font-bold text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)]"
               >
                 <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{isId ? 'Salin ID Gerai' : 'Copy Outlet ID'}</span>
@@ -554,7 +554,7 @@ export default function HelpTicketsSection({
                 href={`mailto:support@pumpkinutfood.id?subject=${encodeURIComponent(
                   `[Bantuan ${outletProfile?.code || 'CPU-01'}] `,
                 )}`}
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#121621] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#1E2436] dark:bg-[#C24615] dark:hover:bg-[#D9531E]"
+                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[var(--app-primary-hover)]"
               >
                 <Mail className="h-4 w-4" aria-hidden="true" />
                 <span>support@pumpkinutfood.id</span>
@@ -563,7 +563,7 @@ export default function HelpTicketsSection({
               <button
                 type="button"
                 onClick={onNavigateContactAdmin}
-                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 py-2 text-xs font-bold text-[var(--app-text-secondary)] transition-colors hover:bg-[var(--app-surface-secondary)]"
               >
                 <span>{isId ? 'Buka Formulir Kontak Publik' : 'Open Public Contact Form'}</span>
                 <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -586,8 +586,8 @@ export default function HelpTicketsSection({
             onCloseTicket();
           }}
         >
-          <div className="space-y-4 text-xs text-slate-700 dark:text-slate-200">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-3 dark:border-slate-800 dark:bg-[#0F1420]">
+          <div className="space-y-4 text-xs text-[var(--app-text-secondary)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span
                   className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold ${getStatusBadgeClass(
@@ -599,7 +599,7 @@ export default function HelpTicketsSection({
                     : TICKET_STATUS_META[selectedTicket.status]?.labelEn}
                 </span>
                 {selectedTicket.referenceLabel && (
-                  <span className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                  <span className="rounded-lg border border-[var(--app-border)] bg-[var(--app-card-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--app-text-secondary)]">
                     {selectedTicket.referenceLabel}
                   </span>
                 )}
@@ -615,7 +615,7 @@ export default function HelpTicketsSection({
                       : `Ticket ID ${selectedTicket.id} copied.`,
                   )
                 }
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-card-bg)] px-2.5 font-bold text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)]"
               >
                 <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{isId ? 'Salin ID' : 'Copy ID'}</span>
@@ -623,11 +623,11 @@ export default function HelpTicketsSection({
             </div>
 
             {selectedTicket.diagnosticSummary && (
-              <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-900">
-                <p className="mb-1 text-[11px] font-bold text-slate-700 dark:text-slate-200">
+              <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3">
+                <p className="mb-1 text-[11px] font-bold text-[var(--app-text-secondary)]">
                   {isId ? 'Lampiran Diagnostik Gerai' : 'Attached Outlet Diagnostics'}
                 </p>
-                <pre className="whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                <pre className="whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-[var(--app-text-secondary)]">
                   {selectedTicket.diagnosticSummary}
                 </pre>
               </div>
@@ -643,22 +643,22 @@ export default function HelpTicketsSection({
                     key={msg.id}
                     className={`rounded-xl border p-3 ${
                       isSystem
-                        ? 'border-slate-200 bg-slate-100/70 text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'
+                        ? 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]'
                         : isAdmin
-                          ? 'border-orange-200 bg-orange-50/70 dark:border-orange-900/50 dark:bg-orange-950/30'
-                          : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0F1420]'
+                          ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-light)]'
+                          : 'border-[var(--app-border)] bg-[var(--app-card-bg)]'
                     }`}
                   >
                     <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-bold text-slate-900 dark:text-white">
+                      <span className="font-bold text-[var(--app-text-primary)]">
                         {msg.senderName}
                       </span>
-                      <span className="inline-flex items-center gap-1 text-[10px] text-slate-500 tabular-nums dark:text-slate-400">
+                      <span className="inline-flex items-center gap-1 text-[10px] text-[var(--app-text-muted)] tabular-nums">
                         <Clock className="h-3 w-3" aria-hidden="true" />
                         <span>{formatWibDateTime(msg.at, lang)}</span>
                       </span>
                     </div>
-                    <p className="leading-relaxed text-slate-700 dark:text-slate-200">
+                    <p className="leading-relaxed text-[var(--app-text-secondary)]">
                       {msg.text}
                     </p>
                   </div>
@@ -667,10 +667,10 @@ export default function HelpTicketsSection({
             </div>
 
             {/* Follow-up reply form */}
-            <form onSubmit={handleReplySubmit} className="space-y-2.5 border-t border-slate-100 pt-3 dark:border-slate-800">
+            <form onSubmit={handleReplySubmit} className="space-y-2.5 border-t border-[var(--app-divider)] pt-3">
               <label
                 htmlFor="help-ticket-reply-input"
-                className="block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="block text-xs font-bold text-[var(--app-text-secondary)]"
               >
                 {isId ? 'Tambahkan Catatan / Balasan Lanjutan' : 'Add Follow-up Reply'}
               </label>
@@ -689,10 +689,10 @@ export default function HelpTicketsSection({
                 }
                 aria-invalid={Boolean(replyError)}
                 aria-describedby={replyError ? 'err-ticket-reply' : undefined}
-                className={`w-full rounded-xl border bg-[#F8FAFC] p-3 text-xs font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 dark:bg-[#0F1420] dark:text-slate-100 ${
+                className={`w-full rounded-xl border bg-[var(--app-input-bg)] p-3 text-xs font-medium text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:outline-none focus:ring-2 ${
                   replyError
-                    ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20'
-                    : 'border-slate-200 focus:border-[#C24615] focus:ring-[#C24615]/15 dark:border-slate-700'
+                    ? 'border-[var(--app-danger-border)] focus:border-[var(--app-danger)] focus:ring-[var(--app-danger)]/20'
+                    : 'border-[var(--app-border)] focus:border-[var(--app-primary-accent)] focus:ring-[var(--app-primary-accent)]/15'
                 }`}
               />
               <FieldError id="err-ticket-reply" message={replyError} />
@@ -706,7 +706,7 @@ export default function HelpTicketsSection({
                       selectedTicket.status === 'resolved' ? 'open' : 'resolved',
                     )
                   }
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3.5 font-bold text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)] disabled:opacity-50"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>
@@ -723,7 +723,7 @@ export default function HelpTicketsSection({
                 <button
                   type="submit"
                   disabled={isReplying}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#C24615] px-4 font-bold text-white hover:bg-[#D9531E] disabled:opacity-50"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-4 font-bold text-white hover:bg-[var(--app-primary-hover)] disabled:opacity-50"
                 >
                   {isReplying ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />

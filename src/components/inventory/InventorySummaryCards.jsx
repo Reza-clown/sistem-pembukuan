@@ -58,14 +58,14 @@ export default function InventorySummaryCards({
       className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
     >
       {/* 1. Total Menu Aktif */}
-      <article className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-colors dark:border-slate-800 dark:bg-[#151B28]">
+      <article className="flex flex-col justify-between rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors">
         <div className="flex items-start justify-between gap-3">
-          <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <h2 className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
             {copy.kpiTotalMenuLabel}
           </h2>
           <div
             aria-hidden="true"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-[#C24615] dark:bg-orange-950/60 dark:text-orange-300"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
           >
             <BookOpen className="h-4 w-4" />
           </div>
@@ -73,27 +73,27 @@ export default function InventorySummaryCards({
 
         <div className="mt-2.5">
           <p className="flex items-baseline gap-1.5">
-            <span className="text-2xl font-extrabold tracking-tight text-slate-900 tabular-nums dark:text-white">
+            <span className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] tabular-nums">
               {kpis.activeProductsCount}
             </span>
-            <span className="text-sm font-semibold text-slate-500 dark:text-slate-400">
+            <span className="text-sm font-semibold text-[var(--app-text-secondary)]">
               {copy.kpiMenuUnit}
             </span>
           </p>
-          <p className="mt-1 text-xs font-medium text-slate-500 tabular-nums dark:text-slate-400">
+          <p className="mt-1 text-xs font-medium text-[var(--app-text-secondary)] tabular-nums">
             {isId
               ? `${kpis.readyProductsCount} Siap Saji • ${kpis.preorderProductsCount} Pre-order`
               : `${kpis.readyProductsCount} Ready • ${kpis.preorderProductsCount} Pre-order`}
           </p>
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--app-success-border)] bg-[var(--app-success-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--app-success-text)]">
               <TrendingUp className="h-3 w-3" aria-hidden="true" />
               <span>
                 +{kpis.newProductsThisMonthCount} {copy.kpiNewBadgePrefix}
               </span>
             </span>
-            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            <span className="text-[11px] font-medium text-[var(--app-text-secondary)]">
               {copy.kpiNewSuffix}
             </span>
           </div>
@@ -101,17 +101,17 @@ export default function InventorySummaryCards({
       </article>
 
       {/* 2. Bahan Baku Menipis */}
-      <article className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-colors dark:border-slate-800 dark:bg-[#151B28]">
+      <article className="flex flex-col justify-between rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors">
         <div className="flex items-start justify-between gap-3">
-          <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <h2 className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
             {copy.kpiLowStockLabel}
           </h2>
           <div
             aria-hidden="true"
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
               kpis.lowStockCount > 0
-                ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300'
-                : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                ? 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
+                : 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
             }`}
           >
             {kpis.lowStockCount > 0 ? (
@@ -127,17 +127,17 @@ export default function InventorySummaryCards({
             <span
               className={`text-2xl font-extrabold tracking-tight tabular-nums ${
                 kpis.lowStockCount > 0
-                  ? 'text-rose-600 dark:text-rose-400'
-                  : 'text-emerald-700 dark:text-emerald-400'
+                  ? 'text-[var(--app-danger-text)]'
+                  : 'text-[var(--app-success-text)]'
               }`}
             >
               {kpis.lowStockCount}
             </span>
-            <span className="text-sm font-semibold text-slate-600 dark:text-slate-300">
+            <span className="text-sm font-semibold text-[var(--app-text-secondary)]">
               {copy.kpiLowStockUnit}
             </span>
           </p>
-          <p className="mt-1 line-clamp-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+          <p className="mt-1 line-clamp-1 text-xs font-medium text-[var(--app-text-secondary)]">
             {lowNamesPreview}
           </p>
 
@@ -146,16 +146,16 @@ export default function InventorySummaryCards({
               <button
                 type="button"
                 onClick={onFilterLowStock}
-                className="inline-flex min-h-[28px] items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 transition-colors hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:bg-amber-950/60 dark:text-amber-300 dark:hover:bg-amber-900/60"
+                className="inline-flex min-h-[28px] items-center gap-1.5 rounded-full border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--app-warning-text)] transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
               >
                 <span
                   aria-hidden="true"
-                  className="h-1.5 w-1.5 rounded-full bg-amber-500"
+                  className="h-1.5 w-1.5 rounded-full bg-current"
                 />
                 <span>{copy.kpiLowStockCta}</span>
               </button>
             ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--app-success-border)] bg-[var(--app-success-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--app-success-text)]">
                 <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                 <span>{copy.kpiLowStockClear}</span>
               </span>
@@ -165,29 +165,29 @@ export default function InventorySummaryCards({
       </article>
 
       {/* 3. Total Nilai Aset Stok */}
-      <article className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-colors dark:border-slate-800 dark:bg-[#151B28]">
+      <article className="flex flex-col justify-between rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors">
         <div className="flex items-start justify-between gap-3">
-          <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <h2 className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
             {copy.kpiAssetLabel}
           </h2>
           <div
             aria-hidden="true"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]"
           >
             <Wallet className="h-4 w-4" />
           </div>
         </div>
 
         <div className="mt-2.5">
-          <p className="text-2xl font-extrabold tracking-tight text-slate-900 tabular-nums dark:text-white">
+          <p className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] tabular-nums">
             {formatRupiah(kpis.totalAssetValue, true)}
           </p>
-          <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-xs font-medium text-[var(--app-text-secondary)]">
             {copy.kpiAssetSub}
           </p>
 
           <div className="mt-3 flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 tabular-nums dark:bg-emerald-950/60 dark:text-emerald-300">
+            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--app-success-border)] bg-[var(--app-success-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--app-success-text)] tabular-nums">
               <span>
                 {isId ? 'Bahan' : 'Raw'} {formatCompactAsset(kpis.rawMaterialAssetValue, lang)}
               </span>
@@ -201,14 +201,14 @@ export default function InventorySummaryCards({
       </article>
 
       {/* 4. Estimasi Margin Rata-rata */}
-      <article className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-colors dark:border-slate-800 dark:bg-[#151B28]">
+      <article className="flex flex-col justify-between rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors">
         <div className="flex items-start justify-between gap-3">
-          <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <h2 className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
             {copy.kpiMarginLabel}
           </h2>
           <div
             aria-hidden="true"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]"
           >
             <PieChart className="h-4 w-4" />
           </div>
@@ -216,23 +216,23 @@ export default function InventorySummaryCards({
 
         <div className="mt-2.5">
           <p className="flex items-baseline gap-1.5">
-            <span className="text-2xl font-extrabold tracking-tight text-slate-900 tabular-nums dark:text-white">
+            <span className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] tabular-nums">
               {formattedMargin}%
             </span>
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-semibold text-[var(--app-text-secondary)]">
               {copy.kpiMarginUnit}
             </span>
           </p>
-          <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-xs font-medium text-[var(--app-text-secondary)]">
             {copy.kpiMarginSub}
           </p>
 
           <div className="mt-3">
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
                 marginHealthy
-                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                  : 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                  ? 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
+                  : 'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]'
               }`}
             >
               <CheckCircle2 className="h-3 w-3" aria-hidden="true" />

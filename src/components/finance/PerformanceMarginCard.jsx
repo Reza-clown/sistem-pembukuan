@@ -25,26 +25,26 @@ export default function PerformanceMarginCard({
   return (
     <section
       aria-labelledby="performance-margin-heading"
-      className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-colors dark:border-slate-800 dark:bg-[#151B28]"
+      className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors"
     >
       {/* Header */}
       <div className="mb-4 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <div
             aria-hidden="true"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-[#C24615] dark:bg-orange-950/60 dark:text-orange-300"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
           >
             <Award className="h-4 w-4" />
           </div>
           <h2
             id="performance-margin-heading"
-            className="truncate text-xs font-extrabold uppercase tracking-wider text-slate-900 dark:text-white"
+            className="truncate text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]"
           >
             {copy.performanceTitle}
           </h2>
         </div>
 
-        <span className="shrink-0 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+        <span className="shrink-0 text-[11px] font-semibold text-[var(--app-text-secondary)]">
           {periodShortLabel}
         </span>
       </div>
@@ -55,22 +55,22 @@ export default function PerformanceMarginCard({
           <button
             type="button"
             onClick={onInspectProfitLoss}
-            className="flex w-full items-center justify-between gap-3 rounded-2xl border border-amber-200/70 bg-amber-50/50 p-3 text-left transition-colors hover:border-orange-300 hover:bg-amber-50 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-amber-900/40 dark:bg-amber-950/20 dark:hover:bg-amber-950/40"
+            className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] p-3 text-left transition-colors hover:border-[var(--app-primary-border)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             <div className="flex items-center gap-2.5 min-w-0">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-100 text-[11px] font-extrabold text-amber-800 tabular-nums dark:bg-amber-950/80 dark:text-amber-300">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--app-primary-light)] text-[11px] font-extrabold text-[var(--app-primary-accent)] tabular-nums">
                 #1
               </span>
               <div className="min-w-0">
-                <p className="truncate text-xs font-extrabold text-slate-900 dark:text-white">
+                <p className="truncate text-xs font-extrabold text-[var(--app-text-primary)]">
                   {isId ? 'Laba Kotor Gerai' : 'Outlet Gross Profit'}
                 </p>
-                <p className="truncate text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+                <p className="truncate text-[11px] text-[var(--app-text-secondary)] tabular-nums">
                   Gross Margin {fmtPct(grossMargin, 1)}%
                 </p>
               </div>
             </div>
-            <span className="shrink-0 text-xs font-extrabold text-emerald-700 tabular-nums dark:text-emerald-400">
+            <span className="shrink-0 text-xs font-extrabold text-[var(--app-success-text)] tabular-nums">
               +{formatRupiah(grossProfit, true)}
             </span>
           </button>
@@ -80,22 +80,22 @@ export default function PerformanceMarginCard({
           <button
             type="button"
             onClick={onInspectProfitLoss}
-            className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50/80 p-3 text-left transition-colors hover:border-orange-200 hover:bg-orange-50/40 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-800 dark:bg-slate-900/50 dark:hover:border-orange-500/30 dark:hover:bg-slate-800/70"
+            className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3 text-left transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             <div className="flex items-center gap-2.5 min-w-0">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-200 text-[11px] font-extrabold text-slate-700 tabular-nums dark:bg-slate-800 dark:text-slate-300">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--app-border)] bg-[var(--app-card-bg)] text-[11px] font-extrabold text-[var(--app-text-secondary)] tabular-nums">
                 #2
               </span>
               <div className="min-w-0">
-                <p className="truncate text-xs font-extrabold text-slate-900 dark:text-white">
+                <p className="truncate text-xs font-extrabold text-[var(--app-text-primary)]">
                   {isId ? 'Laba Bersih Akhir' : 'Final Net Profit'}
                 </p>
-                <p className="truncate text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+                <p className="truncate text-[11px] text-[var(--app-text-secondary)] tabular-nums">
                   Net Margin {fmtPct(netMargin, 2)}%
                 </p>
               </div>
             </div>
-            <span className="shrink-0 text-xs font-extrabold text-emerald-700 tabular-nums dark:text-emerald-400">
+            <span className="shrink-0 text-xs font-extrabold text-[var(--app-success-text)] tabular-nums">
               +{formatRupiah(netProfit, true)}
             </span>
           </button>
@@ -103,12 +103,12 @@ export default function PerformanceMarginCard({
       </ul>
 
       {/* Weekly Target Progress */}
-      <div className="mt-4 border-t border-slate-100 pt-3 dark:border-slate-800">
+      <div className="mt-4 border-t border-[var(--app-divider)] pt-3">
         <div className="mb-1.5 flex items-center justify-between text-xs">
-          <span className="font-semibold text-slate-600 dark:text-slate-300">
+          <span className="font-semibold text-[var(--app-text-secondary)]">
             {isId ? 'Target Omzet Tim Mingguan' : 'Weekly Team Revenue Target'}
           </span>
-          <span className="font-extrabold text-slate-900 tabular-nums dark:text-white">
+          <span className="font-extrabold text-[var(--app-text-primary)] tabular-nums">
             {weeklyTargetPct}%
           </span>
         </div>
@@ -120,14 +120,14 @@ export default function PerformanceMarginCard({
           aria-label={
             isId ? 'Progress target omzet tim mingguan' : 'Weekly team revenue target progress'
           }
-          className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
+          className="h-2 w-full overflow-hidden rounded-full bg-[var(--app-surface-secondary)]"
         >
           <div
-            className="h-full rounded-full bg-[#C24615] transition-all dark:bg-[#D9531E]"
+            className="h-full rounded-full bg-[var(--app-primary)] transition-all"
             style={{ width: `${Math.min(100, Math.max(0, weeklyTargetPct))}%` }}
           />
         </div>
-        <p className="mt-2 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+        <p className="mt-2 text-[11px] text-[var(--app-text-secondary)] tabular-nums">
           {isId
             ? `Operating Margin: ${fmtPct(summary?.operatingMarginPct ?? 32.65, 2)}% • Perbandingan vs periode sebelumnya`
             : `Operating Margin: ${fmtPct(summary?.operatingMarginPct ?? 32.65, 2)}% • Compared to prior period`}

@@ -110,7 +110,7 @@ export default function ReviewExportModal({
       <form onSubmit={handleSubmit} className="space-y-4">
         {/* Scope Selection */}
         <div>
-          <p className="mb-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+          <p className="mb-2 text-xs font-bold text-[var(--app-text-secondary)]">
             {isId ? 'Cakupan Data Ekspor' : 'Export Data Scope'}
           </p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -137,8 +137,8 @@ export default function ReviewExportModal({
                 onClick={() => setScope(opt.id)}
                 className={`min-h-[42px] rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
                   scope === opt.id
-                    ? 'border-[#C24615] bg-[#FFF8F2] text-[#C24615] dark:border-orange-500/50 dark:bg-orange-950/50 dark:text-orange-300'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                    ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]'
+                    : 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)] hover:text-[var(--app-text-primary)]'
                 }`}
               >
                 {isId ? opt.labelId : opt.labelEn}
@@ -149,11 +149,11 @@ export default function ReviewExportModal({
 
         {/* Custom Criteria Controls */}
         {scope === 'custom_criteria' && (
-          <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-900/40 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3.5 sm:grid-cols-2">
             <div>
               <label
                 htmlFor="exp-platform"
-                className="mb-1 block text-[11px] font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1 block text-[11px] font-bold text-[var(--app-text-secondary)]"
               >
                 {isId ? 'Platform' : 'Platform'}
               </label>
@@ -161,7 +161,7 @@ export default function ReviewExportModal({
                 id="exp-platform"
                 value={platform}
                 onChange={(e) => setPlatform(e.target.value)}
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                className="h-10 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
               >
                 <option value="all">{isId ? 'Semua Platform' : 'All Platforms'}</option>
                 {REVIEW_PLATFORMS.filter((p) => p.id !== 'custom_webhook').map((p) => (
@@ -175,7 +175,7 @@ export default function ReviewExportModal({
             <div>
               <label
                 htmlFor="exp-period"
-                className="mb-1 block text-[11px] font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1 block text-[11px] font-bold text-[var(--app-text-secondary)]"
               >
                 {isId ? 'Periode' : 'Period'}
               </label>
@@ -183,7 +183,7 @@ export default function ReviewExportModal({
                 id="exp-period"
                 value={period}
                 onChange={(e) => setPeriod(e.target.value)}
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                className="h-10 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
               >
                 {periodOptions
                   .filter((p) => p.id !== 'custom')
@@ -198,7 +198,7 @@ export default function ReviewExportModal({
             <div>
               <label
                 htmlFor="exp-rating"
-                className="mb-1 block text-[11px] font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1 block text-[11px] font-bold text-[var(--app-text-secondary)]"
               >
                 Rating
               </label>
@@ -206,7 +206,7 @@ export default function ReviewExportModal({
                 id="exp-rating"
                 value={ratingFilter}
                 onChange={(e) => setRatingFilter(e.target.value)}
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                className="h-10 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
               >
                 <option value="all">{isId ? 'Semua Rating' : 'All Ratings'}</option>
                 <option value="5">5 Stars</option>
@@ -221,7 +221,7 @@ export default function ReviewExportModal({
             <div>
               <label
                 htmlFor="exp-sentiment"
-                className="mb-1 block text-[11px] font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1 block text-[11px] font-bold text-[var(--app-text-secondary)]"
               >
                 {isId ? 'Sentimen' : 'Sentiment'}
               </label>
@@ -229,7 +229,7 @@ export default function ReviewExportModal({
                 id="exp-sentiment"
                 value={sentimentFilter}
                 onChange={(e) => setSentimentFilter(e.target.value)}
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                className="h-10 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
               >
                 <option value="all">{isId ? 'Semua Sentimen' : 'All Sentiments'}</option>
                 <option value="positive">{isId ? 'Positif' : 'Positive'}</option>
@@ -242,7 +242,7 @@ export default function ReviewExportModal({
             <div className="sm:col-span-2">
               <label
                 htmlFor="exp-response-status"
-                className="mb-1 block text-[11px] font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1 block text-[11px] font-bold text-[var(--app-text-secondary)]"
               >
                 {isId ? 'Status Respons' : 'Response Status'}
               </label>
@@ -250,7 +250,7 @@ export default function ReviewExportModal({
                 id="exp-response-status"
                 value={responseStatusFilter}
                 onChange={(e) => setResponseStatusFilter(e.target.value)}
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                className="h-10 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
               >
                 <option value="all">{isId ? 'Semua Status Respons' : 'All Statuses'}</option>
                 <option value="pending">{isId ? 'Belum Dibalas' : 'Pending'}</option>
@@ -265,7 +265,7 @@ export default function ReviewExportModal({
 
         {/* Format Selector */}
         <div>
-          <p className="mb-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+          <p className="mb-2 text-xs font-bold text-[var(--app-text-secondary)]">
             {isId ? 'Format File' : 'File Format'}
           </p>
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -289,21 +289,21 @@ export default function ReviewExportModal({
                 onClick={() => setFormat(item.id)}
                 className={`flex items-start gap-2.5 rounded-2xl border p-3 text-left transition-colors ${
                   format === item.id
-                    ? 'border-[#C24615] bg-[#FFF8F2] dark:border-orange-500/50 dark:bg-orange-950/40'
-                    : 'border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800'
+                    ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-light)]'
+                    : 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)]'
                 }`}
               >
                 <FileSpreadsheet
                   className={`mt-0.5 h-4 w-4 shrink-0 ${
-                    format === item.id ? 'text-[#C24615]' : 'text-slate-400'
+                    format === item.id ? 'text-[var(--app-primary-accent)]' : 'text-[var(--app-text-muted)]'
                   }`}
                   aria-hidden="true"
                 />
                 <div>
-                  <p className="text-xs font-extrabold text-slate-900 dark:text-white">
+                  <p className="text-xs font-extrabold text-[var(--app-text-primary)]">
                     {item.title}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="mt-0.5 text-[11px] text-[var(--app-text-muted)]">
                     {isId ? item.descId : item.descEn}
                   </p>
                 </div>
@@ -312,14 +312,14 @@ export default function ReviewExportModal({
           </div>
         </div>
 
-        <p className="rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5 text-xs font-semibold text-slate-700 tabular-nums dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-300">
+        <p className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3.5 py-2.5 text-xs font-semibold text-[var(--app-text-secondary)] tabular-nums">
           {isId
             ? `Total baris siap diekspor: ${targetReviews.length} ulasan`
             : `Rows ready for export: ${targetReviews.length} reviews`}
         </p>
 
         {!canExport && (
-          <p role="alert" className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+          <p role="alert" className="text-xs font-semibold text-[var(--app-danger-text)]">
             {isId
               ? 'Peran akun Anda tidak memiliki izin ekspor laporan.'
               : 'Your role lacks export permission.'}
@@ -329,25 +329,25 @@ export default function ReviewExportModal({
         {error && (
           <div
             role="alert"
-            className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/60 dark:text-rose-200"
+            className="flex items-center gap-2 rounded-xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-3.5 py-2.5 text-xs font-semibold text-[var(--app-danger-text)]"
           >
             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{error}</span>
           </div>
         )}
 
-        <div className="flex justify-end gap-2.5 border-t border-slate-100 pt-4 dark:border-slate-800">
+        <div className="flex justify-end gap-2.5 border-t border-[var(--app-divider)] pt-4">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[42px] rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            className="min-h-[42px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 text-xs font-bold text-[var(--app-text-secondary)] hover:text-[var(--app-text-primary)]"
           >
             {isId ? 'Batal' : 'Cancel'}
           </button>
           <button
             type="submit"
             disabled={isExporting || !canExport || targetReviews.length === 0}
-            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#C24615] px-4 text-xs font-bold text-white hover:bg-[#D9531E] disabled:opacity-50"
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-4 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)] disabled:opacity-50"
           >
             {isExporting ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

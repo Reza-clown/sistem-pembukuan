@@ -78,14 +78,14 @@ export default function ReviewSummaryCards({
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {/* 1. Total Ulasan Terverifikasi */}
-        <article className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-colors dark:border-slate-800 dark:bg-[#151B28]">
+        <article className="flex flex-col justify-between rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors">
           <div className="flex items-start justify-between gap-3">
-            <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <h2 className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-muted)]">
               {copy.kpiTotalTitle}
             </h2>
             <div
               aria-hidden="true"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-[#C24615] dark:bg-orange-950/60 dark:text-orange-300"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
             >
               <BadgeCheck className="h-4 w-4" />
             </div>
@@ -93,20 +93,20 @@ export default function ReviewSummaryCards({
 
           <div className="mt-2.5">
             <div className="flex items-baseline gap-1.5">
-              <p className="text-2xl font-extrabold tracking-tight text-slate-900 tabular-nums dark:text-white">
+              <p className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] tabular-nums">
                 {fmtNum(kpis.totalVerified)}
               </p>
-              <span className="text-sm font-semibold text-slate-600 dark:text-slate-300">
+              <span className="text-sm font-semibold text-[var(--app-text-secondary)]">
                 {isId ? 'Ulasan' : 'Reviews'}
               </span>
             </div>
-            <p className="mt-1 text-xs font-medium text-slate-600 tabular-nums dark:text-slate-300">
+            <p className="mt-1 text-xs font-medium text-[var(--app-text-secondary)] tabular-nums">
               {fmtNum(kpis.satisfiedCount)} {isId ? 'Puas' : 'Satisfied'} •{' '}
               {fmtNum(kpis.needsResponseCount)}{' '}
               {isId ? 'Perlu Respons' : 'Needs Reply'}
             </p>
             {kpis.spamQuarantinedCount > 0 && (
-              <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+              <p className="mt-0.5 text-[11px] text-[var(--app-text-muted)] tabular-nums">
                 {kpis.spamQuarantinedCount}{' '}
                 {isId
                   ? 'indikasi spam dikecualikan'
@@ -118,8 +118,8 @@ export default function ReviewSummaryCards({
               <span
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums ${
                   totalUp
-                    ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                    : 'bg-rose-50 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+                    ? 'bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
+                    : 'bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
                 }`}
               >
                 {totalUp ? (
@@ -135,7 +135,7 @@ export default function ReviewSummaryCards({
                     : `${totalDelta >= 0 ? '+' : ''}${fmtPct(totalDelta, 1)}% ${comparisonLabel}`}
                 </span>
               </span>
-              <span className="text-[11px] font-medium text-slate-500 tabular-nums dark:text-slate-400">
+              <span className="text-[11px] font-medium text-[var(--app-text-muted)] tabular-nums">
                 {isId ? `Sync ${lastSyncTime}` : `Sync ${lastSyncTime}`}
               </span>
             </div>
@@ -143,9 +143,9 @@ export default function ReviewSummaryCards({
         </article>
 
         {/* 2. Rating Rata-Rata Toko (Weighted Average) */}
-        <article className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-colors dark:border-slate-800 dark:bg-[#151B28]">
+        <article className="flex flex-col justify-between rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors">
           <div className="flex items-start justify-between gap-3">
-            <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <h2 className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-muted)]">
               {copy.kpiRatingTitle}
             </h2>
             <button
@@ -157,7 +157,7 @@ export default function ReviewSummaryCards({
                   ? 'Tampilkan rincian rating tertimbang per kanal'
                   : 'Toggle weighted channel rating breakdown'
               }
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 transition-colors hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-900/60"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--app-warning-bg)] text-[var(--app-warning-text)] transition-colors hover:opacity-90 focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
             >
               <Star className="h-4 w-4 fill-current" aria-hidden="true" />
             </button>
@@ -165,14 +165,14 @@ export default function ReviewSummaryCards({
 
           <div className="mt-2.5">
             <div className="flex items-baseline gap-1">
-              <p className="text-2xl font-extrabold tracking-tight text-slate-900 tabular-nums dark:text-white">
+              <p className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] tabular-nums">
                 {fmtPct(kpis.weightedAvgRating, 1)}
               </p>
-              <span className="text-sm font-bold text-slate-500 tabular-nums dark:text-slate-400">
+              <span className="text-sm font-bold text-[var(--app-text-muted)] tabular-nums">
                 / 5.0
               </span>
             </div>
-            <p className="mt-1 text-xs font-medium text-slate-600 tabular-nums dark:text-slate-300">
+            <p className="mt-1 text-xs font-medium text-[var(--app-text-secondary)] tabular-nums">
               {isId
                 ? `Rata-rata tertimbang dari ${fmtNum(kpis.totalVerified)} ulasan valid`
                 : `Weighted mean across ${fmtNum(kpis.totalVerified)} valid reviews`}
@@ -182,7 +182,7 @@ export default function ReviewSummaryCards({
               <button
                 type="button"
                 onClick={() => setShowChannelRatings((p) => !p)}
-                className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 transition-colors hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300"
+                className="inline-flex items-center gap-1 rounded-full bg-[var(--app-success-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--app-success-text)] transition-colors hover:opacity-90"
               >
                 <span>{ratingQualLabel}</span>
                 {showChannelRatings ? (
@@ -191,7 +191,7 @@ export default function ReviewSummaryCards({
                   <ChevronDown className="h-3 w-3" aria-hidden="true" />
                 )}
               </button>
-              <span className="text-[11px] font-medium text-slate-500 tabular-nums dark:text-slate-400">
+              <span className="text-[11px] font-medium text-[var(--app-text-muted)] tabular-nums">
                 {ratingDelta === null
                   ? isId
                     ? 'Semua Kanal'
@@ -203,31 +203,31 @@ export default function ReviewSummaryCards({
         </article>
 
         {/* 3. Sentimen Positif Bulan Ini */}
-        <article className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-colors dark:border-slate-800 dark:bg-[#151B28]">
+        <article className="flex flex-col justify-between rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors">
           <div className="flex items-start justify-between gap-3">
-            <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <h2 className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-muted)]">
               {copy.kpiSentimentTitle}
             </h2>
             <div
               aria-hidden="true"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--app-success-bg)] text-[var(--app-success-text)]"
             >
               <Smile className="h-4 w-4" />
             </div>
           </div>
 
           <div className="mt-2.5">
-            <p className="text-2xl font-extrabold tracking-tight text-slate-900 tabular-nums dark:text-white">
+            <p className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] tabular-nums">
               {kpis.analyzedCount > 0 ? `${fmtPct(kpis.positivePct, 1)}%` : '-'}
             </p>
-            <p className="mt-1 text-xs font-medium text-slate-600 tabular-nums dark:text-slate-300">
+            <p className="mt-1 text-xs font-medium text-[var(--app-text-secondary)] tabular-nums">
               {isId
                 ? `Target Kepuasan Rasa ${kpis.satisfactionTargetPct}% (${kpis.positiveCount}/${kpis.analyzedCount} teranalisis)`
                 : `Taste Target ${kpis.satisfactionTargetPct}% (${kpis.positiveCount}/${kpis.analyzedCount} analyzed)`}
             </p>
             {kpis.unanalyzedCount > 0 && (
               <div className="mt-1 flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-semibold text-amber-700 tabular-nums dark:text-amber-300">
+                <span className="text-[11px] font-semibold text-[var(--app-warning-text)] tabular-nums">
                   {kpis.unanalyzedCount}{' '}
                   {isId ? 'belum dianalisis' : 'unanalyzed'}
                 </span>
@@ -236,7 +236,7 @@ export default function ReviewSummaryCards({
                     type="button"
                     disabled={isAnalyzingBatch}
                     onClick={onAnalyzeUnanalyzed}
-                    className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-900 hover:bg-amber-100 disabled:opacity-50 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-200"
+                    className="inline-flex items-center gap-1 rounded-md border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--app-warning-text)] hover:opacity-90 disabled:opacity-50"
                   >
                     <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
                     <span>{isId ? 'Analisis Demo' : 'Run Demo'}</span>
@@ -249,8 +249,8 @@ export default function ReviewSummaryCards({
               <span
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums ${
                   sentUp
-                    ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                    : 'bg-rose-50 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+                    ? 'bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
+                    : 'bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
                 }`}
               >
                 {sentUp ? (
@@ -266,7 +266,7 @@ export default function ReviewSummaryCards({
                     : `${sentDelta >= 0 ? '+' : ''}${fmtPct(sentDelta, 1)}% ${comparisonLabel}`}
                 </span>
               </span>
-              <span className="text-[11px] font-medium text-slate-500 tabular-nums dark:text-slate-400">
+              <span className="text-[11px] font-medium text-[var(--app-text-muted)] tabular-nums">
                 {kpis.negativeCount} {isId ? 'negatif' : 'negative'}
               </span>
             </div>
@@ -274,9 +274,9 @@ export default function ReviewSummaryCards({
         </article>
 
         {/* 4. Status Webhook & Kanal */}
-        <article className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-colors dark:border-slate-800 dark:bg-[#151B28]">
+        <article className="flex flex-col justify-between rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors">
           <div className="flex items-start justify-between gap-3">
-            <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <h2 className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-muted)]">
               {copy.kpiWebhookTitle}
             </h2>
             <button
@@ -287,17 +287,17 @@ export default function ReviewSummaryCards({
                   ? 'Buka log webhook & simulasi integrasi'
                   : 'Open webhook logs & simulation'
               }
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 transition-colors hover:bg-sky-100 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:bg-sky-950/60 dark:text-sky-300 dark:hover:bg-sky-900/60"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--app-info-bg)] text-[var(--app-info-text)] transition-colors hover:opacity-90 focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
             >
               <Radio className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
 
           <div className="mt-2.5">
-            <p className="text-2xl font-extrabold tracking-tight text-slate-900 tabular-nums dark:text-white">
+            <p className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] tabular-nums">
               {webhookHeadline}
             </p>
-            <p className="mt-1 text-xs font-medium text-slate-600 dark:text-slate-300">
+            <p className="mt-1 text-xs font-medium text-[var(--app-text-secondary)]">
               {isId
                 ? `Google Maps, GoFood, GrabFood (${intStats.manualCount} Impor Manual)`
                 : `Google Maps, GoFood, GrabFood (${intStats.manualCount} Manual CSV)`}
@@ -309,14 +309,14 @@ export default function ReviewSummaryCards({
                 onClick={onOpenWebhookLogs}
                 className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold transition-colors ${
                   intStats.isDemoMode
-                    ? 'bg-amber-50 text-amber-800 hover:bg-amber-100 dark:bg-amber-950/60 dark:text-amber-300'
-                    : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300'
+                    ? 'bg-[var(--app-warning-bg)] text-[var(--app-warning-text)] hover:opacity-90'
+                    : 'bg-[var(--app-success-bg)] text-[var(--app-success-text)] hover:opacity-90'
                 }`}
               >
                 <span
                   aria-hidden="true"
                   className={`h-1.5 w-1.5 rounded-full ${
-                    intStats.isDemoMode ? 'bg-amber-500' : 'bg-emerald-500'
+                    intStats.isDemoMode ? 'bg-[var(--app-warning)]' : 'bg-[var(--app-success)]'
                   }`}
                 />
                 <span>
@@ -329,7 +329,7 @@ export default function ReviewSummaryCards({
                       : 'Live Ready'}
                 </span>
               </button>
-              <span className="text-[11px] font-medium text-slate-500 tabular-nums dark:text-slate-400">
+              <span className="text-[11px] font-medium text-[var(--app-text-muted)] tabular-nums">
                 {intStats.errorCount > 0
                   ? `${intStats.errorCount} ${isId ? 'gangguan' : 'errors'}`
                   : isId
@@ -343,15 +343,15 @@ export default function ReviewSummaryCards({
 
       {/* Expandable Weighted Rating Breakdown by Channel */}
       {showChannelRatings && (
-        <div className="rounded-2xl border border-amber-200/80 bg-amber-50/60 p-4 dark:border-amber-900/50 dark:bg-amber-950/20">
+        <div className="rounded-2xl border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-900 dark:text-white">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]">
                 {isId
                   ? 'Rating Rata-Rata Tertimbang Per Kanal'
                   : 'Weighted Average Rating by Channel'}
               </h3>
-              <p className="text-[11px] text-slate-600 dark:text-slate-300">
+              <p className="text-[11px] text-[var(--app-text-secondary)]">
                 {isId
                   ? 'Dihitung dari Total Nilai Rating dibagi Jumlah Ulasan Valid di tiap kanal (bukan rata-rata sederhana).'
                   : 'Calculated from Total Rating Score divided by Valid Reviews per channel (true weighted average).'}
@@ -360,14 +360,14 @@ export default function ReviewSummaryCards({
             <button
               type="button"
               onClick={() => setShowChannelRatings(false)}
-              className="rounded-lg px-2.5 py-1 text-[11px] font-bold text-[#C24615] hover:bg-amber-100 dark:text-orange-300 dark:hover:bg-amber-900/50"
+              className="rounded-lg px-2.5 py-1 text-[11px] font-bold text-[var(--app-primary-accent)] hover:bg-[var(--app-primary-light)]"
             >
               {isId ? 'Tutup' : 'Close'}
             </button>
           </div>
 
           {kpis.channelRatings.length === 0 ? (
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-[var(--app-text-muted)]">
               {isId ? 'Belum ada data rating pada periode ini.' : 'No ratings in this period yet.'}
             </p>
           ) : (
@@ -375,16 +375,16 @@ export default function ReviewSummaryCards({
               {kpis.channelRatings.map((ch) => (
                 <div
                   key={ch.platformId}
-                  className="rounded-xl border border-slate-200/80 bg-white px-3 py-2.5 dark:border-slate-800 dark:bg-[#151B28]"
+                  className="rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 py-2.5"
                 >
-                  <p className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                  <p className="text-[11px] font-bold text-[var(--app-text-secondary)]">
                     {ch.label}
                   </p>
                   <div className="mt-1 flex items-baseline justify-between gap-2">
-                    <span className="text-sm font-extrabold text-slate-900 tabular-nums dark:text-white">
+                    <span className="text-sm font-extrabold text-[var(--app-text-primary)] tabular-nums">
                       {fmtPct(ch.avgRating, 1)} / 5.0
                     </span>
-                    <span className="text-[11px] font-medium text-slate-500 tabular-nums dark:text-slate-400">
+                    <span className="text-[11px] font-medium text-[var(--app-text-muted)] tabular-nums">
                       {ch.count} {isId ? 'ulasan' : 'reviews'}
                     </span>
                   </div>

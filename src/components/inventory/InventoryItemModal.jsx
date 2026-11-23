@@ -20,15 +20,15 @@ import { ProductThumbnail } from '../dashboard/CulinaryIcons';
 import InventoryModalShell from './InventoryModalShell';
 
 const MOVEMENT_LABELS = {
-  in: { id: 'Stok Masuk', en: 'Stock In', badge: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' },
-  purchase_in: { id: 'Terima PO', en: 'PO Receipt', badge: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' },
-  return: { id: 'Retur Masuk', en: 'Return In', badge: 'bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300' },
-  void_reversal: { id: 'Reversal Void', en: 'Void Reversal', badge: 'bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300' },
-  out: { id: 'Stok Keluar', en: 'Stock Out', badge: 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300' },
-  production_out: { id: 'Pemakaian Produksi', en: 'Production Usage', badge: 'bg-orange-50 text-[#C24615] dark:bg-orange-950/60 dark:text-orange-300' },
-  waste: { id: 'Waste / Rusak', en: 'Waste / Spoiled', badge: 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300' },
-  opname: { id: 'Stok Opname', en: 'Stock Opname', badge: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300' },
-  adjustment: { id: 'Penyesuaian', en: 'Adjustment', badge: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300' },
+  in: { id: 'Stok Masuk', en: 'Stock In', badge: 'border border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]' },
+  purchase_in: { id: 'Terima PO', en: 'PO Receipt', badge: 'border border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]' },
+  return: { id: 'Retur Masuk', en: 'Return In', badge: 'border border-[var(--app-info-border)] bg-[var(--app-info-bg)] text-[var(--app-info-text)]' },
+  void_reversal: { id: 'Reversal Void', en: 'Void Reversal', badge: 'border border-[var(--app-info-border)] bg-[var(--app-info-bg)] text-[var(--app-info-text)]' },
+  out: { id: 'Stok Keluar', en: 'Stock Out', badge: 'border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]' },
+  production_out: { id: 'Pemakaian Produksi', en: 'Production Usage', badge: 'border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]' },
+  waste: { id: 'Waste / Rusak', en: 'Waste / Spoiled', badge: 'border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]' },
+  opname: { id: 'Stok Opname', en: 'Stock Opname', badge: 'border border-[var(--app-info-border)] bg-[var(--app-info-bg)] text-[var(--app-info-text)]' },
+  adjustment: { id: 'Penyesuaian', en: 'Adjustment', badge: 'border border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]' },
 };
 
 export default function InventoryItemModal({
@@ -180,7 +180,7 @@ export default function InventoryItemModal({
               aria-label={isId ? 'Filter periode' : 'Filter period'}
               value={periodFilter}
               onChange={(e) => setPeriodFilter(e.target.value)}
-              className="h-10 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="h-10 rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2.5 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             >
               <option value="all">{isId ? 'Semua Periode' : 'All Periods'}</option>
               <option value="today">{isId ? 'Hari Ini' : 'Today'}</option>
@@ -192,7 +192,7 @@ export default function InventoryItemModal({
               aria-label={isId ? 'Filter kategori bahan' : 'Filter category'}
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="h-10 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="h-10 rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2.5 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             >
               <option value="all">{isId ? 'Semua Kategori' : 'All Categories'}</option>
               {materialCats.map((c) => (
@@ -206,7 +206,7 @@ export default function InventoryItemModal({
               aria-label={isId ? 'Filter item' : 'Filter item'}
               value={itemFilter}
               onChange={(e) => setItemFilter(e.target.value)}
-              className="h-10 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="h-10 rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2.5 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             >
               <option value="all">{isId ? 'Semua Bahan & Kemasan' : 'All Items'}</option>
               {inventoryItems.map((item) => (
@@ -220,7 +220,7 @@ export default function InventoryItemModal({
               aria-label={isId ? 'Filter supplier' : 'Filter supplier'}
               value={supplierFilter}
               onChange={(e) => setSupplierFilter(e.target.value)}
-              className="h-10 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="h-10 rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2.5 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             >
               <option value="all">{isId ? 'Semua Supplier' : 'All Suppliers'}</option>
               {supplierList.map((s) => (
@@ -234,7 +234,7 @@ export default function InventoryItemModal({
               aria-label={isId ? 'Filter jenis mutasi' : 'Filter mutation type'}
               value={mutationTypeFilter}
               onChange={(e) => setMutationTypeFilter(e.target.value)}
-              className="h-10 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="h-10 rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2.5 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             >
               <option value="all">{isId ? 'Semua Tipe Mutasi' : 'All Types'}</option>
               {Object.entries(MOVEMENT_LABELS).map(([key, meta]) => (
@@ -247,44 +247,44 @@ export default function InventoryItemModal({
 
           {/* Summary Strip */}
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            <div className="rounded-xl border border-emerald-200/70 bg-emerald-50/50 p-3 dark:border-emerald-800/50 dark:bg-emerald-950/20">
-              <p className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
+            <div className="rounded-xl border border-[var(--app-success-border)] bg-[var(--app-success-bg)] p-3">
+              <p className="text-[11px] font-bold text-[var(--app-success-text)]">
                 {isId ? 'Total Mutasi Masuk' : 'Stock In'}
               </p>
-              <p className="mt-0.5 text-base font-extrabold text-emerald-900 tabular-nums dark:text-white">
+              <p className="mt-0.5 text-base font-extrabold text-[var(--app-text-primary)] tabular-nums">
                 +{movementSummary.totalIn}
               </p>
             </div>
-            <div className="rounded-xl border border-orange-200/70 bg-orange-50/50 p-3 dark:border-orange-800/50 dark:bg-orange-950/20">
-              <p className="text-[11px] font-bold text-[#C24615] dark:text-orange-300">
+            <div className="rounded-xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] p-3">
+              <p className="text-[11px] font-bold text-[var(--app-primary-accent)]">
                 {isId ? 'Pemakaian Produksi' : 'Production Out'}
               </p>
-              <p className="mt-0.5 text-base font-extrabold text-slate-900 tabular-nums dark:text-white">
+              <p className="mt-0.5 text-base font-extrabold text-[var(--app-text-primary)] tabular-nums">
                 -{movementSummary.totalOutProd}
               </p>
             </div>
-            <div className="rounded-xl border border-rose-200/70 bg-rose-50/50 p-3 dark:border-rose-800/50 dark:bg-rose-950/20">
-              <p className="text-[11px] font-bold text-rose-700 dark:text-rose-300">
+            <div className="rounded-xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] p-3">
+              <p className="text-[11px] font-bold text-[var(--app-danger-text)]">
                 {isId ? 'Waste & Retur' : 'Waste & Return'}
               </p>
-              <p className="mt-0.5 text-base font-extrabold text-slate-900 tabular-nums dark:text-white">
+              <p className="mt-0.5 text-base font-extrabold text-[var(--app-text-primary)] tabular-nums">
                 {movementSummary.totalWasteReturn}
               </p>
             </div>
-            <div className="rounded-xl border border-indigo-200/70 bg-indigo-50/50 p-3 dark:border-indigo-800/50 dark:bg-indigo-950/20">
-              <p className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300">
+            <div className="rounded-xl border border-[var(--app-info-border)] bg-[var(--app-info-bg)] p-3">
+              <p className="text-[11px] font-bold text-[var(--app-info-text)]">
                 {isId ? 'Opname & Penyesuaian' : 'Opname & Adj.'}
               </p>
-              <p className="mt-0.5 text-base font-extrabold text-slate-900 tabular-nums dark:text-white">
+              <p className="mt-0.5 text-base font-extrabold text-[var(--app-text-primary)] tabular-nums">
                 {movementSummary.totalOpnameAdj}
               </p>
             </div>
           </div>
 
           {/* Movements Table */}
-          <div className="max-h-[340px] overflow-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+          <div className="max-h-[340px] overflow-auto rounded-2xl border border-[var(--app-border)]">
             <table className="w-full min-w-[680px] border-collapse text-left text-xs">
-              <thead className="sticky top-0 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:bg-slate-900 dark:text-slate-400">
+              <thead className="sticky top-0 bg-[var(--app-surface-secondary)] text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
                 <tr>
                   <th className="px-3.5 py-2.5">{isId ? 'Waktu' : 'Timestamp'}</th>
                   <th className="px-3 py-2.5">{isId ? 'Item' : 'Item'}</th>
@@ -295,12 +295,12 @@ export default function InventoryItemModal({
                   <th className="px-3 py-2.5">{isId ? 'Alasan & Aktor' : 'Reason & Actor'}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-[var(--app-divider)]">
                 {filteredMovements.length === 0 ? (
                   <tr>
                     <td
                       colSpan={7}
-                      className="px-4 py-10 text-center text-xs text-slate-500 dark:text-slate-400"
+                      className="px-4 py-10 text-center text-xs text-[var(--app-text-secondary)]"
                     >
                       {isId
                         ? 'Tidak ada catatan mutasi stok untuk filter yang dipilih.'
@@ -312,15 +312,15 @@ export default function InventoryItemModal({
                     const meta =
                       MOVEMENT_LABELS[mov.type] || MOVEMENT_LABELS.adjustment;
                     return (
-                      <tr key={mov.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                        <td className="whitespace-nowrap px-3.5 py-2.5 tabular-nums text-slate-600 dark:text-slate-300">
+                      <tr key={mov.id} className="hover:bg-[var(--app-surface-secondary)]">
+                        <td className="whitespace-nowrap px-3.5 py-2.5 tabular-nums text-[var(--app-text-secondary)]">
                           {formatWibDateTimeDisplay(mov.createdAt, lang)}
                         </td>
                         <td className="px-3.5 py-2.5">
-                          <p className="font-bold text-slate-900 dark:text-white">
+                          <p className="font-bold text-[var(--app-text-primary)]">
                             {mov.itemName}
                           </p>
-                          <p className="text-[11px] text-slate-500 tabular-nums">
+                          <p className="text-[11px] text-[var(--app-text-secondary)] tabular-nums">
                             #{mov.itemSku} • {mov.referenceId}
                           </p>
                         </td>
@@ -329,19 +329,19 @@ export default function InventoryItemModal({
                             {isId ? meta.id : meta.en}
                           </span>
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-slate-600 dark:text-slate-300">
+                        <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-[var(--app-text-secondary)]">
                           {mov.stockBefore} {mov.unit}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-right font-extrabold tabular-nums text-slate-900 dark:text-white">
+                        <td className="whitespace-nowrap px-3 py-2.5 text-right font-extrabold tabular-nums text-[var(--app-text-primary)]">
                           {mov.stockAfter >= mov.stockBefore ? '+' : '-'}
                           {mov.quantity} {mov.unit}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-right font-extrabold tabular-nums text-[#C24615] dark:text-orange-400">
+                        <td className="whitespace-nowrap px-3 py-2.5 text-right font-extrabold tabular-nums text-[var(--app-primary-accent)]">
                           {mov.stockAfter} {mov.unit}
                         </td>
-                        <td className="max-w-[230px] px-3 py-2.5 text-slate-600 dark:text-slate-300">
+                        <td className="max-w-[230px] px-3 py-2.5 text-[var(--app-text-secondary)]">
                           <p className="truncate font-medium">{mov.reason}</p>
-                          <p className="text-[10px] text-slate-400">{mov.createdBy}</p>
+                          <p className="text-[10px] text-[var(--app-text-muted)]">{mov.createdBy}</p>
                         </td>
                       </tr>
                     );
@@ -351,11 +351,11 @@ export default function InventoryItemModal({
             </table>
           </div>
 
-          <div className="flex justify-end border-t border-slate-100 pt-3 dark:border-slate-800">
+          <div className="flex justify-end border-t border-[var(--app-divider)] pt-3">
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[40px] rounded-xl bg-[#121621] px-4 py-2 text-xs font-bold text-white hover:bg-[#1E2436] dark:bg-[#C24615] dark:hover:bg-[#D9531E]"
+              className="min-h-[40px] rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
             >
               {isId ? 'Tutup Laporan' : 'Close Report'}
             </button>
@@ -379,7 +379,7 @@ export default function InventoryItemModal({
     >
       <div className="space-y-4">
         {/* Top Summary Card */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-900/50">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4">
           <div className="flex items-center gap-3">
             <ProductThumbnail
               iconKey={selectedRow.iconKey}
@@ -388,10 +388,10 @@ export default function InventoryItemModal({
               size={isMenu ? 'lg' : 'md'}
             />
             <div>
-              <p className="text-sm font-extrabold text-slate-900 dark:text-white">
+              <p className="text-sm font-extrabold text-[var(--app-text-primary)]">
                 {selectedRow.name}
               </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-[var(--app-text-secondary)]">
                 {isMenu
                   ? `${isId ? 'Jenis Penjualan' : 'Sales Type'}: ${
                       raw.salesType === 'preorder'
@@ -412,20 +412,20 @@ export default function InventoryItemModal({
           <div className="text-right">
             {isMenu ? (
               <>
-                <p className="text-lg font-extrabold text-[#C24615] tabular-nums dark:text-orange-400">
+                <p className="text-lg font-extrabold text-[var(--app-primary-accent)] tabular-nums">
                   {formatRupiah(raw.sellingPrice, true)}
                 </p>
-                <p className="text-xs font-semibold text-emerald-700 tabular-nums dark:text-emerald-400">
+                <p className="text-xs font-semibold text-[var(--app-success-text)] tabular-nums">
                   HPP {formatRupiah(selectedRow.costValue, true)} • Margin{' '}
                   {calculateGrossMargin(raw.sellingPrice, selectedRow.costValue)}%
                 </p>
               </>
             ) : (
               <>
-                <p className="text-lg font-extrabold text-slate-900 tabular-nums dark:text-white">
+                <p className="text-lg font-extrabold text-[var(--app-text-primary)] tabular-nums">
                   {raw.quantity} {raw.unit}
                 </p>
-                <p className="text-xs font-semibold text-slate-600 tabular-nums dark:text-slate-300">
+                <p className="text-xs font-semibold text-[var(--app-text-secondary)] tabular-nums">
                   {isId ? 'Nilai Aset' : 'Asset Value'}:{' '}
                   {formatRupiah(calculateItemAssetValue(raw), true)}
                 </p>
@@ -438,21 +438,21 @@ export default function InventoryItemModal({
         {isMenu ? (
           <>
             {raw.description && (
-              <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+              <p className="text-xs leading-relaxed text-[var(--app-text-secondary)]">
                 {raw.description}
               </p>
             )}
 
-            <div className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
+            <div className="rounded-2xl border border-[var(--app-border)] p-4">
               <div className="mb-2.5 flex items-center justify-between gap-2">
-                <h4 className="flex items-center gap-1.5 text-xs font-extrabold text-slate-900 dark:text-white">
-                  <UtensilsCrossed className="h-3.5 w-3.5 text-[#C24615]" aria-hidden="true" />
+                <h4 className="flex items-center gap-1.5 text-xs font-extrabold text-[var(--app-text-primary)]">
+                  <UtensilsCrossed className="h-3.5 w-3.5 text-[var(--app-primary-accent)]" aria-hidden="true" />
                   <span>
                     {isId ? 'Komposisi Resep & Bahan Baku' : 'Recipe & Ingredients'}
                   </span>
                 </h4>
                 {productRecipe && (
-                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  <span className="text-[11px] font-semibold text-[var(--app-text-secondary)]">
                     Yield: {productRecipe.yieldQuantity} {productRecipe.yieldUnit}
                   </span>
                 )}
@@ -463,20 +463,20 @@ export default function InventoryItemModal({
                   {recipeBreakdown.ingredientsBreakdown.map((ing) => (
                     <li
                       key={ing.id}
-                      className="flex items-center justify-between gap-2 border-b border-dashed border-slate-100 pb-1.5 last:border-none dark:border-slate-800"
+                      className="flex items-center justify-between gap-2 border-b border-dashed border-[var(--app-divider)] pb-1.5 last:border-none"
                     >
-                      <span className="font-medium text-slate-700 dark:text-slate-200">
+                      <span className="font-medium text-[var(--app-text-secondary)]">
                         {ing.inventoryItem?.name || ing.displayName} ({ing.quantity}{' '}
                         {ing.unit})
                       </span>
-                      <span className="font-bold text-slate-900 tabular-nums dark:text-white">
+                      <span className="font-bold text-[var(--app-text-primary)] tabular-nums">
                         {formatRupiah(ing.batchCost, true)}
                       </span>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-[var(--app-text-secondary)]">
                   {isId
                     ? 'Menu ini belum memiliki resep bahan baku terhubung. Klik Kelola Resep untuk menyusun HPP otomatis.'
                     : 'No recipe linked yet. Click Manage Recipe to configure COGS ingredients.'}
@@ -485,15 +485,15 @@ export default function InventoryItemModal({
             </div>
 
             {raw.history?.length > 0 && (
-              <div className="rounded-2xl border border-slate-200 p-3.5 dark:border-slate-800">
-                <h4 className="mb-2 text-xs font-extrabold text-slate-900 dark:text-white">
+              <div className="rounded-2xl border border-[var(--app-border)] p-3.5">
+                <h4 className="mb-2 text-xs font-extrabold text-[var(--app-text-primary)]">
                   {isId ? 'Riwayat Perubahan Produk' : 'Product Change Log'}
                 </h4>
-                <ul className="space-y-1 text-[11px] text-slate-600 dark:text-slate-300">
+                <ul className="space-y-1 text-[11px] text-[var(--app-text-secondary)]">
                   {raw.history.slice(0, 5).map((h) => (
                     <li key={h.id}>
                       {formatWibDateTimeDisplay(h.at, lang)} •{' '}
-                      <strong className="text-slate-800 dark:text-slate-100">
+                      <strong className="text-[var(--app-text-primary)]">
                         {h.actor}
                       </strong>
                       : {isId ? h.noteId : h.noteEn}
@@ -505,56 +505,56 @@ export default function InventoryItemModal({
           </>
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-3 rounded-2xl border border-slate-200 p-4 text-xs dark:border-slate-800 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 rounded-2xl border border-[var(--app-border)] p-4 text-xs sm:grid-cols-4">
               <div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="text-[11px] text-[var(--app-text-secondary)]">
                   {isId ? 'Harga Pokok' : 'Unit Cost'}
                 </p>
-                <p className="mt-0.5 font-extrabold text-slate-900 tabular-nums dark:text-white">
+                <p className="mt-0.5 font-extrabold text-[var(--app-text-primary)] tabular-nums">
                   {formatRupiah(raw.costPerUnit, true)}/{raw.unit}
                 </p>
               </div>
               <div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="text-[11px] text-[var(--app-text-secondary)]">
                   {isId ? 'Minimum / Maks' : 'Min / Max'}
                 </p>
-                <p className="mt-0.5 font-extrabold text-slate-900 tabular-nums dark:text-white">
+                <p className="mt-0.5 font-extrabold text-[var(--app-text-primary)] tabular-nums">
                   {raw.minStock} / {raw.maxStock || raw.minStock * 2} {raw.unit}
                 </p>
               </div>
               <div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="text-[11px] text-[var(--app-text-secondary)]">
                   {isId ? 'Tanggal Masuk' : 'Received Date'}
                 </p>
-                <p className="mt-0.5 font-bold text-slate-800 tabular-nums dark:text-slate-200">
+                <p className="mt-0.5 font-bold text-[var(--app-text-primary)] tabular-nums">
                   {raw.receivedDate || '-'}
                 </p>
               </div>
               <div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="text-[11px] text-[var(--app-text-secondary)]">
                   {isId ? 'Kedaluwarsa' : 'Expiry Date'}
                 </p>
-                <p className="mt-0.5 font-bold text-slate-800 tabular-nums dark:text-slate-200">
+                <p className="mt-0.5 font-bold text-[var(--app-text-primary)] tabular-nums">
                   {raw.expiryDate || (isId ? 'Tidak ada' : 'N/A')}
                 </p>
               </div>
             </div>
 
             {raw.notes && (
-              <p className="text-xs text-slate-600 dark:text-slate-300">
+              <p className="text-xs text-[var(--app-text-secondary)]">
                 {raw.notes}
               </p>
             )}
 
-            <div className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
-              <h4 className="mb-2 flex items-center gap-1.5 text-xs font-extrabold text-slate-900 dark:text-white">
-                <History className="h-3.5 w-3.5 text-[#C24615]" aria-hidden="true" />
+            <div className="rounded-2xl border border-[var(--app-border)] p-4">
+              <h4 className="mb-2 flex items-center gap-1.5 text-xs font-extrabold text-[var(--app-text-primary)]">
+                <History className="h-3.5 w-3.5 text-[var(--app-primary-accent)]" aria-hidden="true" />
                 <span>
                   {isId ? 'Riwayat Mutasi Stok Terbaru' : 'Recent Stock Movements'}
                 </span>
               </h4>
               {itemMovements.length === 0 ? (
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-[var(--app-text-secondary)]">
                   {isId ? 'Belum ada mutasi stok.' : 'No movements recorded yet.'}
                 </p>
               ) : (
@@ -565,17 +565,17 @@ export default function InventoryItemModal({
                     return (
                       <li
                         key={mov.id}
-                        className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-1.5 last:border-none dark:border-slate-800"
+                        className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-divider)] pb-1.5 last:border-none"
                       >
                         <div>
                           <span className={`mr-1.5 rounded px-1.5 py-0.5 text-[10px] font-bold ${meta.badge}`}>
                             {isId ? meta.id : meta.en}
                           </span>
-                          <span className="text-slate-700 dark:text-slate-200">
+                          <span className="text-[var(--app-text-secondary)]">
                             {mov.reason}
                           </span>
                         </div>
-                        <span className="font-bold text-slate-900 tabular-nums dark:text-white">
+                        <span className="font-bold text-[var(--app-text-primary)] tabular-nums">
                           {mov.stockBefore} {'->'} {mov.stockAfter} {mov.unit}
                         </span>
                       </li>
@@ -586,11 +586,11 @@ export default function InventoryItemModal({
             </div>
 
             {itemPurchaseOrders.length > 0 && (
-              <div className="rounded-2xl border border-slate-200 p-3.5 dark:border-slate-800">
-                <h4 className="mb-1.5 text-xs font-extrabold text-slate-900 dark:text-white">
+              <div className="rounded-2xl border border-[var(--app-border)] p-3.5">
+                <h4 className="mb-1.5 text-xs font-extrabold text-[var(--app-text-primary)]">
                   {isId ? 'Riwayat Pembelian Supplier (PO)' : 'Supplier PO History'}
                 </h4>
-                <ul className="space-y-1 text-[11px] text-slate-600 dark:text-slate-300">
+                <ul className="space-y-1 text-[11px] text-[var(--app-text-secondary)]">
                   {itemPurchaseOrders.map((po) => {
                     const poMeta =
                       PO_STATUS_META[po.status] || PO_STATUS_META.ordered;
@@ -600,7 +600,7 @@ export default function InventoryItemModal({
                           {po.poNumber} •{' '}
                           {po.supplierSnapshot?.name || po.supplierName}
                         </span>
-                        <span className="font-bold">
+                        <span className="font-bold text-[var(--app-text-primary)]">
                           {isId ? poMeta.labelId : poMeta.labelEn}
                         </span>
                       </li>
@@ -613,14 +613,14 @@ export default function InventoryItemModal({
         )}
 
         {/* Action Buttons */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--app-divider)] pt-4">
           <button
             type="button"
             onClick={() => {
               onClose();
               onToggleStatus(selectedRow);
             }}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-3.5 py-2 text-xs font-bold text-[var(--app-danger-text)] hover:opacity-90"
           >
             <Archive className="h-3.5 w-3.5" aria-hidden="true" />
             <span>
@@ -641,7 +641,7 @@ export default function InventoryItemModal({
                 onClose();
                 onEditItem(selectedRow);
               }}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3.5 py-2 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-elevated)]"
             >
               <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{isId ? 'Edit' : 'Edit'}</span>
@@ -654,7 +654,7 @@ export default function InventoryItemModal({
                   onClose();
                   onManageRecipe(raw);
                 }}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#C24615] px-4 py-2 text-xs font-bold text-white hover:bg-[#D9531E]"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
               >
                 <Calculator className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{isId ? 'Kelola Resep & HPP' : 'Manage Recipe'}</span>
@@ -666,7 +666,7 @@ export default function InventoryItemModal({
                   onClose();
                   onAdjustStock(raw, 'in');
                 }}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#C24615] px-4 py-2 text-xs font-bold text-white hover:bg-[#D9531E]"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{isId ? 'Kelola Stok' : 'Manage Stock'}</span>

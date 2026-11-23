@@ -75,19 +75,19 @@ export default function RecipeSimulation({
   return (
     <section
       aria-labelledby="recipe-sim-heading"
-      className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-colors dark:border-slate-800 dark:bg-[#151B28]"
+      className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors"
     >
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <div
             aria-hidden="true"
-            className="flex h-7 w-7 items-center justify-center rounded-lg bg-orange-50 text-[#C24615] dark:bg-orange-950/60 dark:text-orange-300"
+            className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
           >
             <Calculator className="h-4 w-4" />
           </div>
           <h2
             id="recipe-sim-heading"
-            className="text-sm font-extrabold text-slate-900 dark:text-white"
+            className="text-sm font-extrabold text-[var(--app-text-primary)]"
           >
             {copy.simTitle}
           </h2>
@@ -97,7 +97,7 @@ export default function RecipeSimulation({
           aria-label={isId ? 'Pilih produk untuk simulasi HPP' : 'Select product for COGS simulation'}
           value={activeProduct.id}
           onChange={(e) => onSelectProductId(e.target.value)}
-          className="h-8 max-w-[140px] rounded-lg border border-slate-200 bg-slate-50 px-2 text-[11px] font-semibold text-slate-700 focus:border-[#C24615] focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+          className="h-8 max-w-[140px] rounded-lg border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2 text-[11px] font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
         >
           {productsWithRecipe.map((p) => (
             <option key={p.id} value={p.id}>
@@ -108,7 +108,7 @@ export default function RecipeSimulation({
       </div>
 
       {/* Selected Recipe Title & Margin Pill */}
-      <div className="mb-3 border-b border-slate-100 pb-3 dark:border-slate-800">
+      <div className="mb-3 border-b border-[var(--app-divider)] pb-3">
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2.5">
             <ProductThumbnail
@@ -117,15 +117,15 @@ export default function RecipeSimulation({
               size="sm"
             />
             <div className="min-w-0">
-              <p className="truncate text-sm font-extrabold text-slate-900 dark:text-white">
+              <p className="truncate text-sm font-extrabold text-[var(--app-text-primary)]">
                 {activeRecipe.name}
               </p>
-              <p className="mt-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              <p className="mt-0.5 text-[11px] font-medium text-[var(--app-text-secondary)]">
                 {copy.simSubtitle}
               </p>
             </div>
           </div>
-          <span className="shrink-0 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-extrabold text-emerald-700 tabular-nums dark:bg-emerald-950/60 dark:text-emerald-300">
+          <span className="shrink-0 rounded-md border border-[var(--app-success-border)] bg-[var(--app-success-bg)] px-2 py-0.5 text-[11px] font-extrabold text-[var(--app-success-text)] tabular-nums">
             Margin {formattedMargin}%
           </span>
         </div>
@@ -133,7 +133,7 @@ export default function RecipeSimulation({
 
       {/* Cost Drift Alert when Ingredient Purchase Prices Change */}
       {costSummary.hasCostDrift && (
-        <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50/80 p-2.5 text-[11px] text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+        <div className="mb-3 rounded-xl border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] p-2.5 text-[11px] text-[var(--app-warning-text)]">
           <div className="flex items-center justify-between gap-2">
             <span className="font-bold">
               {isId ? 'Harga bahan berubah!' : 'Ingredient cost updated!'}
@@ -141,7 +141,7 @@ export default function RecipeSimulation({
             <button
               type="button"
               onClick={() => onSyncProductHpp(activeProduct.id)}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#C24615] px-2 py-1 text-[10px] font-bold text-white hover:bg-[#D9531E]"
+              className="inline-flex items-center gap-1 rounded-lg bg-[var(--app-primary)] px-2 py-1 text-[10px] font-bold text-white hover:bg-[var(--app-primary-hover)]"
             >
               <RefreshCw className="h-3 w-3" aria-hidden="true" />
               <span>{isId ? 'Terapkan HPP' : 'Sync COGS'}</span>
@@ -163,12 +163,12 @@ export default function RecipeSimulation({
         {groupedLines.map((line) => (
           <li
             key={line.key}
-            className="flex items-center justify-between gap-2 border-b border-dashed border-slate-100 pb-1.5 last:border-none last:pb-0 dark:border-slate-800"
+            className="flex items-center justify-between gap-2 border-b border-dashed border-[var(--app-divider)] pb-1.5 last:border-none last:pb-0"
           >
-            <span className="truncate font-medium text-slate-600 dark:text-slate-300">
+            <span className="truncate font-medium text-[var(--app-text-secondary)]">
               {line.label}
             </span>
-            <span className="shrink-0 font-bold text-slate-900 tabular-nums dark:text-white">
+            <span className="shrink-0 font-bold text-[var(--app-text-primary)] tabular-nums">
               {formatRupiah(line.cost, true)}
             </span>
           </li>
@@ -176,21 +176,21 @@ export default function RecipeSimulation({
       </ul>
 
       {/* Total HPP & Selling Price */}
-      <div className="mt-4 flex items-end justify-between gap-2 border-t border-slate-200/80 pt-3 dark:border-slate-800">
+      <div className="mt-4 flex items-end justify-between gap-2 border-t border-[var(--app-divider)] pt-3">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
             {copy.simTotalHpp} {String(activeRecipe.yieldUnit || 'PORSI').toUpperCase()}
           </p>
-          <p className="mt-0.5 text-base font-extrabold text-[#C24615] tabular-nums dark:text-orange-400">
+          <p className="mt-0.5 text-base font-extrabold text-[var(--app-primary-accent)] tabular-nums">
             {formatRupiah(costSummary.currentHpp, true)}
           </p>
         </div>
 
         <div className="text-right">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
             {copy.simSellingPrice}
           </p>
-          <p className="mt-0.5 text-base font-extrabold text-slate-900 tabular-nums dark:text-white">
+          <p className="mt-0.5 text-base font-extrabold text-[var(--app-text-primary)] tabular-nums">
             {formatRupiah(activeProduct.sellingPrice, true)}
           </p>
         </div>
@@ -199,7 +199,7 @@ export default function RecipeSimulation({
       <button
         type="button"
         onClick={() => onOpenRecipeModal(activeProduct)}
-        className="mt-4 flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#F3C5A8] bg-[#FFF8F2] px-4 py-2 text-xs font-extrabold text-[#C24615] transition-colors hover:bg-[#FFEFE5] focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-orange-500/40 dark:bg-orange-950/40 dark:text-orange-300 dark:hover:bg-orange-950/70"
+        className="mt-4 flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] px-4 py-2 text-xs font-extrabold text-[var(--app-primary-accent)] transition-colors hover:bg-[var(--app-primary-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
       >
         <span>{copy.simManageBtn}</span>
       </button>

@@ -37,10 +37,10 @@ export default function FinancialCategoryTabs({
                   onChangeViewMode('ledger');
                 }
               }}
-              className={`min-h-[42px] rounded-xl px-4 py-2 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[#C24615] ${
+              className={`min-h-[42px] rounded-xl px-4 py-2 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
                 isActive
-                  ? 'bg-[#C24615] text-white shadow-xs dark:bg-[#D9531E]'
-                  : 'border border-slate-200/90 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-800 dark:bg-[#151B28] dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
+                  ? 'bg-[var(--app-primary)] text-white shadow-xs hover:bg-[var(--app-primary-hover)]'
+                  : 'border border-[var(--app-border)] bg-[var(--app-card-bg)] text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)]'
               }`}
             >
               <span>{isId ? tab.labelId : tab.labelEn}</span>{' '}
@@ -58,10 +58,10 @@ export default function FinancialCategoryTabs({
             onChangeViewMode(activeViewMode === 'pnl_statement' ? 'ledger' : 'pnl_statement')
           }
           aria-pressed={activeViewMode === 'pnl_statement'}
-          className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[#C24615] ${
+          className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
             activeViewMode === 'pnl_statement'
-              ? 'border-[#C24615] bg-[#FFF8F2] text-[#C24615] dark:border-orange-500/60 dark:bg-orange-950/50 dark:text-orange-300'
-              : 'border-slate-200/90 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-[#151B28] dark:text-slate-200 dark:hover:bg-slate-800'
+              ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]'
+              : 'border-[var(--app-border)] bg-[var(--app-card-bg)] text-[var(--app-text-primary)] hover:bg-[var(--app-surface-secondary)]'
           }`}
         >
           <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
@@ -74,10 +74,10 @@ export default function FinancialCategoryTabs({
             onChangeViewMode(activeViewMode === 'cash_flow' ? 'ledger' : 'cash_flow')
           }
           aria-pressed={activeViewMode === 'cash_flow'}
-          className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[#C24615] ${
+          className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
             activeViewMode === 'cash_flow'
-              ? 'border-[#C24615] bg-[#FFF8F2] text-[#C24615] dark:border-orange-500/60 dark:bg-orange-950/50 dark:text-orange-300'
-              : 'border-slate-200/90 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-[#151B28] dark:text-slate-200 dark:hover:bg-slate-800'
+              ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]'
+              : 'border-[var(--app-border)] bg-[var(--app-card-bg)] text-[var(--app-text-primary)] hover:bg-[var(--app-surface-secondary)]'
           }`}
         >
           <Layers className="h-3.5 w-3.5" aria-hidden="true" />
@@ -88,7 +88,7 @@ export default function FinancialCategoryTabs({
           <button
             type="button"
             onClick={onOpenAdjustmentModal}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition-colors hover:border-[#F3C5A8] hover:bg-[#FFF8F2] hover:text-[#C24615] focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-800 dark:bg-[#151B28] dark:text-slate-200 dark:hover:bg-slate-800"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 py-2 text-xs font-bold text-[var(--app-text-primary)] transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-subtle)] hover:text-[var(--app-primary-accent)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             <BookOpenCheck className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{isId ? '+ Jurnal Koreksi' : '+ Adjusting Entry'}</span>

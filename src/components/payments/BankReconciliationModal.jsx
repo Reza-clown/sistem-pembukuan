@@ -17,27 +17,27 @@ import { isBankAccount } from '../../utils/settlementCalculator';
 
 const STATUS_BADGE = {
   matched: {
-    cls: 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/60',
+    cls: 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]',
     labelId: 'Matched',
     labelEn: 'Matched',
   },
   partially_matched: {
-    cls: 'bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800/60',
+    cls: 'border-[var(--app-info-border)] bg-[var(--app-info-bg)] text-[var(--app-info-text)]',
     labelId: 'Partially Matched',
     labelEn: 'Partially Matched',
   },
   requires_review: {
-    cls: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/60',
+    cls: 'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]',
     labelId: 'Requires Review',
     labelEn: 'Requires Review',
   },
   duplicate: {
-    cls: 'bg-purple-50 text-purple-800 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800/60',
+    cls: 'border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]',
     labelId: 'Duplicate',
     labelEn: 'Duplicate',
   },
   unmatched: {
-    cls: 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/60',
+    cls: 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]',
     labelId: 'Unmatched',
     labelEn: 'Unmatched',
   },
@@ -194,23 +194,23 @@ export default function BankReconciliationModal({
         aria-hidden="true"
       />
 
-      <div className="relative z-10 flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-[#151B28]">
+      <div className="relative z-10 flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-[var(--app-border)] bg-[var(--app-card-bg)] shadow-2xl">
         {/* Header */}
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-6 py-4 dark:border-slate-800">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--app-divider)] px-6 py-4">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--app-info-border)] bg-[var(--app-info-bg)] text-[var(--app-info-text)]">
               <FileCheck2 className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
               <h2
                 id="bank-reconciliation-modal-title"
-                className="text-base font-extrabold text-slate-900 dark:text-white"
+                className="text-base font-extrabold text-[var(--app-text-primary)]"
               >
                 {isId
                   ? 'Rekonsiliasi Mutasi Rekening Bank'
                   : 'Business Bank Statement Reconciliation'}
               </h2>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-0.5 text-xs text-[var(--app-text-muted)]">
                 {isId
                   ? 'Bandingkan buku transaksi POS internal, settlement provider, dan mutasi rekening koran. Kesamaan nominal tanpa referensi hanya ditandai Requires Review.'
                   : 'Compare internal POS ledger, provider settlements, and bank statements. Amount-only matches without a reference are flagged as Requires Review.'}
@@ -222,7 +222,7 @@ export default function BankReconciliationModal({
             type="button"
             onClick={onClose}
             aria-label={isId ? 'Tutup rekonsiliasi bank' : 'Close bank reconciliation'}
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+            className="flex h-10 w-10 items-center justify-center rounded-xl text-[var(--app-text-muted)] hover:bg-[var(--app-surface-secondary)]"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -231,16 +231,16 @@ export default function BankReconciliationModal({
         {/* Body */}
         <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5 text-xs">
           {/* Account & Import Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-900/50">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3.5">
             <div className="flex flex-wrap items-center gap-2">
-              <label htmlFor="recon-bank-select" className="font-bold text-slate-700 dark:text-slate-200">
+              <label htmlFor="recon-bank-select" className="font-bold text-[var(--app-text-secondary)]">
                 {isId ? 'Rekening:' : 'Account:'}
               </label>
               <select
                 id="recon-bank-select"
                 value={activeAccountId}
                 onChange={(e) => handleChangeAccount(e.target.value)}
-                className="min-h-[38px] rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-bold text-slate-800 dark:border-slate-700 dark:bg-[#0F1420] dark:text-slate-100"
+                className="min-h-[38px] rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 py-1.5 font-bold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
               >
                 {bankAccounts.map((bank) => (
                   <option key={bank.id} value={bank.id}>
@@ -262,7 +262,7 @@ export default function BankReconciliationModal({
                 type="button"
                 disabled={busy}
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 py-1.5 font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-secondary)]"
               >
                 <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{isId ? 'Impor Mutasi CSV' : 'Import Statement CSV'}</span>
@@ -272,7 +272,7 @@ export default function BankReconciliationModal({
                 type="button"
                 disabled={busy}
                 onClick={handleImportSampleCsv}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 font-bold text-sky-800 hover:bg-sky-100 dark:border-sky-800/60 dark:bg-sky-950/50 dark:text-sky-200"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--app-info-border)] bg-[var(--app-info-bg)] px-3 py-1.5 font-bold text-[var(--app-info-text)] hover:opacity-90"
               >
                 <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{isId ? 'Uji Impor CSV Contoh' : 'Import Sample CSV'}</span>
@@ -282,7 +282,7 @@ export default function BankReconciliationModal({
                 type="button"
                 disabled={busy}
                 onClick={() => onRunAutoMatch(activeAccountId)}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#C24615] px-3.5 py-1.5 font-bold text-white hover:bg-[#D9531E] disabled:opacity-50"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-3.5 py-1.5 font-bold text-white hover:bg-[var(--app-primary-hover)] disabled:opacity-50"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{isId ? 'Cocokkan Ulang' : 'Run Auto-Match'}</span>
@@ -292,48 +292,48 @@ export default function BankReconciliationModal({
 
           {/* Book Balance vs Bank Statement Balance (Separated Explicitly) */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-            <div className="rounded-2xl border border-slate-200/80 p-3.5 dark:border-slate-800">
-              <p className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+            <div className="rounded-2xl border border-[var(--app-border)] p-3.5">
+              <p className="text-[10px] font-bold uppercase text-[var(--app-text-muted)]">
                 {isId ? 'Saldo Buku Internal' : 'Internal Book Balance'}
               </p>
-              <p className="mt-1 text-base font-extrabold text-slate-900 tabular-nums dark:text-white">
+              <p className="mt-1 text-base font-extrabold text-[var(--app-text-primary)] tabular-nums">
                 {formatRupiah(bookSnapshot.bookBalance, true)}
               </p>
             </div>
-            <div className="rounded-2xl border border-slate-200/80 p-3.5 dark:border-slate-800">
-              <p className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+            <div className="rounded-2xl border border-[var(--app-border)] p-3.5">
+              <p className="text-[10px] font-bold uppercase text-[var(--app-text-muted)]">
                 {isId ? 'Saldo Statement Bank (Impor/Sync)' : 'Bank Statement Balance'}
               </p>
-              <p className="mt-1 text-base font-extrabold text-sky-700 tabular-nums dark:text-sky-300">
+              <p className="mt-1 text-base font-extrabold text-[var(--app-info-text)] tabular-nums">
                 {bookSnapshot.bankStatementBalance !== null
                   ? formatRupiah(bookSnapshot.bankStatementBalance, true)
                   : '-'}
               </p>
-              <p className="mt-0.5 text-[10px] text-slate-500 tabular-nums dark:text-slate-400">
+              <p className="mt-0.5 text-[10px] text-[var(--app-text-muted)] tabular-nums">
                 {bookSnapshot.statementSyncedAt
                   ? formatWibDateTime(bookSnapshot.statementSyncedAt, lang)
                   : '-'}
               </p>
             </div>
-            <div className="rounded-2xl border border-slate-200/80 p-3.5 dark:border-slate-800">
-              <p className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+            <div className="rounded-2xl border border-[var(--app-border)] p-3.5">
+              <p className="text-[10px] font-bold uppercase text-[var(--app-text-muted)]">
                 {isId ? 'Selisih Rekonsiliasi Item' : 'Matched Item Variance'}
               </p>
               <p
                 className={`mt-1 text-base font-extrabold tabular-nums ${
                   summary.totalDifference === 0
-                    ? 'text-emerald-700 dark:text-emerald-400'
-                    : 'text-amber-700 dark:text-amber-300'
+                    ? 'text-[var(--app-success-text)]'
+                    : 'text-[var(--app-warning-text)]'
                 }`}
               >
                 {formatRupiah(Math.abs(summary.totalDifference), true)}
               </p>
             </div>
-            <div className="rounded-2xl border border-slate-200/80 p-3.5 dark:border-slate-800">
-              <p className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+            <div className="rounded-2xl border border-[var(--app-border)] p-3.5">
+              <p className="text-[10px] font-bold uppercase text-[var(--app-text-muted)]">
                 {isId ? 'Nominal Belum Cocok' : 'Unmatched / Review Total'}
               </p>
-              <p className="mt-1 text-base font-extrabold text-rose-700 tabular-nums dark:text-rose-400">
+              <p className="mt-1 text-base font-extrabold text-[var(--app-danger-text)] tabular-nums">
                 {formatRupiah(summary.unmatchedAmount, true)}
               </p>
             </div>
@@ -344,8 +344,8 @@ export default function BankReconciliationModal({
               role={feedback.type === 'error' ? 'alert' : 'status'}
               className={`flex items-start gap-2 rounded-2xl border p-3 font-semibold ${
                 feedback.type === 'error'
-                  ? 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/50 dark:text-rose-200'
-                  : 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-200'
+                  ? 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
+                  : 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
               }`}
             >
               {feedback.type === 'error' ? (
@@ -373,8 +373,8 @@ export default function BankReconciliationModal({
                 onClick={() => setStatusFilter(pill.id)}
                 className={`rounded-xl px-3 py-1.5 text-[11px] font-bold transition-colors ${
                   statusFilter === pill.id
-                    ? 'bg-[#C24615] text-white'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
+                    ? 'bg-[var(--app-primary)] text-white'
+                    : 'border border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)] hover:bg-[var(--app-card-bg)]'
                 }`}
               >
                 {pill.label}
@@ -386,10 +386,10 @@ export default function BankReconciliationModal({
           {editingItem && (
             <form
               onSubmit={handleSaveManualMatch}
-              className="space-y-3 rounded-2xl border border-orange-200 bg-orange-50/50 p-4 dark:border-orange-900/50 dark:bg-orange-950/20"
+              className="space-y-3 rounded-2xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] p-4"
             >
               <div className="flex items-center justify-between">
-                <p className="font-extrabold text-[#C24615] dark:text-orange-300">
+                <p className="font-extrabold text-[var(--app-primary-accent)]">
                   {isId
                     ? `Pencocokan Manual Mutasi ${editingItem.mutationId}`
                     : `Manual Auditor Match for ${editingItem.mutationId}`}
@@ -397,20 +397,20 @@ export default function BankReconciliationModal({
                 <button
                   type="button"
                   onClick={() => setEditingItem(null)}
-                  className="font-bold text-slate-500 hover:text-slate-800"
+                  className="font-bold text-[var(--app-text-muted)] hover:text-[var(--app-text-primary)]"
                 >
                   {isId ? 'Batal' : 'Cancel'}
                 </button>
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block font-bold text-slate-700 dark:text-slate-200">
+                  <label className="mb-1 block font-bold text-[var(--app-text-secondary)]">
                     {isId ? 'Pasangkan dengan Transaksi / Settlement Internal' : 'Link to Internal Record'}
                   </label>
                   <select
                     value={selectedCandidateKey}
                     onChange={(e) => setSelectedCandidateKey(e.target.value)}
-                    className="min-h-[38px] w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 font-semibold text-slate-800 dark:border-slate-700 dark:bg-[#0F1420] dark:text-slate-100"
+                    className="min-h-[38px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2.5 py-1.5 font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
                   >
                     <option value="">{isId ? '-- Tidak ada pasangan internal --' : '-- No internal record --'}</option>
                     {candidates.map((cand) => (
@@ -422,13 +422,13 @@ export default function BankReconciliationModal({
                 </div>
 
                 <div>
-                  <label className="mb-1 block font-bold text-slate-700 dark:text-slate-200">
+                  <label className="mb-1 block font-bold text-[var(--app-text-secondary)]">
                     {isId ? 'Keputusan Status' : 'Resolution Status'}
                   </label>
                   <select
                     value={selectedMatchStatus}
                     onChange={(e) => setSelectedMatchStatus(e.target.value)}
-                    className="min-h-[38px] w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 font-semibold text-slate-800 dark:border-slate-700 dark:bg-[#0F1420] dark:text-slate-100"
+                    className="min-h-[38px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2.5 py-1.5 font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
                   >
                     <option value="matched">Matched</option>
                     <option value="partially_matched">Partially Matched</option>
@@ -438,7 +438,7 @@ export default function BankReconciliationModal({
                 </div>
               </div>
               <div>
-                <label className="mb-1 block font-bold text-slate-700 dark:text-slate-200">
+                <label className="mb-1 block font-bold text-[var(--app-text-secondary)]">
                   {isId ? 'Catatan Auditor (Wajib) *' : 'Auditor Note (Required) *'}
                 </label>
                 <input
@@ -451,14 +451,14 @@ export default function BankReconciliationModal({
                       ? 'Contoh: Dikonfirmasi cocok dengan struk QRIS #INV-20261119-029'
                       : 'Example: Verified against POS receipt #INV-20261119-029'
                   }
-                  className="min-h-[38px] w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-800 dark:border-slate-700 dark:bg-[#0F1420] dark:text-slate-100"
+                  className="min-h-[38px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 py-1.5 font-semibold text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
                 />
               </div>
               <div className="flex justify-end">
                 <button
                   type="submit"
                   disabled={busy}
-                  className="min-h-[38px] rounded-xl bg-[#C24615] px-4 py-1.5 font-bold text-white hover:bg-[#D9531E]"
+                  className="min-h-[38px] rounded-xl bg-[var(--app-primary)] px-4 py-1.5 font-bold text-white hover:bg-[var(--app-primary-hover)]"
                 >
                   {isId ? 'Simpan Verifikasi Auditor' : 'Save Auditor Verification'}
                 </button>
@@ -467,10 +467,10 @@ export default function BankReconciliationModal({
           )}
 
           {/* Reconciliation Table */}
-          <div className="overflow-x-auto rounded-2xl border border-slate-200/80 dark:border-slate-800">
+          <div className="overflow-x-auto rounded-2xl border border-[var(--app-border)]">
             <table className="w-full border-collapse text-left">
               <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/70 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-400">
+                <tr className="border-b border-[var(--app-divider)] bg-[var(--app-surface-secondary)] text-[10px] font-bold uppercase tracking-wider text-[var(--app-text-muted)]">
                   <th className="px-4 py-2.5">{isId ? 'Mutasi Bank' : 'Bank Mutation'}</th>
                   <th className="px-3 py-2.5">{isId ? 'Referensi Internal' : 'Internal Match'}</th>
                   <th className="px-3 py-2.5 text-right">{isId ? 'Nilai Bank' : 'Bank Value'}</th>
@@ -480,48 +480,48 @@ export default function BankReconciliationModal({
                   <th className="px-4 py-2.5 text-right">{isId ? 'Aksi' : 'Action'}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-[var(--app-divider)]">
                 {visibleResults.map((rec) => {
                   const mut = mutationsMap[rec.mutationId] || {};
                   const badge = STATUS_BADGE[rec.status] || STATUS_BADGE.unmatched;
                   return (
-                    <tr key={rec.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
+                    <tr key={rec.id} className="hover:bg-[var(--app-surface-secondary)]">
                       <td className="px-4 py-3 align-top">
-                        <p className="font-bold text-slate-900 dark:text-white">
+                        <p className="font-bold text-[var(--app-text-primary)]">
                           {mut.description || rec.mutationId}
                         </p>
-                        <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+                        <p className="mt-0.5 text-[11px] text-[var(--app-text-muted)] tabular-nums">
                           {rec.mutationId} • Ref: {rec.bankReference || '-'} •{' '}
                           {formatWibDateTime(rec.postedAt, lang)}
                         </p>
                         {rec.verifiedBy && (
-                          <p className="mt-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+                          <p className="mt-0.5 text-[10px] font-semibold text-[var(--app-success-text)]">
                             {isId ? 'Diverifikasi:' : 'Verified:'} {rec.verifiedBy} ({rec.note})
                           </p>
                         )}
                       </td>
 
                       <td className="px-3 py-3 align-top">
-                        <p className="font-semibold text-slate-800 tabular-nums dark:text-slate-200">
+                        <p className="font-semibold text-[var(--app-text-primary)] tabular-nums">
                           {rec.candidateId || '-'}
                         </p>
-                        <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
+                        <p className="mt-0.5 text-[10px] text-[var(--app-text-muted)]">
                           {rec.rule}
                         </p>
                       </td>
 
-                      <td className="px-3 py-3 align-top text-right font-extrabold tabular-nums text-slate-900 dark:text-white">
+                      <td className="px-3 py-3 align-top text-right font-extrabold tabular-nums text-[var(--app-text-primary)]">
                         {rec.direction === 'debit' ? '-' : '+'}
                         {formatRupiah(rec.bankAmount, true)}
                       </td>
 
-                      <td className="px-3 py-3 align-top text-right font-bold tabular-nums text-slate-700 dark:text-slate-200">
+                      <td className="px-3 py-3 align-top text-right font-bold tabular-nums text-[var(--app-text-secondary)]">
                         {rec.internalAmount !== null
                           ? formatRupiah(rec.internalAmount, true)
                           : '-'}
                       </td>
 
-                      <td className="px-3 py-3 align-top text-right font-bold tabular-nums text-amber-700 dark:text-amber-300">
+                      <td className="px-3 py-3 align-top text-right font-bold tabular-nums text-[var(--app-warning-text)]">
                         {rec.difference !== null
                           ? formatRupiah(Math.abs(rec.difference), true)
                           : '-'}
@@ -548,7 +548,7 @@ export default function BankReconciliationModal({
                             );
                             setAuditorNote(rec.note || '');
                           }}
-                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-[#C24615] hover:bg-orange-50 dark:border-slate-700 dark:bg-slate-900 dark:text-orange-300"
+                          className="rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-2.5 py-1 text-[11px] font-bold text-[var(--app-primary-accent)] hover:bg-[var(--app-primary-light)]"
                         >
                           {isId ? 'Verifikasi / Cocokkan' : 'Verify / Match'}
                         </button>
@@ -560,7 +560,7 @@ export default function BankReconciliationModal({
             </table>
           </div>
 
-          <p className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="flex items-center gap-1.5 text-[11px] text-[var(--app-text-muted)]">
             <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>
               {isId

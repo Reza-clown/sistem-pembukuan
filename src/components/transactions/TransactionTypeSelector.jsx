@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowDown, ArrowUp } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check } from 'lucide-react';
 
 export default function TransactionTypeSelector({ value, onChange, copy }) {
   const options = [
@@ -8,18 +8,22 @@ export default function TransactionTypeSelector({ value, onChange, copy }) {
       label: copy.incomeOptionTitle,
       Icon: ArrowDown,
       activeClass:
-        'border-[#C24615] bg-[#C24615] text-white shadow-xs dark:border-[#C24615] dark:bg-[#C24615]',
+        'border-[var(--tx-primary)] bg-[var(--tx-primary-light)] text-[#8A3F18] ring-1 ring-[#B85C2A]/20 dark:text-[#F1F5F9] dark:ring-[#FDBA85]/20',
+      activeIconWrapClass: 'bg-[var(--tx-primary)] text-white',
+      activeBadgeClass: 'text-[var(--tx-primary-accent)]',
       idleClass:
-        'border-slate-200 bg-slate-50/90 text-slate-700 hover:border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-200 dark:hover:bg-slate-800',
+        'border-[var(--tx-border)] bg-[var(--tx-surface-secondary)] text-[var(--tx-text-secondary)] hover:border-[#CBD5E1] hover:bg-[var(--tx-card-bg)] hover:text-[var(--tx-text-primary)] dark:bg-[var(--tx-input-bg)] dark:hover:border-[#475569] dark:hover:bg-[var(--tx-surface-secondary)]',
     },
     {
       id: 'expense',
       label: copy.expenseOptionTitle,
       Icon: ArrowUp,
       activeClass:
-        'border-rose-600 bg-rose-600 text-white shadow-xs dark:border-rose-600 dark:bg-rose-600',
+        'border-[#B91C1C]/55 bg-[var(--tx-danger-bg)] text-[var(--tx-danger-text)] ring-1 ring-[#B91C1C]/15 dark:border-[var(--tx-danger-border)] dark:text-[#F1F5F9] dark:ring-[#F87171]/20',
+      activeIconWrapClass: 'bg-[#B91C1C] text-white',
+      activeBadgeClass: 'text-[var(--tx-danger-text)]',
       idleClass:
-        'border-slate-200 bg-slate-50/90 text-slate-700 hover:border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-200 dark:hover:bg-slate-800',
+        'border-[var(--tx-border)] bg-[var(--tx-surface-secondary)] text-[var(--tx-text-secondary)] hover:border-[#CBD5E1] hover:bg-[var(--tx-card-bg)] hover:text-[var(--tx-text-primary)] dark:bg-[var(--tx-input-bg)] dark:hover:border-[#475569] dark:hover:bg-[var(--tx-surface-secondary)]',
     },
   ];
 
@@ -27,7 +31,7 @@ export default function TransactionTypeSelector({ value, onChange, copy }) {
     <div>
       <span
         id="cash-flow-type-label"
-        className="mb-2.5 block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"
+        className="mb-2.5 block text-[11px] font-bold uppercase tracking-wider text-[var(--tx-text-secondary)]"
       >
         {copy.cashFlowTypeLabel}
       </span>
@@ -47,17 +51,30 @@ export default function TransactionTypeSelector({ value, onChange, copy }) {
               role="radio"
               aria-checked={isSelected}
               onClick={() => onChange(option.id)}
-              className={`flex min-h-[52px] items-center justify-center gap-2.5 rounded-2xl border px-4 py-3 text-center text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C24615] ${
+              className={`flex min-h-[52px] items-center justify-between gap-2.5 rounded-2xl border px-3.5 py-2.5 text-left text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tx-primary-accent)] ${
                 isSelected ? option.activeClass : option.idleClass
               }`}
             >
-              <IconComponent
-                className={`h-4 w-4 shrink-0 ${
-                  isSelected ? 'text-white' : 'text-slate-500 dark:text-slate-400'
-                }`}
-                aria-hidden="true"
-              />
-              <span className="leading-snug">{option.label}</span>
+              <span className="flex min-w-0 items-center gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors ${
+                    isSelected
+                      ? option.activeIconWrapClass
+                      : 'border border-[var(--tx-border)] bg-[var(--tx-card-bg)] text-[var(--tx-text-secondary)] dark:bg-[var(--tx-surface-secondary)]'
+                  }`}
+                >
+                  <IconComponent className="h-3.5 w-3.5" />
+                </span>
+                <span className="leading-snug">{option.label}</span>
+              </span>
+
+              {isSelected && (
+                <Check
+                  aria-hidden="true"
+                  className={`h-4 w-4 shrink-0 ${option.activeBadgeClass}`}
+                />
+              )}
             </button>
           );
         })}

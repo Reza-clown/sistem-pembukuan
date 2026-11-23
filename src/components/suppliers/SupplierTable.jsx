@@ -53,10 +53,10 @@ function SortableHeader({
       <button
         type="button"
         onClick={() => onToggleSort(ascKey, descKey)}
-        className={`inline-flex items-center gap-1 rounded px-1 py-0.5 text-[11px] font-bold uppercase tracking-wider transition-colors hover:text-[#C24615] focus-visible:outline-2 focus-visible:outline-[#C24615] dark:hover:text-orange-300 ${
+        className={`inline-flex items-center gap-1 rounded px-1 py-0.5 text-[11px] font-bold uppercase tracking-wider transition-colors hover:text-[var(--app-primary-accent)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
           isAsc || isDesc
-            ? 'text-[#C24615] dark:text-orange-400'
-            : 'text-slate-500 dark:text-slate-400'
+            ? 'text-[var(--app-primary-accent)]'
+            : 'text-[var(--app-text-secondary)]'
         }`}
       >
         <span>{label}</span>
@@ -109,29 +109,29 @@ export default function SupplierTable({
   return (
     <section
       aria-labelledby="supplier-table-heading"
-      className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs transition-colors dark:border-slate-800 dark:bg-[#151B28]"
+      className="overflow-hidden rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] shadow-xs transition-colors"
     >
       {/* Card Header */}
-      <div className="flex flex-col gap-2.5 border-b border-slate-100 px-5 py-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2.5 border-b border-[var(--app-divider)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2.5">
           <div
             aria-hidden="true"
-            className="flex h-8 w-8 items-center justify-center rounded-xl bg-orange-50 text-[#C24615] dark:bg-orange-950/60 dark:text-orange-300"
+            className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
           >
             <Building2 className="h-4 w-4" />
           </div>
           <h2
             id="supplier-table-heading"
-            className="text-base font-extrabold text-slate-900 dark:text-white"
+            className="text-base font-extrabold text-[var(--app-text-primary)]"
           >
             {copy.tableTitle}
           </h2>
-          <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-bold text-slate-700 tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+          <span className="rounded-full border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-2.5 py-0.5 text-xs font-bold text-[var(--app-text-primary)] tabular-nums">
             {totalEntries} {copy.totalDataSuffix}
           </span>
         </div>
 
-        <span className="inline-flex w-fit items-center rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/60 dark:text-emerald-300">
+        <span className="inline-flex w-fit items-center rounded-md border border-[var(--app-success-border)] bg-[var(--app-success-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--app-success-text)]">
           {copy.demoDataBadge}
         </span>
       </div>
@@ -139,19 +139,19 @@ export default function SupplierTable({
       {/* Empty States */}
       {allSuppliersCount === 0 ? (
         <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50 text-[#C24615] dark:bg-orange-950/50 dark:text-orange-300">
+          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]">
             <Building2 className="h-6 w-6" aria-hidden="true" />
           </div>
-          <h3 className="text-base font-bold text-slate-900 dark:text-white">
+          <h3 className="text-base font-bold text-[var(--app-text-primary)]">
             {copy.emptyTitle}
           </h3>
-          <p className="mt-1 max-w-md text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-1 max-w-md text-xs text-[var(--app-text-secondary)]">
             {copy.emptySub}
           </p>
           <button
             type="button"
             onClick={onOpenAddSupplier}
-            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#C24615] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#D9531E] focus-visible:outline-2 focus-visible:outline-[#C24615]"
+            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span>{copy.addSupplierBtn}</span>
@@ -159,19 +159,19 @@ export default function SupplierTable({
         </div>
       ) : totalEntries === 0 ? (
         <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]">
             <SearchX className="h-6 w-6" aria-hidden="true" />
           </div>
-          <h3 className="text-base font-bold text-slate-900 dark:text-white">
+          <h3 className="text-base font-bold text-[var(--app-text-primary)]">
             {copy.filteredEmptyTitle}
           </h3>
-          <p className="mt-1 max-w-md text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-1 max-w-md text-xs text-[var(--app-text-secondary)]">
             {copy.filteredEmptySub}
           </p>
           <button
             type="button"
             onClick={onClearFilters}
-            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-elevated)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{copy.resetFilterLabel}</span>
@@ -183,7 +183,7 @@ export default function SupplierTable({
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[980px] border-collapse text-left">
               <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-400">
+                <tr className="border-b border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
                   <SortableHeader
                     label={isId ? 'Kode Supplier' : 'Code'}
                     ascKey="code_asc"
@@ -245,7 +245,7 @@ export default function SupplierTable({
                 </tr>
               </thead>
 
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+              <tbody className="divide-y divide-[var(--app-divider)]">
                 {rows.map((sup) => {
                   const catMeta =
                     categoryMap[sup.category] || SUPPLIER_CATEGORIES[0];
@@ -261,13 +261,13 @@ export default function SupplierTable({
                       key={sup.id}
                       className={`group transition-colors ${
                         !isActive
-                          ? 'bg-slate-50/70 opacity-85 dark:bg-slate-900/30'
-                          : 'hover:bg-orange-50/35 dark:hover:bg-slate-800/40'
+                          ? 'bg-[var(--app-surface-secondary)] opacity-85'
+                          : 'hover:bg-[var(--app-primary-subtle)]'
                       }`}
                     >
                       {/* Kode Supplier */}
                       <td className="whitespace-nowrap px-3 py-3.5 align-middle">
-                        <span className="inline-flex rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-extrabold text-slate-800 tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                        <span className="inline-flex rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-2 py-1 text-xs font-extrabold text-[var(--app-text-primary)] tabular-nums">
                           {sup.code}
                         </span>
                       </td>
@@ -277,12 +277,12 @@ export default function SupplierTable({
                         <button
                           type="button"
                           onClick={() => onViewDetail(sup)}
-                          className="text-left focus-visible:outline-2 focus-visible:outline-[#C24615]"
+                          className="text-left focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                         >
-                          <p className="truncate text-xs font-extrabold text-slate-900 transition-colors group-hover:text-[#C24615] dark:text-white dark:group-hover:text-orange-300">
+                          <p className="truncate text-xs font-extrabold text-[var(--app-text-primary)] transition-colors group-hover:text-[var(--app-primary-accent)]">
                             {sup.name}
                           </p>
-                          <p className="mt-0.5 truncate text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+                          <p className="mt-0.5 truncate text-[11px] text-[var(--app-text-secondary)] tabular-nums">
                             {formatRupiah(metrics.totalPurchaseValue || 0, true)}
                           </p>
                         </button>
@@ -298,17 +298,17 @@ export default function SupplierTable({
                       </td>
 
                       {/* Kontak Person */}
-                      <td className="whitespace-nowrap px-3 py-3.5 align-middle text-xs font-semibold text-slate-700 dark:text-slate-200">
+                      <td className="whitespace-nowrap px-3 py-3.5 align-middle text-xs font-semibold text-[var(--app-text-primary)]">
                         {sup.contactPerson || '-'}
                       </td>
 
                       {/* Nomor Telepon */}
-                      <td className="whitespace-nowrap px-3 py-3.5 align-middle text-xs font-medium text-slate-700 tabular-nums dark:text-slate-300">
+                      <td className="whitespace-nowrap px-3 py-3.5 align-middle text-xs font-medium text-[var(--app-text-secondary)] tabular-nums">
                         {sup.phone || '-'}
                       </td>
 
                       {/* Email */}
-                      <td className="max-w-[175px] truncate px-3 py-3.5 align-middle text-xs text-slate-600 dark:text-slate-300">
+                      <td className="max-w-[175px] truncate px-3 py-3.5 align-middle text-xs text-[var(--app-text-secondary)]">
                         {sup.email || '-'}
                       </td>
 
@@ -317,11 +317,11 @@ export default function SupplierTable({
                         className="max-w-[180px] px-3 py-3.5 align-middle"
                         title={sup.address || locationText}
                       >
-                        <p className="truncate text-xs font-semibold text-slate-700 dark:text-slate-200">
+                        <p className="truncate text-xs font-semibold text-[var(--app-text-primary)]">
                           {locationText}
                         </p>
                         {sup.address && sup.city && (
-                          <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                          <p className="truncate text-[11px] text-[var(--app-text-secondary)]">
                             {sup.address}
                           </p>
                         )}
@@ -329,7 +329,7 @@ export default function SupplierTable({
 
                       {/* Total PO */}
                       <td className="whitespace-nowrap px-3 py-3.5 text-right align-middle">
-                        <span className="text-xs font-extrabold text-slate-900 tabular-nums dark:text-white">
+                        <span className="text-xs font-extrabold text-[var(--app-text-primary)] tabular-nums">
                           {metrics.totalPo || 0} PO
                         </span>
                       </td>
@@ -339,8 +339,8 @@ export default function SupplierTable({
                         <span
                           className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
                             isActive
-                              ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/60 dark:text-emerald-300'
-                              : 'border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                              ? 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
+                              : 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]'
                           }`}
                         >
                           {isActive ? copy.statusActive : copy.statusInactive}
@@ -355,7 +355,7 @@ export default function SupplierTable({
                             onClick={() => onViewDetail(sup)}
                             title={isId ? 'Lihat Detail & Riwayat' : 'View Details'}
                             aria-label={`${isId ? 'Detail supplier' : 'Supplier detail'}: ${sup.name}`}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-[#C24615] focus-visible:outline-2 focus-visible:outline-[#C24615] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-orange-300"
+                            className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--app-text-secondary)] transition-colors hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-primary-accent)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                           >
                             <Eye className="h-4 w-4" aria-hidden="true" />
                           </button>
@@ -365,7 +365,7 @@ export default function SupplierTable({
                             onClick={() => onEditSupplier(sup)}
                             title={isId ? 'Edit Supplier' : 'Edit Supplier'}
                             aria-label={`${isId ? 'Edit supplier' : 'Edit supplier'}: ${sup.name}`}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+                            className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--app-text-secondary)] transition-colors hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                           >
                             <Pencil className="h-4 w-4" aria-hidden="true" />
                           </button>
@@ -391,10 +391,10 @@ export default function SupplierTable({
                                   ? 'Aktifkan supplier'
                                   : 'Activate supplier'
                             }: ${sup.name}`}
-                            className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-[#C24615] ${
+                            className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
                               isActive
-                                ? 'text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950/50'
-                                : 'text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/50'
+                                ? 'text-[var(--app-warning-text)] hover:bg-[var(--app-warning-bg)]'
+                                : 'text-[var(--app-success-text)] hover:bg-[var(--app-success-bg)]'
                             }`}
                           >
                             {isActive ? (
@@ -410,7 +410,7 @@ export default function SupplierTable({
                               onClick={() => onRequestDeleteSupplier(sup)}
                               title={isId ? 'Hapus Permanen (Belum Ada PO)' : 'Delete Unused Supplier'}
                               aria-label={`${isId ? 'Hapus supplier' : 'Delete supplier'}: ${sup.name}`}
-                              className="flex h-8 w-8 items-center justify-center rounded-lg text-rose-600 transition-colors hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:text-rose-400 dark:hover:bg-rose-950/50"
+                              className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--app-danger-text)] transition-colors hover:bg-[var(--app-danger-bg)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                             >
                               <Trash2 className="h-4 w-4" aria-hidden="true" />
                             </button>
@@ -425,7 +425,7 @@ export default function SupplierTable({
           </div>
 
           {/* Mobile Card Layout */}
-          <ul className="divide-y divide-slate-100 md:hidden dark:divide-slate-800">
+          <ul className="divide-y divide-[var(--app-divider)] md:hidden">
             {rows.map((sup) => {
               const catMeta =
                 categoryMap[sup.category] || SUPPLIER_CATEGORIES[0];
@@ -438,10 +438,10 @@ export default function SupplierTable({
                     <button
                       type="button"
                       onClick={() => onViewDetail(sup)}
-                      className="min-w-0 flex-1 text-left focus-visible:outline-2 focus-visible:outline-[#C24615]"
+                      className="min-w-0 flex-1 text-left focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                     >
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-extrabold text-slate-700 tabular-nums dark:bg-slate-800 dark:text-slate-200">
+                        <span className="rounded border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-1.5 py-0.5 text-[11px] font-extrabold text-[var(--app-text-primary)] tabular-nums">
                           {sup.code}
                         </span>
                         <span
@@ -450,7 +450,7 @@ export default function SupplierTable({
                           {isId ? catMeta.labelId : catMeta.labelEn}
                         </span>
                       </div>
-                      <p className="mt-1 truncate text-sm font-extrabold text-slate-900 dark:text-white">
+                      <p className="mt-1 truncate text-sm font-extrabold text-[var(--app-text-primary)]">
                         {sup.name}
                       </p>
                     </button>
@@ -458,48 +458,48 @@ export default function SupplierTable({
                     <span
                       className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
                         isActive
-                          ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/60 dark:text-emerald-300'
-                          : 'border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                          ? 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
+                          : 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]'
                       }`}
                     >
                       {isActive ? copy.statusActive : copy.statusInactive}
                     </span>
                   </div>
 
-                  <div className="mt-2 space-y-1 text-xs text-slate-600 dark:text-slate-300">
+                  <div className="mt-2 space-y-1 text-xs text-[var(--app-text-secondary)]">
                     <p className="truncate">
                       {sup.contactPerson || '-'} • {sup.phone || '-'}
                     </p>
-                    <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                    <p className="truncate text-[11px] text-[var(--app-text-secondary)]">
                       {[sup.city, sup.province].filter(Boolean).join(', ') ||
                         sup.address ||
                         '-'}
                     </p>
-                    <p className="font-bold text-slate-800 tabular-nums dark:text-slate-100">
+                    <p className="font-bold text-[var(--app-text-primary)] tabular-nums">
                       {metrics.totalPo || 0} PO •{' '}
                       {formatRupiah(metrics.totalPurchaseValue || 0, true)}
                     </p>
                   </div>
 
-                  <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                  <div className="mt-3 flex flex-wrap gap-2 border-t border-[var(--app-divider)] pt-3">
                     <button
                       type="button"
                       onClick={() => onViewDetail(sup)}
-                      className="min-h-[44px] flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      className="min-h-[44px] flex-1 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-elevated)]"
                     >
                       {isId ? 'Detail' : 'Detail'}
                     </button>
                     <button
                       type="button"
                       onClick={() => onEditSupplier(sup)}
-                      className="min-h-[44px] flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      className="min-h-[44px] flex-1 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-elevated)]"
                     >
                       {isId ? 'Edit' : 'Edit'}
                     </button>
                     <button
                       type="button"
                       onClick={() => onRequestToggleStatus(sup)}
-                      className="min-h-[44px] flex-1 rounded-xl border border-amber-200 bg-amber-50 px-3 text-xs font-bold text-amber-800 hover:bg-amber-100 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300"
+                      className="min-h-[44px] flex-1 rounded-xl border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-3 text-xs font-bold text-[var(--app-warning-text)] hover:opacity-90"
                     >
                       {isActive
                         ? isId
@@ -516,15 +516,15 @@ export default function SupplierTable({
           </ul>
 
           {/* Pagination Footer */}
-          <div className="flex flex-col gap-3 border-t border-slate-100 px-5 py-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 dark:text-slate-300">
+          <div className="flex flex-col gap-3 border-t border-[var(--app-divider)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--app-text-secondary)]">
               <p className="tabular-nums">
                 {isId ? 'Menampilkan' : 'Showing'}{' '}
-                <span className="font-bold text-slate-900 dark:text-white">
+                <span className="font-bold text-[var(--app-text-primary)]">
                   {startIndex}-{endIndex}
                 </span>{' '}
                 {isId ? 'dari' : 'of'}{' '}
-                <span className="font-bold text-slate-900 dark:text-white">
+                <span className="font-bold text-[var(--app-text-primary)]">
                   {totalEntries}
                 </span>{' '}
                 {isId ? 'supplier' : 'suppliers'}
@@ -538,7 +538,7 @@ export default function SupplierTable({
                   id="supplier-page-size"
                   value={pageSize}
                   onChange={(e) => onChangePageSize(Number(e.target.value))}
-                  className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-2 text-xs font-semibold text-slate-800 focus:border-[#C24615] focus:outline-none focus:ring-2 focus:ring-[#C24615]/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  className="h-9 rounded-lg border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--app-primary-accent)]/15"
                 >
                   {[5, 8, 10, 20].map((size) => (
                     <option key={size} value={size}>
@@ -558,7 +558,7 @@ export default function SupplierTable({
                 onClick={() => onChangePage(page - 1)}
                 disabled={page <= 1}
                 aria-label={isId ? 'Halaman sebelumnya' : 'Previous page'}
-                className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#C24615] disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)] transition-colors hover:bg-[var(--app-surface-elevated)] hover:text-[var(--app-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] disabled:opacity-40"
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -568,7 +568,7 @@ export default function SupplierTable({
                   return (
                     <span
                       key={item}
-                      className="px-1.5 text-xs font-bold text-slate-400"
+                      className="px-1.5 text-xs font-bold text-[var(--app-text-muted)]"
                     >
                       ...
                     </span>
@@ -581,10 +581,10 @@ export default function SupplierTable({
                     type="button"
                     onClick={() => onChangePage(item)}
                     aria-current={isCurrent ? 'page' : undefined}
-                    className={`flex h-10 min-w-[40px] items-center justify-center rounded-xl px-2 text-xs font-bold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-[#C24615] ${
+                    className={`flex h-10 min-w-[40px] items-center justify-center rounded-xl px-2 text-xs font-bold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
                       isCurrent
-                        ? 'bg-[#C24615] text-white shadow-xs'
-                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
+                        ? 'bg-[var(--app-primary)] text-white shadow-xs hover:bg-[var(--app-primary-hover)]'
+                        : 'border border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-primary)] hover:bg-[var(--app-surface-elevated)]'
                     }`}
                   >
                     {item}
@@ -597,7 +597,7 @@ export default function SupplierTable({
                 onClick={() => onChangePage(page + 1)}
                 disabled={page >= totalPages}
                 aria-label={isId ? 'Halaman berikutnya' : 'Next page'}
-                className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#C24615] disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)] transition-colors hover:bg-[var(--app-surface-elevated)] hover:text-[var(--app-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] disabled:opacity-40"
               >
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </button>

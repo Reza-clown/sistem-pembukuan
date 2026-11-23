@@ -4,15 +4,15 @@ import { formatKpiValue } from '../../services/dashboardService';
 
 const TONE_CLASSES = {
   orange:
-    'bg-[#FFF8F2] border-[#FDE2CE] dark:bg-[#191B24] dark:border-orange-500/25',
+    'bg-[var(--app-kpi-primary-bg)] border-[var(--app-primary-border)]',
   emerald:
-    'bg-[#F4FCF7] border-[#D3F3DF] dark:bg-[#141E1D] dark:border-emerald-500/25',
+    'bg-[var(--app-kpi-success-bg)] border-[var(--app-success-border)]',
   sky:
-    'bg-[#F4F9FF] border-[#D6E8FE] dark:bg-[#141B27] dark:border-sky-500/25',
+    'bg-[var(--app-kpi-info-bg)] border-[var(--app-info-border)]',
   amber:
-    'bg-[#FEFDF2] border-[#F6EDBD] dark:bg-[#1D1C17] dark:border-amber-500/25',
+    'bg-[var(--app-kpi-warning-bg)] border-[var(--app-warning-border)]',
   rose:
-    'bg-[#FFF6F6] border-[#FADADA] dark:bg-[#1E171D] dark:border-rose-500/25',
+    'bg-[var(--app-kpi-danger-bg)] border-[var(--app-danger-border)]',
 };
 
 export default function StatCard({ kpi, lang }) {
@@ -54,7 +54,7 @@ export default function StatCard({ kpi, lang }) {
     >
       {/* Top row: Label + Info Tooltip */}
       <div className="flex items-start justify-between gap-2">
-        <h2 className="text-xs font-semibold leading-snug text-slate-600 dark:text-slate-300">
+        <h2 className="text-xs font-semibold leading-snug text-[var(--app-text-secondary)]">
           {title}
         </h2>
 
@@ -70,7 +70,7 @@ export default function StatCard({ kpi, lang }) {
                 ? `Penjelasan metrik ${title}`
                 : `Metric info for ${title}`
             }
-            className="flex h-7 w-7 -mr-1 -mt-1 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-black/5 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-[#D9531E] dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white"
+            className="flex h-7 w-7 -mr-1 -mt-1 items-center justify-center rounded-lg text-[var(--app-text-muted)] transition-colors hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             <Info className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -78,7 +78,7 @@ export default function StatCard({ kpi, lang }) {
           {tooltipOpen && (
             <div
               role="tooltip"
-              className="absolute right-0 top-[calc(100%+6px)] z-30 w-56 rounded-xl border border-slate-200 bg-slate-900 p-2.5 text-[11px] leading-relaxed text-slate-100 shadow-lg dark:border-slate-700 dark:bg-slate-800"
+              className="absolute right-0 top-[calc(100%+6px)] z-30 w-56 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-elevated)] p-2.5 text-[11px] leading-relaxed text-[var(--app-text-primary)] shadow-lg"
             >
               {tooltipText}
             </div>
@@ -88,7 +88,7 @@ export default function StatCard({ kpi, lang }) {
 
       {/* Main Value */}
       <div className="my-3">
-        <p className="text-xl font-extrabold tracking-tight text-slate-900 tabular-nums dark:text-white xl:text-[22px]">
+        <p className="text-xl font-extrabold tracking-tight text-[var(--app-text-primary)] tabular-nums xl:text-[22px]">
           {formattedValue}
         </p>
       </div>
@@ -96,10 +96,10 @@ export default function StatCard({ kpi, lang }) {
       {/* Bottom row: Trend Badge + Context Comparison */}
       <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
         <span
-          className={`inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 font-bold tabular-nums ${
+          className={`inline-flex items-center gap-0.5 rounded-md border px-1.5 py-0.5 font-bold tabular-nums ${
             kpi.isPositive
-              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300'
-              : 'bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300'
+              ? 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
+              : 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
           }`}
         >
           {kpi.isPositive ? (
@@ -109,7 +109,7 @@ export default function StatCard({ kpi, lang }) {
           )}
           <span>{changeText}</span>
         </span>
-        <span className="font-medium text-slate-600 dark:text-slate-400">
+        <span className="font-medium text-[var(--app-text-secondary)]">
           {secondaryText}
         </span>
       </div>

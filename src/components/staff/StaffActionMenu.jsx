@@ -69,7 +69,7 @@ export default function StaffActionMenu({
         top: `${top}px`,
         right: `${right}px`,
       }}
-      className="z-50 w-56 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-[#182032]"
+      className="z-50 w-56 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-elevated)] p-1.5 shadow-xl"
     >
       <button
         type="button"
@@ -78,9 +78,9 @@ export default function StaffActionMenu({
           onClose();
           onViewProfile(staff);
         }}
-        className="flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+        className="flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-secondary)]"
       >
-        <Eye className="h-4 w-4 text-slate-400" aria-hidden="true" />
+        <Eye className="h-4 w-4 text-[var(--app-text-muted)]" aria-hidden="true" />
         <span>{isId ? 'Lihat Profil' : 'View Profile'}</span>
       </button>
 
@@ -92,9 +92,9 @@ export default function StaffActionMenu({
             onClose();
             onEditStaff(staff);
           }}
-          className="flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+          className="flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-secondary)]"
         >
-          <Pencil className="h-4 w-4 text-slate-400" aria-hidden="true" />
+          <Pencil className="h-4 w-4 text-[var(--app-text-muted)]" aria-hidden="true" />
           <span>{isId ? 'Edit Staf' : 'Edit Staff'}</span>
         </button>
       )}
@@ -107,9 +107,9 @@ export default function StaffActionMenu({
             onClose();
             onChangeShift(staff);
           }}
-          className="flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+          className="flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-secondary)]"
         >
-          <CalendarClock className="h-4 w-4 text-slate-400" aria-hidden="true" />
+          <CalendarClock className="h-4 w-4 text-[var(--app-text-muted)]" aria-hidden="true" />
           <span>{isId ? 'Ubah Jadwal Shift' : 'Change Shift Schedule'}</span>
         </button>
       )}
@@ -121,9 +121,9 @@ export default function StaffActionMenu({
           onClose();
           onOpenAttendance(staff);
         }}
-        className="flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+        className="flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-secondary)]"
       >
-        <ClipboardCheck className="h-4 w-4 text-slate-400" aria-hidden="true" />
+        <ClipboardCheck className="h-4 w-4 text-[var(--app-text-muted)]" aria-hidden="true" />
         <span>{isId ? 'Catat Presensi' : 'Log Attendance'}</span>
       </button>
 
@@ -134,9 +134,9 @@ export default function StaffActionMenu({
           onClose();
           onViewPerformance(staff);
         }}
-        className="flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+        className="flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-secondary)]"
       >
-        <BarChart2 className="h-4 w-4 text-slate-400" aria-hidden="true" />
+        <BarChart2 className="h-4 w-4 text-[var(--app-text-muted)]" aria-hidden="true" />
         <span>{isId ? 'Lihat Performa' : 'View Performance'}</span>
       </button>
 
@@ -148,15 +148,15 @@ export default function StaffActionMenu({
             onClose();
             onManagePermission(staff);
           }}
-          className="flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+          className="flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-secondary)]"
         >
-          <ShieldCheck className="h-4 w-4 text-slate-400" aria-hidden="true" />
+          <ShieldCheck className="h-4 w-4 text-[var(--app-text-muted)]" aria-hidden="true" />
           <span>{isId ? 'Atur Hak Akses' : 'Manage Permissions'}</span>
         </button>
       )}
 
       {permissions?.archive && staff.role !== 'owner' && (
-        <div className="mt-1 border-t border-slate-100 pt-1 dark:border-slate-800">
+        <div className="mt-1 border-t border-[var(--app-divider)] pt-1">
           <button
             type="button"
             role="menuitem"
@@ -166,8 +166,8 @@ export default function StaffActionMenu({
             }}
             className={`flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold transition-colors ${
               isInactive
-                ? 'text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/50'
-                : 'text-rose-700 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50'
+                ? 'text-[var(--app-success-text)] hover:bg-[var(--app-success-bg)]'
+                : 'text-[var(--app-danger-text)] hover:bg-[var(--app-danger-bg)]'
             }`}
           >
             {isInactive ? (

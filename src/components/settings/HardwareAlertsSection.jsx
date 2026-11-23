@@ -47,10 +47,10 @@ export default function HardwareAlertsSection({
   };
 
   const inputClass = (hasError) =>
-    `h-11 w-full rounded-xl border bg-[#F8FAFC] px-3.5 text-sm font-semibold text-slate-900 transition-colors focus:bg-white focus:outline-none focus:ring-2 dark:bg-[#0F1420] dark:text-slate-100 dark:focus:bg-slate-900 ${
+    `h-11 w-full rounded-xl border bg-[var(--app-input-bg)] px-3.5 text-sm font-semibold text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] transition-colors focus:outline-none focus:ring-2 ${
       hasError
-        ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-600'
-        : 'border-slate-200 focus:border-[#C24615] focus:ring-[#C24615]/15 dark:border-slate-700 dark:focus:border-orange-400'
+        ? 'border-[var(--app-danger-border)] focus:border-[var(--app-danger)] focus:ring-[var(--app-danger)]/20'
+        : 'border-[var(--app-border)] focus:border-[var(--app-primary-accent)] focus:ring-[var(--app-primary-accent)]/15'
     }`;
 
   return (
@@ -66,8 +66,8 @@ export default function HardwareAlertsSection({
             lang={lang}
             copy={paymentCopy}
           />
-          <div className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white px-4 py-3 text-xs dark:border-slate-800 dark:bg-[#151B28]">
-            <span className="font-medium text-slate-600 dark:text-slate-300">
+          <div className="flex items-center justify-between rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 py-3 text-xs">
+            <span className="font-medium text-[var(--app-text-secondary)]">
               {isId
                 ? 'Ingin kelola QRIS Dinamis & Webhook Bank?'
                 : 'Manage Dynamic QRIS & Bank Webhooks?'}
@@ -75,7 +75,7 @@ export default function HardwareAlertsSection({
             <button
               type="button"
               onClick={onNavigatePayments}
-              className="inline-flex items-center gap-1 font-extrabold text-[#C24615] hover:underline dark:text-orange-300"
+              className="inline-flex items-center gap-1 font-extrabold text-[var(--app-primary-accent)] hover:underline"
             >
               <span>{isId ? 'Integrasi QRIS' : 'QRIS Sync'}</span>
               <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -98,10 +98,10 @@ export default function HardwareAlertsSection({
               <div>
                 <label
                   htmlFor="settings-hw-printer-name"
-                  className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
                 >
                   {isId ? 'Model / Nama Printer Thermal' : 'Thermal Printer Model Name'}{' '}
-                  <span className="text-rose-600">*</span>
+                  <span className="text-[var(--app-danger-text)]">*</span>
                 </label>
                 <input
                   id="settings-hw-printer-name"
@@ -118,7 +118,7 @@ export default function HardwareAlertsSection({
               <div>
                 <label
                   htmlFor="settings-hw-printer-conn"
-                  className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
                 >
                   {isId ? 'Metode Koneksi Perangkat' : 'Device Connection Method'}
                 </label>
@@ -142,7 +142,7 @@ export default function HardwareAlertsSection({
                 <div>
                   <label
                     htmlFor="settings-hw-printer-ip"
-                    className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                    className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
                   >
                     {isId ? 'Alamat IP Printer Jaringan (LAN)' : 'LAN Printer IP Address'}
                   </label>
@@ -183,7 +183,7 @@ export default function HardwareAlertsSection({
               {printerTestStatus && (
                 <div
                   role="status"
-                  className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-900 dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-200"
+                  className="flex items-start gap-2 rounded-xl border border-[var(--app-success-border)] bg-[var(--app-success-bg)] p-3 text-xs font-semibold text-[var(--app-success-text)]"
                 >
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{printerTestStatus.text}</span>
@@ -193,9 +193,9 @@ export default function HardwareAlertsSection({
               <button
                 type="button"
                 onClick={handleTestPrinter}
-                className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-800 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-700 dark:bg-[#0F1420] dark:text-slate-100 dark:hover:bg-slate-800"
+                className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-card-bg)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
               >
-                <Printer className="h-4 w-4 text-[#C24615] dark:text-orange-300" aria-hidden="true" />
+                <Printer className="h-4 w-4 text-[var(--app-primary-accent)]" aria-hidden="true" />
                 <span>{isId ? 'Uji Koneksi Printer (Simulasi)' : 'Test Printer Link (Simulation)'}</span>
               </button>
             </div>
@@ -217,7 +217,7 @@ export default function HardwareAlertsSection({
           <button
             type="button"
             onClick={onSendTestNotification}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#121621] px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-[#1E2436] focus-visible:outline-2 focus-visible:outline-[#C24615] dark:bg-[#C24615] dark:hover:bg-[#D9531E]"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             <Send className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{isId ? 'Kirim Tes Notifikasi' : 'Send Test Alert'}</span>
@@ -301,10 +301,10 @@ export default function HardwareAlertsSection({
           </div>
 
           {notifications.taxDueReminder && (
-            <div className="rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-3.5 dark:border-slate-800 dark:bg-[#0F1420]">
+            <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3.5">
               <label
                 htmlFor="settings-notif-tax-days"
-                className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
               >
                 {isId ? 'Kirim Pengingat Pajak Sebelum Jatuh Tempo' : 'Send Tax Reminder Before Due Date'}
               </label>
@@ -328,7 +328,7 @@ export default function HardwareAlertsSection({
           )}
 
           {/* Daily Closing Summary */}
-          <div className="rounded-2xl border border-slate-200/80 bg-[#F8FAFC] p-4 dark:border-slate-800 dark:bg-[#0F1420]">
+          <div className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4">
             <SettingsToggleSwitch
               id="settings-notif-daily-closing"
               label={
@@ -351,7 +351,7 @@ export default function HardwareAlertsSection({
                 <div>
                   <label
                     htmlFor="settings-notif-summary-channel"
-                    className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                    className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
                   >
                     {isId ? 'Kanal Pengiriman Rekap' : 'Summary Delivery Channel'}
                   </label>
@@ -371,7 +371,7 @@ export default function HardwareAlertsSection({
                 <div>
                   <label
                     htmlFor="settings-notif-summary-target"
-                    className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                    className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
                   >
                     {notifications.summaryChannel === 'email'
                       ? isId

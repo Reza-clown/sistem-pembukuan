@@ -73,27 +73,27 @@ export default function SettlementConfigCard({
   return (
     <section
       aria-label={copy.settlementConfigTitle}
-      className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-colors dark:border-slate-800 dark:bg-[#151B28]"
+      className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors"
     >
       {/* Header */}
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2.5">
           <div
             aria-hidden="true"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-[#C24615] dark:bg-orange-950/60 dark:text-orange-300"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
           >
             <SlidersHorizontal className="h-4 w-4" />
           </div>
-          <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
+          <h2 className="text-sm font-extrabold text-[var(--app-text-primary)]">
             {copy.settlementConfigTitle}
           </h2>
         </div>
 
         <span
-          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+          className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
             settlementConfig.enabled
-              ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-              : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+              ? 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
+              : 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]'
           }`}
         >
           {settlementConfig.enabled
@@ -103,7 +103,7 @@ export default function SettlementConfigCard({
       </div>
 
       {localError && (
-        <p role="alert" className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
+        <p role="alert" className="mt-3 rounded-xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-3 py-2 text-xs font-semibold text-[var(--app-danger-text)]">
           {localError}
         </p>
       )}
@@ -111,7 +111,7 @@ export default function SettlementConfigCard({
       {/* Destination Account */}
       <div className="mt-4">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--app-text-muted)]">
             {copy.destinationLabel}
           </p>
           {canManage && (
@@ -123,7 +123,7 @@ export default function SettlementConfigCard({
                 setMinBalanceInput(formatThousandDots(settlementConfig.minBalance, true));
                 setEditing((p) => !p);
               }}
-              className="inline-flex items-center gap-1 text-[11px] font-bold text-[#C24615] hover:underline dark:text-orange-300"
+              className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--app-primary-accent)] hover:underline"
             >
               <Settings2 className="h-3 w-3" aria-hidden="true" />
               <span>{editing ? (isId ? 'Tutup' : 'Close') : isId ? 'Ubah' : 'Edit'}</span>
@@ -133,14 +133,14 @@ export default function SettlementConfigCard({
 
         {!editing ? (
           <>
-            <div className="mt-1.5 flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-3 dark:border-slate-700 dark:bg-[#0F1420]">
+            <div className="mt-1.5 flex items-center justify-between gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3">
               <div className="flex items-center gap-2.5 min-w-0">
-                <Building2 className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+                <Building2 className="h-4 w-4 shrink-0 text-[var(--app-info-text)]" aria-hidden="true" />
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-extrabold text-slate-900 dark:text-white">
+                  <p className="truncate text-xs font-extrabold text-[var(--app-text-primary)]">
                     {selectedDest?.accountName || (isId ? 'Belum ada rekening terverifikasi' : 'No verified account')}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+                  <p className="mt-0.5 text-[11px] text-[var(--app-text-muted)] tabular-nums">
                     {selectedDest
                       ? `${selectedDest.maskedAccountNumber} • a.n ${selectedDest.accountHolder}`
                       : '-'}
@@ -148,45 +148,45 @@ export default function SettlementConfigCard({
                 </div>
               </div>
               {selectedDest && (
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--app-success-text)]" aria-hidden="true" />
               )}
             </div>
 
             <div className="mt-3 grid grid-cols-2 gap-2.5">
-              <div className="rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-3 dark:border-slate-700 dark:bg-[#0F1420]">
-                <p className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+              <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3">
+                <p className="text-[10px] font-bold uppercase text-[var(--app-text-muted)]">
                   {copy.executionTimeLabel}
                 </p>
-                <p className="mt-1 text-sm font-extrabold text-slate-900 tabular-nums dark:text-white">
+                <p className="mt-1 text-sm font-extrabold text-[var(--app-text-primary)] tabular-nums">
                   {settlementConfig.executionTime} WIB
                 </p>
-                <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="mt-0.5 text-[11px] text-[var(--app-text-muted)]">
                   {isId ? 'Tutup Buku Shift' : 'Shift Book Close'}
                 </p>
               </div>
-              <div className="rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-3 dark:border-slate-700 dark:bg-[#0F1420]">
-                <p className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+              <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3">
+                <p className="text-[10px] font-bold uppercase text-[var(--app-text-muted)]">
                   {copy.minBalanceLabel}
                 </p>
-                <p className="mt-1 text-sm font-extrabold text-slate-900 tabular-nums dark:text-white">
+                <p className="mt-1 text-sm font-extrabold text-[var(--app-text-primary)] tabular-nums">
                   {formatRupiah(settlementConfig.minBalance, true)}
                 </p>
-                <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="mt-0.5 text-[11px] text-[var(--app-text-muted)]">
                   {isId ? 'Ambang Batas' : 'Threshold'}
                 </p>
               </div>
             </div>
           </>
         ) : (
-          <form onSubmit={handleSaveConfig} className="mt-2 space-y-3 rounded-xl border border-orange-200 bg-orange-50/40 p-3 dark:border-orange-900/50 dark:bg-orange-950/20">
+          <form onSubmit={handleSaveConfig} className="mt-2 space-y-3 rounded-xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] p-3">
             <div>
-              <label className="mb-1 block text-[11px] font-bold text-slate-700 dark:text-slate-200">
+              <label className="mb-1 block text-[11px] font-bold text-[var(--app-text-secondary)]">
                 {copy.destinationLabel}
               </label>
               <select
                 value={destId}
                 onChange={(e) => setDestId(e.target.value)}
-                className="min-h-[38px] w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-[#0F1420] dark:text-slate-100"
+                className="min-h-[38px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
               >
                 {verifiedBanks.map((bank) => (
                   <option key={bank.id} value={bank.id}>
@@ -197,18 +197,18 @@ export default function SettlementConfigCard({
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="mb-1 block text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                <label className="mb-1 block text-[11px] font-bold text-[var(--app-text-secondary)]">
                   {copy.executionTimeLabel}
                 </label>
                 <input
                   type="time"
                   value={execTime}
                   onChange={(e) => setExecTime(e.target.value)}
-                  className="min-h-[38px] w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold tabular-nums text-slate-800 dark:border-slate-700 dark:bg-[#0F1420] dark:text-slate-100"
+                  className="min-h-[38px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2.5 py-1.5 text-xs font-semibold tabular-nums text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                <label className="mb-1 block text-[11px] font-bold text-[var(--app-text-secondary)]">
                   {copy.minBalanceLabel}
                 </label>
                 <input
@@ -218,14 +218,14 @@ export default function SettlementConfigCard({
                   onChange={(e) =>
                     setMinBalanceInput(formatThousandDots(parseRupiahInput(e.target.value), true))
                   }
-                  className="min-h-[38px] w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold tabular-nums text-slate-800 dark:border-slate-700 dark:bg-[#0F1420] dark:text-slate-100"
+                  className="min-h-[38px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2.5 py-1.5 text-xs font-semibold tabular-nums text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
                 />
               </div>
             </div>
             <button
               type="submit"
               disabled={saving}
-              className="min-h-[38px] w-full rounded-xl bg-[#C24615] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#D9531E] disabled:opacity-50"
+              className="min-h-[38px] w-full rounded-xl bg-[var(--app-primary)] px-3 py-1.5 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)] disabled:opacity-50"
             >
               {saving ? (isId ? 'Menyimpan...' : 'Saving...') : isId ? 'Simpan Konfigurasi' : 'Save Config'}
             </button>
@@ -234,12 +234,12 @@ export default function SettlementConfigCard({
       </div>
 
       {/* Auto-Settlement Toggle */}
-      <div className="mt-4 flex items-center justify-between gap-3 border-t border-slate-100 pt-3.5 dark:border-slate-800">
+      <div className="mt-4 flex items-center justify-between gap-3 border-t border-[var(--app-divider)] pt-3.5">
         <div className="min-w-0">
-          <p className="text-xs font-extrabold text-slate-900 dark:text-white">
+          <p className="text-xs font-extrabold text-[var(--app-text-primary)]">
             {copy.autoNightlyLabel}
           </p>
-          <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="mt-0.5 text-[11px] text-[var(--app-text-muted)]">
             {copy.autoNightlyHint}
           </p>
         </div>
@@ -250,8 +250,8 @@ export default function SettlementConfigCard({
           aria-label={copy.autoNightlyLabel}
           disabled={!canManage || saving}
           onClick={handleToggleAuto}
-          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-[#C24615] disabled:opacity-50 ${
-            settlementConfig.enabled ? 'bg-[#C24615]' : 'bg-slate-300 dark:bg-slate-700'
+          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] disabled:opacity-50 ${
+            settlementConfig.enabled ? 'bg-[var(--app-primary)]' : 'bg-[var(--app-border)]'
           }`}
         >
           <span
@@ -263,21 +263,21 @@ export default function SettlementConfigCard({
       </div>
 
       {/* Next Run & Estimation */}
-      <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2.5 text-[11px] dark:bg-slate-900/60">
+      <div className="mt-3 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 py-2.5 text-[11px]">
         <div className="flex items-center justify-between gap-2">
-          <span className="flex items-center gap-1 text-slate-500 dark:text-slate-400">
+          <span className="flex items-center gap-1 text-[var(--app-text-muted)]">
             <Clock className="h-3 w-3" aria-hidden="true" />
             <span>{isId ? 'Jadwal Berikutnya' : 'Next Run'}</span>
           </span>
-          <span className="font-bold text-slate-800 tabular-nums dark:text-slate-100">
+          <span className="font-bold text-[var(--app-text-primary)] tabular-nums">
             {preview.nextRunAt ? formatWibTime(preview.nextRunAt) : '-'} (Asia/Jakarta)
           </span>
         </div>
         <div className="mt-1 flex items-center justify-between gap-2">
-          <span className="text-slate-500 dark:text-slate-400">
+          <span className="text-[var(--app-text-muted)]">
             {isId ? 'Estimasi Settlement Hari Ini' : 'Est. Settlement Today'}
           </span>
-          <span className="font-extrabold text-emerald-700 tabular-nums dark:text-emerald-400">
+          <span className="font-extrabold text-[var(--app-success-text)] tabular-nums">
             {formatRupiah(preview.todayEstimatedNet, true)}
           </span>
         </div>
@@ -288,7 +288,7 @@ export default function SettlementConfigCard({
         type="button"
         onClick={onOpenManualWithdraw}
         disabled={!canManage}
-        className="mt-4 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#C24615] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#D9531E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C24615] disabled:opacity-50"
+        className="mt-4 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] disabled:opacity-50"
       >
         <ArrowDownToLine className="h-4 w-4" aria-hidden="true" />
         <span>{copy.manualWithdrawBtn}</span>

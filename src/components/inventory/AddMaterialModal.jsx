@@ -173,7 +173,7 @@ export default function AddMaterialModal({
         {submitError && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/50 dark:text-rose-200"
+            className="flex items-start gap-2 rounded-xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] p-3 text-xs font-semibold text-[var(--app-danger-text)]"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{submitError}</span>
@@ -184,7 +184,7 @@ export default function AddMaterialModal({
           <div
             role="group"
             aria-label={isId ? 'Jenis Item Inventaris' : 'Inventory Item Type'}
-            className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-900"
+            className="grid grid-cols-2 gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-1"
           >
             {[
               {
@@ -203,8 +203,8 @@ export default function AddMaterialModal({
                 aria-pressed={itemType === opt.id}
                 className={`min-h-[38px] rounded-lg px-3 text-xs font-bold transition-colors ${
                   itemType === opt.id
-                    ? 'bg-[#C24615] text-white shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                    ? 'bg-[var(--app-primary)] text-white shadow-2xs hover:bg-[var(--app-primary-hover)]'
+                    : 'text-[var(--app-text-secondary)] hover:text-[var(--app-text-primary)]'
                 }`}
               >
                 {opt.label}
@@ -217,7 +217,7 @@ export default function AddMaterialModal({
           <div className="sm:col-span-2">
             <label
               htmlFor="mat-name-input"
-              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
               {itemType === 'packaging'
                 ? isId
@@ -240,10 +240,10 @@ export default function AddMaterialModal({
                   ? 'Contoh: Box Hamper Labu Special Gold'
                   : 'Contoh: Puree Labu Kuning Organik'
               }
-              className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 text-sm font-semibold text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3.5 text-sm font-semibold text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             />
             {errors.name && (
-              <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+              <p className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]">
                 {errors.name}
               </p>
             )}
@@ -252,7 +252,7 @@ export default function AddMaterialModal({
           <div>
             <label
               htmlFor="mat-sku-input"
-              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
               SKU *
             </label>
@@ -263,10 +263,10 @@ export default function AddMaterialModal({
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, sku: e.target.value.toUpperCase() }))
               }
-              className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 text-sm font-bold uppercase tabular-nums text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3.5 text-sm font-bold uppercase tabular-nums text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             />
             {errors.sku && (
-              <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+              <p className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]">
                 {errors.sku}
               </p>
             )}
@@ -275,7 +275,7 @@ export default function AddMaterialModal({
           <div>
             <label
               htmlFor="mat-cat-select"
-              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
               {isId ? 'Kategori' : 'Category'} *
             </label>
@@ -285,7 +285,7 @@ export default function AddMaterialModal({
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, categoryId: e.target.value }))
               }
-              className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 text-sm font-semibold text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-sm font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             >
               {filteredCategories.map((cat) => (
                 <option key={cat.id} value={cat.id}>
@@ -294,7 +294,7 @@ export default function AddMaterialModal({
               ))}
             </select>
             {errors.categoryId && (
-              <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+              <p className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]">
                 {errors.categoryId}
               </p>
             )}
@@ -303,7 +303,7 @@ export default function AddMaterialModal({
           <div>
             <label
               htmlFor="mat-supplier-select"
-              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
               Vendor / Supplier *
             </label>
@@ -313,7 +313,7 @@ export default function AddMaterialModal({
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, supplierId: e.target.value }))
               }
-              className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 text-sm font-semibold text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-sm font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             >
               {supplierOptions.map((sup) => (
                 <option key={sup.id} value={sup.id}>
@@ -331,7 +331,7 @@ export default function AddMaterialModal({
           <div>
             <label
               htmlFor="mat-unit-select"
-              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
               {isId ? 'Satuan Dasar' : 'Base Unit'} *
             </label>
@@ -341,7 +341,7 @@ export default function AddMaterialModal({
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, unit: e.target.value }))
               }
-              className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 text-sm font-semibold text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-sm font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             >
               {INVENTORY_UNITS.map((u) => (
                 <option key={u.id} value={u.id}>
@@ -354,7 +354,7 @@ export default function AddMaterialModal({
           <div>
             <label
               htmlFor="mat-qty-input"
-              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
               {isEdit
                 ? isId
@@ -375,10 +375,10 @@ export default function AddMaterialModal({
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, quantity: e.target.value }))
               }
-              className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 text-sm font-bold tabular-nums text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3.5 text-sm font-bold tabular-nums text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none disabled:opacity-60"
             />
             {errors.quantity && (
-              <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+              <p className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]">
                 {errors.quantity}
               </p>
             )}
@@ -387,7 +387,7 @@ export default function AddMaterialModal({
           <div>
             <label
               htmlFor="mat-cost-input"
-              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
               {isId
                 ? `Harga Beli / Satuan (Rp/${formData.unit})`
@@ -405,10 +405,10 @@ export default function AddMaterialModal({
                   costPerUnit: parseRupiahInput(e.target.value),
                 }))
               }
-              className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 text-sm font-bold tabular-nums text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3.5 text-sm font-bold tabular-nums text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             />
             {errors.costPerUnit && (
-              <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+              <p className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]">
                 {errors.costPerUnit}
               </p>
             )}
@@ -417,7 +417,7 @@ export default function AddMaterialModal({
           <div>
             <label
               htmlFor="mat-min-input"
-              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
               {isId ? 'Minimum Stok Aman' : 'Safety Minimum Stock'} ({formData.unit})
             </label>
@@ -430,10 +430,10 @@ export default function AddMaterialModal({
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, minStock: e.target.value }))
               }
-              className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 text-sm font-bold tabular-nums text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3.5 text-sm font-bold tabular-nums text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             />
             {errors.minStock && (
-              <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+              <p className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]">
                 {errors.minStock}
               </p>
             )}
@@ -442,7 +442,7 @@ export default function AddMaterialModal({
           <div>
             <label
               htmlFor="mat-max-input"
-              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
               {isId ? 'Target Maksimum Stok' : 'Target Maximum Stock'} ({formData.unit})
             </label>
@@ -455,10 +455,10 @@ export default function AddMaterialModal({
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, maxStock: e.target.value }))
               }
-              className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 text-sm font-bold tabular-nums text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3.5 text-sm font-bold tabular-nums text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             />
             {errors.maxStock && (
-              <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+              <p className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]">
                 {errors.maxStock}
               </p>
             )}
@@ -467,7 +467,7 @@ export default function AddMaterialModal({
           <div>
             <label
               htmlFor="mat-received-input"
-              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
               {isId ? 'Tanggal Penerimaan' : 'Received Date'}
             </label>
@@ -478,14 +478,14 @@ export default function AddMaterialModal({
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, receivedDate: e.target.value }))
               }
-              className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 text-sm font-semibold text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-sm font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             />
           </div>
 
           <div>
             <label
               htmlFor="mat-expiry-input"
-              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
               {isId ? 'Tanggal Kedaluwarsa (Opsional)' : 'Expiry Date (Optional)'}
             </label>
@@ -496,10 +496,10 @@ export default function AddMaterialModal({
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, expiryDate: e.target.value }))
               }
-              className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 text-sm font-semibold text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-sm font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             />
             {errors.expiryDate && (
-              <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+              <p className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]">
                 {errors.expiryDate}
               </p>
             )}
@@ -508,7 +508,7 @@ export default function AddMaterialModal({
           <div className="sm:col-span-2">
             <label
               htmlFor="mat-location-input"
-              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
               {isId ? 'Lokasi Penyimpanan' : 'Storage Location'}
             </label>
@@ -520,14 +520,14 @@ export default function AddMaterialModal({
                 setFormData((prev) => ({ ...prev, storageLocation: e.target.value }))
               }
               placeholder="Chiller Dapur A1 / Rak Bahan Kering B2"
-              className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 text-sm font-medium text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3.5 text-sm font-medium text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             />
           </div>
 
           <div className="sm:col-span-2">
             <label
               htmlFor="mat-notes-input"
-              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
               {isId ? 'Catatan & Deskripsi' : 'Notes & Description'}
             </label>
@@ -538,32 +538,32 @@ export default function AddMaterialModal({
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, notes: e.target.value }))
               }
-              className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] p-3 text-xs font-medium text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              className="w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] p-3 text-xs font-medium text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             />
           </div>
         </div>
 
-        <div className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-2.5 text-xs dark:bg-slate-900/70">
-          <span className="font-medium text-slate-600 dark:text-slate-300">
+        <div className="flex items-center justify-between rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 py-2.5 text-xs">
+          <span className="font-medium text-[var(--app-text-secondary)]">
             {isId ? 'Estimasi Nilai Aset Stok:' : 'Estimated Asset Value:'}
           </span>
-          <span className="text-sm font-extrabold text-[#C24615] tabular-nums dark:text-orange-400">
+          <span className="text-sm font-extrabold text-[var(--app-primary-accent)] tabular-nums">
             {formatRupiah(totalOpeningAsset, true)}
           </span>
         </div>
 
-        <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 dark:border-slate-800 sm:flex-row sm:justify-end">
+        <div className="flex flex-col-reverse gap-2 border-t border-[var(--app-divider)] pt-4 sm:flex-row sm:justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            className="min-h-[44px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-elevated)]"
           >
             {isId ? 'Batal' : 'Cancel'}
           </button>
           <button
             type="submit"
             disabled={isSubmitting}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#C24615] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#D9531E] disabled:opacity-60"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--app-primary)] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[var(--app-primary-hover)] disabled:opacity-60"
           >
             {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
             <span>

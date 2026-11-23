@@ -202,7 +202,7 @@ export default function ShiftScheduleModal({
   };
 
   const inputCls =
-    'h-9 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-2.5 text-xs font-medium text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100';
+    'h-9 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2.5 text-xs font-medium text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none';
 
   return (
     <InventoryModalShell
@@ -218,7 +218,7 @@ export default function ShiftScheduleModal({
     >
       <div className="space-y-4">
         {/* Top Mode Tabs */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-divider)] pb-3">
           <div className="flex flex-wrap gap-1.5" role="tablist">
             {[
               { id: 'weekly', label: isId ? 'Jadwal Mingguan' : 'Weekly View' },
@@ -234,8 +234,8 @@ export default function ShiftScheduleModal({
                 onClick={() => setViewMode(tab.id)}
                 className={`min-h-[38px] rounded-xl px-3.5 py-1.5 text-xs font-bold transition-colors ${
                   viewMode === tab.id
-                    ? 'bg-[#C24615] text-white'
-                    : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                    ? 'bg-[var(--app-primary)] text-white hover:bg-[var(--app-primary-hover)]'
+                    : 'border border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)] hover:text-[var(--app-text-primary)]'
                 }`}
               >
                 {tab.label}
@@ -244,7 +244,7 @@ export default function ShiftScheduleModal({
           </div>
 
           {coverageWarnings.length > 0 && (
-            <div className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300">
+            <div className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-3 py-1.5 text-[11px] font-bold text-[var(--app-warning-text)]">
               <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>
                 {isId
@@ -260,8 +260,8 @@ export default function ShiftScheduleModal({
             role={feedback.type === 'error' ? 'alert' : 'status'}
             className={`rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
               feedback.type === 'error'
-                ? 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/50 dark:text-rose-200'
-                : 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/50 dark:text-emerald-200'
+                ? 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
+                : 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
             }`}
           >
             {feedback.text}
@@ -270,13 +270,13 @@ export default function ShiftScheduleModal({
 
         {/* Quick Assignment & Duplicate Bar */}
         {(viewMode === 'weekly' || viewMode === 'monthly') && (
-          <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-900/40 lg:grid-cols-12">
+          <div className="grid grid-cols-1 gap-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4 lg:grid-cols-12">
             <form
               onSubmit={handleSubmitAssignment}
               className="grid grid-cols-1 gap-2.5 sm:grid-cols-5 lg:col-span-9"
             >
               <div>
-                <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                <label className="mb-1 block text-[11px] font-bold text-[var(--app-text-secondary)]">
                   {isId ? 'Anggota Staf' : 'Staff Member'}
                 </label>
                 <select
@@ -293,7 +293,7 @@ export default function ShiftScheduleModal({
               </div>
 
               <div>
-                <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                <label className="mb-1 block text-[11px] font-bold text-[var(--app-text-secondary)]">
                   {isId ? 'Tanggal Kerja' : 'Work Date'}
                 </label>
                 <input
@@ -308,7 +308,7 @@ export default function ShiftScheduleModal({
               </div>
 
               <div>
-                <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                <label className="mb-1 block text-[11px] font-bold text-[var(--app-text-secondary)]">
                   {isId ? 'Pilih Shift' : 'Shift Template'}
                 </label>
                 <select
@@ -328,7 +328,7 @@ export default function ShiftScheduleModal({
               </div>
 
               <div>
-                <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                <label className="mb-1 block text-[11px] font-bold text-[var(--app-text-secondary)]">
                   {isId ? 'Status Penugasan' : 'Status'}
                 </label>
                 <select
@@ -346,7 +346,7 @@ export default function ShiftScheduleModal({
                 <button
                   type="submit"
                   disabled={isBusy}
-                  className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-[#C24615] px-3 text-xs font-bold text-white hover:bg-[#D9531E] disabled:opacity-60"
+                  className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-3 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)] disabled:opacity-60"
                 >
                   {isBusy ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -367,8 +367,8 @@ export default function ShiftScheduleModal({
             </form>
 
             {/* Duplicate Day Schedule */}
-            <div className="flex flex-col justify-between gap-2 border-t border-slate-200 pt-3 dark:border-slate-800 lg:col-span-3 lg:border-l lg:border-t-0 lg:pl-3 lg:pt-0">
-              <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300">
+            <div className="flex flex-col justify-between gap-2 border-t border-[var(--app-divider)] pt-3 lg:col-span-3 lg:border-l lg:border-t-0 lg:pl-3 lg:pt-0">
+              <label className="block text-[11px] font-bold text-[var(--app-text-secondary)]">
                 {isId ? `Duplikasi Jadwal (${selectedDate}) ke:` : `Duplicate (${selectedDate}) to:`}
               </label>
               <div className="flex items-center gap-2">
@@ -382,7 +382,7 @@ export default function ShiftScheduleModal({
                   type="button"
                   onClick={handleDuplicateDay}
                   disabled={isBusy}
-                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-secondary)]"
                 >
                   <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{isId ? 'Salin' : 'Copy'}</span>
@@ -394,16 +394,16 @@ export default function ShiftScheduleModal({
 
         {/* Weekly Matrix */}
         {viewMode === 'weekly' && (
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+          <div className="overflow-x-auto rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)]">
             <table className="w-full min-w-[760px] border-collapse text-left">
               <thead>
-                <tr className="border-b border-slate-100 bg-slate-50 text-[11px] font-bold text-slate-600 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-300">
+                <tr className="border-b border-[var(--app-divider)] bg-[var(--app-surface-secondary)] text-[11px] font-bold text-[var(--app-text-secondary)]">
                   <th className="py-3 pl-4 pr-3">{isId ? 'STAF' : 'STAFF'}</th>
                   {weekDates.map((dk) => (
                     <th
                       key={dk}
                       className={`px-2 py-3 text-center tabular-nums ${
-                        dk === todayKey ? 'text-[#C24615] dark:text-orange-400' : ''
+                        dk === todayKey ? 'text-[var(--app-primary-accent)]' : ''
                       }`}
                     >
                       <div>{formatWeekdayShort(dk, lang)}</div>
@@ -412,14 +412,14 @@ export default function ShiftScheduleModal({
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-[var(--app-divider)]">
                 {activeStaff.slice(0, 10).map((member) => (
-                  <tr key={member.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-900/30">
+                  <tr key={member.id} className="hover:bg-[var(--app-surface-secondary)]">
                     <td className="py-2.5 pl-4 pr-3">
-                      <p className="text-xs font-bold text-slate-900 dark:text-white">
+                      <p className="text-xs font-bold text-[var(--app-text-primary)]">
                         {member.name}
                       </p>
-                      <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                      <p className="text-[10px] text-[var(--app-text-secondary)]">
                         {isId ? member.roleId : member.roleEn}
                       </p>
                     </td>
@@ -443,8 +443,8 @@ export default function ShiftScheduleModal({
                               }}
                               className={`w-full rounded-lg border px-1.5 py-1 text-[10px] font-bold transition-colors ${
                                 assigned.status === 'off'
-                                  ? 'border-slate-200 bg-slate-100 text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400'
-                                  : 'border-orange-200 bg-orange-50 text-[#C24615] hover:bg-orange-100 dark:border-orange-500/30 dark:bg-orange-950/50 dark:text-orange-300'
+                                  ? 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-muted)]'
+                                  : 'border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)] hover:opacity-90'
                               }`}
                             >
                               {assigned.status === 'off'
@@ -461,7 +461,7 @@ export default function ShiftScheduleModal({
                                 setSelectedTemplateId(member.defaultShiftId);
                                 setAssignStatus('scheduled');
                               }}
-                              className="w-full rounded-lg border border-dashed border-slate-200 py-1 text-[10px] font-medium text-slate-400 hover:border-[#C24615] hover:text-[#C24615] dark:border-slate-700 dark:hover:border-orange-400"
+                              className="w-full rounded-lg border border-dashed border-[var(--app-border)] py-1 text-[10px] font-medium text-[var(--app-text-muted)] hover:border-[var(--app-primary-accent)] hover:text-[var(--app-primary-accent)]"
                             >
                               +
                             </button>
@@ -480,15 +480,15 @@ export default function ShiftScheduleModal({
         {viewMode === 'monthly' && (
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <h4 className="flex items-center gap-2 text-sm font-extrabold text-slate-900 dark:text-white">
-                <CalendarDays className="h-4 w-4 text-[#C24615]" aria-hidden="true" />
+              <h4 className="flex items-center gap-2 text-sm font-extrabold text-[var(--app-text-primary)]">
+                <CalendarDays className="h-4 w-4 text-[var(--app-primary-accent)]" aria-hidden="true" />
                 <span>{formatMonthYearLabel(activeMonth, lang)}</span>
               </h4>
               <input
                 type="month"
                 value={activeMonth}
                 onChange={(e) => setActiveMonth(e.target.value)}
-                className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                className="h-9 rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-bold text-[var(--app-text-primary)]"
               />
             </div>
 
@@ -505,19 +505,19 @@ export default function ShiftScheduleModal({
                     onClick={() => setSelectedDate(dk)}
                     className={`flex min-h-[74px] flex-col justify-between rounded-xl border p-2.5 text-left transition-colors ${
                       isSelected
-                        ? 'border-[#C24615] bg-orange-50/70 dark:border-orange-500 dark:bg-orange-950/40'
-                        : 'border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900/40'
+                        ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-light)]'
+                        : 'border-[var(--app-border)] bg-[var(--app-card-bg)] hover:bg-[var(--app-surface-secondary)]'
                     }`}
                   >
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-extrabold text-slate-900 tabular-nums dark:text-white">
+                      <span className="font-extrabold text-[var(--app-text-primary)] tabular-nums">
                         {formatDayNumber(dk)}
                       </span>
-                      <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                      <span className="text-[10px] text-[var(--app-text-secondary)]">
                         {formatWeekdayShort(dk, lang)}
                       </span>
                     </div>
-                    <p className="mt-1 text-[11px] font-bold text-[#C24615] tabular-nums dark:text-orange-300">
+                    <p className="mt-1 text-[11px] font-bold text-[var(--app-primary-accent)] tabular-nums">
                       {dayShifts.length} {isId ? 'Shift' : 'Shifts'}
                     </p>
                   </button>
@@ -532,9 +532,9 @@ export default function ShiftScheduleModal({
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             <form
               onSubmit={handleSaveTemplate}
-              className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-900/40 lg:col-span-5"
+              className="space-y-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4 lg:col-span-5"
             >
-              <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+              <h4 className="text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]">
                 {editingTemplateId
                   ? isId
                     ? 'Edit Template Shift'
@@ -545,7 +545,7 @@ export default function ShiftScheduleModal({
               </h4>
 
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                <label className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]">
                   {isId ? 'Nama Shift' : 'Shift Name'}
                 </label>
                 <input
@@ -560,7 +560,7 @@ export default function ShiftScheduleModal({
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <label className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]">
                     {isId ? 'Jenis Shift' : 'Shift Type'}
                   </label>
                   <select
@@ -580,16 +580,16 @@ export default function ShiftScheduleModal({
                 </div>
 
                 <div>
-                  <span className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <span className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]">
                     {isId ? 'Gerai' : 'Outlet'}
                   </span>
-                  <div className="flex h-10 items-center rounded-xl border border-slate-200 bg-slate-100/80 px-3 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100">
+                  <div className="flex h-10 items-center rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 text-xs font-semibold text-[var(--app-text-primary)]">
                     <span className="truncate">{outlets[0]?.shortName || 'Khas Cepu'}</span>
                   </div>
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <label className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]">
                     {isId ? 'Jam Mulai' : 'Start'}
                   </label>
                   <input
@@ -603,7 +603,7 @@ export default function ShiftScheduleModal({
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <label className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]">
                     {isId ? 'Jam Selesai' : 'End'}
                   </label>
                   <input
@@ -617,7 +617,7 @@ export default function ShiftScheduleModal({
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <label className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]">
                     {isId ? 'Break (Menit)' : 'Break (Min)'}
                   </label>
                   <input
@@ -633,7 +633,7 @@ export default function ShiftScheduleModal({
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <label className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]">
                     {isId ? 'Min. Staf' : 'Min Staff'}
                   </label>
                   <input
@@ -666,7 +666,7 @@ export default function ShiftScheduleModal({
                         status: 'active',
                       });
                     }}
-                    className="min-h-[38px] rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-600 dark:border-slate-700 dark:text-slate-300"
+                    className="min-h-[38px] rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 text-xs font-bold text-[var(--app-text-secondary)]"
                   >
                     {isId ? 'Batal' : 'Cancel'}
                   </button>
@@ -674,7 +674,7 @@ export default function ShiftScheduleModal({
                 <button
                   type="submit"
                   disabled={isBusy}
-                  className="min-h-[38px] flex-1 rounded-xl bg-[#C24615] px-4 text-xs font-bold text-white hover:bg-[#D9531E]"
+                  className="min-h-[38px] flex-1 rounded-xl bg-[var(--app-primary)] px-4 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
                 >
                   {editingTemplateId
                     ? isId
@@ -697,18 +697,18 @@ export default function ShiftScheduleModal({
                 return (
                   <div
                     key={tpl.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 p-3.5 dark:border-slate-800"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-3.5"
                   >
                     <div>
                       <div className="flex items-center gap-2">
-                        <p className="text-xs font-extrabold text-slate-900 dark:text-white">
+                        <p className="text-xs font-extrabold text-[var(--app-text-primary)]">
                           {isId ? tpl.nameId : tpl.nameEn}
                         </p>
-                        <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600 tabular-nums dark:bg-slate-800 dark:text-slate-300">
+                        <span className="rounded-md bg-[var(--app-surface-secondary)] px-2 py-0.5 text-[10px] font-bold text-[var(--app-text-secondary)] tabular-nums">
                           {tpl.id}
                         </span>
                       </div>
-                      <p className="mt-1 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+                      <p className="mt-1 text-[11px] text-[var(--app-text-secondary)] tabular-nums">
                         {tpl.startTime} - {tpl.endTime} • Break {tpl.breakMinutes}m ({netHours}j efektif) • Min {tpl.minStaff}{' '}
                         {isId ? 'staf' : 'staff'}
                       </p>
@@ -730,7 +730,7 @@ export default function ShiftScheduleModal({
                           });
                         }}
                         aria-label={`${isId ? 'Edit shift' : 'Edit shift'} ${tpl.nameId}`}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300"
+                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)] hover:text-[var(--app-text-primary)]"
                       >
                         <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -738,7 +738,7 @@ export default function ShiftScheduleModal({
                         type="button"
                         onClick={() => handleDeleteTemplate(tpl.id)}
                         aria-label={`${isId ? 'Hapus shift' : 'Delete shift'} ${tpl.nameId}`}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-900/50 dark:text-rose-400"
+                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--app-danger-border)] text-[var(--app-danger-text)] hover:bg-[var(--app-danger-bg)]"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -756,20 +756,20 @@ export default function ShiftScheduleModal({
             {auditLogs.map((log) => (
               <li
                 key={log.id}
-                className="flex items-start justify-between gap-3 rounded-2xl border border-slate-200 p-3.5 text-xs dark:border-slate-800"
+                className="flex items-start justify-between gap-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-3.5 text-xs"
               >
                 <div className="flex items-start gap-2.5">
-                  <History className="mt-0.5 h-4 w-4 text-[#C24615]" aria-hidden="true" />
+                  <History className="mt-0.5 h-4 w-4 text-[var(--app-primary-accent)]" aria-hidden="true" />
                   <div>
-                    <p className="font-bold text-slate-900 dark:text-white">
+                    <p className="font-bold text-[var(--app-text-primary)]">
                       {isId ? log.noteId : log.noteEn}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    <p className="mt-0.5 text-[11px] text-[var(--app-text-secondary)]">
                       {log.actor}
                     </p>
                   </div>
                 </div>
-                <span className="shrink-0 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+                <span className="shrink-0 text-[11px] text-[var(--app-text-muted)] tabular-nums">
                   {formatWibDateTime(log.at, lang)}
                 </span>
               </li>

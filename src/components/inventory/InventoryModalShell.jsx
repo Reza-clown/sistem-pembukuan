@@ -35,18 +35,18 @@ export default function InventoryModalShell({
         aria-hidden="true"
       />
       <div
-        className={`relative z-10 w-full ${maxWidthClass} max-h-[92vh] overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-[#151B28] sm:p-6`}
+        className={`relative z-10 w-full ${maxWidthClass} max-h-[92vh] overflow-y-auto rounded-3xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-2xl sm:p-6`}
       >
-        <div className="mb-4 flex items-start justify-between gap-3 border-b border-slate-100 pb-3.5 dark:border-slate-800">
+        <div className="mb-4 flex items-start justify-between gap-3 border-b border-[var(--app-divider)] pb-3.5">
           <div className="min-w-0">
             <h3
               id={titleId}
-              className="text-base font-extrabold text-slate-900 dark:text-white sm:text-lg"
+              className="text-base font-extrabold text-[var(--app-text-primary)] sm:text-lg"
             >
               {title}
             </h3>
             {subtitle && (
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-0.5 text-xs text-[var(--app-text-secondary)]">
                 {subtitle}
               </p>
             )}
@@ -55,7 +55,7 @@ export default function InventoryModalShell({
             type="button"
             onClick={onClose}
             aria-label="Tutup dialog"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[var(--app-text-secondary)] transition-colors hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>

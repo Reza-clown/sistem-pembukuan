@@ -95,10 +95,10 @@ function TransactionPageSkeleton() {
       aria-label="Memuat halaman catat transaksi"
       className="grid grid-cols-1 gap-6 lg:grid-cols-12"
     >
-      <div className="h-[680px] animate-pulse rounded-3xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#151B28] lg:col-span-8" />
+      <div className="h-[680px] animate-pulse rounded-3xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)] p-6 lg:col-span-8" />
       <div className="space-y-5 lg:col-span-4">
-        <div className="h-[290px] animate-pulse rounded-3xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#151B28]" />
-        <div className="h-[260px] animate-pulse rounded-3xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#151B28]" />
+        <div className="h-[290px] animate-pulse rounded-3xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)] p-6" />
+        <div className="h-[260px] animate-pulse rounded-3xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)] p-6" />
       </div>
     </div>
   );
@@ -125,11 +125,11 @@ function SimpleDialog({ titleId, title, onClose, children }) {
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className="relative z-10 w-full max-w-lg max-h-[88vh] overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-[#151B28] sm:p-6">
-        <div className="mb-4 flex items-center justify-between gap-3 border-b border-slate-100 pb-3 dark:border-slate-800">
+      <div className="relative z-10 w-full max-w-lg max-h-[88vh] overflow-y-auto rounded-3xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)] p-5 shadow-xl sm:p-6">
+        <div className="mb-4 flex items-center justify-between gap-3 border-b border-[var(--tx-divider)] pb-3">
           <h3
             id={titleId}
-            className="text-base font-extrabold text-slate-900 dark:text-white"
+            className="text-base font-extrabold text-[var(--tx-text-primary)]"
           >
             {title}
           </h3>
@@ -137,7 +137,7 @@ function SimpleDialog({ titleId, title, onClose, children }) {
             type="button"
             onClick={onClose}
             aria-label="Tutup dialog"
-            className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+            className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--tx-text-secondary)] transition-colors hover:bg-[var(--tx-surface-secondary)] hover:text-[var(--tx-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -575,17 +575,19 @@ export default function CatatTransaksiPage({
       }
       uiState={uiState}
       onChangeUiState={setUiState}
+      scrollAreaClassName="bg-[var(--app-page-bg)]"
     >
+      <div className="transaction-page text-[var(--tx-text-primary)]">
       {/* Toast Feedback */}
       {toastState && (
         <div
           role="status"
           aria-live="polite"
-          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-900 shadow-xs dark:border-emerald-800/60 dark:bg-emerald-950/60 dark:text-emerald-200"
+          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--tx-success-border)] bg-[var(--tx-success-bg)] px-4 py-3 text-xs font-semibold text-[var(--tx-success-text)] shadow-2xs"
         >
           <div className="flex items-center gap-2">
             <CheckCircle2
-              className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+              className="h-4 w-4 shrink-0 text-[var(--tx-success-text)]"
               aria-hidden="true"
             />
             <span>{toastState.message}</span>
@@ -595,7 +597,7 @@ export default function CatatTransaksiPage({
               <button
                 type="button"
                 onClick={() => handleOpenSavedReceipt(toastState.savedTransaction)}
-                className="rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-700 dark:bg-emerald-900 dark:text-emerald-200"
+                className="rounded-lg border border-[var(--tx-success-border)] bg-[var(--tx-card-bg)] px-2.5 py-1 text-[11px] font-bold text-[var(--tx-success-text)] transition-colors hover:bg-[var(--tx-surface-secondary)]"
               >
                 {lang === 'ID' ? 'Lihat Slip' : 'View Slip'}
               </button>
@@ -604,7 +606,7 @@ export default function CatatTransaksiPage({
               type="button"
               onClick={() => setToastState(null)}
               aria-label={lang === 'ID' ? 'Tutup notifikasi' : 'Dismiss notification'}
-              className="rounded-lg p-1 hover:bg-emerald-200/60 dark:hover:bg-emerald-900/60"
+              className="rounded-lg p-1 transition-colors hover:bg-black/5 dark:hover:bg-white/10"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -616,10 +618,10 @@ export default function CatatTransaksiPage({
       <header className="mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div className="min-w-0">
           <div className="mb-2 flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F6C8AE] bg-[#FFEFE5] px-2.5 py-0.5 text-[11px] font-extrabold tracking-wider text-[#C24615] dark:border-orange-500/30 dark:bg-orange-950/60 dark:text-orange-300">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--tx-primary-border)] bg-[var(--tx-primary-light)] px-2.5 py-0.5 text-[11px] font-bold tracking-wider text-[var(--tx-primary-accent)]">
               <span
                 aria-hidden="true"
-                className="h-1.5 w-1.5 rounded-full bg-[#D9531E] dark:bg-orange-400"
+                className="h-1.5 w-1.5 rounded-full bg-[var(--tx-primary-accent)]"
               />
               <span>
                 {lang === 'ID'
@@ -627,18 +629,18 @@ export default function CatatTransaksiPage({
                   : liveSettings?.pos?.stationBadgeEn || OUTLET_CASHIER_SESSION.cashierStationBadgeEn}
               </span>
             </span>
-            <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">
+            <span aria-hidden="true" className="text-[var(--tx-text-muted)]">
               •
             </span>
-            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+            <span className="text-xs font-semibold text-[var(--tx-text-secondary)]">
               {liveSettings?.profile?.displayName || OUTLET_CASHIER_SESSION.outletName}
             </span>
           </div>
 
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-[28px]">
+          <h1 className="text-2xl font-extrabold tracking-tight text-[var(--tx-text-primary)] sm:text-[28px]">
             {copy.pageTitle}
           </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+          <p className="mt-1 text-sm text-[var(--tx-text-secondary)]">
             {copy.pageSubtitle}
           </p>
         </div>
@@ -647,16 +649,16 @@ export default function CatatTransaksiPage({
           <button
             type="button"
             onClick={handleCancelPage}
-            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-700 dark:bg-[#151B28] dark:text-slate-200 dark:hover:bg-slate-800"
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)] px-4 py-2 text-xs font-bold text-[var(--tx-text-primary)] transition-colors hover:bg-[var(--tx-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)]"
           >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            <ArrowLeft className="h-3.5 w-3.5 text-[var(--tx-text-secondary)]" aria-hidden="true" />
             <span>{copy.cancelBtn}</span>
           </button>
 
           <button
             type="button"
             onClick={() => navigate('/riwayat-transaksi')}
-            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[#F3C5A8] bg-[#FFF8F2] px-4 py-2 text-xs font-bold text-[#C24615] shadow-2xs transition-colors hover:bg-[#FFEFE5] focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-orange-500/40 dark:bg-orange-950/40 dark:text-orange-300 dark:hover:bg-orange-950/70"
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[var(--tx-primary-border)] bg-[var(--tx-primary-light)] px-4 py-2 text-xs font-bold text-[var(--tx-primary-accent)] transition-colors hover:bg-[#FFE5D0] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] dark:hover:bg-[#5A3527]"
           >
             <History className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{copy.viewHistoryBtn}</span>
@@ -670,17 +672,17 @@ export default function CatatTransaksiPage({
       {uiState === 'error' && (
         <section
           role="alert"
-          className="flex flex-col items-center justify-center rounded-3xl border border-rose-200 bg-white px-6 py-14 text-center shadow-xs dark:border-rose-900/50 dark:bg-[#151B28]"
+          className="flex flex-col items-center justify-center rounded-3xl border border-[var(--tx-danger-border)] bg-[var(--tx-card-bg)] px-6 py-14 text-center shadow-2xs"
         >
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300">
+          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--tx-danger-border)] bg-[var(--tx-danger-bg)] text-[var(--tx-danger-text)]">
             <AlertTriangle className="h-6 w-6" aria-hidden="true" />
           </div>
-          <h2 className="text-base font-bold text-slate-900 dark:text-white">
+          <h2 className="text-base font-bold text-[var(--tx-text-primary)]">
             {lang === 'ID'
               ? 'Gagal memuat layanan pencatatan kasir'
               : 'Unable to load cashier recording service'}
           </h2>
-          <p className="mt-1 max-w-md text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-1 max-w-md text-xs text-[var(--tx-text-secondary)]">
             {lang === 'ID'
               ? 'Koneksi ke buku kas gerai terganggu sementara. Muat ulang untuk melanjutkan pencatatan transaksi.'
               : 'Temporary connection issue with the outlet ledger. Retry to continue recording transactions.'}
@@ -688,7 +690,7 @@ export default function CatatTransaksiPage({
           <button
             type="button"
             onClick={() => setUiState('ready')}
-            className="mt-5 inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#C24615] px-4 py-2 text-xs font-bold text-white hover:bg-[#D9531E]"
+            className="mt-5 inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[var(--tx-primary)] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[var(--tx-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tx-primary-accent)]"
           >
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
             <span>{shellCopy.retryBtn}</span>
@@ -699,7 +701,7 @@ export default function CatatTransaksiPage({
       {(uiState === 'ready' || uiState === 'empty') && (
         <>
           {uiState === 'empty' && (
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs font-semibold text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--tx-warning-border)] bg-[var(--tx-warning-bg)] px-4 py-3 text-xs font-semibold text-[var(--tx-warning-text)]">
               <span>
                 {lang === 'ID'
                   ? 'Mode Simulasi Kosong aktif: shift laci kasir belum dibuka dan riwayat transaksi masih kosong.'
@@ -708,7 +710,7 @@ export default function CatatTransaksiPage({
               <button
                 type="button"
                 onClick={() => setUiState('ready')}
-                className="rounded-xl bg-[#C24615] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#D9531E]"
+                className="rounded-xl bg-[var(--tx-primary)] px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[var(--tx-primary-hover)]"
               >
                 {lang === 'ID' ? 'Kembalikan Data Demo' : 'Restore Demo Data'}
               </button>
@@ -735,7 +737,7 @@ export default function CatatTransaksiPage({
                 copy={copy}
               />
 
-              <p className="mt-3 px-1 text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="mt-3 px-1 text-[11px] text-[var(--tx-text-muted)]">
                 {copy.localDemoNotice}
               </p>
             </div>
@@ -769,26 +771,26 @@ export default function CatatTransaksiPage({
               {/* Cashier Tips UMKM Card */}
               <section
                 aria-labelledby="cashier-tips-heading"
-                className="rounded-3xl border border-[#FDE2CE] bg-[#FFF8F2] p-5 shadow-2xs transition-colors dark:border-orange-500/30 dark:bg-[#1C1815]"
+                className="rounded-3xl border border-[var(--tx-primary-border)] bg-[var(--tx-primary-subtle)] p-5 shadow-2xs transition-colors dark:border-[var(--tx-border)] dark:bg-[var(--tx-surface-secondary)]"
               >
                 <div className="flex items-start gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FFE7D6] text-[#C24615] dark:bg-orange-950/80 dark:text-orange-300">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--tx-primary-light)] text-[var(--tx-primary-accent)]">
                     <Lightbulb className="h-4 w-4" aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
                     <h2
                       id="cashier-tips-heading"
-                      className="text-sm font-extrabold text-slate-900 dark:text-white"
+                      className="text-sm font-extrabold text-[var(--tx-text-primary)]"
                     >
                       {copy.tipsTitle}
                     </h2>
-                    <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                    <p className="mt-1.5 text-xs leading-relaxed text-[var(--tx-text-secondary)]">
                       {copy.tipsBody}
                     </p>
                     <button
                       type="button"
                       onClick={() => setSopModalOpen(true)}
-                      className="mt-3 inline-flex items-center gap-1 text-xs font-extrabold text-[#C24615] hover:text-[#D9531E] hover:underline focus-visible:outline-2 focus-visible:outline-[#C24615] dark:text-orange-300"
+                      className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[var(--tx-primary-accent)] transition-colors hover:text-[var(--tx-primary-hover)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] dark:hover:text-[#FFF1E6]"
                     >
                       <span>{copy.openSopBtn} &rarr;</span>
                     </button>
@@ -801,9 +803,9 @@ export default function CatatTransaksiPage({
       )}
 
       {/* Page Footer */}
-      <footer className="mt-10 flex flex-col gap-3 border-t border-slate-200/80 pt-5 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+      <footer className="mt-10 flex flex-col gap-3 border-t border-[var(--tx-divider)] pt-5 text-xs text-[var(--tx-text-secondary)] sm:flex-row sm:items-center sm:justify-between">
         <p>
-          <span className="font-bold text-slate-700 dark:text-slate-200">
+          <span className="font-bold text-[var(--tx-text-primary)]">
             {copy.footerBrand}
           </span>{' '}
           {copy.footerCopyright}
@@ -813,21 +815,21 @@ export default function CatatTransaksiPage({
           <button
             type="button"
             onClick={() => setFooterInfoTopic('guide')}
-            className="font-medium hover:text-[#C24615] hover:underline dark:hover:text-orange-300"
+            className="font-medium transition-colors hover:text-[var(--tx-primary-accent)] hover:underline"
           >
             {copy.footerGuide}
           </button>
           <button
             type="button"
             onClick={() => setFooterInfoTopic('tax')}
-            className="font-medium hover:text-[#C24615] hover:underline dark:hover:text-orange-300"
+            className="font-medium transition-colors hover:text-[var(--tx-primary-accent)] hover:underline"
           >
             {copy.footerTax}
           </button>
           <button
             type="button"
             onClick={() => setFooterInfoTopic('privacy')}
-            className="font-medium hover:text-[#C24615] hover:underline dark:hover:text-orange-300"
+            className="font-medium transition-colors hover:text-[var(--tx-primary-accent)] hover:underline"
           >
             {copy.footerPrivacy}
           </button>
@@ -866,7 +868,7 @@ export default function CatatTransaksiPage({
           }
           onClose={() => setResetConfirmOpen(false)}
         >
-          <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+          <p className="text-xs leading-relaxed text-[var(--tx-text-secondary)]">
             {lang === 'ID'
               ? 'Seluruh isian transaksi yang belum disimpan akan dikosongkan dan formulir dikembalikan ke kondisi awal. Lanjutkan reset?'
               : 'All unsaved transaction entries will be cleared and the form will return to its initial state. Continue?'}
@@ -875,14 +877,14 @@ export default function CatatTransaksiPage({
             <button
               type="button"
               onClick={() => setResetConfirmOpen(false)}
-              className="min-h-[40px] rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="min-h-[40px] rounded-xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)] px-4 py-2 text-xs font-bold text-[var(--tx-text-primary)] transition-colors hover:bg-[var(--tx-surface-secondary)]"
             >
               {lang === 'ID' ? 'Kembali Mengisi' : 'Keep Editing'}
             </button>
             <button
               type="button"
               onClick={handleConfirmReset}
-              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700"
+              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-[#B91C1C] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#991B1B] dark:hover:bg-[#DC2626]"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{lang === 'ID' ? 'Ya, Reset Formulir' : 'Yes, Reset Form'}</span>
@@ -902,7 +904,7 @@ export default function CatatTransaksiPage({
           }
           onClose={() => setLeaveConfirmOpen(false)}
         >
-          <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+          <p className="text-xs leading-relaxed text-[var(--tx-text-secondary)]">
             {lang === 'ID'
               ? 'Anda memiliki data formulir yang belum disimpan. Jika kembali ke Dashboard sekarang, isian tersebut akan hilang.'
               : 'You have unsaved form data. Returning to the Dashboard now will discard these entries.'}
@@ -911,14 +913,14 @@ export default function CatatTransaksiPage({
             <button
               type="button"
               onClick={() => setLeaveConfirmOpen(false)}
-              className="min-h-[40px] rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="min-h-[40px] rounded-xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)] px-4 py-2 text-xs font-bold text-[var(--tx-text-primary)] transition-colors hover:bg-[var(--tx-surface-secondary)]"
             >
               {lang === 'ID' ? 'Lanjutkan Input' : 'Stay on Form'}
             </button>
             <button
               type="button"
               onClick={() => navigate('/dashboard')}
-              className="min-h-[40px] rounded-xl bg-[#C24615] px-4 py-2 text-xs font-bold text-white hover:bg-[#D9531E]"
+              className="min-h-[40px] rounded-xl bg-[var(--tx-primary)] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[var(--tx-primary-hover)]"
             >
               {lang === 'ID' ? 'Kembali ke Dashboard' : 'Back to Dashboard'}
             </button>
@@ -941,16 +943,16 @@ export default function CatatTransaksiPage({
             {(CASHIER_SOP_ITEMS[lang] || CASHIER_SOP_ITEMS.ID).map((item) => (
               <div
                 key={item.title}
-                className="rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3.5 dark:border-slate-800 dark:bg-slate-900/60"
+                className="rounded-2xl border border-[var(--tx-border)] bg-[var(--tx-surface-secondary)] p-3.5"
               >
-                <p className="flex items-center gap-2 text-xs font-extrabold text-slate-900 dark:text-white">
+                <p className="flex items-center gap-2 text-xs font-extrabold text-[var(--tx-text-primary)]">
                   <BookOpen
-                    className="h-3.5 w-3.5 text-[#C24615] dark:text-orange-300"
+                    className="h-3.5 w-3.5 text-[var(--tx-primary-accent)]"
                     aria-hidden="true"
                   />
                   <span>{item.title}</span>
                 </p>
-                <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                <p className="mt-1 text-xs leading-relaxed text-[var(--tx-text-secondary)]">
                   {item.body}
                 </p>
               </div>
@@ -960,7 +962,7 @@ export default function CatatTransaksiPage({
             <button
               type="button"
               onClick={() => setSopModalOpen(false)}
-              className="min-h-[40px] rounded-xl bg-[#C24615] px-4 py-2 text-xs font-bold text-white hover:bg-[#D9531E]"
+              className="min-h-[40px] rounded-xl bg-[var(--tx-primary)] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[var(--tx-primary-hover)]"
             >
               {lang === 'ID' ? 'Mengerti' : 'Understood'}
             </button>
@@ -975,20 +977,21 @@ export default function CatatTransaksiPage({
           title={footerTopicContent[footerInfoTopic].title}
           onClose={() => setFooterInfoTopic(null)}
         >
-          <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+          <p className="text-xs leading-relaxed text-[var(--tx-text-secondary)]">
             {footerTopicContent[footerInfoTopic].body}
           </p>
           <div className="mt-5 flex justify-end">
             <button
               type="button"
               onClick={() => setFooterInfoTopic(null)}
-              className="min-h-[40px] rounded-xl bg-[#121621] px-4 py-2 text-xs font-bold text-white hover:bg-[#1E2436] dark:bg-[#C24615] dark:hover:bg-[#D9531E]"
+              className="min-h-[40px] rounded-xl bg-[var(--tx-primary)] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[var(--tx-primary-hover)]"
             >
               {lang === 'ID' ? 'Tutup' : 'Close'}
             </button>
           </div>
         </SimpleDialog>
       )}
+      </div>
     </DashboardLayout>
   );
 }

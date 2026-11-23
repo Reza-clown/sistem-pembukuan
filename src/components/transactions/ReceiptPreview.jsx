@@ -59,13 +59,13 @@ export default function ReceiptPreview({
         aria-hidden="true"
       />
 
-      <div className="relative z-10 w-full max-w-md max-h-[92vh] overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-[#151B28] sm:p-6">
-        <div className="no-print mb-4 flex items-center justify-between gap-3 border-b border-slate-100 pb-3 dark:border-slate-800">
+      <div className="relative z-10 w-full max-w-md max-h-[92vh] overflow-y-auto rounded-3xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-2xl sm:p-6">
+        <div className="no-print mb-4 flex items-center justify-between gap-3 border-b border-[var(--app-divider)] pb-3">
           <div className="flex items-center gap-2">
-            <Receipt className="h-4 w-4 text-[#C24615] dark:text-orange-300" aria-hidden="true" />
+            <Receipt className="h-4 w-4 text-[var(--app-primary-accent)]" aria-hidden="true" />
             <h3
               id="receipt-preview-title"
-              className="text-sm font-extrabold text-slate-900 dark:text-white"
+              className="text-sm font-extrabold text-[var(--app-text-primary)]"
             >
               {lang === 'ID' ? 'Preview Slip Transaksi' : 'Transaction Slip Preview'}
             </h3>
@@ -74,7 +74,7 @@ export default function ReceiptPreview({
             type="button"
             onClick={onClose}
             aria-label={lang === 'ID' ? 'Tutup preview slip' : 'Close receipt preview'}
-            className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+            className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -82,7 +82,7 @@ export default function ReceiptPreview({
 
         {/* Printable Thermal Slip Container */}
         <div
-          className={`print-receipt-area mx-auto rounded-2xl border border-dashed border-slate-300 bg-[#FFFEFC] p-5 text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 ${
+          className={`print-receipt-area mx-auto rounded-2xl border border-dashed border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-5 text-[var(--app-text-primary)] ${
             isNarrow58 ? 'max-w-[270px]' : 'w-full'
           }`}
         >
@@ -90,10 +90,10 @@ export default function ReceiptPreview({
           <div
             className={`mb-4 rounded-xl border px-3 py-1.5 text-center text-[11px] font-extrabold tracking-wider ${
               isDraft
-                ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                ? 'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]'
                 : receiptData.status === 'cancelled'
-                  ? 'border-rose-300 bg-rose-50 text-rose-900 dark:border-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
-                  : 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                  ? 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
+                  : 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
             }`}
           >
             {isDraft
@@ -109,7 +109,7 @@ export default function ReceiptPreview({
                   : 'RECORDED TRANSACTION SLIP'}
           </div>
 
-          <div className="border-b border-dashed border-slate-300 pb-3.5 text-center dark:border-slate-700">
+          <div className="border-b border-dashed border-[var(--app-border)] pb-3.5 text-center">
             {receiptCfg.showLogo && (
               <img
                 src="/logo-pumpkinut.png"
@@ -123,37 +123,37 @@ export default function ReceiptPreview({
               {profileCfg.displayName || OUTLET_CASHIER_SESSION.outletName}
             </p>
             {receiptCfg.headerNote && (
-              <p className="mt-0.5 text-[10px] font-semibold text-[#C24615] dark:text-orange-300">
+              <p className="mt-0.5 text-[10px] font-semibold text-[var(--app-primary-accent)]">
                 {receiptCfg.headerNote}
               </p>
             )}
             {receiptCfg.showAddressAndPhone !== false && (
               <>
-                <p className="mt-0.5 text-[10px] leading-snug text-slate-500 dark:text-slate-400">
+                <p className="mt-0.5 text-[10px] leading-snug text-[var(--app-text-secondary)]">
                   {profileCfg.address || OUTLET_CASHIER_SESSION.outletAddress}
                 </p>
                 {profileCfg.phone && (
-                  <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
+                  <p className="mt-0.5 text-[10px] text-[var(--app-text-secondary)]">
                     Telp/WA: {profileCfg.phone}
                   </p>
                 )}
               </>
             )}
-            <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="mt-0.5 text-[11px] text-[var(--app-text-secondary)]">
               PumpkinItuFood Finance (
               {lang === 'ID'
                 ? posCfg.stationBadgeId || OUTLET_CASHIER_SESSION.cashierStationBadgeId
                 : posCfg.stationBadgeEn || OUTLET_CASHIER_SESSION.cashierStationBadgeEn}
               )
             </p>
-            <p className="mt-1 text-[11px] font-medium text-slate-600 tabular-nums dark:text-slate-300">
+            <p className="mt-1 text-[11px] font-medium text-[var(--app-text-secondary)] tabular-nums">
               {formattedDate}
             </p>
           </div>
 
-          <dl className="my-3.5 space-y-2 border-b border-dashed border-slate-300 pb-3.5 text-xs dark:border-slate-700">
+          <dl className="my-3.5 space-y-2 border-b border-dashed border-[var(--app-border)] pb-3.5 text-xs">
             <div className="flex justify-between gap-3">
-              <dt className="text-slate-500 dark:text-slate-400">
+              <dt className="text-[var(--app-text-secondary)]">
                 {lang === 'ID' ? 'No. Transaksi' : 'Transaction ID'}
               </dt>
               <dd className="font-bold tabular-nums">
@@ -161,14 +161,14 @@ export default function ReceiptPreview({
               </dd>
             </div>
             <div className="flex justify-between gap-3">
-              <dt className="text-slate-500 dark:text-slate-400">
+              <dt className="text-[var(--app-text-secondary)]">
                 {lang === 'ID' ? 'Jenis Arus Kas' : 'Cash Flow'}
               </dt>
               <dd
                 className={`font-bold ${
                   isExpense
-                    ? 'text-rose-700 dark:text-rose-400'
-                    : 'text-emerald-700 dark:text-emerald-400'
+                    ? 'text-[var(--app-danger-text)]'
+                    : 'text-[var(--app-success-text)]'
                 }`}
               >
                 {isExpense
@@ -181,13 +181,13 @@ export default function ReceiptPreview({
               </dd>
             </div>
             <div className="flex justify-between gap-3">
-              <dt className="text-slate-500 dark:text-slate-400">
+              <dt className="text-[var(--app-text-secondary)]">
                 {lang === 'ID' ? 'Kategori' : 'Category'}
               </dt>
               <dd className="text-right font-semibold">{categoryLabel || '-'}</dd>
             </div>
             <div className="flex justify-between gap-3">
-              <dt className="text-slate-500 dark:text-slate-400">
+              <dt className="text-[var(--app-text-secondary)]">
                 {lang === 'ID' ? 'Metode Bayar' : 'Payment Method'}
               </dt>
               <dd className="text-right font-semibold">
@@ -196,7 +196,7 @@ export default function ReceiptPreview({
             </div>
             {receiptCfg.showCashierName !== false && (
               <div className="flex justify-between gap-3">
-                <dt className="text-slate-500 dark:text-slate-400">
+                <dt className="text-[var(--app-text-secondary)]">
                   {lang === 'ID' ? 'Kasir' : 'Cashier'}
                 </dt>
                 <dd className="text-right font-semibold">
@@ -208,7 +208,7 @@ export default function ReceiptPreview({
             )}
             {receiptCfg.showTaxLine !== false && (
               <div className="flex justify-between gap-3">
-                <dt className="text-slate-500 dark:text-slate-400">
+                <dt className="text-[var(--app-text-secondary)]">
                   {lang === 'ID' ? 'Skema Pajak Gerai' : 'Outlet Tax'}
                 </dt>
                 <dd className="text-right font-semibold">
@@ -218,7 +218,7 @@ export default function ReceiptPreview({
             )}
             {receiptData.receiptNumber && (
               <div className="flex justify-between gap-3">
-                <dt className="text-slate-500 dark:text-slate-400">
+                <dt className="text-[var(--app-text-secondary)]">
                   {lang === 'ID' ? 'No. Nota Fisik' : 'Physical Slip'}
                 </dt>
                 <dd className="font-semibold tabular-nums">
@@ -228,7 +228,7 @@ export default function ReceiptPreview({
             )}
             {receiptData.customerName && (
               <div className="flex justify-between gap-3">
-                <dt className="text-slate-500 dark:text-slate-400">
+                <dt className="text-[var(--app-text-secondary)]">
                   {lang === 'ID' ? 'Pembeli / Rekanan' : 'Customer / Vendor'}
                 </dt>
                 <dd className="text-right font-semibold">
@@ -238,8 +238,8 @@ export default function ReceiptPreview({
             )}
           </dl>
 
-          <div className="border-b border-dashed border-slate-300 pb-3.5 text-xs dark:border-slate-700">
-            <p className="text-slate-500 dark:text-slate-400">
+          <div className="border-b border-dashed border-[var(--app-border)] pb-3.5 text-xs">
+            <p className="text-[var(--app-text-secondary)]">
               {lang === 'ID' ? 'Deskripsi' : 'Description'}
             </p>
             <p className="mt-1 font-semibold leading-snug">
@@ -247,14 +247,14 @@ export default function ReceiptPreview({
                 (lang === 'ID' ? '(Belum diisi)' : '(Not entered yet)')}
             </p>
             {receiptData.notes?.trim() && (
-              <p className="mt-2 rounded-lg bg-slate-100/80 p-2 text-[11px] text-slate-600 dark:bg-slate-900 dark:text-slate-300">
+              <p className="mt-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-card-bg)] p-2 text-[11px] text-[var(--app-text-secondary)]">
                 {receiptData.notes.trim()}
               </p>
             )}
           </div>
 
           <div className="mt-3.5 flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+            <span className="text-xs font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
               {lang === 'ID' ? 'Total Nominal' : 'Total Amount'}
             </span>
             <span className="text-xl font-extrabold tabular-nums">
@@ -266,19 +266,19 @@ export default function ReceiptPreview({
 
           {isDraft ? (
             <>
-              <p className="mt-4 text-center text-[10px] text-slate-500 dark:text-slate-400">
+              <p className="mt-4 text-center text-[10px] text-[var(--app-text-muted)]">
                 {lang === 'ID'
                   ? 'Slip preview ini belum menjadi bukti pencatatan sah.'
                   : 'This preview slip is not an official ledger record until saved.'}
               </p>
               {receiptCfg.footerNote && (
-                <p className="mt-1.5 text-center text-[10px] text-slate-600 dark:text-slate-300">
+                <p className="mt-1.5 text-center text-[10px] text-[var(--app-text-secondary)]">
                   {receiptCfg.footerNote}
                 </p>
               )}
             </>
           ) : (
-            <p className="mt-4 text-center text-[10px] text-slate-500 dark:text-slate-400">
+            <p className="mt-4 text-center text-[10px] text-[var(--app-text-muted)]">
               {receiptCfg.footerNote ||
                 (lang === 'ID'
                   ? 'Terima kasih. Dicatat melalui PumpkinItuFood Finance.'
@@ -286,7 +286,7 @@ export default function ReceiptPreview({
             </p>
           )}
           {receiptCfg.showSocialHandle && profileCfg.instagram && (
-            <p className="mt-1 text-center text-[10px] font-bold text-slate-600 dark:text-slate-300">
+            <p className="mt-1 text-center text-[10px] font-bold text-[var(--app-text-secondary)]">
               IG: {profileCfg.instagram}
             </p>
           )}
@@ -296,14 +296,14 @@ export default function ReceiptPreview({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[42px] rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="min-h-[42px] rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-secondary)]"
           >
             {lang === 'ID' ? 'Tutup' : 'Close'}
           </button>
           <button
             type="button"
             onClick={handlePrint}
-            className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-[#C24615] px-4 py-2 text-xs font-bold text-white hover:bg-[#D9531E]"
+            className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
           >
             <Printer className="h-4 w-4" aria-hidden="true" />
             <span>{lang === 'ID' ? 'Cetak Struk' : 'Print Receipt'}</span>

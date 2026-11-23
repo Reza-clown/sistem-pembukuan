@@ -89,22 +89,22 @@ function InventoryPageSkeleton({ label }) {
         {Array.from({ length: 4 }).map((_, idx) => (
           <div
             key={idx}
-            className="h-32 animate-pulse rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#151B28]"
+            className="h-32 animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5"
           >
-            <div className="h-3 w-28 rounded bg-slate-200 dark:bg-slate-700" />
-            <div className="mt-4 h-7 w-36 rounded bg-slate-200 dark:bg-slate-700" />
-            <div className="mt-3 h-3.5 w-32 rounded bg-slate-100 dark:bg-slate-800" />
+            <div className="h-3 w-28 rounded bg-[var(--app-surface-secondary)]" />
+            <div className="mt-4 h-7 w-36 rounded bg-[var(--app-surface-secondary)]" />
+            <div className="mt-3 h-3.5 w-32 rounded bg-[var(--app-surface-secondary)]" />
           </div>
         ))}
       </div>
 
-      <div className="h-[72px] animate-pulse rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#151B28]" />
+      <div className="h-[72px] animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-4" />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="h-[460px] animate-pulse rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#151B28] lg:col-span-8" />
+        <div className="h-[460px] animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 lg:col-span-8" />
         <div className="space-y-5 lg:col-span-4">
-          <div className="h-[240px] animate-pulse rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#151B28]" />
-          <div className="h-[200px] animate-pulse rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#151B28]" />
+          <div className="h-[240px] animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5" />
+          <div className="h-[200px] animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5" />
         </div>
       </div>
     </div>
@@ -132,11 +132,11 @@ function FooterInfoDialog({ title, body, closeLabel, onClose }) {
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className="relative z-10 w-full max-w-md rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-[#151B28] sm:p-6">
-        <div className="mb-3 flex items-center justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
+      <div className="relative z-10 w-full max-w-md rounded-3xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-2xl sm:p-6">
+        <div className="mb-3 flex items-center justify-between gap-2 border-b border-[var(--app-divider)] pb-3">
           <h3
             id="inventory-footer-info-title"
-            className="text-base font-extrabold text-slate-900 dark:text-white"
+            className="text-base font-extrabold text-[var(--app-text-primary)]"
           >
             {title}
           </h3>
@@ -144,19 +144,19 @@ function FooterInfoDialog({ title, body, closeLabel, onClose }) {
             type="button"
             onClick={onClose}
             aria-label={closeLabel}
-            className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+            className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
-        <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+        <p className="text-xs leading-relaxed text-[var(--app-text-secondary)]">
           {body}
         </p>
         <div className="mt-5 flex justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[40px] rounded-xl bg-[#121621] px-4 py-2 text-xs font-bold text-white hover:bg-[#1E2436] dark:bg-[#C24615] dark:hover:bg-[#D9531E]"
+            className="min-h-[40px] rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
           >
             {closeLabel}
           </button>
@@ -928,19 +928,19 @@ export default function MenuInventarisPage({
           aria-live="polite"
           className={`mb-4 flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-semibold shadow-xs ${
             toastState.variant === 'error'
-              ? 'border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-800/60 dark:bg-rose-950/60 dark:text-rose-200'
-              : 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800/60 dark:bg-emerald-950/60 dark:text-emerald-200'
+              ? 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
+              : 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
           }`}
         >
           <div className="flex items-center gap-2">
             {toastState.variant === 'error' ? (
               <AlertCircle
-                className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400"
+                className="h-4 w-4 shrink-0"
                 aria-hidden="true"
               />
             ) : (
               <CheckCircle2
-                className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+                className="h-4 w-4 shrink-0"
                 aria-hidden="true"
               />
             )}
@@ -967,22 +967,22 @@ export default function MenuInventarisPage({
             <button
               type="button"
               onClick={() => navigate('/dashboard')}
-              className="text-slate-500 transition-colors hover:text-[#C24615] dark:text-slate-400 dark:hover:text-orange-300"
+              className="text-[var(--app-text-secondary)] transition-colors hover:text-[var(--app-primary-accent)]"
             >
               {copy.breadcrumbParent}
             </button>
-            <span aria-hidden="true" className="text-slate-400">
+            <span aria-hidden="true" className="text-[var(--app-text-muted)]">
               &gt;
             </span>
-            <span className="text-[#C24615] dark:text-orange-400">
+            <span className="text-[var(--app-primary-accent)]">
               {copy.breadcrumbCurrent}
             </span>
           </nav>
 
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-[28px]">
+          <h1 className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] sm:text-[28px]">
             {copy.pageTitle}
           </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+          <p className="mt-1 text-sm text-[var(--app-text-secondary)]">
             {copy.pageSubtitle}
           </p>
         </div>
@@ -992,10 +992,10 @@ export default function MenuInventarisPage({
             type="button"
             onClick={handleExportCsv}
             disabled={uiState === 'loading' || uiState === 'error'}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-800 shadow-2xs transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#C24615] disabled:opacity-50 dark:border-slate-700 dark:bg-[#151B28] dark:text-slate-100 dark:hover:bg-slate-800"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] shadow-2xs transition-colors hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] disabled:opacity-50"
           >
             <Download
-              className="h-4 w-4 text-slate-500 dark:text-slate-300"
+              className="h-4 w-4 text-[var(--app-text-secondary)]"
               aria-hidden="true"
             />
             <span>{copy.exportExcelBtn}</span>
@@ -1008,7 +1008,7 @@ export default function MenuInventarisPage({
               onClick={() => setAddMenuOpen((prev) => !prev)}
               aria-expanded={addMenuOpen}
               aria-haspopup="menu"
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#E65F2B] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#C24615] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C24615]"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)]"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               <span>{copy.addBtn}</span>
@@ -1024,7 +1024,7 @@ export default function MenuInventarisPage({
               <div
                 role="menu"
                 aria-label={copy.addBtn}
-                className="absolute right-0 top-[calc(100%+8px)] z-40 w-64 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-[#182032]"
+                className="absolute right-0 top-[calc(100%+8px)] z-40 w-64 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-elevated)] p-1.5 shadow-xl"
               >
                 <button
                   type="button"
@@ -1033,16 +1033,16 @@ export default function MenuInventarisPage({
                     setAddMenuOpen(false);
                     setProductModalState({ editing: null });
                   }}
-                  className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-orange-50/70 dark:hover:bg-slate-800"
+                  className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-[var(--app-surface-secondary)]"
                 >
-                  <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-[#C24615] dark:bg-orange-950/60 dark:text-orange-300">
+                  <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]">
                     <UtensilsCrossed className="h-3.5 w-3.5" aria-hidden="true" />
                   </div>
                   <div>
-                    <p className="text-xs font-extrabold text-slate-900 dark:text-white">
+                    <p className="text-xs font-extrabold text-[var(--app-text-primary)]">
                       {copy.addOptProduct}
                     </p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    <p className="text-[11px] text-[var(--app-text-secondary)]">
                       {copy.addOptProductSub}
                     </p>
                   </div>
@@ -1058,16 +1058,16 @@ export default function MenuInventarisPage({
                       editing: null,
                     });
                   }}
-                  className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-orange-50/70 dark:hover:bg-slate-800"
+                  className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-[var(--app-surface-secondary)]"
                 >
-                  <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300">
+                  <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]">
                     <Package className="h-3.5 w-3.5" aria-hidden="true" />
                   </div>
                   <div>
-                    <p className="text-xs font-extrabold text-slate-900 dark:text-white">
+                    <p className="text-xs font-extrabold text-[var(--app-text-primary)]">
                       {copy.addOptMaterial}
                     </p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    <p className="text-[11px] text-[var(--app-text-secondary)]">
                       {copy.addOptMaterialSub}
                     </p>
                   </div>
@@ -1083,16 +1083,16 @@ export default function MenuInventarisPage({
                       editing: null,
                     });
                   }}
-                  className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-orange-50/70 dark:hover:bg-slate-800"
+                  className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-[var(--app-surface-secondary)]"
                 >
-                  <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300">
+                  <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--app-info-border)] bg-[var(--app-info-bg)] text-[var(--app-info-text)]">
                     <Box className="h-3.5 w-3.5" aria-hidden="true" />
                   </div>
                   <div>
-                    <p className="text-xs font-extrabold text-slate-900 dark:text-white">
+                    <p className="text-xs font-extrabold text-[var(--app-text-primary)]">
                       {copy.addOptPackaging}
                     </p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    <p className="text-[11px] text-[var(--app-text-secondary)]">
                       {copy.addOptPackagingSub}
                     </p>
                   </div>
@@ -1117,17 +1117,17 @@ export default function MenuInventarisPage({
       {uiState === 'error' && (
         <section
           role="alert"
-          className="flex flex-col items-center justify-center rounded-2xl border border-rose-200 bg-white px-6 py-16 text-center shadow-xs dark:border-rose-900/50 dark:bg-[#151B28]"
+          className="flex flex-col items-center justify-center rounded-2xl border border-[var(--app-danger-border)] bg-[var(--app-card-bg)] px-6 py-16 text-center shadow-xs"
         >
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300">
+          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]">
             <AlertTriangle className="h-6 w-6" aria-hidden="true" />
           </div>
-          <h2 className="max-w-md text-base font-bold text-slate-900 dark:text-white">
+          <h2 className="max-w-md text-base font-bold text-[var(--app-text-primary)]">
             {isId
               ? 'Gagal memuat data menu & inventaris'
               : 'Unable to load menu & inventory data'}
           </h2>
-          <p className="mt-1 max-w-md text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-1 max-w-md text-xs text-[var(--app-text-secondary)]">
             {isId
               ? 'Layanan sinkronisasi stok dan katalog sedang terganggu sementara. Muat ulang untuk mencoba kembali.'
               : 'Stock and catalog service encountered a temporary error. Retry to reload data.'}
@@ -1135,7 +1135,7 @@ export default function MenuInventarisPage({
           <button
             type="button"
             onClick={reloadInventoryData}
-            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#C24615] px-4 py-2 text-xs font-bold text-white hover:bg-[#D9531E]"
+            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
           >
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
             <span>{shellCopy.retryBtn}</span>
@@ -1146,7 +1146,7 @@ export default function MenuInventarisPage({
       {(uiState === 'ready' || uiState === 'empty') && (
         <div className="space-y-5">
           {uiState === 'empty' && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs font-semibold text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-4 py-3 text-xs font-semibold text-[var(--app-warning-text)]">
               <span>
                 {isId
                   ? 'Mode Simulasi Kosong aktif untuk menguji tampilan saat katalog & stok belum memiliki data.'
@@ -1155,7 +1155,7 @@ export default function MenuInventarisPage({
               <button
                 type="button"
                 onClick={() => setUiState('ready')}
-                className="min-h-[36px] rounded-xl bg-[#C24615] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#D9531E]"
+                className="min-h-[36px] rounded-xl bg-[var(--app-primary)] px-3 py-1.5 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
               >
                 {isId ? 'Kembalikan Data Demo' : 'Restore Demo Data'}
               </button>
@@ -1321,9 +1321,9 @@ export default function MenuInventarisPage({
       )}
 
       {/* Page Footer */}
-      <footer className="mt-10 flex flex-col gap-3 border-t border-slate-200/80 pt-5 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+      <footer className="mt-10 flex flex-col gap-3 border-t border-[var(--app-divider)] pt-5 text-xs text-[var(--app-text-secondary)] sm:flex-row sm:items-center sm:justify-between">
         <p>
-          <span className="font-bold text-slate-700 dark:text-slate-200">
+          <span className="font-bold text-[var(--app-text-primary)]">
             {copy.footerBrand}
           </span>{' '}
           {copy.footerCopyright}
@@ -1333,21 +1333,21 @@ export default function MenuInventarisPage({
           <button
             type="button"
             onClick={() => setFooterInfoTopic('guide')}
-            className="font-medium hover:text-[#C24615] hover:underline dark:hover:text-orange-300"
+            className="font-medium hover:text-[var(--app-primary-accent)] hover:underline"
           >
             {copy.footerGuide}
           </button>
           <button
             type="button"
             onClick={() => setFooterInfoTopic('tax')}
-            className="font-medium hover:text-[#C24615] hover:underline dark:hover:text-orange-300"
+            className="font-medium hover:text-[var(--app-primary-accent)] hover:underline"
           >
             {copy.footerTax}
           </button>
           <button
             type="button"
             onClick={() => setFooterInfoTopic('privacy')}
-            className="font-medium hover:text-[#C24615] hover:underline dark:hover:text-orange-300"
+            className="font-medium hover:text-[var(--app-primary-accent)] hover:underline"
           >
             {copy.footerPrivacy}
           </button>

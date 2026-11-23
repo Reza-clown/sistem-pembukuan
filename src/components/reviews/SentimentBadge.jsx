@@ -24,12 +24,12 @@ const PLATFORM_ICON_MAP = {
 };
 
 const PLATFORM_TONE_CLASSES = {
-  sky: 'text-sky-700 bg-sky-50 border-sky-200 dark:text-sky-300 dark:bg-sky-950/60 dark:border-sky-800/60',
-  rose: 'text-rose-700 bg-rose-50 border-rose-200 dark:text-rose-300 dark:bg-rose-950/60 dark:border-rose-800/60',
-  emerald: 'text-emerald-700 bg-emerald-50 border-emerald-200 dark:text-emerald-300 dark:bg-emerald-950/60 dark:border-emerald-800/60',
-  orange: 'text-[#C24615] bg-orange-50 border-orange-200 dark:text-orange-300 dark:bg-orange-950/60 dark:border-orange-500/40',
-  indigo: 'text-indigo-700 bg-indigo-50 border-indigo-200 dark:text-indigo-300 dark:bg-indigo-950/60 dark:border-indigo-800/60',
-  slate: 'text-slate-700 bg-slate-100 border-slate-200 dark:text-slate-300 dark:bg-slate-800 dark:border-slate-700',
+  sky: 'text-[var(--app-info-text)] bg-[var(--app-info-bg)] border-[var(--app-info-border)]',
+  rose: 'text-[var(--app-danger-text)] bg-[var(--app-danger-bg)] border-[var(--app-danger-border)]',
+  emerald: 'text-[var(--app-success-text)] bg-[var(--app-success-bg)] border-[var(--app-success-border)]',
+  orange: 'text-[var(--app-primary-accent)] bg-[var(--app-primary-light)] border-[var(--app-primary-border)]',
+  indigo: 'text-[var(--app-info-text)] bg-[var(--app-info-bg)] border-[var(--app-info-border)]',
+  slate: 'text-[var(--app-text-secondary)] bg-[var(--app-surface-secondary)] border-[var(--app-border)]',
 };
 
 export function PlatformChip({ platformId, compact = false }) {
@@ -61,7 +61,7 @@ export function SentimentBadge({ sentiment, lang = 'ID', showSource = false }) {
         {meta.label}
       </span>
       {showSource && label !== 'unanalyzed' && isHeuristic && (
-        <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
+        <span className="text-[10px] font-medium text-[var(--app-text-muted)]">
           {isId ? 'Analisis Demo' : 'Demo Heuristic'}
         </span>
       )}
@@ -98,15 +98,15 @@ export function RatingStars({ rating, showNumeric = true, size = 'sm' }) {
               key={idx}
               className={`${starSize} ${
                 filled
-                  ? 'fill-amber-400 text-amber-400'
-                  : 'text-slate-300 dark:text-slate-600'
+                  ? 'fill-[var(--app-warning)] text-[var(--app-warning)]'
+                  : 'text-[var(--app-border)]'
               }`}
             />
           );
         })}
       </div>
       {showNumeric && (
-        <span className="ml-0.5 text-xs font-extrabold text-slate-900 tabular-nums dark:text-white">
+        <span className="ml-0.5 text-xs font-extrabold text-[var(--app-text-primary)] tabular-nums">
           {numeric.toFixed(1)}
         </span>
       )}

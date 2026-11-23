@@ -61,10 +61,10 @@ export default function TaxBookkeepingSection({
   const simulatedTaxLiability = Math.round((baseDpp * liveRate) / 100);
 
   const inputClass = (hasError) =>
-    `h-11 w-full rounded-xl border bg-[#F8FAFC] px-3.5 text-sm font-semibold text-slate-900 transition-colors focus:bg-white focus:outline-none focus:ring-2 dark:bg-[#0F1420] dark:text-slate-100 dark:focus:bg-slate-900 ${
+    `h-11 w-full rounded-xl border bg-[var(--app-input-bg)] px-3.5 text-sm font-semibold text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] transition-colors focus:outline-none focus:ring-2 ${
       hasError
-        ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-600'
-        : 'border-slate-200 focus:border-[#C24615] focus:ring-[#C24615]/15 dark:border-slate-700 dark:focus:border-orange-400'
+        ? 'border-[var(--app-danger-border)] focus:border-[var(--app-danger)] focus:ring-[var(--app-danger)]/20'
+        : 'border-[var(--app-border)] focus:border-[var(--app-primary-accent)] focus:ring-[var(--app-primary-accent)]/15'
     }`;
 
   return (
@@ -83,7 +83,7 @@ export default function TaxBookkeepingSection({
           <button
             type="button"
             onClick={onNavigateReports}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 py-1.5 text-xs font-bold text-[var(--app-text-secondary)] hover:bg-[var(--app-card-bg)]"
           >
             <span>{isId ? 'Buka Laporan Pajak' : 'Open Tax Reports'}</span>
             <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -92,23 +92,23 @@ export default function TaxBookkeepingSection({
       >
         <div className="space-y-5">
           {/* Live Tax Impact Strip */}
-          <div className="rounded-2xl border border-orange-200/80 bg-orange-50/70 p-4 dark:border-orange-900/50 dark:bg-orange-950/25">
+          <div className="rounded-2xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] p-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-[#C24615] dark:text-orange-300">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-primary-accent)]">
                   {isId ? 'Simulasi Dampak Pajak Bulan Berjalan' : 'Live Current-Month Tax Projection'}
                 </p>
-                <p className="mt-1 text-xs text-slate-700 dark:text-slate-200">
+                <p className="mt-1 text-xs text-[var(--app-text-secondary)]">
                   {isId
                     ? `Dasar Pengenaan (DPP): ${formatRupiah(baseDpp, true)} x Tarif ${liveRate}% (${taxConfig.shortCode || 'PB1'})`
                     : `Tax Base: ${formatRupiah(baseDpp, true)} x ${liveRate}% Rate (${taxConfig.shortCode || 'PB1'})`}
                 </p>
               </div>
               <div className="text-left sm:text-right">
-                <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                <p className="text-[11px] font-semibold text-[var(--app-text-muted)]">
                   {isId ? 'Estimasi Kewajiban' : 'Estimated Obligation'}
                 </p>
-                <p className="text-lg font-extrabold text-slate-900 tabular-nums dark:text-white">
+                <p className="text-lg font-extrabold text-[var(--app-text-primary)] tabular-nums">
                   {formatRupiah(simulatedTaxLiability, true)}
                 </p>
               </div>
@@ -119,7 +119,7 @@ export default function TaxBookkeepingSection({
             <div className="sm:col-span-2">
               <label
                 htmlFor="settings-tax-scheme"
-                className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
               >
                 {isId ? 'Pilih Skema Pajak Gerai' : 'Select Outlet Tax Scheme'}
               </label>
@@ -140,9 +140,9 @@ export default function TaxBookkeepingSection({
             <div>
               <label
                 htmlFor="settings-tax-name"
-                className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
               >
-                {isId ? 'Nama Jenis Pajak' : 'Tax Label'} <span className="text-rose-600">*</span>
+                {isId ? 'Nama Jenis Pajak' : 'Tax Label'} <span className="text-[var(--app-danger-text)]">*</span>
               </label>
               <input
                 id="settings-tax-name"
@@ -164,7 +164,7 @@ export default function TaxBookkeepingSection({
               <div>
                 <label
                   htmlFor="settings-tax-shortcode"
-                  className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
                 >
                   {isId ? 'Kode Singkat' : 'Short Code'}
                 </label>
@@ -182,7 +182,7 @@ export default function TaxBookkeepingSection({
               <div>
                 <label
                   htmlFor="settings-tax-rate"
-                  className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
                 >
                   {isId ? 'Tarif (%)' : 'Rate (%)'}
                 </label>
@@ -204,7 +204,7 @@ export default function TaxBookkeepingSection({
             <div>
               <label
                 htmlFor="settings-tax-base"
-                className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
               >
                 {isId ? 'Dasar Pengenaan Pajak (DPP)' : 'Taxable Base'}
               </label>
@@ -226,7 +226,7 @@ export default function TaxBookkeepingSection({
             <div>
               <label
                 htmlFor="settings-tax-due-day"
-                className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
               >
                 {isId ? 'Tanggal Jatuh Tempo Bulanan (1-28)' : 'Monthly Due Day (1-28)'}
               </label>
@@ -246,7 +246,7 @@ export default function TaxBookkeepingSection({
             <div>
               <label
                 htmlFor="settings-tax-authority"
-                className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
               >
                 {isId ? 'Instansi Pemungut Pajak' : 'Tax Authority'}
               </label>
@@ -267,7 +267,7 @@ export default function TaxBookkeepingSection({
             <div>
               <label
                 htmlFor="settings-tax-npwpd"
-                className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
               >
                 {isId ? 'NPWPD / NPWP Gerai' : 'Outlet Tax ID (NPWPD)'}
               </label>
@@ -285,7 +285,7 @@ export default function TaxBookkeepingSection({
             <div>
               <label
                 htmlFor="settings-tax-mode"
-                className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
               >
                 {isId ? 'Perhitungan Pajak di Menu POS' : 'Menu Price Tax Mode'}
               </label>
@@ -312,7 +312,7 @@ export default function TaxBookkeepingSection({
               <div>
                 <label
                   htmlFor="settings-tax-service-charge"
-                  className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
                 >
                   {isId ? 'Service Charge (%)' : 'Service Charge (%)'}
                 </label>
@@ -338,7 +338,7 @@ export default function TaxBookkeepingSection({
               <div>
                 <label
                   htmlFor="settings-tax-rounding"
-                  className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
                 >
                   {isId ? 'Pembulatan Struk' : 'Bill Rounding'}
                 </label>
@@ -376,7 +376,7 @@ export default function TaxBookkeepingSection({
           <button
             type="button"
             onClick={onNavigatePayments}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 py-1.5 text-xs font-bold text-[var(--app-text-secondary)] hover:bg-[var(--app-card-bg)]"
           >
             <span>{isId ? 'Atur Rekening & Settlement' : 'Manage QRIS & Settlement'}</span>
             <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -388,18 +388,18 @@ export default function TaxBookkeepingSection({
             <div>
               <label
                 htmlFor="settings-book-daily-target"
-                className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
               >
                 {isId ? 'Target Omzet Penjualan Harian (IDR)' : 'Daily Sales Revenue Target (IDR)'}
               </label>
               <div
-                className={`flex h-11 items-center gap-2 rounded-xl border bg-[#F8FAFC] px-3.5 dark:bg-[#0F1420] ${
+                className={`flex h-11 items-center gap-2 rounded-xl border bg-[var(--app-input-bg)] px-3.5 ${
                   errors.dailyRevenueTarget
-                    ? 'border-rose-400 dark:border-rose-600'
-                    : 'border-slate-200 dark:border-slate-700'
+                    ? 'border-[var(--app-danger-border)]'
+                    : 'border-[var(--app-border)]'
                 }`}
               >
-                <span className="text-xs font-bold text-slate-500">Rp</span>
+                <span className="text-xs font-bold text-[var(--app-text-muted)]">Rp</span>
                 <input
                   id="settings-book-daily-target"
                   type="text"
@@ -411,7 +411,7 @@ export default function TaxBookkeepingSection({
                     })
                   }
                   onBlur={onBlurValidate}
-                  className="w-full bg-transparent text-sm font-extrabold text-slate-900 tabular-nums focus:outline-none dark:text-white"
+                  className="w-full bg-transparent text-sm font-extrabold text-[var(--app-text-primary)] tabular-nums focus:outline-none"
                 />
               </div>
               <FieldError id="err-daily-target" message={errors.dailyRevenueTarget} />
@@ -420,7 +420,7 @@ export default function TaxBookkeepingSection({
             <div>
               <label
                 htmlFor="settings-book-margin-target"
-                className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
               >
                 {isId ? 'Target Margin Laba Bersih (%)' : 'Net Profit Margin Target (%)'}
               </label>
@@ -443,7 +443,7 @@ export default function TaxBookkeepingSection({
             <div>
               <label
                 htmlFor="settings-book-low-stock"
-                className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
               >
                 {isId
                   ? 'Ambang Peringatan Stok Menipis (%)'
@@ -467,7 +467,7 @@ export default function TaxBookkeepingSection({
             <div>
               <label
                 htmlFor="settings-book-closing-day"
-                className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
               >
                 {isId ? 'Tanggal Tutup Buku Bulanan (1-28)' : 'Monthly Book Closing Day (1-28)'}
               </label>
@@ -488,14 +488,14 @@ export default function TaxBookkeepingSection({
           </div>
 
           {/* SHU Split Editor */}
-          <div className="rounded-2xl border border-slate-200/80 bg-[#F8FAFC] p-4 dark:border-slate-800 dark:bg-[#0F1420]">
+          <div className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-extrabold text-slate-900 dark:text-white">
+              <p className="text-xs font-extrabold text-[var(--app-text-primary)]">
                 {isId
                   ? 'Pembagian Laba Bersih Pasca-Pajak (Alokasi SHU)'
                   : 'Post-Tax Net Profit Allocation (SHU Split)'}
               </p>
-              <span className="text-[11px] font-bold text-slate-500 tabular-nums dark:text-slate-400">
+              <span className="text-[11px] font-bold text-[var(--app-text-muted)] tabular-nums">
                 {Number(bookkeeping.shuReservePct || 0) +
                   Number(bookkeeping.shuDistributionPct || 0)}
                 % / 100%
@@ -506,7 +506,7 @@ export default function TaxBookkeepingSection({
               <div>
                 <label
                   htmlFor="settings-book-shu-reserve"
-                  className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
                 >
                   {isId ? 'Cadangan Kas & Reinvestasi (%)' : 'Expansion Reserve (%)'}
                 </label>
@@ -524,7 +524,7 @@ export default function TaxBookkeepingSection({
               <div>
                 <label
                   htmlFor="settings-book-shu-dist"
-                  className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
                 >
                   {isId ? 'Bagi Hasil Owner & Mitra (%)' : 'Owner & Partner Split (%)'}
                 </label>
@@ -548,21 +548,21 @@ export default function TaxBookkeepingSection({
 
             <div
               aria-hidden="true"
-              className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800"
+              className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full bg-[var(--app-divider)]"
             >
               <div
-                className="bg-[#121621] transition-[width] dark:bg-slate-400"
+                className="bg-[var(--app-text-secondary)] transition-[width]"
                 style={{ width: `${Math.min(100, Math.max(0, bookkeeping.shuReservePct))}%` }}
               />
               <div
-                className="bg-[#C24615] transition-[width]"
+                className="bg-[var(--app-primary)] transition-[width]"
                 style={{
                   width: `${Math.min(100, Math.max(0, bookkeeping.shuDistributionPct))}%`,
                 }}
               />
             </div>
 
-            <div className="mt-2 flex flex-wrap justify-between gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+            <div className="mt-2 flex flex-wrap justify-between gap-2 text-[11px] font-semibold text-[var(--app-text-secondary)]">
               <span>
                 {isId ? 'Cadangan Ekspansi:' : 'Reserve:'} {bookkeeping.shuReservePct}%
               </span>

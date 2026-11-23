@@ -209,7 +209,7 @@ export default function RecipeManagementModal({
         {submitError && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/50 dark:text-rose-200"
+            className="flex items-start gap-2 rounded-xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] p-3 text-xs font-semibold text-[var(--app-danger-text)]"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{submitError}</span>
@@ -221,7 +221,7 @@ export default function RecipeManagementModal({
           <div className="sm:col-span-6">
             <label
               htmlFor="rcp-product-select"
-              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
               {isId ? 'Produk Menu Target' : 'Target Menu Product'}
             </label>
@@ -235,7 +235,7 @@ export default function RecipeManagementModal({
                 id="rcp-product-select"
                 value={formData.productId}
                 onChange={(e) => handleSelectProduct(e.target.value)}
-                className="h-11 min-w-0 flex-1 rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 text-sm font-semibold text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                className="h-11 min-w-0 flex-1 rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-sm font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
               >
                 {activeProducts.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -249,7 +249,7 @@ export default function RecipeManagementModal({
           <div className="sm:col-span-3">
             <label
               htmlFor="rcp-yield-qty"
-              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
               {isId ? 'Hasil Produksi (Yield)' : 'Batch Yield'}
             </label>
@@ -265,10 +265,10 @@ export default function RecipeManagementModal({
                   yieldQuantity: e.target.value,
                 }))
               }
-              className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 text-sm font-extrabold tabular-nums text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-sm font-extrabold tabular-nums text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             />
             {errors.yieldQuantity && (
-              <p className="mt-1 text-xs font-semibold text-rose-600">
+              <p className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]">
                 {errors.yieldQuantity}
               </p>
             )}
@@ -277,7 +277,7 @@ export default function RecipeManagementModal({
           <div className="sm:col-span-3">
             <label
               htmlFor="rcp-yield-unit"
-              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
               {isId ? 'Satuan Hasil' : 'Yield Unit'}
             </label>
@@ -289,19 +289,19 @@ export default function RecipeManagementModal({
                 setFormData((prev) => ({ ...prev, yieldUnit: e.target.value }))
               }
               placeholder="Box / Porsi / Cup"
-              className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 text-sm font-semibold text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-sm font-semibold text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             />
           </div>
         </div>
 
         {/* Ingredients Table */}
-        <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-900/50">
+        <div className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h4 className="text-xs font-extrabold text-slate-900 dark:text-white">
+              <h4 className="text-xs font-extrabold text-[var(--app-text-primary)]">
                 {isId ? 'Komposisi Bahan Baku & Kemasan' : 'Ingredients & Packaging'}
               </h4>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="text-[11px] text-[var(--app-text-secondary)]">
                 {isId
                   ? 'Konversi gram/kg dan ml/L dihitung otomatis dari harga beli bahan terkini.'
                   : 'Gram/kg and ml/L conversions calculate automatically from latest material purchase cost.'}
@@ -310,7 +310,7 @@ export default function RecipeManagementModal({
             <button
               type="button"
               onClick={handleAddIngredient}
-              className="inline-flex min-h-[34px] items-center gap-1 rounded-xl border border-[#F3C5A8] bg-white px-3 py-1 text-xs font-bold text-[#C24615] hover:bg-[#FFF8F2] dark:border-orange-500/40 dark:bg-slate-800 dark:text-orange-300"
+              className="inline-flex min-h-[34px] items-center gap-1 rounded-xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] px-3 py-1 text-xs font-bold text-[var(--app-primary-accent)] hover:bg-[var(--app-primary-subtle)]"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{isId ? 'Tambah Bahan' : 'Add Ingredient'}</span>
@@ -328,7 +328,7 @@ export default function RecipeManagementModal({
               return (
                 <div
                   key={idx}
-                  className="grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-800 sm:grid-cols-12 sm:items-center"
+                  className="grid grid-cols-1 gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-2.5 sm:grid-cols-12 sm:items-center"
                 >
                   <div className="sm:col-span-5">
                     <select
@@ -339,7 +339,7 @@ export default function RecipeManagementModal({
                           inventoryItemId: e.target.value,
                         })
                       }
-                      className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-2 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      className="h-9 w-full rounded-lg border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
                     >
                       {activeInventory.map((item) => (
                         <option key={item.id} value={item.id}>
@@ -359,7 +359,7 @@ export default function RecipeManagementModal({
                       onChange={(e) =>
                         handleUpdateIngredient(idx, { quantity: e.target.value })
                       }
-                      className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-2 text-xs font-bold tabular-nums text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                      className="h-9 w-full rounded-lg border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2 text-xs font-bold tabular-nums text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
                     />
                   </div>
 
@@ -370,7 +370,7 @@ export default function RecipeManagementModal({
                       onChange={(e) =>
                         handleUpdateIngredient(idx, { unit: e.target.value })
                       }
-                      className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-2 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      className="h-9 w-full rounded-lg border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
                     >
                       {units.map((u) => (
                         <option key={u} value={u}>
@@ -380,7 +380,7 @@ export default function RecipeManagementModal({
                     </select>
                   </div>
 
-                  <div className="text-right text-xs font-extrabold text-slate-800 tabular-nums dark:text-slate-100 sm:col-span-2">
+                  <div className="text-right text-xs font-extrabold text-[var(--app-text-primary)] tabular-nums sm:col-span-2">
                     {formatRupiah(cost, true)}
                   </div>
 
@@ -389,7 +389,7 @@ export default function RecipeManagementModal({
                       type="button"
                       onClick={() => handleRemoveIngredient(idx)}
                       aria-label={isId ? 'Hapus bahan' : 'Remove ingredient'}
-                      className="flex h-9 w-9 items-center justify-center rounded-lg text-rose-600 hover:bg-rose-50 dark:text-rose-400"
+                      className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--app-danger-text)] hover:bg-[var(--app-danger-bg)]"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -399,33 +399,33 @@ export default function RecipeManagementModal({
             })}
           </div>
           {errors.ingredients && (
-            <p className="mt-2 text-xs font-semibold text-rose-600 dark:text-rose-400">
+            <p className="mt-2 text-xs font-semibold text-[var(--app-danger-text)]">
               {errors.ingredients}
             </p>
           )}
         </div>
 
         {/* HPP Comparison & Recommended Selling Price */}
-        <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900/40 sm:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-4 sm:grid-cols-4">
           <div>
-            <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+            <p className="text-[11px] font-bold text-[var(--app-text-secondary)]">
               {isId ? 'HPP Saat Ini (Baru)' : 'Current COGS'}
             </p>
-            <p className="mt-1 text-base font-extrabold text-[#C24615] tabular-nums dark:text-orange-400">
+            <p className="mt-1 text-base font-extrabold text-[var(--app-primary-accent)] tabular-nums">
               {formatRupiah(liveHpp, true)}
             </p>
           </div>
           <div>
-            <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+            <p className="text-[11px] font-bold text-[var(--app-text-secondary)]">
               {isId ? 'HPP Sebelumnya' : 'Previous COGS'}
             </p>
-            <p className="mt-1 text-base font-bold text-slate-800 tabular-nums dark:text-slate-100">
+            <p className="mt-1 text-base font-bold text-[var(--app-text-primary)] tabular-nums">
               {formatRupiah(previousHpp, true)}
             </p>
             {hppDiff !== 0 && (
               <p
                 className={`text-[11px] font-bold tabular-nums ${
-                  hppDiff > 0 ? 'text-rose-600' : 'text-emerald-600'
+                  hppDiff > 0 ? 'text-[var(--app-danger-text)]' : 'text-[var(--app-success-text)]'
                 }`}
               >
                 {hppDiff > 0 ? '+' : '-'}
@@ -434,29 +434,29 @@ export default function RecipeManagementModal({
             )}
           </div>
           <div>
-            <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+            <p className="text-[11px] font-bold text-[var(--app-text-secondary)]">
               {isId ? 'Estimasi Margin' : 'Est. Margin'}
             </p>
-            <p className="mt-1 text-base font-extrabold text-emerald-700 tabular-nums dark:text-emerald-400">
+            <p className="mt-1 text-base font-extrabold text-[var(--app-success-text)] tabular-nums">
               {estimatedMargin}%
             </p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="text-[11px] text-[var(--app-text-secondary)]">
               {isId ? 'Harga jual:' : 'Price:'} {formatRupiah(effectivePrice, true)}
             </p>
           </div>
           <div>
-            <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+            <p className="text-[11px] font-bold text-[var(--app-text-secondary)]">
               {isId ? 'Rekomendasi Harga (55%)' : 'Recommended (55%)'}
             </p>
-            <p className="mt-1 text-base font-extrabold text-slate-900 tabular-nums dark:text-white">
+            <p className="mt-1 text-base font-extrabold text-[var(--app-text-primary)] tabular-nums">
               {formatRupiah(recommendedPrice, true)}
             </p>
           </div>
         </div>
 
         {/* Optional Explicit Selling Price Update */}
-        <div className="flex flex-col gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-900/40 sm:flex-row sm:items-center sm:justify-between">
-          <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+        <div className="flex flex-col gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3 sm:flex-row sm:items-center sm:justify-between">
+          <label className="flex items-center gap-2 text-xs font-semibold text-[var(--app-text-primary)]">
             <input
               type="checkbox"
               checked={formData.applySellingPrice}
@@ -467,7 +467,7 @@ export default function RecipeManagementModal({
                   sellingPrice: prev.sellingPrice || recommendedPrice,
                 }))
               }
-              className="h-4 w-4 rounded accent-[#C24615]"
+              className="h-4 w-4 rounded accent-[var(--app-primary)]"
             />
             <span>
               {isId
@@ -488,7 +488,7 @@ export default function RecipeManagementModal({
                   sellingPrice: parseRupiahInput(e.target.value),
                 }))
               }
-              className="h-9 w-40 rounded-lg border border-slate-200 bg-white px-3 text-xs font-extrabold tabular-nums text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              className="h-9 w-40 rounded-lg border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-extrabold tabular-nums text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             />
           )}
         </div>
@@ -497,7 +497,7 @@ export default function RecipeManagementModal({
           <div>
             <label
               htmlFor="rcp-note-input"
-              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
               {isId ? 'Catatan Perubahan Resep' : 'Revision Note'}
             </label>
@@ -513,19 +513,19 @@ export default function RecipeManagementModal({
                   ? 'Contoh: Penyesuaian gramasi puree labu'
                   : 'Example: Adjusted puree weight'
               }
-              className="h-10 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 text-xs font-medium text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              className="h-10 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-medium text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             />
           </div>
 
           <div className="flex items-end">
-            <label className="flex min-h-[40px] items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+            <label className="flex min-h-[40px] items-center gap-2 text-xs font-bold text-[var(--app-text-primary)]">
               <input
                 type="checkbox"
                 checked={formData.isActive}
                 onChange={(e) =>
                   setFormData((prev) => ({ ...prev, isActive: e.target.checked }))
                 }
-                className="h-4 w-4 rounded accent-[#C24615]"
+                className="h-4 w-4 rounded accent-[var(--app-primary)]"
               />
               <span>
                 {isId
@@ -538,24 +538,24 @@ export default function RecipeManagementModal({
 
         {/* Revision History */}
         {existingRecipe?.revisionHistory?.length > 0 && (
-          <div className="rounded-xl border border-slate-200/80 p-3 dark:border-slate-800">
-            <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
-              <History className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+          <div className="rounded-xl border border-[var(--app-border)] p-3">
+            <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-[var(--app-text-primary)]">
+              <History className="h-3.5 w-3.5 text-[var(--app-text-muted)]" aria-hidden="true" />
               <span>{isId ? 'Riwayat Perubahan Resep' : 'Recipe Revision History'}</span>
             </p>
-            <ul className="max-h-28 space-y-1.5 overflow-y-auto text-[11px] text-slate-600 dark:text-slate-300">
+            <ul className="max-h-28 space-y-1.5 overflow-y-auto text-[11px] text-[var(--app-text-secondary)]">
               {existingRecipe.revisionHistory.map((rev) => (
                 <li
                   key={rev.id}
-                  className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-1 last:border-none dark:border-slate-800"
+                  className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-divider)] pb-1 last:border-none"
                 >
                   <span>
-                    <strong className="text-slate-800 dark:text-slate-100">
+                    <strong className="text-[var(--app-text-primary)]">
                       {rev.actor}
                     </strong>{' '}
                     • {isId ? rev.noteId : rev.noteEn}
                   </span>
-                  <span className="tabular-nums text-slate-500 dark:text-slate-400">
+                  <span className="tabular-nums text-[var(--app-text-muted)]">
                     {formatRupiah(rev.previousHpp, false)} {'->'}{' '}
                     {formatRupiah(rev.newHpp, false)} •{' '}
                     {formatWibDateTimeDisplay(rev.changedAt, lang)}
@@ -566,18 +566,18 @@ export default function RecipeManagementModal({
           </div>
         )}
 
-        <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 dark:border-slate-800 sm:flex-row sm:justify-end">
+        <div className="flex flex-col-reverse gap-2 border-t border-[var(--app-divider)] pt-4 sm:flex-row sm:justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            className="min-h-[44px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-elevated)]"
           >
             {isId ? 'Tutup' : 'Close'}
           </button>
           <button
             type="submit"
             disabled={isSubmitting}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#C24615] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#D9531E] disabled:opacity-60"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--app-primary)] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[var(--app-primary-hover)] disabled:opacity-60"
           >
             {isSubmitting && (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

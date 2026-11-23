@@ -114,7 +114,7 @@ export default function FinancialExportModal({
     >
       <form onSubmit={handleConfirm} className="space-y-4">
         <div>
-          <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+          <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]">
             {isId ? '1. Pilih Jenis Laporan' : '1. Choose Report Scope'}
           </p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -125,16 +125,16 @@ export default function FinancialExportModal({
                   key={rt.id}
                   type="button"
                   onClick={() => setReportType(rt.id)}
-                  className={`rounded-2xl border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-[#C24615] ${
+                  className={`rounded-2xl border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
                     selected
-                      ? 'border-[#C24615] bg-[#FFF8F2] dark:border-orange-500/60 dark:bg-orange-950/30'
-                      : 'border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900/50 dark:hover:bg-slate-800'
+                      ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-light)]'
+                      : 'border-[var(--app-border)] bg-[var(--app-card-bg)] hover:bg-[var(--app-surface-secondary)]'
                   }`}
                 >
-                  <p className="text-xs font-extrabold text-slate-900 dark:text-white">
+                  <p className="text-xs font-extrabold text-[var(--app-text-primary)]">
                     {isId ? rt.labelId : rt.labelEn}
                   </p>
-                  <p className="mt-0.5 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+                  <p className="mt-0.5 text-[11px] leading-snug text-[var(--app-text-secondary)]">
                     {isId ? rt.descId : rt.descEn}
                   </p>
                 </button>
@@ -144,7 +144,7 @@ export default function FinancialExportModal({
         </div>
 
         <div>
-          <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+          <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]">
             {isId ? '2. Pilih Format Berkas' : '2. Choose File Format'}
           </p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -156,23 +156,23 @@ export default function FinancialExportModal({
                   key={fmt.id}
                   type="button"
                   onClick={() => setFormat(fmt.id)}
-                  className={`flex items-start gap-2.5 rounded-2xl border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-[#C24615] ${
+                  className={`flex items-start gap-2.5 rounded-2xl border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
                     selected
-                      ? 'border-[#C24615] bg-[#FFF8F2] dark:border-orange-500/60 dark:bg-orange-950/30'
-                      : 'border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900/50 dark:hover:bg-slate-800'
+                      ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-light)]'
+                      : 'border-[var(--app-border)] bg-[var(--app-card-bg)] hover:bg-[var(--app-surface-secondary)]'
                   }`}
                 >
                   <Icon
                     className={`mt-0.5 h-4 w-4 shrink-0 ${
-                      selected ? 'text-[#C24615] dark:text-orange-300' : 'text-slate-400'
+                      selected ? 'text-[var(--app-primary-accent)]' : 'text-[var(--app-text-muted)]'
                     }`}
                     aria-hidden="true"
                   />
                   <div>
-                    <p className="text-xs font-extrabold text-slate-900 dark:text-white">
+                    <p className="text-xs font-extrabold text-[var(--app-text-primary)]">
                       {isId ? fmt.labelId : fmt.labelEn}
                     </p>
-                    <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
+                    <p className="mt-0.5 text-[10px] text-[var(--app-text-secondary)]">
                       {isId ? fmt.descId : fmt.descEn}
                     </p>
                   </div>
@@ -183,23 +183,23 @@ export default function FinancialExportModal({
         </div>
 
         {error && (
-          <p role="alert" className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+          <p role="alert" className="text-xs font-semibold text-[var(--app-danger-text)]">
             {error}
           </p>
         )}
 
-        <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+        <div className="flex justify-end gap-2 border-t border-[var(--app-divider)] pt-3">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[42px] rounded-xl border border-slate-200 px-4 text-xs font-bold text-slate-700 dark:border-slate-700 dark:text-slate-200"
+            className="min-h-[42px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 text-xs font-bold text-[var(--app-text-primary)]"
           >
             {isId ? 'Batal' : 'Cancel'}
           </button>
           <button
             type="submit"
             disabled={isExporting || !canExport}
-            className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#C24615] px-5 text-xs font-bold text-white hover:bg-[#D9531E] disabled:opacity-50"
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[var(--app-primary)] px-5 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)] disabled:opacity-50"
           >
             {isExporting ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

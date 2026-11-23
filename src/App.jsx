@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import LoginPage from './pages/LoginPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
@@ -27,6 +27,13 @@ export default function App() {
   const [darkMode, setDarkModeState] = useState(
     () => Boolean(getOutletSettings()?.system?.darkMode),
   );
+
+  // Sync theme class on <html> so portals, root CSS variables, and native controls follow immediately.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle('dark', darkMode);
+    root.style.colorScheme = darkMode ? 'dark' : 'light';
+  }, [darkMode]);
 
   const setLang = (nextLang) => {
     const resolved = nextLang === 'EN' ? 'EN' : 'ID';

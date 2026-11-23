@@ -119,10 +119,10 @@ export default function SystemBackupSection({
   };
 
   const inputClass = (hasError) =>
-    `h-11 w-full rounded-xl border bg-[#F8FAFC] px-3.5 text-sm font-semibold text-slate-900 transition-colors focus:bg-white focus:outline-none focus:ring-2 dark:bg-[#0F1420] dark:text-slate-100 dark:focus:bg-slate-900 ${
+    `h-11 w-full rounded-xl border bg-[var(--app-input-bg)] px-3.5 text-sm font-semibold text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] transition-colors focus:outline-none focus:ring-2 ${
       hasError
-        ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-600'
-        : 'border-slate-200 focus:border-[#C24615] focus:ring-[#C24615]/15 dark:border-slate-700 dark:focus:border-orange-400'
+        ? 'border-[var(--app-danger-border)] focus:border-[var(--app-danger)] focus:ring-[var(--app-danger)]/20'
+        : 'border-[var(--app-border)] focus:border-[var(--app-primary-accent)] focus:ring-[var(--app-primary-accent)]/15'
     }`;
 
   return (
@@ -142,10 +142,10 @@ export default function SystemBackupSection({
           <div>
             <label
               htmlFor="settings-owner-name"
-              className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
             >
               {isId ? 'Nama Lengkap Owner / Admin' : 'Owner / Admin Full Name'}{' '}
-              <span className="text-rose-600">*</span>
+              <span className="text-[var(--app-danger-text)]">*</span>
             </label>
             <input
               id="settings-owner-name"
@@ -161,7 +161,7 @@ export default function SystemBackupSection({
           <div>
             <label
               htmlFor="settings-owner-role"
-              className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
             >
               {isId ? 'Label Jabatan / Peran' : 'Account Role Title'}
             </label>
@@ -183,10 +183,10 @@ export default function SystemBackupSection({
           <div>
             <label
               htmlFor="settings-owner-email"
-              className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
             >
               {isId ? 'Email Akun Utama' : 'Primary Account Email'}{' '}
-              <span className="text-rose-600">*</span>
+              <span className="text-[var(--app-danger-text)]">*</span>
             </label>
             <input
               id="settings-owner-email"
@@ -202,7 +202,7 @@ export default function SystemBackupSection({
           <div>
             <label
               htmlFor="settings-owner-phone"
-              className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
             >
               {isId ? 'Nomor WhatsApp Penanggung Jawab' : 'Owner WhatsApp Number'}
             </label>
@@ -262,27 +262,27 @@ export default function SystemBackupSection({
                     setDarkMode(modeOpt.isDark);
                     onChangeSystem({ darkMode: modeOpt.isDark });
                   }}
-                  className={`flex min-h-[48px] items-start gap-3 rounded-2xl border p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-[#C24615] ${
+                  className={`flex min-h-[48px] items-start gap-3 rounded-2xl border p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
                     selected
-                      ? 'border-[#C24615] bg-orange-50/70 dark:border-orange-500 dark:bg-orange-950/35'
-                      : 'border-slate-200 bg-[#F8FAFC] hover:bg-slate-100 dark:border-slate-800 dark:bg-[#0F1420] dark:hover:bg-slate-800'
+                      ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-light)]'
+                      : 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] hover:bg-[var(--app-card-bg)]'
                   }`}
                 >
                   <div
                     aria-hidden="true"
                     className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
                       selected
-                        ? 'bg-[#C24615] text-white'
-                        : 'bg-white text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                        ? 'bg-[var(--app-primary)] text-white'
+                        : 'bg-[var(--app-card-bg)] text-[var(--app-text-secondary)]'
                     }`}
                   >
                     <IconComp className="h-4 w-4" />
                   </div>
                   <div>
-                    <p className="text-xs font-extrabold text-slate-900 dark:text-white">
+                    <p className="text-xs font-extrabold text-[var(--app-text-primary)]">
                       {modeOpt.label}
                     </p>
-                    <p className="mt-0.5 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                    <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--app-text-secondary)]">
                       {modeOpt.desc}
                     </p>
                   </div>
@@ -294,7 +294,7 @@ export default function SystemBackupSection({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {/* Language Switcher */}
             <div>
-              <p className="mb-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
+              <p className="mb-1.5 text-xs font-bold text-[var(--app-text-secondary)]">
                 {isId ? 'Bahasa Antarmuka' : 'Interface Language'}
               </p>
               <div className="grid grid-cols-2 gap-2">
@@ -312,10 +312,10 @@ export default function SystemBackupSection({
                         setLang(opt.code);
                         onChangeSystem({ lang: opt.code });
                       }}
-                      className={`min-h-[44px] rounded-xl border px-3 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[#C24615] ${
+                      className={`min-h-[44px] rounded-xl border px-3 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
                         active
-                          ? 'border-[#C24615] bg-orange-50/70 text-[#C24615] dark:border-orange-500 dark:bg-orange-950/40 dark:text-orange-300'
-                          : 'border-slate-200 bg-[#F8FAFC] text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#0F1420] dark:text-slate-200'
+                          ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]'
+                          : 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)] hover:bg-[var(--app-card-bg)]'
                       }`}
                     >
                       {opt.label}
@@ -328,7 +328,7 @@ export default function SystemBackupSection({
             <div>
               <label
                 htmlFor="settings-system-idle-timeout"
-                className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
               >
                 {isId ? 'Batas Waktu Kunci Sesi Kasir' : 'Cashier Idle Lock Timeout'}
               </label>
@@ -383,27 +383,27 @@ export default function SystemBackupSection({
       >
         <div className="space-y-4">
           <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-3.5 dark:border-slate-800 dark:bg-[#0F1420]">
-              <dt className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+            <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3.5">
+              <dt className="text-[11px] font-semibold text-[var(--app-text-muted)]">
                 {isId ? 'Anggota Tim Aktif' : 'Active Team Members'}
               </dt>
-              <dd className="mt-1 text-lg font-extrabold text-slate-900 tabular-nums dark:text-white">
+              <dd className="mt-1 text-lg font-extrabold text-[var(--app-text-primary)] tabular-nums">
                 {securityStats.activeStaff} {isId ? 'Personel' : 'Staff'}
               </dd>
             </div>
-            <div className="rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-3.5 dark:border-slate-800 dark:bg-[#0F1420]">
-              <dt className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+            <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3.5">
+              <dt className="text-[11px] font-semibold text-[var(--app-text-muted)]">
                 {isId ? 'Akun Login Email' : 'Email Login Accounts'}
               </dt>
-              <dd className="mt-1 text-lg font-extrabold text-emerald-700 tabular-nums dark:text-emerald-400">
+              <dd className="mt-1 text-lg font-extrabold text-[var(--app-success-text)] tabular-nums">
                 {securityStats.emailConfiguredCount} {isId ? 'Akun' : 'Accounts'}
               </dd>
             </div>
-            <div className="rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-3.5 dark:border-slate-800 dark:bg-[#0F1420]">
-              <dt className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+            <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3.5">
+              <dt className="text-[11px] font-semibold text-[var(--app-text-muted)]">
                 {isId ? 'Role RBAC Terdaftar' : 'Configured RBAC Roles'}
               </dt>
-              <dd className="mt-1 text-lg font-extrabold text-slate-900 tabular-nums dark:text-white">
+              <dd className="mt-1 text-lg font-extrabold text-[var(--app-text-primary)] tabular-nums">
                 {securityStats.rolesCount} {isId ? 'Role' : 'Roles'}
               </dd>
             </div>
@@ -413,7 +413,7 @@ export default function SystemBackupSection({
             <button
               type="button"
               onClick={onNavigateAccessControl}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#121621] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#1E2436] dark:bg-[#C24615] dark:hover:bg-[#D9531E]"
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[var(--app-primary-hover)]"
             >
               <span>{isId ? 'Kelola User & Hak Akses' : 'Manage Users & Access'}</span>
               <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -421,7 +421,7 @@ export default function SystemBackupSection({
             <button
               type="button"
               onClick={onNavigatePayments}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 py-2 text-xs font-bold text-[var(--app-text-secondary)] transition-colors hover:bg-[var(--app-surface-secondary)]"
             >
               <span>{isId ? 'Kredensial API & QRIS' : 'API & QRIS Credentials'}</span>
               <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -429,7 +429,7 @@ export default function SystemBackupSection({
             <button
               type="button"
               onClick={onNavigateSupport}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 py-2 text-xs font-bold text-[var(--app-text-secondary)] transition-colors hover:bg-[var(--app-surface-secondary)]"
             >
               <span>{isId ? 'Hubungi Admin Support' : 'Contact Admin Support'}</span>
               <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -453,7 +453,7 @@ export default function SystemBackupSection({
           {backupError && (
             <div
               role="alert"
-              className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-200"
+              className="flex items-center gap-2 rounded-xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-3.5 py-2.5 text-xs font-semibold text-[var(--app-danger-text)]"
             >
               <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{backupError}</span>
@@ -464,7 +464,7 @@ export default function SystemBackupSection({
             <button
               type="button"
               onClick={onExportBackup}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#C24615] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#D9531E] focus-visible:outline-2 focus-visible:outline-[#C24615]"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
             >
               <Download className="h-4 w-4" aria-hidden="true" />
               <span>{isId ? 'Unduh Backup Lengkap (.json)' : 'Download Full Backup (.json)'}</span>
@@ -481,9 +481,9 @@ export default function SystemBackupSection({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-800 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-700 dark:bg-[#0F1420] dark:text-slate-100 dark:hover:bg-slate-800"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-card-bg)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
             >
-              <Upload className="h-4 w-4 text-slate-500" aria-hidden="true" />
+              <Upload className="h-4 w-4 text-[var(--app-text-muted)]" aria-hidden="true" />
               <span>{isId ? 'Pulihkan dari File (.json)' : 'Restore from File (.json)'}</span>
             </button>
           </div>
@@ -502,7 +502,7 @@ export default function SystemBackupSection({
         }
       >
         {auditLogs.length === 0 ? (
-          <p className="py-4 text-center text-xs text-slate-500 dark:text-slate-400">
+          <p className="py-4 text-center text-xs text-[var(--app-text-muted)]">
             {isId ? 'Belum ada catatan perubahan.' : 'No audit entries recorded yet.'}
           </p>
         ) : (
@@ -510,17 +510,17 @@ export default function SystemBackupSection({
             {auditLogs.slice(0, 15).map((entry) => (
               <li
                 key={entry.id}
-                className="flex flex-col justify-between gap-1 rounded-xl border border-slate-200/80 bg-[#F8FAFC] px-3.5 py-2.5 text-xs dark:border-slate-800 dark:bg-[#0F1420] sm:flex-row sm:items-center"
+                className="flex flex-col justify-between gap-1 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3.5 py-2.5 text-xs sm:flex-row sm:items-center"
               >
                 <div className="min-w-0">
-                  <p className="font-bold text-slate-900 dark:text-slate-100">
+                  <p className="font-bold text-[var(--app-text-primary)]">
                     {isId ? entry.summaryId : entry.summaryEn}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="mt-0.5 text-[11px] text-[var(--app-text-muted)]">
                     {entry.actor}
                   </p>
                 </div>
-                <span className="shrink-0 text-[11px] font-semibold text-slate-500 tabular-nums dark:text-slate-400">
+                <span className="shrink-0 text-[11px] font-semibold text-[var(--app-text-muted)] tabular-nums">
                   {formatWibDateTime(entry.at, lang)}
                 </span>
               </li>
@@ -544,7 +544,7 @@ export default function SystemBackupSection({
         <button
           type="button"
           onClick={() => setResetConfirmOpen(true)}
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-4 py-2 text-xs font-extrabold text-rose-800 transition-colors hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-rose-600 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-200 dark:hover:bg-rose-900/50"
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-4 py-2 text-xs font-extrabold text-[var(--app-danger-text)] transition-colors hover:opacity-90 focus-visible:outline-2 focus-visible:outline-rose-600"
         >
           <RotateCcw className="h-4 w-4" aria-hidden="true" />
           <span>{isId ? 'Reset Pengaturan Gerai' : 'Reset Outlet Settings'}</span>
@@ -560,29 +560,29 @@ export default function SystemBackupSection({
           maxWidthClass="max-w-md"
           onClose={() => setPendingBackup(null)}
         >
-          <div className="space-y-4 text-xs text-slate-600 dark:text-slate-300">
+          <div className="space-y-4 text-xs text-[var(--app-text-secondary)]">
             <p className="leading-relaxed">
               {isId
                 ? 'Arsip cadangan valid ditemukan. Memulihkan file ini akan menimpa pengaturan dan data lokal di browser saat ini dengan isi arsip berikut:'
                 : 'Valid backup archive verified. Restoring will replace current local browser state with this snapshot:'}
             </p>
-            <dl className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-900">
+            <dl className="space-y-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3">
               <div className="flex justify-between gap-2">
-                <dt className="text-slate-500">{isId ? 'Gerai' : 'Outlet'}</dt>
-                <dd className="font-bold text-slate-900 dark:text-white">
+                <dt className="text-[var(--app-text-muted)]">{isId ? 'Gerai' : 'Outlet'}</dt>
+                <dd className="font-bold text-[var(--app-text-primary)]">
                   {pendingBackup.summary.outletName}
                 </dd>
               </div>
               <div className="flex justify-between gap-2">
-                <dt className="text-slate-500">{isId ? 'Jumlah Modul' : 'Modules'}</dt>
-                <dd className="font-bold tabular-nums text-slate-900 dark:text-white">
+                <dt className="text-[var(--app-text-muted)]">{isId ? 'Jumlah Modul' : 'Modules'}</dt>
+                <dd className="font-bold tabular-nums text-[var(--app-text-primary)]">
                   {pendingBackup.summary.keyCount}
                 </dd>
               </div>
               {pendingBackup.summary.exportedAt && (
                 <div className="flex justify-between gap-2">
-                  <dt className="text-slate-500">{isId ? 'Diekspor Pada' : 'Exported At'}</dt>
-                  <dd className="font-semibold text-slate-700 dark:text-slate-200">
+                  <dt className="text-[var(--app-text-muted)]">{isId ? 'Diekspor Pada' : 'Exported At'}</dt>
+                  <dd className="font-semibold text-[var(--app-text-secondary)]">
                     {formatWibDateTime(pendingBackup.summary.exportedAt, lang)}
                   </dd>
                 </div>
@@ -593,7 +593,7 @@ export default function SystemBackupSection({
               <button
                 type="button"
                 onClick={() => setPendingBackup(null)}
-                className="min-h-[42px] rounded-xl border border-slate-200 px-4 font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+                className="min-h-[42px] rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 font-bold text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)]"
               >
                 {isId ? 'Batal' : 'Cancel'}
               </button>
@@ -601,7 +601,7 @@ export default function SystemBackupSection({
                 type="button"
                 disabled={restoring}
                 onClick={handleConfirmRestore}
-                className="min-h-[42px] rounded-xl bg-[#C24615] px-4 font-bold text-white hover:bg-[#D9531E] disabled:opacity-50"
+                className="min-h-[42px] rounded-xl bg-[var(--app-primary)] px-4 font-bold text-white hover:bg-[var(--app-primary-hover)] disabled:opacity-50"
               >
                 {restoring
                   ? isId
@@ -624,13 +624,13 @@ export default function SystemBackupSection({
           maxWidthClass="max-w-md"
           onClose={() => setResetConfirmOpen(false)}
         >
-          <div className="space-y-4 text-xs text-slate-600 dark:text-slate-300">
+          <div className="space-y-4 text-xs text-[var(--app-text-secondary)]">
             <p className="leading-relaxed">
               {isId
                 ? 'Seluruh pengaturan profil gerai, jam buka, konfigurasi struk, tarif pajak PB1 (10%), dan preferensi perangkat akan dikembalikan ke standar Khas Cepu.'
                 : 'Outlet profile, operating hours, receipt format, PB1 tax rate (10%), and hardware settings will return to the Khas Cepu baseline.'}
             </p>
-            <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 font-semibold text-emerald-900 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-200">
+            <p className="rounded-xl border border-[var(--app-success-border)] bg-[var(--app-success-bg)] p-3 font-semibold text-[var(--app-success-text)]">
               {isId
                 ? 'Catatan: Data transaksi kasir, daftar staf, dan stok inventaris bahan baku tidak akan terhapus.'
                 : 'Note: Cashier transactions, staff records, and inventory stock remain intact.'}
@@ -639,7 +639,7 @@ export default function SystemBackupSection({
               <button
                 type="button"
                 onClick={() => setResetConfirmOpen(false)}
-                className="min-h-[42px] rounded-xl border border-slate-200 px-4 font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+                className="min-h-[42px] rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 font-bold text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)]"
               >
                 {isId ? 'Batal' : 'Cancel'}
               </button>
@@ -647,7 +647,7 @@ export default function SystemBackupSection({
                 type="button"
                 disabled={resetting}
                 onClick={handleConfirmReset}
-                className="min-h-[42px] rounded-xl bg-rose-600 px-4 font-bold text-white hover:bg-rose-700 disabled:opacity-50"
+                className="min-h-[42px] rounded-xl bg-[var(--app-danger-solid)] px-4 font-bold text-white hover:bg-[var(--app-danger-solid-hover)] disabled:opacity-50"
               >
                 {resetting
                   ? isId

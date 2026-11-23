@@ -104,7 +104,7 @@ export default function StockAdjustmentModal({
         {submitError && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/50 dark:text-rose-200"
+            className="flex items-start gap-2 rounded-xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] p-3 text-xs font-semibold text-[var(--app-danger-text)]"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{submitError}</span>
@@ -112,7 +112,7 @@ export default function StockAdjustmentModal({
         )}
 
         <div>
-          <p className="mb-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
+          <p className="mb-1.5 text-xs font-bold text-[var(--app-text-primary)]">
             {isId ? 'Tipe Mutasi Stok' : 'Mutation Type'} *
           </p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -133,8 +133,8 @@ export default function StockAdjustmentModal({
                   aria-pressed={active}
                   className={`min-h-[38px] rounded-xl border px-2.5 py-1.5 text-xs font-bold transition-colors ${
                     active
-                      ? 'border-[#C24615] bg-[#FFF8F2] text-[#C24615] dark:border-orange-500/50 dark:bg-orange-950/50 dark:text-orange-300'
-                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                      ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]'
+                      : 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)] hover:text-[var(--app-text-primary)]'
                   }`}
                 >
                   {isId ? mt.labelId : mt.labelEn}
@@ -148,7 +148,7 @@ export default function StockAdjustmentModal({
           <div>
             <label
               htmlFor="adj-qty-input"
-              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
               {formData.type === 'opname'
                 ? isId
@@ -171,10 +171,10 @@ export default function StockAdjustmentModal({
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, quantity: e.target.value }))
               }
-              className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 text-sm font-extrabold tabular-nums text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3.5 text-sm font-extrabold tabular-nums text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             />
             {errors.quantity && (
-              <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+              <p className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]">
                 {errors.quantity}
               </p>
             )}
@@ -183,7 +183,7 @@ export default function StockAdjustmentModal({
           <div>
             <label
               htmlFor="adj-unit-select"
-              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
               {isId ? 'Satuan Input (Konversi Otomatis)' : 'Input Unit'}
             </label>
@@ -193,7 +193,7 @@ export default function StockAdjustmentModal({
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, unit: e.target.value }))
               }
-              className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 text-sm font-semibold text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-sm font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             >
               {compatibleUnits.map((u) => (
                 <option key={u} value={u}>
@@ -202,7 +202,7 @@ export default function StockAdjustmentModal({
               ))}
             </select>
             {errors.unit && (
-              <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+              <p className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]">
                 {errors.unit}
               </p>
             )}
@@ -212,7 +212,7 @@ export default function StockAdjustmentModal({
         <div>
           <label
             htmlFor="adj-reason-input"
-            className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+            className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
           >
             {isId ? 'Alasan & Catatan Audit Trail' : 'Audit Reason'} *
           </label>
@@ -228,10 +228,10 @@ export default function StockAdjustmentModal({
                 ? 'Contoh: Pemakaian produksi batch siang / Penyesuaian opname gudang'
                 : 'Example: Afternoon batch production usage / Warehouse stock count'
             }
-            className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 text-sm font-medium text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+            className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3.5 text-sm font-medium text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
           />
           {errors.reason && (
-            <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+            <p className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]">
               {errors.reason}
             </p>
           )}
@@ -240,7 +240,7 @@ export default function StockAdjustmentModal({
         <div>
           <label
             htmlFor="adj-ref-input"
-            className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+            className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
           >
             {isId ? 'Referensi Dokumen / PO / Batch (Opsional)' : 'Reference ID (Optional)'}
           </label>
@@ -252,32 +252,32 @@ export default function StockAdjustmentModal({
               setFormData((prev) => ({ ...prev, referenceId: e.target.value }))
             }
             placeholder="BATCH-01 / PO-20261119-001"
-            className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 text-sm font-medium text-slate-900 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+            className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3.5 text-sm font-medium text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
           />
         </div>
 
         {/* Live Stock & Valuation Preview */}
-        <div className="grid grid-cols-3 gap-2 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3 text-xs dark:border-slate-800 dark:bg-slate-900/50">
+        <div className="grid grid-cols-3 gap-2 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3 text-xs">
           <div>
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            <p className="text-[11px] font-medium text-[var(--app-text-secondary)]">
               {isId ? 'Stok Sebelum' : 'Before'}
             </p>
-            <p className="mt-0.5 font-extrabold text-slate-900 tabular-nums dark:text-white">
+            <p className="mt-0.5 font-extrabold text-[var(--app-text-primary)] tabular-nums">
               {item.quantity} {item.unit}
             </p>
           </div>
 
           <div>
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            <p className="text-[11px] font-medium text-[var(--app-text-secondary)]">
               {isId ? 'Stok Sesudah' : 'After'}
             </p>
             <p
               className={`mt-0.5 font-extrabold tabular-nums ${
                 !preview.valid
-                  ? 'text-rose-600 dark:text-rose-400'
+                  ? 'text-[var(--app-danger-text)]'
                   : nextStatus === 'safe'
-                    ? 'text-emerald-700 dark:text-emerald-400'
-                    : 'text-amber-700 dark:text-amber-400'
+                    ? 'text-[var(--app-success-text)]'
+                    : 'text-[var(--app-warning-text)]'
               }`}
             >
               {preview.stockAfter} {item.unit}
@@ -285,10 +285,10 @@ export default function StockAdjustmentModal({
           </div>
 
           <div className="text-right">
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            <p className="text-[11px] font-medium text-[var(--app-text-secondary)]">
               {isId ? 'Nilai Stok Baru' : 'New Value'}
             </p>
-            <p className="mt-0.5 font-extrabold text-slate-900 tabular-nums dark:text-white">
+            <p className="mt-0.5 font-extrabold text-[var(--app-text-primary)] tabular-nums">
               {formatRupiah(
                 Math.max(0, preview.stockAfter) * (item.costPerUnit || 0),
                 true,
@@ -297,18 +297,18 @@ export default function StockAdjustmentModal({
           </div>
         </div>
 
-        <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 dark:border-slate-800 sm:flex-row sm:justify-end">
+        <div className="flex flex-col-reverse gap-2 border-t border-[var(--app-divider)] pt-4 sm:flex-row sm:justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            className="min-h-[44px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-elevated)]"
           >
             {isId ? 'Batal' : 'Cancel'}
           </button>
           <button
             type="submit"
             disabled={isSubmitting || !preview.valid}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#C24615] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#D9531E] disabled:opacity-60"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--app-primary)] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[var(--app-primary-hover)] disabled:opacity-60"
           >
             {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
             <span>

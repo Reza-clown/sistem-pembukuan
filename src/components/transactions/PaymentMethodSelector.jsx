@@ -27,7 +27,7 @@ export default function PaymentMethodSelector({
     <div>
       <span
         id="payment-method-group-label"
-        className="mb-2 block text-xs font-bold text-slate-700 dark:text-slate-200"
+        className="mb-2 block text-xs font-bold text-[var(--tx-text-primary)]"
       >
         {copy.paymentMethodLabel}
       </span>
@@ -57,10 +57,10 @@ export default function PaymentMethodSelector({
               role="radio"
               aria-checked={isSelected}
               onClick={() => onChangeMethod(method.id)}
-              className={`flex min-h-[72px] items-start gap-3 rounded-2xl border p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C24615] ${
+              className={`flex min-h-[72px] items-start gap-3 rounded-2xl border p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tx-primary-accent)] ${
                 isSelected
-                  ? 'border-[#C24615] bg-[#FFF8F2] ring-1 ring-[#C24615]/30 dark:border-orange-400 dark:bg-orange-950/30 dark:ring-orange-400/20'
-                  : 'border-slate-200 bg-[#F8FAFC] hover:border-slate-300 hover:bg-slate-100/70 dark:border-slate-700 dark:bg-slate-900/70 dark:hover:border-slate-600 dark:hover:bg-slate-800/80'
+                  ? 'border-[var(--tx-primary)] bg-[var(--tx-primary-subtle)] ring-1 ring-[#B85C2A]/20 dark:border-[var(--tx-primary)] dark:bg-[#472A1F]/45 dark:ring-[#FDBA85]/20'
+                  : 'border-[var(--tx-border)] bg-[var(--tx-input-bg)] hover:border-[#CBD5E1] hover:bg-[var(--tx-surface-secondary)] dark:hover:border-[#475569]'
               }`}
             >
               {/* Radio indicator circle */}
@@ -68,12 +68,12 @@ export default function PaymentMethodSelector({
                 aria-hidden="true"
                 className={`mt-1 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
                   isSelected
-                    ? 'border-[#C24615] dark:border-orange-400'
-                    : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-800'
+                    ? 'border-[var(--tx-primary-accent)] bg-[var(--tx-input-bg)]'
+                    : 'border-[var(--tx-border)] bg-[var(--tx-input-bg)]'
                 }`}
               >
                 {isSelected && (
-                  <span className="h-2 w-2 rounded-full bg-[#C24615] dark:bg-orange-400" />
+                  <span className="h-2 w-2 rounded-full bg-[var(--tx-primary-accent)]" />
                 )}
               </span>
 
@@ -83,15 +83,15 @@ export default function PaymentMethodSelector({
                     aria-hidden="true"
                     className={`h-4 w-4 shrink-0 ${
                       isSelected
-                        ? 'text-[#C24615] dark:text-orange-300'
-                        : 'text-slate-500 dark:text-slate-400'
+                        ? 'text-[var(--tx-primary-accent)]'
+                        : 'text-[var(--tx-text-muted)]'
                     }`}
                   />
-                  <span className="text-xs font-bold text-slate-900 dark:text-white sm:text-[13px]">
+                  <span className="text-xs font-bold text-[var(--tx-text-primary)] sm:text-[13px]">
                     {label}
                   </span>
                 </div>
-                <p className="mt-1 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+                <p className="mt-1 text-[11px] leading-snug text-[var(--tx-text-secondary)]">
                   {desc}
                 </p>
               </div>
@@ -102,12 +102,12 @@ export default function PaymentMethodSelector({
 
       {/* Sub-account channel picker when Transfer / QRIS is selected */}
       {paymentMethod === 'non_cash' && (
-        <div className="mt-3 rounded-2xl border border-sky-200/80 bg-sky-50/70 p-3.5 dark:border-sky-800/60 dark:bg-sky-950/30">
+        <div className="mt-3 rounded-2xl border border-[var(--tx-info-border)] bg-[var(--tx-info-bg)] p-3.5">
           <label
             htmlFor="payment-account-select"
-            className="mb-2 flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200"
+            className="mb-2 flex items-center gap-1.5 text-xs font-bold text-[var(--tx-text-primary)]"
           >
-            <Building2 className="h-3.5 w-3.5 text-sky-700 dark:text-sky-300" aria-hidden="true" />
+            <Building2 className="h-3.5 w-3.5 text-[var(--tx-info-text)]" aria-hidden="true" />
             <span>{copy.nonCashAccountLabel}</span>
           </label>
 
@@ -120,10 +120,10 @@ export default function PaymentMethodSelector({
                   type="button"
                   onClick={() => onChangeAccount(acc.id)}
                   aria-pressed={active}
-                  className={`min-h-[42px] rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[#C24615] ${
+                  className={`min-h-[42px] rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] ${
                     active
-                      ? 'border-sky-600 bg-sky-600 text-white dark:border-sky-500 dark:bg-sky-600'
-                      : 'border-sky-200 bg-white text-slate-700 hover:border-sky-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-sky-600'
+                      ? 'border-[#1D4ED8] bg-[#1D4ED8] text-white dark:border-[#60A5FA]/70 dark:bg-[#284D76] dark:text-[#F1F5F9]'
+                      : 'border-[var(--tx-border)] bg-[var(--tx-input-bg)] text-[var(--tx-text-primary)] hover:border-[#1D4ED8]/50 dark:hover:border-[#60A5FA]/50'
                   }`}
                 >
                   {lang === 'ID' ? acc.labelId : acc.labelEn}
@@ -138,7 +138,7 @@ export default function PaymentMethodSelector({
                 <div>
                   <label
                     htmlFor="digital-payment-status-select"
-                    className="mb-1 block text-[11px] font-bold text-slate-700 dark:text-slate-200"
+                    className="mb-1 block text-[11px] font-bold text-[var(--tx-text-primary)]"
                   >
                     {lang === 'ID' ? 'Status Pembayaran Digital' : 'Digital Payment Status'}
                   </label>
@@ -146,7 +146,7 @@ export default function PaymentMethodSelector({
                     id="digital-payment-status-select"
                     value={paymentStatus}
                     onChange={(e) => onChangePaymentStatus(e.target.value)}
-                    className="min-h-[38px] w-full rounded-xl border border-sky-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    className="min-h-[38px] w-full rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--tx-text-primary)] focus:border-[var(--tx-primary-accent)] focus:outline-none"
                   >
                     <option value="confirmed">
                       {lang === 'ID'
@@ -166,7 +166,7 @@ export default function PaymentMethodSelector({
                 <div>
                   <label
                     htmlFor="digital-payment-ref-input"
-                    className="mb-1 block text-[11px] font-bold text-slate-700 dark:text-slate-200"
+                    className="mb-1 block text-[11px] font-bold text-[var(--tx-text-primary)]"
                   >
                     {lang === 'ID'
                       ? 'Referensi Pembayaran (Opsional)'
@@ -178,20 +178,20 @@ export default function PaymentMethodSelector({
                     value={paymentReference}
                     onChange={(e) => onChangePaymentReference(e.target.value)}
                     placeholder="Contoh: QRIS-REF-9921"
-                    className="min-h-[38px] w-full rounded-xl border border-sky-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    className="min-h-[38px] w-full rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] focus:border-[var(--tx-primary-accent)] focus:outline-none"
                   />
                 </div>
               )}
             </div>
           )}
 
-          <p className="mt-2.5 flex items-start gap-1.5 text-[11px] font-medium text-sky-800 dark:text-sky-300">
+          <p className="mt-2.5 flex items-start gap-1.5 text-[11px] font-medium text-[var(--tx-info-text)]">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>{copy.nonCashRuleHint}</span>
           </p>
 
           {error && (
-            <p role="alert" className="mt-1.5 text-xs font-semibold text-rose-700 dark:text-rose-400">
+            <p role="alert" className="mt-1.5 text-xs font-semibold text-[var(--tx-danger-text)]">
               {error}
             </p>
           )}
@@ -199,8 +199,8 @@ export default function PaymentMethodSelector({
       )}
 
       {paymentMethod === 'cash' && (
-        <p className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-          <Info className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+        <p className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-[var(--tx-text-secondary)]">
+          <Info className="h-3.5 w-3.5 shrink-0 text-[var(--tx-text-muted)]" aria-hidden="true" />
           <span>{copy.cashRuleHint}</span>
         </p>
       )}

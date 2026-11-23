@@ -169,17 +169,17 @@ export default function AddPaymentIntegrationModal({
         aria-hidden="true"
       />
 
-      <div className="relative z-10 flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-[#151B28]">
+      <div className="relative z-10 flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-[var(--app-border)] bg-[var(--app-card-bg)] shadow-2xl">
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-6 py-4 dark:border-slate-800">
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--app-divider)] px-6 py-4">
           <div>
             <h2
               id="add-payment-integration-title"
-              className="text-base font-extrabold text-slate-900 dark:text-white sm:text-lg"
+              className="text-base font-extrabold text-[var(--app-text-primary)] sm:text-lg"
             >
               {isId ? 'Hubungkan Bank atau Payment Gateway Baru' : 'Connect New Bank or Payment Gateway'}
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-0.5 text-xs text-[var(--app-text-muted)]">
               {isId
                 ? 'Mode Sandbox Simulasi: kredensial secret hanya disimpan sementara di memori sesi, tidak pernah di localStorage.'
                 : 'Sandbox Simulation Mode: secret credentials are kept in session memory only, never persisted to localStorage.'}
@@ -189,14 +189,14 @@ export default function AddPaymentIntegrationModal({
             type="button"
             onClick={onClose}
             aria-label={isId ? 'Tutup wizard integrasi' : 'Close integration wizard'}
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+            className="flex h-10 w-10 items-center justify-center rounded-xl text-[var(--app-text-muted)] hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)]"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
         {/* Stepper Bar */}
-        <div className="border-b border-slate-100 bg-slate-50/70 px-6 py-2.5 dark:border-slate-800 dark:bg-slate-900/50">
+        <div className="border-b border-[var(--app-divider)] bg-[var(--app-surface-secondary)] px-6 py-2.5">
           <div className="flex flex-wrap gap-1.5">
             {stepLabels.map((lbl, idx) => {
               const num = idx + 1;
@@ -207,10 +207,10 @@ export default function AddPaymentIntegrationModal({
                   key={lbl}
                   className={`rounded-lg px-2.5 py-1 text-[11px] font-bold ${
                     active
-                      ? 'bg-[#C24615] text-white'
+                      ? 'bg-[var(--app-primary)] text-white'
                       : done
-                        ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                        : 'text-slate-500 dark:text-slate-400'
+                        ? 'border border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
+                        : 'text-[var(--app-text-muted)]'
                   }`}
                 >
                   {lbl}
@@ -225,7 +225,7 @@ export default function AddPaymentIntegrationModal({
           {errorMsg && (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/50 dark:text-rose-200"
+              className="flex items-start gap-2 rounded-2xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-3.5 py-2.5 text-xs font-semibold text-[var(--app-danger-text)]"
             >
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{errorMsg}</span>
@@ -235,7 +235,7 @@ export default function AddPaymentIntegrationModal({
           {/* Step 1: Integration Type */}
           {step === 1 && (
             <div className="space-y-3">
-              <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
+              <p className="text-xs font-bold text-[var(--app-text-secondary)]">
                 {isId ? 'Pilih jenis saluran atau gateway yang akan dihubungkan:' : 'Choose the channel or gateway type to integrate:'}
               </p>
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -248,14 +248,14 @@ export default function AddPaymentIntegrationModal({
                       onClick={() => handleSelectType(item.id)}
                       className={`rounded-2xl border p-3.5 text-left transition-colors ${
                         selected
-                          ? 'border-[#C24615] bg-[#FFF8F2] ring-1 ring-[#C24615]/30 dark:border-orange-400 dark:bg-orange-950/30'
-                          : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900/50'
+                          ? 'border-[var(--app-primary-accent)] bg-[var(--app-primary-light)] ring-1 ring-[var(--app-primary-border)]'
+                          : 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] hover:bg-[var(--app-card-bg)]'
                       }`}
                     >
-                      <p className="text-xs font-extrabold text-slate-900 dark:text-white">
+                      <p className="text-xs font-extrabold text-[var(--app-text-primary)]">
                         {isId ? item.labelId : item.labelEn}
                       </p>
-                      <p className="mt-1 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+                      <p className="mt-1 text-[11px] leading-snug text-[var(--app-text-muted)]">
                         {isId ? item.descId : item.descEn}
                       </p>
                     </button>
@@ -263,7 +263,7 @@ export default function AddPaymentIntegrationModal({
                 })}
               </div>
 
-              <div className="flex items-start gap-2 rounded-2xl border border-sky-200/80 bg-sky-50/70 p-3 text-[11px] text-sky-900 dark:border-sky-800/50 dark:bg-sky-950/30 dark:text-sky-200">
+              <div className="flex items-start gap-2 rounded-2xl border border-[var(--app-info-border)] bg-[var(--app-info-bg)] p-3 text-[11px] text-[var(--app-info-text)]">
                 <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{isId ? selectedMeta.requirementsId : selectedMeta.requirementsEn}</span>
               </div>
@@ -274,7 +274,7 @@ export default function AddPaymentIntegrationModal({
           {step === 2 && (
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                <label className="mb-1 block text-xs font-bold text-[var(--app-text-secondary)]">
                   {isId ? 'Nama Provider *' : 'Provider Name *'}
                 </label>
                 <input
@@ -282,24 +282,24 @@ export default function AddPaymentIntegrationModal({
                   value={providerName}
                   onChange={(e) => setProviderName(e.target.value)}
                   placeholder={isBank ? 'Contoh: Bank BRI / BNI' : 'Contoh: Midtrans / Xendit / OVO'}
-                  className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-[#0F1420] dark:text-slate-100"
+                  className="min-h-[42px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 py-2 text-xs font-semibold text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                <label className="mb-1 block text-xs font-bold text-[var(--app-text-secondary)]">
                   {isId ? 'Nama Badan Usaha / Pemilik' : 'Business / Holder Name'}
                 </label>
                 <input
                   type="text"
                   value={businessName}
                   onChange={(e) => setBusinessName(e.target.value)}
-                  className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-[#0F1420] dark:text-slate-100"
+                  className="min-h-[42px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 py-2 text-xs font-semibold text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                <label className="mb-1 block text-xs font-bold text-[var(--app-text-secondary)]">
                   {isId ? 'Nama Akun / Merchant *' : 'Account / Merchant Display Name *'}
                 </label>
                 <input
@@ -307,25 +307,25 @@ export default function AddPaymentIntegrationModal({
                   value={accountName}
                   onChange={(e) => setAccountName(e.target.value)}
                   placeholder={isBank ? 'Contoh: BRI Giro Operasional' : 'Contoh: QRIS Dinamis Kasir #02'}
-                  className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-[#0F1420] dark:text-slate-100"
+                  className="min-h-[42px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 py-2 text-xs font-semibold text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                <label className="mb-1 block text-xs font-bold text-[var(--app-text-secondary)]">
                   {isId ? 'Outlet Terhubung' : 'Outlet'}
                 </label>
                 <input
                   type="text"
                   value="PumpkinItuFood Khas Cepu (OUTLET-001)"
                   disabled
-                  className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                  className="min-h-[42px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 py-2 text-xs font-semibold text-[var(--app-text-muted)]"
                 />
               </div>
 
               {!isBank && (
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <label className="mb-1 block text-xs font-bold text-[var(--app-text-secondary)]">
                     {isId ? 'Tarif MDR Kontrak (%)' : 'Contract MDR Rate (%)'}
                   </label>
                   <input
@@ -335,13 +335,13 @@ export default function AddPaymentIntegrationModal({
                     max="10"
                     value={mdrRatePercent}
                     onChange={(e) => setMdrRatePercent(e.target.value)}
-                    className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs font-semibold tabular-nums text-slate-800 dark:border-slate-700 dark:bg-[#0F1420] dark:text-slate-100"
+                    className="min-h-[42px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 py-2 text-xs font-semibold tabular-nums text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
                   />
                 </div>
               )}
 
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                <label className="mb-1 block text-xs font-bold text-[var(--app-text-secondary)]">
                   {isId ? 'Terminal / Meja Kasir (Opsional)' : 'Terminal / Register (Optional)'}
                 </label>
                 <input
@@ -349,7 +349,7 @@ export default function AddPaymentIntegrationModal({
                   value={terminalId}
                   onChange={(e) => setTerminalId(e.target.value)}
                   placeholder="Contoh: POS-KASIR-02"
-                  className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-[#0F1420] dark:text-slate-100"
+                  className="min-h-[42px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 py-2 text-xs font-semibold text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
                 />
               </div>
             </div>
@@ -358,7 +358,7 @@ export default function AddPaymentIntegrationModal({
           {/* Step 3: Credentials */}
           {step === 3 && (
             <div className="space-y-3.5">
-              <div className="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50/70 p-3 text-[11px] font-medium text-amber-900 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-200">
+              <div className="flex items-start gap-2 rounded-2xl border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] p-3 text-[11px] font-medium text-[var(--app-warning-text)]">
                 <KeyRound className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>
                   {isId
@@ -370,7 +370,7 @@ export default function AddPaymentIntegrationModal({
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                 {isBank ? (
                   <div>
-                    <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                    <label className="mb-1 block text-xs font-bold text-[var(--app-text-secondary)]">
                       {isId ? 'Nomor Rekening Bisnis *' : 'Business Account Number *'}
                     </label>
                     <input
@@ -378,12 +378,12 @@ export default function AddPaymentIntegrationModal({
                       value={accountNumber}
                       onChange={(e) => setAccountNumber(e.target.value)}
                       placeholder="Contoh: 0019283746"
-                      className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs font-semibold tabular-nums text-slate-800 dark:border-slate-700 dark:bg-[#0F1420] dark:text-slate-100"
+                      className="min-h-[42px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 py-2 text-xs font-semibold tabular-nums text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
                     />
                   </div>
                 ) : (
                   <div>
-                    <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                    <label className="mb-1 block text-xs font-bold text-[var(--app-text-secondary)]">
                       Merchant ID / NMID
                     </label>
                     <input
@@ -391,13 +391,13 @@ export default function AddPaymentIntegrationModal({
                       value={merchantId}
                       onChange={(e) => setMerchantId(e.target.value)}
                       placeholder="Contoh: ID1029384756"
-                      className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-[#0F1420] dark:text-slate-100"
+                      className="min-h-[42px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 py-2 text-xs font-semibold text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
                     />
                   </div>
                 )}
 
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <label className="mb-1 block text-xs font-bold text-[var(--app-text-secondary)]">
                     Client ID / Account Identifier
                   </label>
                   <input
@@ -405,12 +405,12 @@ export default function AddPaymentIntegrationModal({
                     value={clientId}
                     onChange={(e) => setClientId(e.target.value)}
                     placeholder="client_id_sandbox"
-                    className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-[#0F1420] dark:text-slate-100"
+                    className="min-h-[42px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 py-2 text-xs font-semibold text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <label className="mb-1 block text-xs font-bold text-[var(--app-text-secondary)]">
                     API Key / Server Key
                   </label>
                   <input
@@ -419,12 +419,12 @@ export default function AddPaymentIntegrationModal({
                     value={apiKey}
                     onChange={(e) => setApiKey(e.target.value)}
                     placeholder="••••••••••••"
-                    className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-[#0F1420] dark:text-slate-100"
+                    className="min-h-[42px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 py-2 text-xs font-semibold text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <label className="mb-1 block text-xs font-bold text-[var(--app-text-secondary)]">
                     Client Secret / Signing Secret
                   </label>
                   <input
@@ -436,19 +436,19 @@ export default function AddPaymentIntegrationModal({
                       setClientSecret(e.target.value);
                     }}
                     placeholder="••••••••••••"
-                    className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-[#0F1420] dark:text-slate-100"
+                    className="min-h-[42px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 py-2 text-xs font-semibold text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
                   />
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <label className="mb-1 block text-xs font-bold text-[var(--app-text-secondary)]">
                     Webhook Callback URL (HTTPS)
                   </label>
                   <input
                     type="url"
                     value={webhookUrl}
                     onChange={(e) => setWebhookUrl(e.target.value)}
-                    className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-[#0F1420] dark:text-slate-100"
+                    className="min-h-[42px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 py-2 text-xs font-semibold text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
                   />
                 </div>
               </div>
@@ -458,13 +458,13 @@ export default function AddPaymentIntegrationModal({
           {/* Step 4: Test Connection */}
           {step === 4 && (
             <div className="space-y-4">
-              <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-900/50">
+              <div className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h3 className="text-xs font-extrabold text-slate-900 dark:text-white">
+                    <h3 className="text-xs font-extrabold text-[var(--app-text-primary)]">
                       {isId ? 'Uji Konektivitas Endpoint (Simulasi Sandbox)' : 'Endpoint Connectivity Check (Sandbox Simulation)'}
                     </h3>
-                    <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    <p className="mt-0.5 text-[11px] text-[var(--app-text-muted)]">
                       {isId
                         ? 'Kanal hanya akan ditandai Aktif/Terhubung setelah uji koneksi ini berhasil.'
                         : 'The channel will only be marked Active/Connected once this connection test succeeds.'}
@@ -474,7 +474,7 @@ export default function AddPaymentIntegrationModal({
                     type="button"
                     onClick={handleRunTest}
                     disabled={testLoading}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#C24615] px-4 py-2 text-xs font-bold text-white hover:bg-[#D9531E] disabled:opacity-50"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)] disabled:opacity-50"
                   >
                     <Activity className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{testLoading ? (isId ? 'Menguji...' : 'Testing...') : isId ? 'Uji Koneksi' : 'Test Connection'}</span>
@@ -485,8 +485,8 @@ export default function AddPaymentIntegrationModal({
                   <div
                     className={`mt-4 rounded-xl border p-3 text-xs ${
                       testResult.ok
-                        ? 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-200'
-                        : 'border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-800/60 dark:bg-rose-950/50 dark:text-rose-200'
+                        ? 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
+                        : 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
                     }`}
                   >
                     <div className="flex items-center gap-2 font-extrabold">
@@ -527,37 +527,37 @@ export default function AddPaymentIntegrationModal({
           {/* Step 5: Confirmation */}
           {step === 5 && (
             <div className="space-y-3">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-muted)]">
                 {isId ? 'Ringkasan Konfigurasi Integrasi' : 'Integration Configuration Summary'}
               </h3>
-              <dl className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-slate-50/60 p-4 text-xs sm:grid-cols-2 dark:border-slate-800 dark:bg-slate-900/40">
+              <dl className="grid grid-cols-1 gap-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4 text-xs sm:grid-cols-2">
                 <div>
-                  <dt className="text-slate-500 dark:text-slate-400">{isId ? 'Jenis Saluran' : 'Channel Type'}</dt>
-                  <dd className="mt-0.5 font-bold text-slate-900 dark:text-white">
+                  <dt className="text-[var(--app-text-muted)]">{isId ? 'Jenis Saluran' : 'Channel Type'}</dt>
+                  <dd className="mt-0.5 font-bold text-[var(--app-text-primary)]">
                     {isId ? selectedMeta.labelId : selectedMeta.labelEn}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-slate-500 dark:text-slate-400">Provider</dt>
-                  <dd className="mt-0.5 font-bold text-slate-900 dark:text-white">{providerName}</dd>
+                  <dt className="text-[var(--app-text-muted)]">Provider</dt>
+                  <dd className="mt-0.5 font-bold text-[var(--app-text-primary)]">{providerName}</dd>
                 </div>
                 <div>
-                  <dt className="text-slate-500 dark:text-slate-400">{isId ? 'Nama Akun' : 'Account Name'}</dt>
-                  <dd className="mt-0.5 font-bold text-slate-900 dark:text-white">
+                  <dt className="text-[var(--app-text-muted)]">{isId ? 'Nama Akun' : 'Account Name'}</dt>
+                  <dd className="mt-0.5 font-bold text-[var(--app-text-primary)]">
                     {accountName || `${providerName} ${selectedMeta.labelId}`}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-slate-500 dark:text-slate-400">
+                  <dt className="text-[var(--app-text-muted)]">
                     {isBank ? (isId ? 'Nomor Rekening (Masked)' : 'Masked Account') : 'Merchant ID'}
                   </dt>
-                  <dd className="mt-0.5 font-mono font-bold text-slate-900 dark:text-white">
+                  <dd className="mt-0.5 font-mono font-bold text-[var(--app-text-primary)]">
                     {isBank ? maskAccountNumber(accountNumber) : merchantId || '-'}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-slate-500 dark:text-slate-400">{isId ? 'Status Aktivasi' : 'Activation Status'}</dt>
-                  <dd className="mt-0.5 font-bold text-slate-900 dark:text-white">
+                  <dt className="text-[var(--app-text-muted)]">{isId ? 'Status Aktivasi' : 'Activation Status'}</dt>
+                  <dd className="mt-0.5 font-bold text-[var(--app-text-primary)]">
                     {testResult?.ok
                       ? isId
                         ? 'Aktif / Terhubung (Simulasi Terverifikasi)'
@@ -573,11 +573,11 @@ export default function AddPaymentIntegrationModal({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-6 py-4 dark:border-slate-800">
+        <div className="flex items-center justify-between gap-3 border-t border-[var(--app-divider)] px-6 py-4">
           <button
             type="button"
             onClick={() => (step > 1 ? setStep((s) => s - 1) : onClose())}
-            className="inline-flex min-h-[42px] items-center gap-1 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            className="inline-flex min-h-[42px] items-center gap-1 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 py-2 text-xs font-bold text-[var(--app-text-secondary)] hover:bg-[var(--app-card-bg)]"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             <span>{step > 1 ? (isId ? 'Kembali' : 'Back') : isId ? 'Batal' : 'Cancel'}</span>
@@ -587,7 +587,7 @@ export default function AddPaymentIntegrationModal({
             <button
               type="button"
               onClick={handleNext}
-              className="inline-flex min-h-[42px] items-center gap-1 rounded-xl bg-[#C24615] px-5 py-2 text-xs font-bold text-white hover:bg-[#D9531E]"
+              className="inline-flex min-h-[42px] items-center gap-1 rounded-xl bg-[var(--app-primary)] px-5 py-2 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
             >
               <span>{isId ? 'Lanjut' : 'Next'}</span>
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -597,7 +597,7 @@ export default function AddPaymentIntegrationModal({
               type="button"
               onClick={handleSubmit}
               disabled={submitting}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#C24615] px-5 py-2 text-xs font-bold text-white hover:bg-[#D9531E] disabled:opacity-50"
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-5 py-2 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)] disabled:opacity-50"
             >
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
               <span>

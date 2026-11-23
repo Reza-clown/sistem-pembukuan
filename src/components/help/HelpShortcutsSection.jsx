@@ -42,18 +42,18 @@ export default function HelpShortcutsSection({
               key={mod.id}
               type="button"
               onClick={() => onNavigateAction(mod.route)}
-              className="flex min-h-[88px] flex-col items-start justify-between gap-2 rounded-2xl border border-slate-200/90 bg-[#F8FAFC] p-3.5 text-left transition-colors hover:border-[#C24615]/60 hover:bg-white focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-800 dark:bg-[#0F1420] dark:hover:border-orange-500/50 dark:hover:bg-[#131926]"
+              className="flex min-h-[88px] flex-col items-start justify-between gap-2 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3.5 text-left transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-card-bg)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
             >
               <div className="flex w-full items-center justify-between gap-2">
-                <span className="text-xs font-extrabold text-slate-900 dark:text-white">
+                <span className="text-xs font-extrabold text-[var(--app-text-primary)]">
                   {isId ? mod.titleId : mod.titleEn}
                 </span>
                 <ArrowUpRight
-                  className="h-3.5 w-3.5 shrink-0 text-[#C24615] dark:text-orange-300"
+                  className="h-3.5 w-3.5 shrink-0 text-[var(--app-primary-accent)]"
                   aria-hidden="true"
                 />
               </div>
-              <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+              <p className="text-[11px] leading-relaxed text-[var(--app-text-secondary)]">
                 {isId ? mod.descId : mod.descEn}
               </p>
             </button>
@@ -78,12 +78,12 @@ export default function HelpShortcutsSection({
               {HELP_KEYBOARD_SHORTCUTS.map((sc) => (
                 <li
                   key={sc.keys}
-                  className="flex flex-col gap-1.5 rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-3 dark:border-slate-800 dark:bg-[#0F1420]"
+                  className="flex flex-col gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3"
                 >
-                  <kbd className="inline-block w-fit rounded-lg border border-slate-300 bg-white px-2.5 py-1 font-mono text-[11px] font-bold text-slate-800 shadow-2xs dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100">
+                  <kbd className="inline-block w-fit rounded-lg border border-[var(--app-border)] bg-[var(--app-card-bg)] px-2.5 py-1 font-mono text-[11px] font-bold text-[var(--app-text-primary)] shadow-2xs">
                     {sc.keys}
                   </kbd>
-                  <span className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  <span className="text-xs leading-relaxed text-[var(--app-text-secondary)]">
                     {isId ? sc.actionId : sc.actionEn}
                   </span>
                 </li>
@@ -107,7 +107,7 @@ export default function HelpShortcutsSection({
               <button
                 type="button"
                 onClick={onRunBackup}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#C24615] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#D9531E]"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{isId ? 'Ekspor Backup (.json)' : 'Export Backup (.json)'}</span>
@@ -115,36 +115,36 @@ export default function HelpShortcutsSection({
             }
           >
             <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-3.5 dark:border-slate-800 dark:bg-[#0F1420]">
-                <dt className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3.5">
+                <dt className="text-[11px] font-semibold text-[var(--app-text-muted)]">
                   {isId ? 'Gerai Aktif' : 'Active Outlet'}
                 </dt>
-                <dd className="mt-1 text-xs font-extrabold text-slate-900 dark:text-white">
+                <dd className="mt-1 text-xs font-extrabold text-[var(--app-text-primary)]">
                   {env.outletName || 'Gerai Produksi Khas Cepu'} ({env.outletCode || 'CPU-01'})
                 </dd>
               </div>
-              <div className="rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-3.5 dark:border-slate-800 dark:bg-[#0F1420]">
-                <dt className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3.5">
+                <dt className="text-[11px] font-semibold text-[var(--app-text-muted)]">
                   {isId ? 'Mode Penyimpanan' : 'Storage Mode'}
                 </dt>
-                <dd className="mt-1 text-xs font-extrabold text-slate-900 dark:text-white">
+                <dd className="mt-1 text-xs font-extrabold text-[var(--app-text-primary)]">
                   {env.storageMode || '-'}
                 </dd>
               </div>
-              <div className="rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-3.5 dark:border-slate-800 dark:bg-[#0F1420]">
-                <dt className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3.5">
+                <dt className="text-[11px] font-semibold text-[var(--app-text-muted)]">
                   {isId ? 'Modul Tersimpan Lokal' : 'Stored Local Modules'}
                 </dt>
-                <dd className="mt-1 text-xs font-extrabold text-slate-900 tabular-nums dark:text-white">
+                <dd className="mt-1 text-xs font-extrabold text-[var(--app-text-primary)] tabular-nums">
                   {env.moduleCount ?? 0} {isId ? 'kunci data' : 'storage keys'} (
                   {env.storageKb ?? 0} KB)
                 </dd>
               </div>
-              <div className="rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-3.5 dark:border-slate-800 dark:bg-[#0F1420]">
-                <dt className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3.5">
+                <dt className="text-[11px] font-semibold text-[var(--app-text-muted)]">
                   {isId ? 'Tema & Bahasa Aktif' : 'Active Theme & Language'}
                 </dt>
-                <dd className="mt-1 text-xs font-extrabold text-slate-900 dark:text-white">
+                <dd className="mt-1 text-xs font-extrabold text-[var(--app-text-primary)]">
                   {env.darkMode
                     ? isId
                       ? 'Mode Gelap'
@@ -175,15 +175,15 @@ export default function HelpShortcutsSection({
           {HELP_GLOSSARY.map((item) => (
             <div
               key={item.term}
-              className="rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-3.5 dark:border-slate-800 dark:bg-[#0F1420]"
+              className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3.5"
             >
-              <dt className="text-xs font-extrabold text-[#C24615] dark:text-orange-300">
+              <dt className="text-xs font-extrabold text-[var(--app-primary-accent)]">
                 {item.term}:{' '}
-                <span className="text-slate-900 dark:text-white">
+                <span className="text-[var(--app-text-primary)]">
                   {isId ? item.titleId : item.titleEn}
                 </span>
               </dt>
-              <dd className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+              <dd className="mt-1 text-xs leading-relaxed text-[var(--app-text-secondary)]">
                 {isId ? item.descId : item.descEn}
               </dd>
             </div>

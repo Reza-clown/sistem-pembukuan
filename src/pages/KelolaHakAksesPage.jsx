@@ -55,12 +55,12 @@ function AccessPageSkeleton({ label }) {
         {Array.from({ length: 3 }).map((_, idx) => (
           <div
             key={idx}
-            className="h-24 animate-pulse rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#151B28]"
+            className="h-24 animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-4"
           />
         ))}
       </div>
-      <div className="h-12 animate-pulse rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-[#151B28]" />
-      <div className="h-[460px] animate-pulse rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#151B28]" />
+      <div className="h-12 animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-3" />
+      <div className="h-[460px] animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5" />
     </div>
   );
 }
@@ -464,19 +464,19 @@ export default function KelolaHakAksesPage({
           aria-live="polite"
           className={`mb-4 flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-semibold shadow-xs ${
             toastState.variant === 'error'
-              ? 'border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-800/60 dark:bg-rose-950/60 dark:text-rose-200'
-              : 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800/60 dark:bg-emerald-950/60 dark:text-emerald-200'
+              ? 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
+              : 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
           }`}
         >
           <div className="flex items-center gap-2">
             {toastState.variant === 'error' ? (
               <AlertCircle
-                className="h-4 w-4 shrink-0 text-rose-700 dark:text-rose-400"
+                className="h-4 w-4 shrink-0 text-[var(--app-danger-text)]"
                 aria-hidden="true"
               />
             ) : (
               <CheckCircle2
-                className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400"
+                className="h-4 w-4 shrink-0 text-[var(--app-success-text)]"
                 aria-hidden="true"
               />
             )}
@@ -503,20 +503,20 @@ export default function KelolaHakAksesPage({
             <button
               type="button"
               onClick={() => navigate('/dashboard')}
-              className="text-slate-600 transition-colors hover:text-[#C24615] dark:text-slate-400 dark:hover:text-orange-300"
+              className="text-[var(--app-text-secondary)] transition-colors hover:text-[var(--app-primary-accent)]"
             >
               {isId ? 'AKUN & SISTEM' : 'ACCOUNT & SYSTEM'}
             </button>
-            <span aria-hidden="true" className="text-slate-400">
+            <span aria-hidden="true" className="text-[var(--app-text-muted)]">
               &gt;
             </span>
-            <span className="text-[#C24615] dark:text-orange-400">
+            <span className="text-[var(--app-primary-accent)]">
               {isId ? 'KELOLA HAK AKSES' : 'ACCESS CONTROL'}
             </span>
           </nav>
 
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-[28px]">
+            <h1 className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] sm:text-[28px]">
               {isId
                 ? 'Kelola Hak Akses & Manajemen User'
                 : 'Access Control & User Management'}
@@ -524,7 +524,7 @@ export default function KelolaHakAksesPage({
             <SingleOutletBadge outlet={primaryOutlet} lang={lang} />
           </div>
 
-          <p className="mt-1 max-w-3xl text-sm text-slate-600 dark:text-slate-300">
+          <p className="mt-1 max-w-3xl text-sm text-[var(--app-text-secondary)]">
             {isId
               ? 'Kelola akun pengguna sistem berbasis email, edit informasi dasar, atur role dan permissions RBAC, serta perbarui password login.'
               : 'Manage email-based system user accounts, edit basic info, configure RBAC role and permissions, and rotate login passwords.'}
@@ -535,7 +535,7 @@ export default function KelolaHakAksesPage({
           <button
             type="button"
             onClick={() => setCreateModalOpen(true)}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#C24615] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#D9531E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C24615]"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             <UserPlus className="h-4 w-4" aria-hidden="true" />
             <span>{isId ? 'Tambah User Baru' : 'Add New User'}</span>
@@ -557,12 +557,12 @@ export default function KelolaHakAksesPage({
       {uiState === 'error' && (
         <section
           role="alert"
-          className="flex flex-col items-center justify-center rounded-2xl border border-rose-200 bg-white px-6 py-16 text-center shadow-xs dark:border-rose-900/50 dark:bg-[#151B28]"
+          className="flex flex-col items-center justify-center rounded-2xl border border-[var(--app-danger-border)] bg-[var(--app-card-bg)] px-6 py-16 text-center shadow-xs"
         >
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
+          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]">
             <AlertTriangle className="h-6 w-6" aria-hidden="true" />
           </div>
-          <h2 className="max-w-md text-base font-bold text-slate-900 dark:text-white">
+          <h2 className="max-w-md text-base font-bold text-[var(--app-text-primary)]">
             {isId
               ? 'Gagal memuat data akun pengguna dan izin akses. Coba muat ulang.'
               : 'Failed to load user accounts and access permissions. Please retry.'}
@@ -570,7 +570,7 @@ export default function KelolaHakAksesPage({
           <button
             type="button"
             onClick={reloadAccessWorkspace}
-            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#C24615] px-4 py-2 text-xs font-bold text-white hover:bg-[#D9531E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C24615]"
+            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
             <span>{isId ? 'Coba Lagi' : 'Retry'}</span>
@@ -581,7 +581,7 @@ export default function KelolaHakAksesPage({
       {(uiState === 'ready' || uiState === 'empty') && (
         <div className="space-y-5">
           {uiState === 'empty' && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs font-semibold text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-4 py-3 text-xs font-semibold text-[var(--app-warning-text)]">
               <span>
                 {isId
                   ? 'Mode Simulasi Kosong aktif untuk menguji tampilan sebelum akun pengguna ditambahkan.'
@@ -590,7 +590,7 @@ export default function KelolaHakAksesPage({
               <button
                 type="button"
                 onClick={() => setUiState('ready')}
-                className="min-h-[40px] rounded-xl bg-[#C24615] px-3.5 text-xs font-bold text-white hover:bg-[#D9531E]"
+                className="min-h-[40px] rounded-xl bg-[var(--app-primary)] px-3.5 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
               >
                 {isId ? 'Kembalikan Data Demo' : 'Restore Demo Data'}
               </button>
@@ -599,20 +599,20 @@ export default function KelolaHakAksesPage({
 
           {/* 3-Metric Real Summary Strip */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="rounded-2xl border border-slate-200/90 bg-white p-4 dark:border-slate-800 dark:bg-[#151B28]">
+            <div className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-4">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                <p className="text-xs font-bold text-[var(--app-text-secondary)]">
                   {isId ? 'Akun Pengguna Aktif' : 'Active User Accounts'}
                 </p>
-                <Users className="h-4 w-4 text-[#C24615]" aria-hidden="true" />
+                <Users className="h-4 w-4 text-[var(--app-primary-accent)]" aria-hidden="true" />
               </div>
-              <p className="mt-2 text-2xl font-extrabold text-slate-900 tabular-nums dark:text-white">
+              <p className="mt-2 text-2xl font-extrabold text-[var(--app-text-primary)] tabular-nums">
                 {summaryStats.active}{' '}
-                <span className="text-sm font-bold text-slate-500 dark:text-slate-400">
+                <span className="text-sm font-bold text-[var(--app-text-muted)]">
                   / {summaryStats.total}
                 </span>
               </p>
-              <p className="mt-1 text-xs text-slate-600 tabular-nums dark:text-slate-400">
+              <p className="mt-1 text-xs text-[var(--app-text-secondary)] tabular-nums">
                 {summaryStats.inactive > 0
                   ? isId
                     ? `${summaryStats.inactive} akun nonaktif sementara`
@@ -623,40 +623,40 @@ export default function KelolaHakAksesPage({
               </p>
             </div>
 
-            <div className="rounded-2xl border border-slate-200/90 bg-white p-4 dark:border-slate-800 dark:bg-[#151B28]">
+            <div className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-4">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                <p className="text-xs font-bold text-[var(--app-text-secondary)]">
                   {isId ? 'Role RBAC Sistem' : 'System RBAC Roles'}
                 </p>
-                <ShieldCheck className="h-4 w-4 text-[#C24615]" aria-hidden="true" />
+                <ShieldCheck className="h-4 w-4 text-[var(--app-primary-accent)]" aria-hidden="true" />
               </div>
-              <p className="mt-2 text-2xl font-extrabold text-slate-900 tabular-nums dark:text-white">
+              <p className="mt-2 text-2xl font-extrabold text-[var(--app-text-primary)] tabular-nums">
                 {PERMISSION_ROLES.length}{' '}
-                <span className="text-sm font-bold text-slate-500 dark:text-slate-400">
+                <span className="text-sm font-bold text-[var(--app-text-muted)]">
                   {isId ? 'Peran' : 'Roles'}
                 </span>
               </p>
-              <p className="mt-1 text-xs text-slate-600 tabular-nums dark:text-slate-400">
+              <p className="mt-1 text-xs text-[var(--app-text-secondary)] tabular-nums">
                 {isId
                   ? `${summaryStats.customPerms} akun memiliki izin kustom`
                   : `${summaryStats.customPerms} accounts with custom permissions`}
               </p>
             </div>
 
-            <div className="rounded-2xl border border-slate-200/90 bg-white p-4 dark:border-slate-800 dark:bg-[#151B28]">
+            <div className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-4">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                <p className="text-xs font-bold text-[var(--app-text-secondary)]">
                   {isId ? 'Akun Siap Login Email' : 'Email Login Ready'}
                 </p>
-                <Lock className="h-4 w-4 text-[#C24615]" aria-hidden="true" />
+                <Lock className="h-4 w-4 text-[var(--app-primary-accent)]" aria-hidden="true" />
               </div>
-              <p className="mt-2 text-2xl font-extrabold text-slate-900 tabular-nums dark:text-white">
+              <p className="mt-2 text-2xl font-extrabold text-[var(--app-text-primary)] tabular-nums">
                 {summaryStats.withEmail}{' '}
-                <span className="text-sm font-bold text-slate-500 dark:text-slate-400">
+                <span className="text-sm font-bold text-[var(--app-text-muted)]">
                   / {summaryStats.total}
                 </span>
               </p>
-              <p className="mt-1 text-xs text-slate-600 tabular-nums dark:text-slate-400">
+              <p className="mt-1 text-xs text-[var(--app-text-secondary)] tabular-nums">
                 {summaryStats.missingEmail > 0
                   ? isId
                     ? `${summaryStats.missingEmail} akun belum memiliki email`
@@ -673,9 +673,9 @@ export default function KelolaHakAksesPage({
           </div>
 
           {/* Least Privilege Security Notice */}
-          <div className="flex items-start gap-2.5 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-700 dark:border-slate-800 dark:bg-[#151B28] dark:text-slate-300">
+          <div className="flex items-start gap-2.5 rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 py-3 text-xs text-[var(--app-text-secondary)]">
             <Lock
-              className="mt-0.5 h-4 w-4 shrink-0 text-[#C24615]"
+              className="mt-0.5 h-4 w-4 shrink-0 text-[var(--app-primary-accent)]"
               aria-hidden="true"
             />
             <p>
@@ -706,10 +706,10 @@ export default function KelolaHakAksesPage({
                   aria-controls={`access-main-panel-${item.id}`}
                   onClick={() => setActiveTab(item.id)}
                   onKeyDown={(e) => handleMainTabKeyDown(e, idx)}
-                  className={`min-h-[44px] rounded-xl px-4 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[#C24615] ${
+                  className={`min-h-[44px] rounded-xl px-4 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
                     selected
-                      ? 'bg-[#C24615] text-white shadow-xs'
-                      : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#151B28] dark:text-slate-200 dark:hover:bg-slate-800'
+                      ? 'bg-[var(--app-primary)] text-white shadow-xs'
+                      : 'border border-[var(--app-border)] bg-[var(--app-card-bg)] text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)]'
                   }`}
                 >
                   {item.label}

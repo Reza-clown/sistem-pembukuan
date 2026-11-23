@@ -68,20 +68,20 @@ export default function ShiftReconciliationModal({
     difference === 0
       ? {
           label: isId ? 'Seimbang' : 'Balanced',
-          cls: 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/60 dark:text-emerald-300',
+          cls: 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]',
           Icon: CheckCircle2,
           diffText: 'Rp 0',
         }
       : difference > 0
         ? {
             label: isId ? 'Selisih Lebih' : 'Cash Surplus',
-            cls: 'border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-800/60 dark:bg-sky-950/60 dark:text-sky-300',
+            cls: 'border-[var(--app-info-border)] bg-[var(--app-info-bg)] text-[var(--app-info-text)]',
             Icon: AlertTriangle,
             diffText: `+${formatRupiah(difference, true)}`,
           }
         : {
             label: isId ? 'Selisih Kurang' : 'Cash Deficit',
-            cls: 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/60 dark:text-rose-300',
+            cls: 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]',
             Icon: AlertTriangle,
             diffText: `-${formatRupiah(Math.abs(difference), true)}`,
           };
@@ -186,7 +186,7 @@ export default function ShiftReconciliationModal({
         <form onSubmit={handleOpenShiftSubmit} className="space-y-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+              <label className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]">
                 {isId ? 'Pilih Kasir Bertugas' : 'Select Cashier'}
               </label>
               <select
@@ -194,7 +194,7 @@ export default function ShiftReconciliationModal({
                 onChange={(e) =>
                   setOpenForm((p) => ({ ...p, cashierId: e.target.value }))
                 }
-                className="h-10 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                className="h-10 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-semibold text-[var(--app-text-primary)]"
               >
                 {cashierCandidates.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -205,10 +205,10 @@ export default function ShiftReconciliationModal({
             </div>
 
             <div>
-              <span className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+              <span className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]">
                 {isId ? 'Lokasi Produksi' : 'Production Outlet'}
               </span>
-              <div className="flex h-10 items-center rounded-xl border border-slate-200 bg-slate-100/80 px-3 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100">
+              <div className="flex h-10 items-center rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 text-xs font-semibold text-[var(--app-text-primary)]">
                 <span className="truncate">
                   {selectedOutletObj?.name || 'Gerai Produksi Khas Cepu'}
                 </span>
@@ -216,7 +216,7 @@ export default function ShiftReconciliationModal({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+              <label className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]">
                 {isId ? 'Pilih Laci Kas' : 'Cash Drawer'}
               </label>
               <select
@@ -224,7 +224,7 @@ export default function ShiftReconciliationModal({
                 onChange={(e) =>
                   setOpenForm((p) => ({ ...p, drawerCode: e.target.value }))
                 }
-                className="h-10 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                className="h-10 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-semibold text-[var(--app-text-primary)]"
               >
                 {(selectedOutletObj?.drawers || ['Laci #01', 'Laci #02']).map((d) => (
                   <option key={d} value={d}>
@@ -235,7 +235,7 @@ export default function ShiftReconciliationModal({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+              <label className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]">
                 {isId ? 'Jadwal Shift' : 'Shift Schedule'}
               </label>
               <select
@@ -246,7 +246,7 @@ export default function ShiftReconciliationModal({
                     shiftScheduleLabel: e.target.value,
                   }))
                 }
-                className="h-10 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                className="h-10 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-semibold text-[var(--app-text-primary)]"
               >
                 {shiftTemplates.map((t) => (
                   <option key={t.id} value={t.nameId}>
@@ -258,11 +258,11 @@ export default function ShiftReconciliationModal({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200">
+            <label className="mb-1.5 block text-xs font-bold text-[var(--app-text-primary)]">
               {isId ? 'Saldo Awal Kas Laci (IDR)' : 'Opening Drawer Cash (IDR)'}
             </label>
-            <div className="flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 dark:border-slate-700 dark:bg-slate-900">
-              <span className="text-xs font-bold text-slate-500">Rp</span>
+            <div className="flex h-11 items-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3.5">
+              <span className="text-xs font-bold text-[var(--app-text-secondary)]">Rp</span>
               <input
                 type="text"
                 inputMode="numeric"
@@ -273,13 +273,13 @@ export default function ShiftReconciliationModal({
                     openingCashBalance: parseRupiahInput(e.target.value),
                   }))
                 }
-                className="w-full bg-transparent text-sm font-extrabold text-slate-900 focus:outline-none tabular-nums dark:text-white"
+                className="w-full bg-transparent text-sm font-extrabold text-[var(--app-text-primary)] focus:outline-none tabular-nums"
               />
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+            <label className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]">
               {isId ? 'Catatan Pembukaan Shift (Opsional)' : 'Opening Notes (Optional)'}
             </label>
             <textarea
@@ -293,12 +293,12 @@ export default function ShiftReconciliationModal({
                   ? 'Contoh: Modal receh uang kertas kecil dan koin lengkap.'
                   : 'e.g. Small bills and coins verified at drawer opening.'
               }
-              className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] p-3 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] p-3 text-xs text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)]"
             />
           </div>
 
           {error && (
-            <p role="alert" className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+            <p role="alert" className="text-xs font-semibold text-[var(--app-danger-text)]">
               {error}
             </p>
           )}
@@ -307,14 +307,14 @@ export default function ShiftReconciliationModal({
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[42px] rounded-xl border border-slate-200 px-4 text-xs font-bold text-slate-700 dark:border-slate-700 dark:text-slate-200"
+              className="min-h-[42px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 text-xs font-bold text-[var(--app-text-primary)]"
             >
               {isId ? 'Batal' : 'Cancel'}
             </button>
             <button
               type="submit"
               disabled={isSaving}
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#C24615] px-5 text-xs font-bold text-white hover:bg-[#D9531E]"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[var(--app-primary)] px-5 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
             >
               {isSaving ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -328,7 +328,7 @@ export default function ShiftReconciliationModal({
       ) : (
         <form onSubmit={handleReconcileSubmit} className="space-y-4">
           {/* Action Mode Switcher */}
-          <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-100 p-1 dark:bg-slate-900">
+          <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-[var(--app-surface-secondary)] p-1">
             {[
               { id: 'reconcile', label: isId ? 'Audit Saja' : 'Reconcile Only' },
               { id: 'handover', label: isId ? 'Oper Shift' : 'Handover' },
@@ -340,8 +340,8 @@ export default function ShiftReconciliationModal({
                 onClick={() => setMode(item.id)}
                 className={`min-h-[36px] rounded-lg text-xs font-bold transition-colors ${
                   mode === item.id
-                    ? 'bg-white text-[#C24615] shadow-2xs dark:bg-slate-800 dark:text-orange-300'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
+                    ? 'bg-[var(--app-card-bg)] text-[var(--app-primary-accent)] shadow-2xs'
+                    : 'text-[var(--app-text-secondary)] hover:text-[var(--app-text-primary)]'
                 }`}
               >
                 {item.label}
@@ -351,35 +351,35 @@ export default function ShiftReconciliationModal({
 
           {/* Ledger Breakdown */}
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-slate-900/50">
-              <p className="text-[10px] font-bold text-slate-500">
+            <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-2.5">
+              <p className="text-[10px] font-bold text-[var(--app-text-secondary)]">
                 {isId ? 'Saldo Awal' : 'Opening'}
               </p>
-              <p className="mt-1 text-xs font-extrabold text-slate-900 tabular-nums dark:text-white">
+              <p className="mt-1 text-xs font-extrabold text-[var(--app-text-primary)] tabular-nums">
                 {formatRupiah(cashierShift?.openingCashBalance || 0, true)}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-slate-900/50">
-              <p className="text-[10px] font-bold text-slate-500">
+            <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-2.5">
+              <p className="text-[10px] font-bold text-[var(--app-text-secondary)]">
                 {isId ? 'Kas Masuk' : 'Cash In'}
               </p>
-              <p className="mt-1 text-xs font-extrabold text-emerald-700 tabular-nums dark:text-emerald-400">
+              <p className="mt-1 text-xs font-extrabold text-[var(--app-success-text)] tabular-nums">
                 +{formatRupiah(cashierShift?.cashIncomeTotal || 0, true)}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-slate-900/50">
-              <p className="text-[10px] font-bold text-slate-500">
+            <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-2.5">
+              <p className="text-[10px] font-bold text-[var(--app-text-secondary)]">
                 {isId ? 'Kas Keluar' : 'Cash Out'}
               </p>
-              <p className="mt-1 text-xs font-extrabold text-rose-700 tabular-nums dark:text-rose-400">
+              <p className="mt-1 text-xs font-extrabold text-[var(--app-danger-text)] tabular-nums">
                 -{formatRupiah(cashierShift?.cashExpenseTotal || 0, true)}
               </p>
             </div>
-            <div className="rounded-xl border border-orange-200 bg-orange-50/70 p-2.5 dark:border-orange-900/40 dark:bg-orange-950/30">
-              <p className="text-[10px] font-bold text-[#C24615] dark:text-orange-300">
+            <div className="rounded-xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] p-2.5">
+              <p className="text-[10px] font-bold text-[var(--app-primary-accent)]">
                 {isId ? 'Saldo Sistem' : 'System Cash'}
               </p>
-              <p className="mt-1 text-xs font-extrabold text-slate-900 tabular-nums dark:text-white">
+              <p className="mt-1 text-xs font-extrabold text-[var(--app-text-primary)] tabular-nums">
                 {formatRupiah(systemBalance, true)}
               </p>
             </div>
@@ -390,12 +390,12 @@ export default function ShiftReconciliationModal({
             <div>
               <label
                 htmlFor="reconcile-counted-input"
-                className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1.5 block text-xs font-bold text-[var(--app-text-primary)]"
               >
                 {isId ? 'Kas Fisik Hasil Hitung (IDR)' : 'Physical Cash Counted (IDR)'}
               </label>
-              <div className="flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 dark:border-slate-700 dark:bg-slate-900">
-                <span className="text-xs font-bold text-slate-500">Rp</span>
+              <div className="flex h-11 items-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3">
+                <span className="text-xs font-bold text-[var(--app-text-secondary)]">Rp</span>
                 <input
                   id="reconcile-counted-input"
                   type="text"
@@ -405,7 +405,7 @@ export default function ShiftReconciliationModal({
                     setCountedAmount(parseRupiahInput(e.target.value));
                     setError('');
                   }}
-                  className="w-full bg-transparent text-sm font-extrabold text-slate-900 focus:outline-none tabular-nums dark:text-white"
+                  className="w-full bg-transparent text-sm font-extrabold text-[var(--app-text-primary)] focus:outline-none tabular-nums"
                 />
               </div>
             </div>
@@ -423,15 +423,15 @@ export default function ShiftReconciliationModal({
 
           {/* Handover Cashier Selection */}
           {mode === 'handover' && (
-            <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-900/40 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3.5 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                <label className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]">
                   {isId ? 'Serah Terima ke Kasir' : 'Handover to Cashier'}
                 </label>
                 <select
                   value={nextCashierId}
                   onChange={(e) => setNextCashierId(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  className="h-10 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-semibold text-[var(--app-text-primary)]"
                 >
                   {cashierCandidates.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -441,13 +441,13 @@ export default function ShiftReconciliationModal({
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                <label className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]">
                   {isId ? 'Shift Berikutnya' : 'Next Shift'}
                 </label>
                 <select
                   value={nextShiftLabel}
                   onChange={(e) => setNextShiftLabel(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  className="h-10 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-semibold text-[var(--app-text-primary)]"
                 >
                   {shiftTemplates.map((t) => (
                     <option key={t.id} value={t.nameId}>
@@ -462,10 +462,10 @@ export default function ShiftReconciliationModal({
           <div>
             <label
               htmlFor="reconcile-notes-input"
-              className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
               {isId ? 'Catatan Rekonsiliasi & Z-Report' : 'Reconciliation & Z-Report Notes'}{' '}
-              {difference !== 0 && <span className="text-rose-600">*</span>}
+              {difference !== 0 && <span className="text-[var(--app-danger-text)]">*</span>}
             </label>
             <textarea
               id="reconcile-notes-input"
@@ -480,28 +480,28 @@ export default function ShiftReconciliationModal({
                   ? 'Contoh: Z-Report laci #01 dicetak, uang tunai fisik sesuai untuk serah terima shift.'
                   : 'e.g. Z-Report printed for drawer #01, physical cash verified for shift handover.'
               }
-              className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] p-3 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] p-3 text-xs text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)]"
             />
           </div>
 
           {error && (
-            <p role="alert" className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+            <p role="alert" className="text-xs font-semibold text-[var(--app-danger-text)]">
               {error}
             </p>
           )}
 
-          <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+          <div className="flex justify-end gap-2 border-t border-[var(--app-divider)] pt-3">
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[42px] rounded-xl border border-slate-200 px-4 text-xs font-bold text-slate-700 dark:border-slate-700 dark:text-slate-200"
+              className="min-h-[42px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 text-xs font-bold text-[var(--app-text-primary)]"
             >
               {isId ? 'Batal' : 'Cancel'}
             </button>
             <button
               type="submit"
               disabled={isSaving}
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#C24615] px-5 text-xs font-bold text-white hover:bg-[#D9531E]"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[var(--app-primary)] px-5 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
             >
               {isSaving ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />

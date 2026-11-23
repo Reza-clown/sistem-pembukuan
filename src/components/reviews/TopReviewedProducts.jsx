@@ -18,73 +18,73 @@ function ProductInsightModal({ product, onClose, lang }) {
     >
       <div className="space-y-4">
         {product.product && (
-          <div className="flex items-center gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-900/50">
+          <div className="flex items-center gap-3 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3">
             <ProductThumbnail
               product={product.product}
               iconKey={product.product?.iconKey || 'pie'}
               size="md"
             />
             <div className="min-w-0">
-              <p className="truncate text-xs font-extrabold text-slate-900 dark:text-white">
+              <p className="truncate text-xs font-extrabold text-[var(--app-text-primary)]">
                 {product.product.name}
               </p>
-              <p className="text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+              <p className="text-[11px] text-[var(--app-text-muted)] tabular-nums">
                 #{product.product.sku}
               </p>
             </div>
           </div>
         )}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 dark:border-slate-800 dark:bg-slate-900/50">
-            <p className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+          <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3">
+            <p className="text-[10px] font-bold uppercase text-[var(--app-text-muted)]">
               {isId ? 'Total Ulasan' : 'Total Reviews'}
             </p>
-            <p className="mt-1 text-lg font-extrabold text-slate-900 tabular-nums dark:text-white">
+            <p className="mt-1 text-lg font-extrabold text-[var(--app-text-primary)] tabular-nums">
               {product.totalReviews}
             </p>
           </div>
-          <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 dark:border-slate-800 dark:bg-slate-900/50">
-            <p className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+          <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3">
+            <p className="text-[10px] font-bold uppercase text-[var(--app-text-muted)]">
               {isId ? 'Rating Rata-Rata' : 'Avg Rating'}
             </p>
-            <p className="mt-1 flex items-center gap-1 text-lg font-extrabold text-slate-900 tabular-nums dark:text-white">
-              <Star className="h-4 w-4 fill-amber-400 text-amber-400" aria-hidden="true" />
+            <p className="mt-1 flex items-center gap-1 text-lg font-extrabold text-[var(--app-text-primary)] tabular-nums">
+              <Star className="h-4 w-4 fill-[var(--app-warning)] text-[var(--app-warning)]" aria-hidden="true" />
               <span>{product.avgRating.toFixed(1)}</span>
             </p>
           </div>
-          <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 dark:border-slate-800 dark:bg-slate-900/50">
-            <p className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+          <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3">
+            <p className="text-[10px] font-bold uppercase text-[var(--app-text-muted)]">
               {isId ? 'Sentimen Positif' : 'Positive %'}
             </p>
-            <p className="mt-1 text-lg font-extrabold text-emerald-700 tabular-nums dark:text-emerald-400">
+            <p className="mt-1 text-lg font-extrabold text-[var(--app-success-text)] tabular-nums">
               {product.positivePct}%
             </p>
           </div>
-          <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 dark:border-slate-800 dark:bg-slate-900/50">
-            <p className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+          <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3">
+            <p className="text-[10px] font-bold uppercase text-[var(--app-text-muted)]">
               {isId ? 'Ulasan Negatif' : 'Negative'}
             </p>
-            <p className="mt-1 text-lg font-extrabold text-rose-700 tabular-nums dark:text-rose-400">
+            <p className="mt-1 text-lg font-extrabold text-[var(--app-danger-text)] tabular-nums">
               {product.negativeCount}
             </p>
           </div>
         </div>
 
         {/* Rating Trend */}
-        <div className="flex items-center justify-between rounded-xl border border-slate-200/80 px-3.5 py-2.5 text-xs dark:border-slate-800">
-          <span className="font-bold text-slate-700 dark:text-slate-200">
+        <div className="flex items-center justify-between rounded-xl border border-[var(--app-border)] px-3.5 py-2.5 text-xs">
+          <span className="font-bold text-[var(--app-text-secondary)]">
             {isId ? 'Tren Rating Ulasan Terbaru vs Terdahulu:' : 'Recent vs Prior Rating Trend:'}
           </span>
           {product.trendDelta === null ? (
-            <span className="text-slate-500 dark:text-slate-400">
+            <span className="text-[var(--app-text-muted)]">
               {isId ? 'Belum cukup data' : 'Insufficient data'}
             </span>
           ) : (
             <span
               className={`inline-flex items-center gap-1 font-extrabold tabular-nums ${
                 product.trendDelta >= 0
-                  ? 'text-emerald-700 dark:text-emerald-400'
-                  : 'text-rose-700 dark:text-rose-400'
+                  ? 'text-[var(--app-success-text)]'
+                  : 'text-[var(--app-danger-text)]'
               }`}
             >
               {product.trendDelta >= 0 ? (
@@ -102,11 +102,11 @@ function ProductInsightModal({ product, onClose, lang }) {
 
         {/* Topic Breakdown */}
         <div>
-          <h4 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+          <h4 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-secondary)]">
             {isId ? 'Aspek & Topik yang Sering Disebut' : 'Frequently Mentioned Topics'}
           </h4>
           {product.topicInsights.length === 0 ? (
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-[var(--app-text-muted)]">
               {isId ? 'Belum ada topik aspek yang terpetakan.' : 'No topic insights yet.'}
             </p>
           ) : (
@@ -114,16 +114,16 @@ function ProductInsightModal({ product, onClose, lang }) {
               {product.topicInsights.map((t) => (
                 <li
                   key={t.label}
-                  className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-900/40"
+                  className="flex items-center justify-between rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 py-2 text-xs"
                 >
-                  <span className="font-bold text-slate-800 dark:text-slate-100">
+                  <span className="font-bold text-[var(--app-text-primary)]">
                     {t.label} ({t.total})
                   </span>
                   <span
                     className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
                       t.negative > 0
-                        ? 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                        : 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                        ? 'bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]'
+                        : 'bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
                     }`}
                   >
                     {isId ? t.verdictId : t.verdictEn}
@@ -136,11 +136,11 @@ function ProductInsightModal({ product, onClose, lang }) {
 
         {/* Common Complaints */}
         <div>
-          <h4 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+          <h4 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-secondary)]">
             {isId ? 'Keluhan / Catatan Perbaikan' : 'Reported Issues / Complaints'}
           </h4>
           {product.complaints.length === 0 ? (
-            <p className="rounded-xl border border-emerald-200/70 bg-emerald-50/50 px-3 py-2.5 text-xs font-medium text-emerald-800 dark:border-emerald-800/50 dark:bg-emerald-950/30 dark:text-emerald-300">
+            <p className="rounded-xl border border-[var(--app-success-border)] bg-[var(--app-success-bg)] px-3 py-2.5 text-xs font-medium text-[var(--app-success-text)]">
               {isId
                 ? 'Tidak ada keluhan tercatat untuk produk ini pada dataset aktif.'
                 : 'No complaints recorded for this product in the active dataset.'}
@@ -150,15 +150,15 @@ function ProductInsightModal({ product, onClose, lang }) {
               {product.complaints.map((cmp) => (
                 <li
                   key={cmp.id}
-                  className="rounded-xl border border-rose-200/70 bg-rose-50/60 p-3 text-xs dark:border-rose-900/50 dark:bg-rose-950/30"
+                  className="rounded-xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] p-3 text-xs"
                 >
                   <div className="mb-1 flex items-center justify-between gap-2">
                     <PlatformChip platformId={cmp.platform} compact />
-                    <span className="font-bold text-rose-700 tabular-nums dark:text-rose-300">
+                    <span className="font-bold text-[var(--app-danger-text)] tabular-nums">
                       Rating {cmp.rating.toFixed(1)}
                     </span>
                   </div>
-                  <p className="text-slate-700 dark:text-slate-200">
+                  <p className="text-[var(--app-text-secondary)]">
                     &ldquo;{cmp.text}&rdquo;
                   </p>
                 </li>
@@ -190,31 +190,31 @@ export default function TopReviewedProducts({
     <>
       <section
         aria-labelledby="top-reviewed-products-heading"
-        className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-colors dark:border-slate-800 dark:bg-[#151B28]"
+        className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors"
       >
         <div className="mb-4 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <div
               aria-hidden="true"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-[#C24615] dark:bg-orange-950/60 dark:text-orange-300"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
             >
               <Award className="h-4 w-4" />
             </div>
             <h2
               id="top-reviewed-products-heading"
-              className="truncate text-xs font-extrabold uppercase tracking-wider text-slate-900 dark:text-white"
+              className="truncate text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]"
             >
               {copy.highlightsTitle}
             </h2>
           </div>
 
-          <span className="shrink-0 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+          <span className="shrink-0 text-[11px] font-semibold text-[var(--app-text-muted)]">
             {periodShortLabel}
           </span>
         </div>
 
         {topTwo.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-slate-200 px-3 py-6 text-center text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
+          <p className="rounded-xl border border-dashed border-[var(--app-border)] px-3 py-6 text-center text-xs text-[var(--app-text-muted)]">
             {isId
               ? 'Belum ada ulasan terhubung produk pada periode ini.'
               : 'No product-linked reviews found in this period.'}
@@ -228,10 +228,10 @@ export default function TopReviewedProducts({
                   <button
                     type="button"
                     onClick={() => setSelectedProduct(prod)}
-                    className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-[#C24615] ${
+                    className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
                       isFirst
-                        ? 'border-amber-200/70 bg-amber-50/50 hover:border-orange-300 hover:bg-amber-50 dark:border-amber-900/40 dark:bg-amber-950/20 dark:hover:bg-amber-950/40'
-                        : 'border-slate-100 bg-slate-50/80 hover:border-orange-200 hover:bg-orange-50/40 dark:border-slate-800 dark:bg-slate-900/50 dark:hover:border-orange-500/30 dark:hover:bg-slate-800/70'
+                        ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-light)] hover:bg-[var(--app-primary-subtle)]'
+                        : 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-light)]'
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
@@ -242,30 +242,30 @@ export default function TopReviewedProducts({
                           size="sm"
                         />
                         <span
-                          className={`absolute -left-1.5 -top-1.5 flex h-4.5 w-4.5 items-center justify-center rounded-full border border-white text-[9px] font-extrabold tabular-nums dark:border-slate-800 ${
+                          className={`absolute -left-1.5 -top-1.5 flex h-4.5 w-4.5 items-center justify-center rounded-full border border-[var(--app-card-bg)] text-[9px] font-extrabold tabular-nums ${
                             isFirst
-                              ? 'bg-[#C24615] text-white'
-                              : 'bg-slate-700 text-white dark:bg-slate-600'
+                              ? 'bg-[var(--app-primary)] text-white'
+                              : 'bg-[var(--app-text-secondary)] text-[var(--app-card-bg)]'
                           }`}
                         >
                           {idx + 1}
                         </span>
                       </div>
                       <div className="min-w-0">
-                        <p className="truncate text-xs font-extrabold text-slate-900 dark:text-white">
+                        <p className="truncate text-xs font-extrabold text-[var(--app-text-primary)]">
                           {prod.productName}
                         </p>
-                        <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                        <p className="truncate text-[11px] text-[var(--app-text-muted)]">
                           {isId ? prod.categoryLabelId : prod.categoryLabelEn}
                         </p>
                       </div>
                     </div>
 
                     <div className="shrink-0 text-right">
-                      <p className="text-xs font-extrabold text-emerald-700 tabular-nums dark:text-emerald-400">
+                      <p className="text-xs font-extrabold text-[var(--app-success-text)] tabular-nums">
                         +{prod.positiveCount} {isId ? 'Positif' : 'Positive'}
                       </p>
-                      <p className="text-[10px] font-semibold text-slate-500 tabular-nums dark:text-slate-400">
+                      <p className="text-[10px] font-semibold text-[var(--app-text-muted)] tabular-nums">
                         {prod.avgRating.toFixed(1)}/5 ({prod.totalReviews})
                       </p>
                     </div>
@@ -277,12 +277,12 @@ export default function TopReviewedProducts({
         )}
 
         {/* Satisfaction Target Progress (distinct from Rating & Sentiment) */}
-        <div className="mt-4 border-t border-slate-100 pt-3 dark:border-slate-800">
+        <div className="mt-4 border-t border-[var(--app-divider)] pt-3">
           <div className="mb-1.5 flex items-center justify-between text-xs">
-            <span className="font-semibold text-slate-600 dark:text-slate-300">
+            <span className="font-semibold text-[var(--app-text-secondary)]">
               {copy.satisfactionTargetLabel}
             </span>
-            <span className="font-extrabold text-slate-900 tabular-nums dark:text-white">
+            <span className="font-extrabold text-[var(--app-text-primary)] tabular-nums">
               {sentimentPct}%
             </span>
           </div>
@@ -292,14 +292,14 @@ export default function TopReviewedProducts({
             aria-valuemin={0}
             aria-valuemax={100}
             aria-label={copy.satisfactionTargetLabel}
-            className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
+            className="h-2 w-full overflow-hidden rounded-full bg-[var(--app-surface-secondary)]"
           >
             <div
-              className="h-full rounded-full bg-[#C24615] transition-all dark:bg-[#D9531E]"
+              className="h-full rounded-full bg-[var(--app-primary)] transition-all"
               style={{ width: `${Math.min(100, Math.max(0, sentimentPct))}%` }}
             />
           </div>
-          <p className="mt-2 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+          <p className="mt-2 text-[11px] text-[var(--app-text-muted)] tabular-nums">
             {isId
               ? `Target minimal: ${targetPct}% sentimen positif • Rating rata-rata: ${weightedRating.toFixed(1)}/5.0`
               : `Target: ${targetPct}% positive sentiment • Avg rating: ${weightedRating.toFixed(1)}/5.0`}

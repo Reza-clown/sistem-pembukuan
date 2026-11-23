@@ -17,21 +17,21 @@ export function SettingsSectionCard({
     <section
       id={id}
       aria-labelledby={id ? `${id}-heading` : undefined}
-      className={`rounded-2xl border bg-white p-5 shadow-xs transition-colors dark:bg-[#151B28] sm:p-6 ${
+      className={`rounded-2xl border bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors sm:p-6 ${
         isDanger
-          ? 'border-rose-200 dark:border-rose-900/60'
-          : 'border-slate-200/80 dark:border-slate-800'
+          ? 'border-[var(--app-danger-border)]'
+          : 'border-[var(--app-border)]'
       }`}
     >
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4 dark:border-slate-800">
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-[var(--app-divider)] pb-4">
         <div className="flex min-w-0 items-start gap-3">
           {Icon && (
             <div
               aria-hidden="true"
               className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
                 isDanger
-                  ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
-                  : 'bg-orange-50 text-[#C24615] dark:bg-orange-950/60 dark:text-orange-300'
+                  ? 'bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
+                  : 'bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]'
               }`}
             >
               <Icon className="h-5 w-5" />
@@ -41,14 +41,14 @@ export function SettingsSectionCard({
             <div className="flex flex-wrap items-center gap-2">
               <h2
                 id={id ? `${id}-heading` : undefined}
-                className="text-base font-extrabold tracking-tight text-slate-900 dark:text-white"
+                className="text-base font-extrabold tracking-tight text-[var(--app-text-primary)]"
               >
                 {title}
               </h2>
               {badge}
             </div>
             {subtitle && (
-              <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+              <p className="mt-1 text-xs leading-relaxed text-[var(--app-text-secondary)]">
                 {subtitle}
               </p>
             )}
@@ -81,18 +81,18 @@ export function SettingsToggleSwitch({
       : 'Off';
 
   return (
-    <div className="flex min-h-[48px] items-center justify-between gap-4 rounded-xl border border-slate-200/80 bg-[#F8FAFC] px-3.5 py-2.5 dark:border-slate-800 dark:bg-[#0F1420]">
+    <div className="flex min-h-[48px] items-center justify-between gap-4 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3.5 py-2.5">
       <div className="min-w-0 flex-1">
         <label
           htmlFor={id}
-          className="block cursor-pointer text-xs font-bold text-slate-900 dark:text-slate-100"
+          className="block cursor-pointer text-xs font-bold text-[var(--app-text-primary)]"
         >
           {label}
         </label>
         {description && (
           <p
             id={`${id}-desc`}
-            className="mt-0.5 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400"
+            className="mt-0.5 text-[11px] leading-relaxed text-[var(--app-text-muted)]"
           >
             {description}
           </p>
@@ -103,8 +103,8 @@ export function SettingsToggleSwitch({
         <span
           className={`text-[11px] font-bold ${
             checked
-              ? 'text-emerald-700 dark:text-emerald-400'
-              : 'text-slate-500 dark:text-slate-400'
+              ? 'text-[var(--app-success-text)]'
+              : 'text-[var(--app-text-muted)]'
           }`}
         >
           {stateLabel}
@@ -117,10 +117,10 @@ export function SettingsToggleSwitch({
           aria-describedby={description ? `${id}-desc` : undefined}
           disabled={disabled}
           onClick={() => onChange(!checked)}
-          className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border p-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C24615] disabled:opacity-50 ${
+          className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border p-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] disabled:opacity-50 ${
             checked
-              ? 'border-[#C24615] bg-[#C24615]'
-              : 'border-slate-300 bg-slate-200 dark:border-slate-600 dark:bg-slate-700'
+              ? 'border-[var(--app-primary)] bg-[var(--app-primary)]'
+              : 'border-[var(--app-border)] bg-[var(--app-border)]'
           }`}
         >
           <span
@@ -140,7 +140,7 @@ export function FieldError({ id, message }) {
   return (
     <p
       id={id}
-      className="mt-1.5 text-[11px] font-semibold text-rose-700 dark:text-rose-400"
+      className="mt-1.5 text-[11px] font-semibold text-[var(--app-danger-text)]"
     >
       {message}
     </p>
@@ -172,11 +172,11 @@ export function SettingsErrorSummary({
       role="alert"
       tabIndex={-1}
       aria-labelledby="settings-error-summary-title"
-      className="mb-5 rounded-2xl border border-rose-300 bg-rose-50 p-4 text-rose-900 focus:outline-2 focus:outline-rose-600 dark:border-rose-800/70 dark:bg-rose-950/50 dark:text-rose-200"
+      className="mb-5 rounded-2xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] p-4 text-[var(--app-danger-text)] focus:outline-2 focus:outline-[var(--app-danger)]"
     >
       <div className="flex items-start gap-2.5">
         <AlertCircle
-          className="mt-0.5 h-4 w-4 shrink-0 text-rose-700 dark:text-rose-300"
+          className="mt-0.5 h-4 w-4 shrink-0 text-[var(--app-danger-text)]"
           aria-hidden="true"
         />
         <div className="min-w-0 flex-1">
@@ -192,7 +192,7 @@ export function SettingsErrorSummary({
                     <button
                       type="button"
                       onClick={() => handleJump(key)}
-                      className="text-left font-semibold underline decoration-rose-400 underline-offset-2 hover:text-rose-950 dark:hover:text-white"
+                      className="text-left font-semibold underline underline-offset-2 hover:opacity-80"
                     >
                       {message}
                     </button>

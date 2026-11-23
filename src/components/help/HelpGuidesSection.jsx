@@ -70,7 +70,7 @@ export default function HelpGuidesSection({
         }
         rightAction={
           <div className="flex items-center gap-2">
-            <span className="rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-1.5 text-xs font-extrabold text-slate-800 tabular-nums dark:border-slate-700 dark:bg-[#0F1420] dark:text-slate-100">
+            <span className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 py-1.5 text-xs font-extrabold text-[var(--app-text-primary)] tabular-nums">
               {completedCount} / {totalSteps} {isId ? 'selesai' : 'done'}
             </span>
             {completedCount > 0 && (
@@ -78,7 +78,7 @@ export default function HelpGuidesSection({
                 type="button"
                 onClick={onResetChecklist}
                 aria-label={isId ? 'Ulangi checklist hari ini' : 'Reset daily checklist'}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 py-1.5 text-xs font-bold text-[var(--app-text-secondary)] transition-colors hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{isId ? 'Ulangi' : 'Reset'}</span>
@@ -94,10 +94,10 @@ export default function HelpGuidesSection({
             aria-valuemin={0}
             aria-valuemax={100}
             aria-label={isId ? 'Progres checklist harian' : 'Daily checklist progress'}
-            className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
+            className="h-2 w-full overflow-hidden rounded-full bg-[var(--app-surface-secondary)]"
           >
             <div
-              className="h-full rounded-full bg-[#C24615] transition-[width] duration-200"
+              className="h-full rounded-full bg-[var(--app-primary)] transition-[width] duration-200"
               style={{ width: `${progressPct}%` }}
             />
           </div>
@@ -112,8 +112,8 @@ export default function HelpGuidesSection({
                 key={step.id}
                 className={`flex flex-col gap-3 rounded-xl border p-3.5 transition-colors sm:flex-row sm:items-center sm:justify-between ${
                   checked
-                    ? 'border-emerald-200 bg-emerald-50/50 dark:border-emerald-800/60 dark:bg-emerald-950/25'
-                    : 'border-slate-200/80 bg-[#F8FAFC] dark:border-slate-800 dark:bg-[#0F1420]'
+                    ? 'border-[var(--app-success-border)] bg-[var(--app-success-bg)]'
+                    : 'border-[var(--app-border)] bg-[var(--app-surface-secondary)]'
                 }`}
               >
                 <label
@@ -125,19 +125,19 @@ export default function HelpGuidesSection({
                     type="checkbox"
                     checked={Boolean(checked)}
                     onChange={() => onToggleChecklistStep(step.id)}
-                    className="mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-[#C24615] focus:ring-[#C24615]"
+                    className="mt-1 h-4 w-4 shrink-0 rounded border-[var(--app-border)] accent-[var(--app-primary)]"
                   />
                   <span className="min-w-0">
                     <span
                       className={`block text-xs font-bold ${
                         checked
-                          ? 'text-emerald-900 line-through dark:text-emerald-200'
-                          : 'text-slate-900 dark:text-slate-100'
+                          ? 'text-[var(--app-success-text)] line-through'
+                          : 'text-[var(--app-text-primary)]'
                       }`}
                     >
                       {isId ? step.labelId : step.labelEn}
                     </span>
-                    <span className="mt-0.5 block text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
+                    <span className="mt-0.5 block text-[11px] leading-relaxed text-[var(--app-text-muted)]">
                       {isId ? step.hintId : step.hintEn}
                     </span>
                   </span>
@@ -150,7 +150,7 @@ export default function HelpGuidesSection({
                       ? onRunBackup()
                       : onNavigateAction(step.actionRoute)
                   }
-                  className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 transition-colors hover:border-[#C24615]/60 hover:text-[#C24615] focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:text-orange-300"
+                  className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3.5 py-1.5 text-xs font-bold text-[var(--app-text-secondary)] transition-colors hover:border-[var(--app-primary-border)] hover:text-[var(--app-primary-accent)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                 >
                   {step.actionType === 'backup' ? (
                     <Download className="h-3.5 w-3.5" aria-hidden="true" />
@@ -180,10 +180,10 @@ export default function HelpGuidesSection({
             type="button"
             aria-pressed={onlyBookmarked}
             onClick={onToggleOnlyBookmarked}
-            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[#C24615] ${
+            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
               onlyBookmarked
-                ? 'border-[#C24615] bg-orange-50 text-[#C24615] dark:border-orange-400 dark:bg-orange-950/50 dark:text-orange-300'
-                : 'border-slate-200 bg-[#F8FAFC] text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#0F1420] dark:text-slate-200'
+                ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]'
+                : 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)] hover:bg-[var(--app-card-bg)]'
             }`}
           >
             <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
@@ -203,10 +203,10 @@ export default function HelpGuidesSection({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onChangeModuleFilter(mod.id)}
-                className={`min-h-[40px] rounded-xl border px-3.5 py-1.5 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[#C24615] ${
+                className={`min-h-[40px] rounded-xl border px-3.5 py-1.5 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
                   active
-                    ? 'border-[#C24615] bg-[#C24615] text-white'
-                    : 'border-slate-200 bg-[#F8FAFC] text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#0F1420] dark:text-slate-200 dark:hover:bg-slate-800'
+                    ? 'border-[var(--app-primary)] bg-[var(--app-primary)] text-white'
+                    : 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)] hover:bg-[var(--app-card-bg)]'
                 }`}
               >
                 {isId ? mod.labelId : mod.labelEn}
@@ -216,13 +216,13 @@ export default function HelpGuidesSection({
         </div>
 
         {guides.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-[#F8FAFC] px-6 py-10 text-center dark:border-slate-700 dark:bg-[#0F1420]">
-            <p className="text-sm font-bold text-slate-900 dark:text-white">
+          <div className="rounded-2xl border border-dashed border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-6 py-10 text-center">
+            <p className="text-sm font-bold text-[var(--app-text-primary)]">
               {isId
                 ? 'Tidak ada panduan pada filter ini'
                 : 'No guides match this filter'}
             </p>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-1 text-xs text-[var(--app-text-muted)]">
               {onlyBookmarked
                 ? isId
                   ? 'Anda belum menandai panduan untuk disimpan atau kata kunci pencarian tidak cocok.'
@@ -234,7 +234,7 @@ export default function HelpGuidesSection({
             <button
               type="button"
               onClick={onResetGuideFilters}
-              className="mt-4 min-h-[42px] rounded-xl bg-[#C24615] px-4 py-2 text-xs font-bold text-white hover:bg-[#D9531E]"
+              className="mt-4 min-h-[42px] rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
             >
               {isId ? 'Tampilkan Semua Panduan' : 'Show All Guides'}
             </button>
@@ -248,15 +248,15 @@ export default function HelpGuidesSection({
               return (
                 <article
                   key={guide.id}
-                  className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-[#F8FAFC] p-4 transition-colors hover:border-slate-300 dark:border-slate-800 dark:bg-[#0F1420] dark:hover:border-slate-700"
+                  className="flex flex-col justify-between rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4 transition-colors hover:border-[var(--app-primary-border)]"
                 >
                   <div>
                     <div className="mb-2.5 flex items-center justify-between gap-2">
-                      <span className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                      <span className="rounded-lg border border-[var(--app-border)] bg-[var(--app-card-bg)] px-2.5 py-1 text-[11px] font-bold text-[var(--app-text-secondary)]">
                         {getModuleLabel(guide.module)}
                       </span>
                       <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-semibold text-slate-500 tabular-nums dark:text-slate-400">
+                        <span className="text-[11px] font-semibold text-[var(--app-text-muted)] tabular-nums">
                           {steps.length} {isId ? 'langkah' : 'steps'}
                         </span>
                         <button
@@ -272,10 +272,10 @@ export default function HelpGuidesSection({
                                 ? 'Simpan panduan ini'
                                 : 'Save this guide'
                           }
-                          className={`flex h-9 w-9 items-center justify-center rounded-lg border transition-colors focus-visible:outline-2 focus-visible:outline-[#C24615] ${
+                          className={`flex h-9 w-9 items-center justify-center rounded-lg border transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
                             isBookmarked
-                              ? 'border-[#C24615] bg-orange-50 text-[#C24615] dark:border-orange-400 dark:bg-orange-950/50 dark:text-orange-300'
-                              : 'border-slate-200 bg-white text-slate-500 hover:text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                              ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]'
+                              : 'border-[var(--app-border)] bg-[var(--app-card-bg)] text-[var(--app-text-muted)] hover:text-[var(--app-text-primary)]'
                           }`}
                         >
                           <Bookmark
@@ -286,19 +286,19 @@ export default function HelpGuidesSection({
                       </div>
                     </div>
 
-                    <h3 className="text-sm font-extrabold leading-snug text-slate-900 dark:text-white">
+                    <h3 className="text-sm font-extrabold leading-snug text-[var(--app-text-primary)]">
                       {isId ? guide.titleId : guide.titleEn}
                     </h3>
-                    <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                    <p className="mt-1.5 text-xs leading-relaxed text-[var(--app-text-secondary)]">
                       {isId ? guide.summaryId : guide.summaryEn}
                     </p>
                   </div>
 
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-3 dark:border-slate-800">
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--app-divider)] pt-3">
                     <button
                       type="button"
                       onClick={() => onOpenGuide(guide)}
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#121621] px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#1E2436] focus-visible:outline-2 focus-visible:outline-[#C24615] dark:bg-[#C24615] dark:hover:bg-[#D9531E]"
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                     >
                       <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{isId ? 'Baca Panduan' : 'Read Guide'}</span>
@@ -309,7 +309,7 @@ export default function HelpGuidesSection({
                       onClick={() =>
                         onNavigateAction(guide.actionRoute, guide.actionState)
                       }
-                      className="inline-flex min-h-[40px] items-center gap-1 text-xs font-bold text-[#C24615] hover:underline focus-visible:outline-2 focus-visible:outline-[#C24615] dark:text-orange-300"
+                      className="inline-flex min-h-[40px] items-center gap-1 text-xs font-bold text-[var(--app-primary-accent)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                     >
                       <span>{isId ? guide.actionLabelId : guide.actionLabelEn}</span>
                       <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -331,8 +331,8 @@ export default function HelpGuidesSection({
           maxWidthClass="max-w-xl"
           onClose={onCloseGuide}
         >
-          <div className="space-y-4 text-xs text-slate-700 dark:text-slate-200">
-            <p className="leading-relaxed text-slate-600 dark:text-slate-300">
+          <div className="space-y-4 text-xs text-[var(--app-text-secondary)]">
+            <p className="leading-relaxed text-[var(--app-text-secondary)]">
               {isId ? selectedGuide.summaryId : selectedGuide.summaryEn}
             </p>
 
@@ -341,12 +341,12 @@ export default function HelpGuidesSection({
                 (stepText, index) => (
                   <li
                     key={index}
-                    className="flex items-start gap-3 rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-3 dark:border-slate-800 dark:bg-[#0F1420]"
+                    className="flex items-start gap-3 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3"
                   >
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#C24615] text-[11px] font-extrabold text-white tabular-nums">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[var(--app-primary)] text-[11px] font-extrabold text-white tabular-nums">
                       {index + 1}
                     </span>
-                    <span className="leading-relaxed text-slate-800 dark:text-slate-100">
+                    <span className="leading-relaxed text-[var(--app-text-primary)]">
                       {stepText}
                     </span>
                   </li>
@@ -354,16 +354,16 @@ export default function HelpGuidesSection({
               )}
             </ol>
 
-            <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-3 text-xs leading-relaxed text-amber-950 dark:border-amber-800/60 dark:bg-amber-950/35 dark:text-amber-200">
+            <div className="rounded-xl border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] p-3 text-xs leading-relaxed text-[var(--app-warning-text)]">
               <strong className="font-bold">
                 {isId ? 'Catatan operasional: ' : 'Operational note: '}
               </strong>
               {isId ? selectedGuide.noteId : selectedGuide.noteEn}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 dark:border-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--app-divider)] pt-3">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                <span className="text-[11px] font-semibold text-[var(--app-text-muted)]">
                   {isId ? 'Apakah panduan ini membantu?' : 'Was this guide helpful?'}
                 </span>
                 <button
@@ -372,8 +372,8 @@ export default function HelpGuidesSection({
                   onClick={() => onFeedbackVote('guide', selectedGuide.id, 'yes')}
                   className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-2.5 text-xs font-bold transition-colors ${
                     selectedVote === 'yes'
-                      ? 'border-emerald-600 bg-emerald-50 text-emerald-800 dark:border-emerald-500 dark:bg-emerald-950/50 dark:text-emerald-300'
-                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                      ? 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
+                      : 'border-[var(--app-border)] bg-[var(--app-card-bg)] text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)]'
                   }`}
                 >
                   {selectedVote === 'yes' ? (
@@ -391,7 +391,7 @@ export default function HelpGuidesSection({
                       isId ? selectedGuide.titleId : selectedGuide.titleEn,
                     );
                   }}
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-card-bg)] px-2.5 text-xs font-bold text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)]"
                 >
                   <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{isId ? 'Belum, Buat Tiket' : 'No, Open Ticket'}</span>
@@ -402,11 +402,11 @@ export default function HelpGuidesSection({
                 <button
                   type="button"
                   onClick={() => onToggleBookmark(selectedGuide.id)}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 px-3 font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 font-bold text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)]"
                 >
                   <Bookmark
                     className={`h-3.5 w-3.5 ${
-                      bookmarkedIds.includes(selectedGuide.id) ? 'fill-current text-[#C24615]' : ''
+                      bookmarkedIds.includes(selectedGuide.id) ? 'fill-current text-[var(--app-primary-accent)]' : ''
                     }`}
                     aria-hidden="true"
                   />
@@ -429,7 +429,7 @@ export default function HelpGuidesSection({
                       selectedGuide.actionState,
                     );
                   }}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#C24615] px-4 font-bold text-white hover:bg-[#D9531E]"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-4 font-bold text-white hover:bg-[var(--app-primary-hover)]"
                 >
                   <span>
                     {isId

@@ -33,10 +33,10 @@ export default function PaymentChannelTabs({
               role="tab"
               aria-selected={isActive}
               onClick={() => onSelectTab(tab.id)}
-              className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C24615] ${
+              className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] ${
                 isActive
-                  ? 'bg-[#C24615] text-white shadow-xs'
-                  : 'border border-slate-200/80 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-[#151B28] dark:text-slate-200 dark:hover:bg-slate-800'
+                  ? 'bg-[var(--app-primary)] text-white shadow-xs'
+                  : 'border border-[var(--app-border)] bg-[var(--app-card-bg)] text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)]'
               }`}
             >
               <span>{label}</span>
@@ -44,7 +44,7 @@ export default function PaymentChannelTabs({
                 className={`rounded-md px-1.5 py-0.5 text-[11px] font-extrabold tabular-nums ${
                   isActive
                     ? 'bg-white/20 text-white'
-                    : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                    : 'bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]'
                 }`}
               >
                 {count}
@@ -58,21 +58,21 @@ export default function PaymentChannelTabs({
         <button
           type="button"
           onClick={onOpenMdrCalculator}
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-700 dark:bg-[#151B28] dark:text-slate-200 dark:hover:bg-slate-800"
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3.5 py-2 text-xs font-bold text-[var(--app-text-secondary)] transition-colors hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
         >
-          <Calculator className="h-3.5 w-3.5 text-[#C24615] dark:text-orange-300" aria-hidden="true" />
+          <Calculator className="h-3.5 w-3.5 text-[var(--app-primary-accent)]" aria-hidden="true" />
           <span>{copy.mdrCalculatorBtn}</span>
         </button>
 
         <button
           type="button"
           onClick={onOpenReconciliation}
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-700 dark:bg-[#151B28] dark:text-slate-200 dark:hover:bg-slate-800"
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3.5 py-2 text-xs font-bold text-[var(--app-text-secondary)] transition-colors hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
         >
-          <FileCheck2 className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+          <FileCheck2 className="h-3.5 w-3.5 text-[var(--app-info-text)]" aria-hidden="true" />
           <span>{copy.reconciliationBtn}</span>
           {unreconciledCount > 0 && (
-            <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-800 tabular-nums dark:bg-amber-950/70 dark:text-amber-300">
+            <span className="rounded-full border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--app-warning-text)] tabular-nums">
               {unreconciledCount}
             </span>
           )}

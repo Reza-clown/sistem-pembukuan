@@ -91,10 +91,10 @@ export default function PosReceiptSection({
   const isNarrowRoll = receipt.paperWidth === '58mm';
 
   const inputClass = (hasError) =>
-    `h-11 w-full rounded-xl border bg-[#F8FAFC] px-3.5 text-sm font-semibold text-slate-900 transition-colors focus:bg-white focus:outline-none focus:ring-2 dark:bg-[#0F1420] dark:text-slate-100 dark:focus:bg-slate-900 ${
+    `h-11 w-full rounded-xl border bg-[var(--app-input-bg)] px-3.5 text-sm font-semibold text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] transition-colors focus:outline-none focus:ring-2 ${
       hasError
-        ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-600'
-        : 'border-slate-200 focus:border-[#C24615] focus:ring-[#C24615]/15 dark:border-slate-700 dark:focus:border-orange-400'
+        ? 'border-[var(--app-danger-border)] focus:border-[var(--app-danger)] focus:ring-[var(--app-danger)]/20'
+        : 'border-[var(--app-border)] focus:border-[var(--app-primary-accent)] focus:ring-[var(--app-primary-accent)]/15'
     }`;
 
   return (
@@ -117,7 +117,7 @@ export default function PosReceiptSection({
             <div>
               <label
                 htmlFor="settings-pos-new-drawer"
-                className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
               >
                 {isId ? 'Daftar Laci Kasir Aktif' : 'Active Cash Drawers'}
               </label>
@@ -125,7 +125,7 @@ export default function PosReceiptSection({
                 {pos.drawers.map((drawer) => (
                   <span
                     key={drawer}
-                    className="inline-flex min-h-[36px] items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    className="inline-flex min-h-[36px] items-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 py-1 text-xs font-bold text-[var(--app-text-primary)]"
                   >
                     <span>{drawer}</span>
                     <button
@@ -135,7 +135,7 @@ export default function PosReceiptSection({
                       aria-label={
                         isId ? `Hapus ${drawer}` : `Remove ${drawer}`
                       }
-                      className="flex h-6 w-6 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-rose-100 hover:text-rose-700 disabled:opacity-40 dark:hover:bg-rose-950/60 dark:hover:text-rose-300"
+                      className="flex h-6 w-6 items-center justify-center rounded-lg text-[var(--app-text-muted)] transition-colors hover:bg-[var(--app-danger-bg)] hover:text-[var(--app-danger-text)] disabled:opacity-40"
                     >
                       <X className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -164,7 +164,7 @@ export default function PosReceiptSection({
                 <button
                   type="button"
                   onClick={handleAddDrawer}
-                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#121621] px-4 text-xs font-bold text-white transition-colors hover:bg-[#1E2436] dark:bg-[#C24615] dark:hover:bg-[#D9531E]"
+                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-4 text-xs font-bold text-white transition-colors hover:bg-[var(--app-primary-hover)]"
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   <span>{isId ? 'Tambah Laci' : 'Add Drawer'}</span>
@@ -181,18 +181,18 @@ export default function PosReceiptSection({
               <div>
                 <label
                   htmlFor="settings-pos-opening-cash"
-                  className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
                 >
                   {isId ? 'Modal Awal Kas Laci Default (IDR)' : 'Default Opening Cash Float (IDR)'}
                 </label>
                 <div
-                  className={`flex h-11 items-center gap-2 rounded-xl border bg-[#F8FAFC] px-3.5 dark:bg-[#0F1420] ${
+                  className={`flex h-11 items-center gap-2 rounded-xl border bg-[var(--app-input-bg)] px-3.5 ${
                     errors.posOpeningCash
-                      ? 'border-rose-400 dark:border-rose-600'
-                      : 'border-slate-200 dark:border-slate-700'
+                      ? 'border-[var(--app-danger-border)]'
+                      : 'border-[var(--app-border)]'
                   }`}
                 >
-                  <span className="text-xs font-bold text-slate-500">Rp</span>
+                  <span className="text-xs font-bold text-[var(--app-text-muted)]">Rp</span>
                   <input
                     id="settings-pos-opening-cash"
                     type="text"
@@ -206,7 +206,7 @@ export default function PosReceiptSection({
                     onBlur={onBlurValidate}
                     aria-invalid={Boolean(errors.posOpeningCash)}
                     aria-describedby={errors.posOpeningCash ? 'err-pos-opening' : undefined}
-                    className="w-full bg-transparent text-sm font-extrabold text-slate-900 tabular-nums focus:outline-none dark:text-white"
+                    className="w-full bg-transparent text-sm font-extrabold text-[var(--app-text-primary)] tabular-nums focus:outline-none"
                   />
                 </div>
                 <FieldError id="err-pos-opening" message={errors.posOpeningCash} />
@@ -215,7 +215,7 @@ export default function PosReceiptSection({
               <div>
                 <label
                   htmlFor="settings-pos-shift-close"
-                  className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
                 >
                   {isId ? 'Jam Rekap Tutup Shift Harian' : 'Daily Shift Closing Time'}
                 </label>
@@ -240,20 +240,20 @@ export default function PosReceiptSection({
               <div>
                 <label
                   htmlFor="settings-pos-variance-threshold"
-                  className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
                 >
                   {isId
                     ? 'Batas Toleransi Selisih Kas Opname (IDR)'
                     : 'Cash Opname Variance Tolerance (IDR)'}
                 </label>
                 <div
-                  className={`flex h-11 items-center gap-2 rounded-xl border bg-[#F8FAFC] px-3.5 dark:bg-[#0F1420] ${
+                  className={`flex h-11 items-center gap-2 rounded-xl border bg-[var(--app-input-bg)] px-3.5 ${
                     errors.posVarianceThreshold
-                      ? 'border-rose-400 dark:border-rose-600'
-                      : 'border-slate-200 dark:border-slate-700'
+                      ? 'border-[var(--app-danger-border)]'
+                      : 'border-[var(--app-border)]'
                   }`}
                 >
-                  <span className="text-xs font-bold text-slate-500">Rp</span>
+                  <span className="text-xs font-bold text-[var(--app-text-muted)]">Rp</span>
                   <input
                     id="settings-pos-variance-threshold"
                     type="text"
@@ -265,7 +265,7 @@ export default function PosReceiptSection({
                       })
                     }
                     onBlur={onBlurValidate}
-                    className="w-full bg-transparent text-sm font-extrabold text-slate-900 tabular-nums focus:outline-none dark:text-white"
+                    className="w-full bg-transparent text-sm font-extrabold text-[var(--app-text-primary)] tabular-nums focus:outline-none"
                   />
                 </div>
                 <FieldError
@@ -277,7 +277,7 @@ export default function PosReceiptSection({
               <div>
                 <label
                   htmlFor="settings-pos-station-badge"
-                  className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
                 >
                   {isId ? 'Label Terminal Kasir Aktif' : 'Active Station Label'}
                 </label>
@@ -366,7 +366,7 @@ export default function PosReceiptSection({
           <div className="space-y-5">
             {/* Paper Width */}
             <div>
-              <p className="mb-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+              <p className="mb-2 text-xs font-bold text-[var(--app-text-secondary)]">
                 {isId ? 'Lebar Kertas Thermal' : 'Thermal Paper Roll Width'}
               </p>
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -378,10 +378,10 @@ export default function PosReceiptSection({
                       type="button"
                       aria-pressed={active}
                       onClick={() => onChangeReceipt({ paperWidth: opt.id })}
-                      className={`min-h-[44px] rounded-xl border px-4 py-2.5 text-left text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[#C24615] ${
+                      className={`min-h-[44px] rounded-xl border px-4 py-2.5 text-left text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
                         active
-                          ? 'border-[#C24615] bg-orange-50/70 text-[#C24615] dark:border-orange-500 dark:bg-orange-950/40 dark:text-orange-300'
-                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#0F1420] dark:text-slate-200'
+                          ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]'
+                          : 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)] hover:bg-[var(--app-card-bg)]'
                       }`}
                     >
                       {isId ? opt.labelId : opt.labelEn}
@@ -396,7 +396,7 @@ export default function PosReceiptSection({
               <div>
                 <label
                   htmlFor="settings-receipt-inv-prefix"
-                  className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
                 >
                   {isId ? 'Prefix Nomor Struk Penjualan' : 'Sales Invoice Prefix'}
                 </label>
@@ -421,7 +421,7 @@ export default function PosReceiptSection({
               <div>
                 <label
                   htmlFor="settings-receipt-exp-prefix"
-                  className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
                 >
                   {isId ? 'Prefix Slip Pengeluaran Kas' : 'Expense Slip Prefix'}
                 </label>
@@ -446,7 +446,7 @@ export default function PosReceiptSection({
               <div className="sm:col-span-2">
                 <label
                   htmlFor="settings-receipt-header-note"
-                  className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
                 >
                   {isId ? 'Tagline Header Struk (Opsional)' : 'Receipt Header Tagline (Optional)'}
                 </label>
@@ -512,11 +512,11 @@ export default function PosReceiptSection({
               <div className="mb-1.5 flex items-center justify-between">
                 <label
                   htmlFor="settings-receipt-footer-note"
-                  className="block text-xs font-bold text-slate-700 dark:text-slate-200"
+                  className="block text-xs font-bold text-[var(--app-text-secondary)]"
                 >
                   {isId ? 'Catatan Kaki Struk Pelanggan' : 'Customer Receipt Footer Note'}
                 </label>
-                <span className="text-[11px] font-semibold text-slate-500 tabular-nums dark:text-slate-400">
+                <span className="text-[11px] font-semibold text-[var(--app-text-muted)] tabular-nums">
                   {String(receipt.footerNote || '').length}/220
                 </span>
               </div>
@@ -527,10 +527,10 @@ export default function PosReceiptSection({
                 onChange={(e) => onChangeReceipt({ footerNote: e.target.value })}
                 onBlur={onBlurValidate}
                 aria-invalid={Boolean(errors.receiptFooterNote)}
-                className={`w-full rounded-xl border bg-[#F8FAFC] px-3.5 py-2.5 text-xs font-medium text-slate-900 transition-colors focus:bg-white focus:outline-none focus:ring-2 dark:bg-[#0F1420] dark:text-slate-100 dark:focus:bg-slate-900 ${
+                className={`w-full rounded-xl border bg-[var(--app-input-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--app-text-primary)] transition-colors focus:outline-none focus:ring-2 ${
                   errors.receiptFooterNote
-                    ? 'border-rose-400 focus:border-rose-500 dark:border-rose-600'
-                    : 'border-slate-200 focus:border-[#C24615] dark:border-slate-700'
+                    ? 'border-[var(--app-danger-border)] focus:border-[var(--app-danger)]'
+                    : 'border-[var(--app-border)] focus:border-[var(--app-primary-accent)]'
                 }`}
               />
               <FieldError id="err-receipt-footer" message={errors.receiptFooterNote} />
@@ -544,33 +544,33 @@ export default function PosReceiptSection({
         aria-label={isId ? 'Preview Langsung Struk Thermal' : 'Live Thermal Receipt Preview'}
         className="xl:col-span-5 xl:sticky xl:top-6"
       >
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-[#151B28] sm:p-6">
-          <div className="mb-4 flex items-center justify-between gap-2 border-b border-slate-100 pb-3.5 dark:border-slate-800">
+        <div className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs sm:p-6">
+          <div className="mb-4 flex items-center justify-between gap-2 border-b border-[var(--app-divider)] pb-3.5">
             <div>
-              <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
+              <h2 className="text-sm font-extrabold text-[var(--app-text-primary)]">
                 {isId ? 'Preview Langsung Struk' : 'Live Receipt Preview'}
               </h2>
-              <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="mt-0.5 text-[11px] text-[var(--app-text-muted)]">
                 {isId ? `Ukuran kertas: ${receipt.paperWidth}` : `Paper roll: ${receipt.paperWidth}`}
               </p>
             </div>
             <button
               type="button"
               onClick={handleTestPrint}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#C24615] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#D9531E] focus-visible:outline-2 focus-visible:outline-[#C24615]"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
             >
               <Printer className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{isId ? 'Uji Cetak Struk' : 'Print Test Slip'}</span>
             </button>
           </div>
 
-          <div className="flex justify-center rounded-2xl bg-slate-100/90 p-4 dark:bg-[#0B0F17]">
+          <div className="flex justify-center rounded-2xl bg-[var(--app-surface-secondary)] p-4">
             <div
-              className={`print-receipt-area w-full rounded-xl border border-dashed border-slate-300 bg-[#FFFEFC] p-4 text-slate-900 shadow-xs transition-[max-width] dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 ${
+              className={`print-receipt-area w-full rounded-xl border border-dashed border-[var(--app-border)] bg-[var(--app-card-bg)] p-4 text-[var(--app-text-primary)] shadow-xs transition-[max-width] ${
                 isNarrowRoll ? 'max-w-[260px]' : 'max-w-[360px]'
               }`}
             >
-              <div className="border-b border-dashed border-slate-300 pb-3 text-center dark:border-slate-700">
+              <div className="border-b border-dashed border-[var(--app-border)] pb-3 text-center">
                 {receipt.showLogo && (
                   <img
                     src="/logo-pumpkinut.png"
@@ -584,28 +584,28 @@ export default function PosReceiptSection({
                   {profile.displayName || 'PumpkinItuFood Khas Cepu'}
                 </p>
                 {receipt.headerNote && (
-                  <p className="mt-0.5 text-[10px] font-semibold text-[#C24615] dark:text-orange-300">
+                  <p className="mt-0.5 text-[10px] font-semibold text-[var(--app-primary-accent)]">
                     {receipt.headerNote}
                   </p>
                 )}
                 {receipt.showAddressAndPhone && (
                   <>
-                    <p className="mt-1 text-[10px] leading-snug text-slate-500 dark:text-slate-400">
+                    <p className="mt-1 text-[10px] leading-snug text-[var(--app-text-muted)]">
                       {profile.address}
                     </p>
-                    <p className="mt-0.5 text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                    <p className="mt-0.5 text-[10px] font-medium text-[var(--app-text-muted)]">
                       Telp/WA: {profile.phone}
                     </p>
                   </>
                 )}
-                <p className="mt-1 text-[10px] font-bold tracking-wider text-slate-600 dark:text-slate-300">
+                <p className="mt-1 text-[10px] font-bold tracking-wider text-[var(--app-text-secondary)]">
                   {isId ? pos.stationBadgeId : pos.stationBadgeEn}
                 </p>
               </div>
 
-              <dl className="my-3 space-y-1.5 border-b border-dashed border-slate-300 pb-3 text-[11px] dark:border-slate-700">
+              <dl className="my-3 space-y-1.5 border-b border-dashed border-[var(--app-border)] pb-3 text-[11px]">
                 <div className="flex justify-between gap-2">
-                  <dt className="text-slate-500 dark:text-slate-400">
+                  <dt className="text-[var(--app-text-muted)]">
                     {isId ? 'No. Struk' : 'Slip No.'}
                   </dt>
                   <dd className="font-bold tabular-nums">
@@ -614,33 +614,33 @@ export default function PosReceiptSection({
                 </div>
                 {receipt.showCashierName && (
                   <div className="flex justify-between gap-2">
-                    <dt className="text-slate-500 dark:text-slate-400">
+                    <dt className="text-[var(--app-text-muted)]">
                       {isId ? 'Kasir' : 'Cashier'}
                     </dt>
                     <dd className="font-semibold">{owner.name}</dd>
                   </div>
                 )}
                 <div className="flex justify-between gap-2">
-                  <dt className="text-slate-500 dark:text-slate-400">
+                  <dt className="text-[var(--app-text-muted)]">
                     {isId ? 'Laci' : 'Drawer'}
                   </dt>
                   <dd className="font-semibold">{pos.drawers[0] || 'Laci #01'}</dd>
                 </div>
               </dl>
 
-              <div className="space-y-1.5 border-b border-dashed border-slate-300 pb-3 text-[11px] dark:border-slate-700">
+              <div className="space-y-1.5 border-b border-dashed border-[var(--app-border)] pb-3 text-[11px]">
                 <div className="flex justify-between gap-2 font-semibold">
                   <span>Pie Labu Keju Melt x2</span>
                   <span className="tabular-nums">{formatRupiah(130000, true)}</span>
                 </div>
                 {serviceAmt > 0 && (
-                  <div className="flex justify-between gap-2 text-slate-600 dark:text-slate-300">
+                  <div className="flex justify-between gap-2 text-[var(--app-text-secondary)]">
                     <span>Service ({taxExtras.serviceChargePct}%)</span>
                     <span className="tabular-nums">{formatRupiah(serviceAmt, true)}</span>
                   </div>
                 )}
                 {receipt.showTaxLine && (
-                  <div className="flex justify-between gap-2 text-slate-600 dark:text-slate-300">
+                  <div className="flex justify-between gap-2 text-[var(--app-text-secondary)]">
                     <span>
                       {taxConfig?.shortCode || 'PB1'} ({taxRate}%
                       {isInclusiveTax ? (isId ? ', Inklusif' : ', Incl.') : ''})
@@ -658,12 +658,12 @@ export default function PosReceiptSection({
               </div>
 
               {receipt.footerNote && (
-                <p className="mt-3 border-t border-dashed border-slate-300 pt-3 text-center text-[10px] leading-relaxed text-slate-600 dark:border-slate-700 dark:text-slate-300">
+                <p className="mt-3 border-t border-dashed border-[var(--app-border)] pt-3 text-center text-[10px] leading-relaxed text-[var(--app-text-secondary)]">
                   {receipt.footerNote}
                 </p>
               )}
               {receipt.showSocialHandle && profile.instagram && (
-                <p className="mt-1.5 text-center text-[10px] font-bold text-slate-700 dark:text-slate-200">
+                <p className="mt-1.5 text-center text-[10px] font-bold text-[var(--app-text-secondary)]">
                   IG: {profile.instagram}
                 </p>
               )}

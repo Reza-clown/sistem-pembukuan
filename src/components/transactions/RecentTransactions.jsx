@@ -28,18 +28,18 @@ export default function RecentTransactions({
   return (
     <section
       aria-labelledby="pos-recent-transactions-heading"
-      className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-xs transition-colors dark:border-slate-800 dark:bg-[#151B28]"
+      className="rounded-3xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)] p-5 shadow-2xs transition-colors"
     >
       {/* Header */}
       <div className="mb-4 flex items-start justify-between gap-2">
         <div>
           <h2
             id="pos-recent-transactions-heading"
-            className="text-sm font-extrabold text-slate-900 dark:text-white"
+            className="text-sm font-extrabold text-[var(--tx-text-primary)]"
           >
             {copy.recentTitle}
           </h2>
-          <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="mt-0.5 text-[11px] text-[var(--tx-text-secondary)]">
             {copy.recentSubtitle}
           </p>
         </div>
@@ -47,7 +47,7 @@ export default function RecentTransactions({
         <button
           type="button"
           onClick={onViewAll}
-          className="inline-flex items-center gap-0.5 text-xs font-bold text-[#C24615] hover:text-[#D9531E] hover:underline focus-visible:outline-2 focus-visible:outline-[#C24615] dark:text-orange-300"
+          className="inline-flex items-center gap-0.5 text-xs font-bold text-[var(--tx-primary-accent)] transition-colors hover:text-[var(--tx-primary-hover)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] dark:hover:text-[#FFF1E6]"
         >
           <span>{copy.seeAllLink}</span>
           <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -56,14 +56,14 @@ export default function RecentTransactions({
 
       {/* Empty State */}
       {topThree.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-7 text-center dark:border-slate-700 dark:bg-slate-900/40">
-          <div className="mx-auto mb-2.5 flex h-10 w-10 items-center justify-center rounded-xl bg-white text-slate-400 shadow-2xs dark:bg-slate-800">
+        <div className="rounded-2xl border border-dashed border-[var(--tx-border)] bg-[var(--tx-surface-secondary)] px-4 py-7 text-center">
+          <div className="mx-auto mb-2.5 flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)] text-[var(--tx-text-muted)] shadow-2xs">
             <Receipt className="h-5 w-5" aria-hidden="true" />
           </div>
-          <p className="text-xs font-bold text-slate-800 dark:text-slate-100">
+          <p className="text-xs font-bold text-[var(--tx-text-primary)]">
             {copy.emptyRecentTitle}
           </p>
-          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-[11px] text-[var(--tx-text-secondary)]">
             {copy.emptyRecentDesc}
           </p>
         </div>
@@ -81,25 +81,25 @@ export default function RecentTransactions({
                 <button
                   type="button"
                   onClick={() => onSelectTransaction(trx)}
-                  className="flex w-full items-start justify-between gap-3 rounded-2xl border border-slate-100 bg-[#F8FAFC] p-3 text-left transition-colors hover:border-orange-200 hover:bg-orange-50/40 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-orange-500/40 dark:hover:bg-slate-800/80"
+                  className="flex w-full items-start justify-between gap-3 rounded-2xl border border-[var(--tx-border)] bg-[var(--tx-surface-secondary)] p-3 text-left transition-colors hover:border-[var(--tx-primary-border)] hover:bg-[var(--tx-primary-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] dark:hover:border-[#FDBA85]/35 dark:hover:bg-[var(--tx-surface-elevated)]"
                 >
                   <div className="flex min-w-0 items-start gap-2.5">
                     <div
                       aria-hidden="true"
                       className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
                         isExpense
-                          ? 'border-rose-200 bg-rose-50 text-rose-600 dark:border-rose-800/60 dark:bg-rose-950/60 dark:text-rose-300'
-                          : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/60 dark:text-emerald-300'
+                          ? 'border-[var(--tx-danger-border)] bg-[var(--tx-danger-bg)] text-[var(--tx-danger-text)]'
+                          : 'border-[var(--tx-success-border)] bg-[var(--tx-success-bg)] text-[var(--tx-success-text)]'
                       }`}
                     >
                       <ItemIcon className="h-4 w-4" />
                     </div>
 
                     <div className="min-w-0">
-                      <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                      <p className="truncate text-xs font-bold text-[var(--tx-text-primary)]">
                         {trx.description}
                       </p>
-                      <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+                      <p className="mt-0.5 text-[11px] text-[var(--tx-text-secondary)] tabular-nums">
                         {timeLabel} • {trx.paymentLabel}
                       </p>
                     </div>
@@ -109,17 +109,17 @@ export default function RecentTransactions({
                     <p
                       className={`text-xs font-extrabold tabular-nums ${
                         isExpense
-                          ? 'text-rose-700 dark:text-rose-400'
-                          : 'text-emerald-700 dark:text-emerald-400'
+                          ? 'text-[var(--tx-danger-text)]'
+                          : 'text-[var(--tx-success-text)]'
                       }`}
                     >
                       {formatSignedRupiah(trx.amount, trx.type, true)}
                     </p>
                     <span
-                      className={`mt-1 inline-block rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+                      className={`mt-1 inline-block rounded-md border px-1.5 py-0.5 text-[10px] font-bold ${
                         isExpense
-                          ? 'bg-rose-100/80 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300'
-                          : 'bg-emerald-100/80 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
+                          ? 'border-[var(--tx-danger-border)] bg-[var(--tx-danger-bg)] text-[var(--tx-danger-text)]'
+                          : 'border-[var(--tx-success-border)] bg-[var(--tx-success-bg)] text-[var(--tx-success-text)]'
                       }`}
                     >
                       {badgeText}
@@ -133,11 +133,11 @@ export default function RecentTransactions({
       )}
 
       {/* Session total footer */}
-      <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs dark:border-slate-800">
-        <span className="text-slate-500 dark:text-slate-400">
+      <div className="mt-4 flex items-center justify-between gap-2 border-t border-[var(--tx-divider)] pt-3 text-xs">
+        <span className="text-[var(--tx-text-secondary)]">
           {copy.sessionTotalLabel}
         </span>
-        <span className="font-extrabold text-slate-900 tabular-nums dark:text-white">
+        <span className="font-extrabold text-[var(--tx-text-primary)] tabular-nums">
           {totalSessionCount} {copy.transactionsUnit}
         </span>
       </div>

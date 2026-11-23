@@ -38,10 +38,10 @@ export default function OutletProfileSection({
   };
 
   const inputBaseClass = (hasError) =>
-    `h-11 w-full rounded-xl border bg-[#F8FAFC] px-3.5 text-sm font-semibold text-slate-900 transition-colors focus:bg-white focus:outline-none focus:ring-2 dark:bg-[#0F1420] dark:text-slate-100 dark:focus:bg-slate-900 ${
+    `h-11 w-full rounded-xl border bg-[var(--app-input-bg)] px-3.5 text-sm font-semibold text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] transition-colors focus:outline-none focus:ring-2 ${
       hasError
-        ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-600'
-        : 'border-slate-200 focus:border-[#C24615] focus:ring-[#C24615]/15 dark:border-slate-700 dark:focus:border-orange-400'
+        ? 'border-[var(--app-danger-border)] focus:border-[var(--app-danger)] focus:ring-[var(--app-danger)]/20'
+        : 'border-[var(--app-border)] focus:border-[var(--app-primary-accent)] focus:ring-[var(--app-primary-accent)]/15'
     }`;
 
   return (
@@ -60,7 +60,7 @@ export default function OutletProfileSection({
         <div className="space-y-6">
           {/* Operational Status Selector */}
           <div>
-            <p className="mb-2.5 text-xs font-bold text-slate-700 dark:text-slate-200">
+            <p className="mb-2.5 text-xs font-bold text-[var(--app-text-secondary)]">
               {isId ? 'Status Operasional Gerai Saat Ini' : 'Current Operational Status'}
             </p>
             <div
@@ -72,10 +72,10 @@ export default function OutletProfileSection({
                 const isSelected = profile.operationalStatus === opt.id;
                 const dotTone =
                   opt.id === 'open'
-                    ? 'bg-emerald-600 dark:bg-emerald-400'
+                    ? 'bg-[var(--app-success)]'
                     : opt.id === 'preorder_only'
-                      ? 'bg-amber-500'
-                      : 'bg-rose-600 dark:bg-rose-400';
+                      ? 'bg-[var(--app-warning)]'
+                      : 'bg-[var(--app-danger)]';
 
                 return (
                   <button
@@ -84,28 +84,28 @@ export default function OutletProfileSection({
                     role="radio"
                     aria-checked={isSelected}
                     onClick={() => onChangeProfile({ operationalStatus: opt.id })}
-                    className={`flex min-h-[44px] flex-col items-start rounded-2xl border p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C24615] ${
+                    className={`flex min-h-[44px] flex-col items-start rounded-2xl border p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] ${
                       isSelected
-                        ? 'border-[#C24615] bg-orange-50/70 dark:border-orange-500 dark:bg-orange-950/30'
-                        : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50 dark:border-slate-800 dark:bg-[#0F1420] dark:hover:border-slate-700'
+                        ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-light)]'
+                        : 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] hover:bg-[var(--app-card-bg)]'
                     }`}
                   >
                     <div className="flex w-full items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-2 text-xs font-extrabold text-slate-900 dark:text-white">
+                      <span className="inline-flex items-center gap-2 text-xs font-extrabold text-[var(--app-text-primary)]">
                         <span className={`h-2.5 w-2.5 rounded-full ${dotTone}`} aria-hidden="true" />
                         <span>{isId ? opt.labelId : opt.labelEn}</span>
                       </span>
                       <span
                         className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${
                           isSelected
-                            ? 'bg-[#C24615] text-white'
-                            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                            ? 'bg-[var(--app-primary)] text-white'
+                            : 'bg-[var(--app-card-bg)] text-[var(--app-text-secondary)]'
                         }`}
                       >
                         {isSelected ? (isId ? 'Aktif' : 'Active') : isId ? 'Pilih' : 'Select'}
                       </span>
                     </div>
-                    <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                    <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--app-text-secondary)]">
                       {isId ? opt.descId : opt.descEn}
                     </p>
                   </button>
@@ -119,9 +119,9 @@ export default function OutletProfileSection({
             <div>
               <label
                 htmlFor="settings-profile-name"
-                className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
               >
-                {isId ? 'Nama Resmi Gerai' : 'Legal Outlet Name'} <span className="text-rose-600">*</span>
+                {isId ? 'Nama Resmi Gerai' : 'Legal Outlet Name'} <span className="text-[var(--app-danger-text)]">*</span>
               </label>
               <input
                 id="settings-profile-name"
@@ -140,10 +140,10 @@ export default function OutletProfileSection({
             <div>
               <label
                 htmlFor="settings-profile-display-name"
-                className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
               >
                 {isId ? 'Nama Tampilan Struk & Header' : 'Receipt & Header Display Name'}{' '}
-                <span className="text-rose-600">*</span>
+                <span className="text-[var(--app-danger-text)]">*</span>
               </label>
               <input
                 id="settings-profile-display-name"
@@ -162,9 +162,9 @@ export default function OutletProfileSection({
             <div>
               <label
                 htmlFor="settings-profile-code"
-                className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
               >
-                {isId ? 'Kode Gerai' : 'Outlet Code'} <span className="text-rose-600">*</span>
+                {isId ? 'Kode Gerai' : 'Outlet Code'} <span className="text-[var(--app-danger-text)]">*</span>
               </label>
               <input
                 id="settings-profile-code"
@@ -183,7 +183,7 @@ export default function OutletProfileSection({
             <div>
               <label
                 htmlFor="settings-profile-category"
-                className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
               >
                 {isId ? 'Kategori Usaha Kuliner' : 'Culinary Business Category'}
               </label>
@@ -204,10 +204,10 @@ export default function OutletProfileSection({
             <div>
               <label
                 htmlFor="settings-profile-phone"
-                className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
               >
                 {isId ? 'Nomor WhatsApp / Telepon Gerai' : 'Outlet WhatsApp / Phone'}{' '}
-                <span className="text-rose-600">*</span>
+                <span className="text-[var(--app-danger-text)]">*</span>
               </label>
               <input
                 id="settings-profile-phone"
@@ -226,7 +226,7 @@ export default function OutletProfileSection({
             <div>
               <label
                 htmlFor="settings-profile-email"
-                className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
               >
                 {isId ? 'Email Operasional Gerai' : 'Outlet Operations Email'}
               </label>
@@ -247,7 +247,7 @@ export default function OutletProfileSection({
             <div>
               <label
                 htmlFor="settings-profile-instagram"
-                className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
               >
                 {isId ? 'Akun Instagram / Sosial Media' : 'Instagram / Social Handle'}
               </label>
@@ -264,7 +264,7 @@ export default function OutletProfileSection({
             <div>
               <label
                 htmlFor="settings-profile-timezone"
-                className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
               >
                 {isId ? 'Zona Waktu Pembukuan' : 'Bookkeeping Timezone'}
               </label>
@@ -285,10 +285,10 @@ export default function OutletProfileSection({
             <div className="sm:col-span-2">
               <label
                 htmlFor="settings-profile-address"
-                className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
               >
                 {isId ? 'Alamat Lengkap Produksi & Gerai' : 'Full Outlet & Production Address'}{' '}
-                <span className="text-rose-600">*</span>
+                <span className="text-[var(--app-danger-text)]">*</span>
               </label>
               <textarea
                 id="settings-profile-address"
@@ -299,10 +299,10 @@ export default function OutletProfileSection({
                 aria-invalid={Boolean(errors.profileAddress)}
                 aria-describedby={errors.profileAddress ? 'err-profile-address' : undefined}
                 placeholder="Jl. Giyanti 40, Kali Gagakan, Ngroto, Kec. Cepu, Kabupaten Blora, Jawa Tengah"
-                className={`w-full rounded-xl border bg-[#F8FAFC] px-3.5 py-2.5 text-sm font-medium text-slate-900 transition-colors focus:bg-white focus:outline-none focus:ring-2 dark:bg-[#0F1420] dark:text-slate-100 dark:focus:bg-slate-900 ${
+                className={`w-full rounded-xl border bg-[var(--app-input-bg)] px-3.5 py-2.5 text-sm font-medium text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] transition-colors focus:outline-none focus:ring-2 ${
                   errors.profileAddress
-                    ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-600'
-                    : 'border-slate-200 focus:border-[#C24615] focus:ring-[#C24615]/15 dark:border-slate-700 dark:focus:border-orange-400'
+                    ? 'border-[var(--app-danger-border)] focus:border-[var(--app-danger)] focus:ring-[var(--app-danger)]/20'
+                    : 'border-[var(--app-border)] focus:border-[var(--app-primary-accent)] focus:ring-[var(--app-primary-accent)]/15'
                 }`}
               />
               <FieldError id="err-profile-address" message={errors.profileAddress} />
@@ -311,7 +311,7 @@ export default function OutletProfileSection({
             <div>
               <label
                 htmlFor="settings-profile-city"
-                className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
               >
                 {isId ? 'Kota / Kabupaten' : 'City / Regency'}
               </label>
@@ -328,7 +328,7 @@ export default function OutletProfileSection({
             <div>
               <label
                 htmlFor="settings-profile-postal"
-                className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
               >
                 {isId ? 'Kode Pos' : 'Postal Code'}
               </label>
@@ -368,7 +368,7 @@ export default function OutletProfileSection({
             <button
               type="button"
               onClick={() => handleCopyMonday(['tue', 'wed', 'thu', 'fri'])}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 py-1.5 text-xs font-bold text-[var(--app-text-secondary)] transition-colors hover:bg-[var(--app-card-bg)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
             >
               <Copy className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{isId ? 'Salin Senin ke Sen-Jum' : 'Copy Mon to Mon-Fri'}</span>
@@ -378,7 +378,7 @@ export default function OutletProfileSection({
               onClick={() =>
                 handleCopyMonday(['tue', 'wed', 'thu', 'fri', 'sat', 'sun'])
               }
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-orange-200 bg-orange-50/80 px-3 py-1.5 text-xs font-bold text-[#C24615] transition-colors hover:bg-orange-100 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-orange-900/50 dark:bg-orange-950/40 dark:text-orange-300"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] px-3 py-1.5 text-xs font-bold text-[var(--app-primary-accent)] transition-colors hover:opacity-90 focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
             >
               <span>{isId ? 'Terapkan ke Semua Hari' : 'Apply to All Days'}</span>
             </button>
@@ -400,11 +400,11 @@ export default function OutletProfileSection({
             return (
               <div
                 key={day.key}
-                className="rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-3 dark:border-slate-800 dark:bg-[#0F1420]"
+                className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3"
               >
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-center justify-between gap-3 sm:w-44">
-                    <span className="text-xs font-extrabold text-slate-900 dark:text-white">
+                    <span className="text-xs font-extrabold text-[var(--app-text-primary)]">
                       {isId ? day.labelId : day.labelEn}
                     </span>
                     <button
@@ -422,10 +422,10 @@ export default function OutletProfileSection({
                           [day.key]: { ...slot, enabled: !slot.enabled },
                         })
                       }
-                      className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[#C24615] ${
+                      className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
                         slot.enabled
-                          ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/60 dark:border-emerald-800 dark:text-emerald-300'
-                          : 'bg-slate-200/80 text-slate-700 border border-slate-300 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300'
+                          ? 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
+                          : 'border-[var(--app-border)] bg-[var(--app-card-bg)] text-[var(--app-text-secondary)]'
                       }`}
                     >
                       <span>
@@ -456,9 +456,9 @@ export default function OutletProfileSection({
                         })
                       }
                       onBlur={onBlurValidate}
-                      className="h-10 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-800 tabular-nums disabled:bg-slate-100 disabled:text-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:disabled:bg-slate-800"
+                      className="h-10 rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2.5 text-xs font-bold text-[var(--app-text-primary)] tabular-nums disabled:bg-[var(--app-surface-secondary)] disabled:text-[var(--app-text-muted)]"
                     />
-                    <span className="text-xs font-semibold text-slate-400">
+                    <span className="text-xs font-semibold text-[var(--app-text-muted)]">
                       {isId ? 's/d' : 'to'}
                     </span>
                     <label htmlFor={`settings-hours-${day.key}-close`} className="sr-only">
@@ -476,10 +476,10 @@ export default function OutletProfileSection({
                         })
                       }
                       onBlur={onBlurValidate}
-                      className="h-10 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-800 tabular-nums disabled:bg-slate-100 disabled:text-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:disabled:bg-slate-800"
+                      className="h-10 rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2.5 text-xs font-bold text-[var(--app-text-primary)] tabular-nums disabled:bg-[var(--app-surface-secondary)] disabled:text-[var(--app-text-muted)]"
                     />
 
-                    <span className="min-w-[68px] text-right text-[11px] font-bold text-slate-600 tabular-nums dark:text-slate-300">
+                    <span className="min-w-[68px] text-right text-[11px] font-bold text-[var(--app-text-secondary)] tabular-nums">
                       {slot.enabled
                         ? `${durationHrs} ${isId ? 'jam' : 'hrs'}`
                         : isId

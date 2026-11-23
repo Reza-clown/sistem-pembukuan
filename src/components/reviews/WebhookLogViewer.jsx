@@ -81,8 +81,8 @@ export default function WebhookLogViewer({
     >
       <div className="space-y-4">
         {/* Simulation Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3.5 dark:border-slate-800 dark:bg-slate-900/50">
-          <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3.5">
+          <p className="text-xs font-bold text-[var(--app-text-secondary)]">
             {isId ? 'Uji Alur Ingestion (Simulasi Lokal):' : 'Test Ingestion Pipeline (Local Simulation):'}
           </p>
           <div className="flex flex-wrap items-center gap-2">
@@ -90,7 +90,7 @@ export default function WebhookLogViewer({
               type="button"
               disabled={isRunning}
               onClick={() => runSimulation('valid')}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#C24615] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#D9531E] disabled:opacity-50"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-3 py-1.5 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)] disabled:opacity-50"
             >
               {isRunning ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Play className="h-3.5 w-3.5" aria-hidden="true" />}
               <span>{isId ? 'Simulasi Event Baru' : 'Simulate New Event'}</span>
@@ -100,9 +100,9 @@ export default function WebhookLogViewer({
               type="button"
               disabled={isRunning}
               onClick={() => runSimulation('duplicate')}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 py-1.5 text-xs font-bold text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)]"
             >
-              <ShieldCheck className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
+              <ShieldCheck className="h-3.5 w-3.5 text-[var(--app-warning-text)]" aria-hidden="true" />
               <span>{isId ? 'Uji Event Duplikat' : 'Test Duplicate Guard'}</span>
             </button>
 
@@ -110,9 +110,9 @@ export default function WebhookLogViewer({
               type="button"
               disabled={isRunning}
               onClick={() => runSimulation('invalid')}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 py-1.5 text-xs font-bold text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)]"
             >
-              <AlertTriangle className="h-3.5 w-3.5 text-rose-600" aria-hidden="true" />
+              <AlertTriangle className="h-3.5 w-3.5 text-[var(--app-danger-text)]" aria-hidden="true" />
               <span>{isId ? 'Uji Payload Invalid' : 'Test Invalid Payload'}</span>
             </button>
           </div>
@@ -123,10 +123,10 @@ export default function WebhookLogViewer({
             role="status"
             className={`flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
               feedback.outcome === 'validation_error'
-                ? 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/60 dark:text-rose-200'
+                ? 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
                 : feedback.outcome === 'duplicate_skipped'
-                  ? 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200'
-                  : 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800/60 dark:bg-emerald-950/60 dark:text-emerald-200'
+                  ? 'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]'
+                  : 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
             }`}
           >
             <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -135,10 +135,10 @@ export default function WebhookLogViewer({
         )}
 
         {/* Logs List */}
-        <div className="max-h-[400px] overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+        <div className="max-h-[400px] overflow-y-auto rounded-2xl border border-[var(--app-border)]">
           <table className="w-full min-w-[640px] border-collapse text-left">
             <thead>
-              <tr className="border-b border-slate-100 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400">
+              <tr className="border-b border-[var(--app-divider)] bg-[var(--app-surface-secondary)] text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-muted)]">
                 <th className="py-3 pl-4 pr-3">{isId ? 'WAKTU & EVENT' : 'TIME & EVENT'}</th>
                 <th className="px-3 py-3">{isId ? 'KANAL' : 'CHANNEL'}</th>
                 <th className="px-3 py-3">{isId ? 'STATUS' : 'STATUS'}</th>
@@ -146,20 +146,20 @@ export default function WebhookLogViewer({
                 <th className="py-3 pl-3 pr-4 text-right">{isId ? 'LATENSI' : 'LATENCY'}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-xs dark:divide-slate-800">
+            <tbody className="divide-y divide-[var(--app-divider)] text-xs">
               {logs.map((log) => (
-                <tr key={log.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-900/30">
+                <tr key={log.id} className="hover:bg-[var(--app-surface-secondary)]">
                   <td className="py-3 pl-4 pr-3 align-top">
-                    <p className="font-bold text-slate-900 tabular-nums dark:text-white">
+                    <p className="font-bold text-[var(--app-text-primary)] tabular-nums">
                       {log.eventType}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+                    <p className="mt-0.5 text-[11px] text-[var(--app-text-muted)] tabular-nums">
                       {formatWibDateTime(log.receivedAt, lang)}
                     </p>
                   </td>
                   <td className="px-3 py-3 align-top">
                     <PlatformChip platformId={log.platform} compact />
-                    <p className="mt-1 text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                    <p className="mt-1 text-[10px] font-mono text-[var(--app-text-muted)]">
                       {log.externalReviewId}
                     </p>
                   </td>
@@ -167,10 +167,10 @@ export default function WebhookLogViewer({
                     <span
                       className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-bold ${
                         log.status === 'processed'
-                          ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/60 dark:text-emerald-300'
+                          ? 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
                           : log.status === 'duplicate_skipped'
-                            ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300'
-                            : 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/60 dark:text-rose-300'
+                            ? 'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]'
+                            : 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
                       }`}
                     >
                       {log.status === 'processed'
@@ -186,10 +186,10 @@ export default function WebhookLogViewer({
                             : 'Validation Error'}
                     </span>
                   </td>
-                  <td className="px-3 py-3 align-top text-slate-700 dark:text-slate-200">
+                  <td className="px-3 py-3 align-top text-[var(--app-text-secondary)]">
                     {isId ? log.messageId : log.messageEn}
                   </td>
-                  <td className="py-3 pl-3 pr-4 text-right align-top font-semibold text-slate-600 tabular-nums dark:text-slate-300">
+                  <td className="py-3 pl-3 pr-4 text-right align-top font-semibold text-[var(--app-text-secondary)] tabular-nums">
                     {log.latencyMs ? `${log.latencyMs} ms` : '-'}
                   </td>
                 </tr>

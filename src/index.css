@@ -8,12 +8,212 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  color-scheme: light;
+
+  /* Core Light Mode Surfaces & Borders */
+  --app-page-bg: #F8FAFC;
+  --app-card-bg: #FFFFFF;
+  --app-surface-secondary: #F1F5F9;
+  --app-surface-elevated: #FFFFFF;
+  --app-input-bg: #FFFFFF;
+  --app-border: #E2E8F0;
+  --app-divider: #EDF1F5;
+
+  /* Core Light Mode Typography */
+  --app-text-primary: #1F2937;
+  --app-text-secondary: #64748B;
+  --app-text-muted: #94A3B8;
+
+  /* Pumpkin Finance Brand Accent (Light) */
+  --app-primary: #B85C2A;
+  --app-primary-hover: #A34F22;
+  --app-primary-light: #FFF1E6;
+  --app-primary-subtle: #FFFAF5;
+  --app-primary-accent: #B85C2A;
+  --app-primary-border: #F2CDB4;
+
+  /* Semantic Status Tokens (Light - AA contrast on tinted surfaces) */
+  --app-success: #16A34A;
+  --app-success-solid: #16A34A;
+  --app-success-solid-hover: #15803D;
+  --app-success-text: #15803D;
+  --app-success-bg: #ECFDF3;
+  --app-success-border: #BBF7D0;
+
+  --app-danger: #DC2626;
+  --app-danger-solid: #DC2626;
+  --app-danger-solid-hover: #B91C1C;
+  --app-danger-text: #B91C1C;
+  --app-danger-bg: #FEF2F2;
+  --app-danger-border: #FECACA;
+
+  --app-warning: #D97706;
+  --app-warning-solid: #D97706;
+  --app-warning-solid-hover: #B45309;
+  --app-warning-text: #B45309;
+  --app-warning-bg: #FFFBEB;
+  --app-warning-border: #FDE68A;
+
+  --app-info: #2563EB;
+  --app-info-solid: #2563EB;
+  --app-info-solid-hover: #1D4ED8;
+  --app-info-text: #1D4ED8;
+  --app-info-bg: #EFF6FF;
+  --app-info-border: #BFDBFE;
+
+  /* Subtle KPI Card Tints (Light) */
+  --app-kpi-primary-bg: #FFFAF5;
+  --app-kpi-success-bg: #F4FCF7;
+  --app-kpi-info-bg: #F4F9FF;
+  --app-kpi-warning-bg: #FEFDF2;
+  --app-kpi-danger-bg: #FFF6F6;
+
+  /* Chart Palette (Light) */
+  --chart-sales: #2563EB;
+  --chart-profit: #16A34A;
+
+  /* Sidebar Tokens (Light Mode) */
+  --sidebar-bg: #FFFFFF;
+  --sidebar-text: #334155;
+  --sidebar-text-secondary: #64748B;
+  --sidebar-icon: #64748B;
+  --sidebar-hover-bg: #F1F5F9;
+  --sidebar-hover-text: #1F2937;
+  --sidebar-active-bg: #FFF1E6;
+  --sidebar-active-text: #9A4A20;
+  --sidebar-active-icon: #B85C2A;
+  --sidebar-accent-indicator: #B85C2A;
+  --sidebar-divider: #E2E8F0;
+  --sidebar-collapse-bg: #F8FAFC;
+  --sidebar-collapse-hover: #F1F5F9;
+  --sidebar-badge-bg: #FFF1E6;
+  --sidebar-badge-text: #9A4A20;
+  --sidebar-badge-border: #F2CDB4;
+
+  /* Scoped Transaction Page Tokens (aliased to centralized tokens) */
+  --tx-page-bg: var(--app-page-bg);
+  --tx-card-bg: var(--app-card-bg);
+  --tx-surface-secondary: #F5F7FA;
+  --tx-surface-elevated: var(--app-surface-elevated);
+  --tx-input-bg: var(--app-input-bg);
+  --tx-border: var(--app-border);
+  --tx-divider: var(--app-divider);
+  --tx-text-primary: var(--app-text-primary);
+  --tx-text-secondary: var(--app-text-secondary);
+  --tx-text-muted: var(--app-text-muted);
+  --tx-primary: var(--app-primary);
+  --tx-primary-hover: var(--app-primary-hover);
+  --tx-primary-light: var(--app-primary-light);
+  --tx-primary-subtle: var(--app-primary-subtle);
+  --tx-primary-accent: var(--app-primary-accent);
+  --tx-primary-border: var(--app-primary-border);
+  --tx-success-text: var(--app-success-text);
+  --tx-success-bg: var(--app-success-bg);
+  --tx-success-border: var(--app-success-border);
+  --tx-danger-text: var(--app-danger-text);
+  --tx-danger-bg: var(--app-danger-bg);
+  --tx-danger-border: var(--app-danger-border);
+  --tx-info-text: var(--app-info-text);
+  --tx-info-bg: var(--app-info-bg);
+  --tx-info-border: var(--app-info-border);
+  --tx-warning-text: var(--app-warning-text);
+  --tx-warning-bg: var(--app-warning-bg);
+  --tx-warning-border: var(--app-warning-border);
+}
+
+:root.dark,
+.dark {
+  color-scheme: dark;
+
+  /* Core Dark Mode Surfaces & Borders */
+  --app-page-bg: #0F172A;
+  --app-card-bg: #172033;
+  --app-surface-secondary: #1E293B;
+  --app-surface-elevated: #243247;
+  --app-input-bg: #111C2F;
+  --app-border: #334155;
+  --app-divider: #29384D;
+
+  /* Core Dark Mode Typography */
+  --app-text-primary: #F1F5F9;
+  --app-text-secondary: #CBD5E1;
+  --app-text-muted: #94A3B8;
+
+  /* Pumpkin Finance Brand Accent (Dark) */
+  --app-primary: #B85C2A;
+  --app-primary-hover: #C66A35;
+  --app-primary-light: #472A1F;
+  --app-primary-subtle: #202B3F;
+  --app-primary-accent: #FDBA85;
+  --app-primary-border: #6E3E29;
+
+  /* Semantic Status Tokens (Dark) */
+  --app-success: #4ADE80;
+  --app-success-solid: #16A34A;
+  --app-success-solid-hover: #15803D;
+  --app-success-text: #4ADE80;
+  --app-success-bg: #153528;
+  --app-success-border: #246044;
+
+  --app-danger: #F87171;
+  --app-danger-solid: #DC2626;
+  --app-danger-solid-hover: #B91C1C;
+  --app-danger-text: #F87171;
+  --app-danger-bg: #3B2028;
+  --app-danger-border: #71333C;
+
+  --app-warning: #FBBF24;
+  --app-warning-solid: #D97706;
+  --app-warning-solid-hover: #B45309;
+  --app-warning-text: #FBBF24;
+  --app-warning-bg: #3B301B;
+  --app-warning-border: #70521C;
+
+  --app-info: #60A5FA;
+  --app-info-solid: #2563EB;
+  --app-info-solid-hover: #1D4ED8;
+  --app-info-text: #60A5FA;
+  --app-info-bg: #172D49;
+  --app-info-border: #284D76;
+
+  /* Subtle KPI Card Tints (Dark - calm slate surface with tinted border) */
+  --app-kpi-primary-bg: #172033;
+  --app-kpi-success-bg: #172033;
+  --app-kpi-info-bg: #172033;
+  --app-kpi-warning-bg: #172033;
+  --app-kpi-danger-bg: #172033;
+
+  /* Chart Palette (Dark) */
+  --chart-sales: #60A5FA;
+  --chart-profit: #4ADE80;
+
+  /* Sidebar Tokens (Dark Mode) */
+  --sidebar-bg: #111827;
+  --sidebar-text: #E2E8F0;
+  --sidebar-text-secondary: #94A3B8;
+  --sidebar-icon: #94A3B8;
+  --sidebar-hover-bg: #192234;
+  --sidebar-hover-text: #F1F5F9;
+  --sidebar-active-bg: #1E293B;
+  --sidebar-active-text: #FFFFFF;
+  --sidebar-active-icon: #FDBA85;
+  --sidebar-accent-indicator: #EA7A34;
+  --sidebar-divider: #263449;
+  --sidebar-collapse-bg: #172033;
+  --sidebar-collapse-hover: #1E293B;
+  --sidebar-badge-bg: #472A1F;
+  --sidebar-badge-text: #FDBA85;
+  --sidebar-badge-border: #6E3E29;
+
+  --tx-surface-secondary: var(--app-surface-secondary);
 }
 
 body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
+  background-color: var(--app-page-bg);
+  color: var(--app-text-primary);
 }
 
 #root {
@@ -36,10 +236,57 @@ body {
   input:disabled {
     cursor: not-allowed;
   }
+
+  select,
+  select option {
+    background-color: var(--app-input-bg);
+    color: var(--app-text-primary);
+  }
+
+  input[type='date'],
+  input[type='datetime-local'],
+  input[type='time'],
+  input[type='month'] {
+    color-scheme: light;
+  }
+
+  .dark input[type='date'],
+  .dark input[type='datetime-local'],
+  .dark input[type='time'],
+  .dark input[type='month'] {
+    color-scheme: dark;
+  }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.transaction-page {
+  color-scheme: light;
+}
+
+.dark .transaction-page {
+  color-scheme: dark;
+}
+
+input[type='date']::-webkit-calendar-picker-indicator,
+input[type='datetime-local']::-webkit-calendar-picker-indicator,
+input[type='time']::-webkit-calendar-picker-indicator,
+input[type='month']::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.72;
+}
+
+input[type='date']::-webkit-calendar-picker-indicator:hover,
+input[type='datetime-local']::-webkit-calendar-picker-indicator:hover,
+input[type='time']::-webkit-calendar-picker-indicator:hover,
+input[type='month']::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+}
+
+.dark .tx-product-thumb svg circle[fill='white'] {
+  fill: var(--tx-input-bg);
 }
 
 @media (prefers-reduced-motion: reduce) {

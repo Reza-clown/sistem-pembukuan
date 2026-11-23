@@ -13,12 +13,12 @@ const CATEGORY_META = {
 
 function getBadgeStyle(category) {
   if (category === 'password') {
-    return 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-700/60 dark:bg-amber-950/60 dark:text-amber-300';
+    return 'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]';
   }
   if (category === 'user' || category === 'status') {
-    return 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/60 dark:text-emerald-300';
+    return 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]';
   }
-  return 'border-orange-200 bg-orange-50 text-[#C24615] dark:border-orange-500/30 dark:bg-orange-950/60 dark:text-orange-300';
+  return 'border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]';
 }
 
 export default function SecurityAuditSection({ logs, lang }) {
@@ -58,17 +58,17 @@ export default function SecurityAuditSection({ logs, lang }) {
   return (
     <section
       aria-labelledby="security-audit-heading"
-      className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs dark:border-slate-800 dark:bg-[#151B28]"
+      className="overflow-hidden rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] shadow-xs"
     >
-      <div className="flex flex-col gap-3 border-b border-slate-100 p-4 dark:border-slate-800 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-3 border-b border-[var(--app-divider)] p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h2
             id="security-audit-heading"
-            className="text-sm font-extrabold text-slate-900 dark:text-white"
+            className="text-sm font-extrabold text-[var(--app-text-primary)]"
           >
             {isId ? 'Audit Trail Keamanan & Akses' : 'Security & Access Audit Trail'}
           </h2>
-          <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+          <p className="mt-0.5 text-xs text-[var(--app-text-secondary)]">
             {isId
               ? 'Catatan kronologis pembuatan user, perubahan role/izin, dan pembaruan password akun.'
               : 'Chronological log of user provisioning, role/permission updates, and account password changes.'}
@@ -81,7 +81,7 @@ export default function SecurityAuditSection({ logs, lang }) {
           </label>
           <Search
             aria-hidden="true"
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 dark:text-slate-400"
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--app-text-muted)]"
           />
           <input
             id="audit-log-search"
@@ -91,14 +91,14 @@ export default function SecurityAuditSection({ logs, lang }) {
             placeholder={
               isId ? 'Cari aktor, target, atau aktivitas...' : 'Search actor, target, or activity...'
             }
-            className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] pl-9 pr-9 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:border-[#C24615] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C24615]/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-400"
+            className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] pl-9 pr-9 text-xs font-medium text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--app-primary-accent)]/20"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
               aria-label={isId ? 'Hapus pencarian audit' : 'Clear audit search'}
-              className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white"
+              className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-[var(--app-text-muted)] hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)]"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -107,7 +107,7 @@ export default function SecurityAuditSection({ logs, lang }) {
       </div>
 
       {/* Category Filter Buttons */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/60 px-4 py-3 dark:border-slate-800 dark:bg-slate-900/40 sm:px-5">
+      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--app-divider)] bg-[var(--app-surface-secondary)] px-4 py-3 sm:px-5">
         {filterChips.map((chip) => {
           const active = categoryFilter === chip.id;
           return (
@@ -116,10 +116,10 @@ export default function SecurityAuditSection({ logs, lang }) {
               type="button"
               aria-pressed={active}
               onClick={() => setCategoryFilter(chip.id)}
-              className={`min-h-[40px] rounded-xl px-3 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[#C24615] ${
+              className={`min-h-[40px] rounded-xl px-3 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
                 active
-                  ? 'bg-[#C24615] text-white'
-                  : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
+                  ? 'bg-[var(--app-primary)] text-white'
+                  : 'border border-[var(--app-border)] bg-[var(--app-card-bg)] text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)]'
               }`}
             >
               {chip.label}
@@ -134,7 +134,7 @@ export default function SecurityAuditSection({ logs, lang }) {
               setCategoryFilter('all');
               setSearchQuery('');
             }}
-            className="ml-auto inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            className="ml-auto inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 text-xs font-bold text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{isId ? 'Reset Filter' : 'Reset'}</span>
@@ -145,13 +145,13 @@ export default function SecurityAuditSection({ logs, lang }) {
       {/* Audit List */}
       {filteredLogs.length === 0 ? (
         <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-          <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+          <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]">
             <History className="h-5 w-5" aria-hidden="true" />
           </div>
-          <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+          <h3 className="text-sm font-bold text-[var(--app-text-primary)]">
             {isId ? 'Belum ada catatan audit pada filter ini' : 'No audit records match this filter'}
           </h3>
-          <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+          <p className="mt-1 text-xs text-[var(--app-text-secondary)]">
             {isId
               ? 'Ubah kategori atau kata kunci pencarian untuk melihat aktivitas keamanan lainnya.'
               : 'Change the category or search query to inspect other security events.'}
@@ -163,7 +163,7 @@ export default function SecurityAuditSection({ logs, lang }) {
                 setCategoryFilter('all');
                 setSearchQuery('');
               }}
-              className="mt-4 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-800 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="mt-4 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{isId ? 'Reset Filter' : 'Reset Filters'}</span>
@@ -171,7 +171,7 @@ export default function SecurityAuditSection({ logs, lang }) {
           )}
         </div>
       ) : (
-        <ul className="divide-y divide-slate-100 p-4 sm:p-5 dark:divide-slate-800">
+        <ul className="divide-y divide-[var(--app-divider)] p-4 sm:p-5">
           {filteredLogs.map((log) => {
             const cat = log.category || 'permission';
             const meta = CATEGORY_META[cat] || CATEGORY_META.permission;
@@ -183,7 +183,7 @@ export default function SecurityAuditSection({ logs, lang }) {
                 <div className="flex items-start gap-3 min-w-0">
                   <div
                     aria-hidden="true"
-                    className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-[#C24615] dark:bg-orange-950/60 dark:text-orange-300"
+                    className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
                   >
                     <History className="h-4 w-4" />
                   </div>
@@ -196,20 +196,20 @@ export default function SecurityAuditSection({ logs, lang }) {
                       >
                         {isId ? meta.labelId : meta.labelEn}
                       </span>
-                      <p className="text-xs font-bold text-slate-900 dark:text-white">
+                      <p className="text-xs font-bold text-[var(--app-text-primary)]">
                         {isId ? log.summaryId : log.summaryEn}
                       </p>
                     </div>
-                    <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                    <p className="mt-1 text-xs text-[var(--app-text-secondary)]">
                       {isId ? 'Oleh' : 'By'}{' '}
-                      <span className="font-semibold text-slate-800 dark:text-slate-100">
+                      <span className="font-semibold text-[var(--app-text-primary)]">
                         {log.actor}
                       </span>{' '}
                       | {isId ? 'Target:' : 'Target:'} {log.target}
                     </p>
                   </div>
                 </div>
-                <span className="shrink-0 pl-11 text-xs font-medium text-slate-600 tabular-nums dark:text-slate-400 sm:pl-0">
+                <span className="shrink-0 pl-11 text-xs font-medium text-[var(--app-text-muted)] tabular-nums sm:pl-0">
                   {formatWibDateTime(log.at, lang)}
                 </span>
               </li>

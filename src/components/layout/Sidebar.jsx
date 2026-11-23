@@ -156,14 +156,12 @@ export default function Sidebar({
     const isActive = resolvedActiveMenu === item.id;
     const isLogout = item.id === 'logout';
 
-    const sharedClasses = `group flex w-full min-h-[44px] lg:min-h-[38px] items-center rounded-xl px-3 py-2 text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F15A24] ${
+    const sharedClasses = `group flex w-full min-h-[44px] lg:min-h-[38px] items-center rounded-xl px-3 py-2 text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] ${
       isCollapsedView ? 'justify-center px-0' : 'justify-between gap-2.5'
     } ${
       isActive
-        ? 'bg-[#1D2333] font-semibold text-white'
-        : isLogout
-          ? 'text-slate-300 hover:bg-rose-500/10 hover:text-rose-300'
-          : 'text-slate-200 hover:bg-[#191F2E] hover:text-white'
+        ? 'bg-[var(--sidebar-active-bg)] font-semibold text-[var(--sidebar-active-text)]'
+        : 'text-[var(--sidebar-text)] hover:bg-[var(--sidebar-hover-bg)] hover:text-[var(--sidebar-hover-text)]'
     }`;
 
     const content = (
@@ -177,10 +175,8 @@ export default function Sidebar({
             aria-hidden="true"
             className={`h-[18px] w-[18px] shrink-0 transition-colors duration-150 ${
               isActive
-                ? 'text-[#F15A24]'
-                : isLogout
-                  ? 'text-slate-400 group-hover:text-rose-300'
-                  : 'text-slate-400 group-hover:text-slate-200'
+                ? 'text-[var(--sidebar-active-icon)]'
+                : 'text-[var(--sidebar-icon)] group-hover:text-[var(--sidebar-hover-text)]'
             }`}
           />
           {!isCollapsedView && (
@@ -190,7 +186,7 @@ export default function Sidebar({
         {!isCollapsedView && isActive && (
           <span
             aria-hidden="true"
-            className="h-2 w-2 shrink-0 rounded-full bg-[#F15A24]"
+            className="h-2 w-2 shrink-0 rounded-full bg-[var(--sidebar-accent-indicator)]"
           />
         )}
       </>
@@ -229,10 +225,10 @@ export default function Sidebar({
   };
 
   const renderSidebarBody = (isCollapsedView, showMobileClose, idPrefix) => (
-    <div className="flex h-full flex-col bg-[#121621] text-slate-200">
+    <div className="flex h-full flex-col bg-[var(--sidebar-bg)] text-[var(--sidebar-text)] transition-colors">
       {/* Brand header */}
       <div
-        className={`flex items-center border-b border-slate-800/80 px-4 py-4 ${
+        className={`flex items-center border-b border-[var(--sidebar-divider)] px-4 py-4 ${
           isCollapsedView ? 'justify-center' : 'justify-between gap-2'
         }`}
       >
@@ -248,14 +244,14 @@ export default function Sidebar({
           {!isCollapsedView && (
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="truncate text-sm font-bold tracking-tight text-white">
+                <span className="truncate text-sm font-bold tracking-tight text-[var(--app-text-primary)]">
                   {copy.brandName}
                 </span>
-                <span className="shrink-0 rounded-md bg-[#D9531E]/25 px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-[#FF8A5B] border border-[#D9531E]/40">
+                <span className="shrink-0 rounded-md border border-[var(--sidebar-badge-border)] bg-[var(--sidebar-badge-bg)] px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-[var(--sidebar-badge-text)]">
                   {copy.brandBadge}
                 </span>
               </div>
-              <p className="truncate text-[11px] text-slate-400">
+              <p className="truncate text-[11px] text-[var(--sidebar-text-secondary)]">
                 {copy.brandSubtitle}
               </p>
             </div>
@@ -267,7 +263,7 @@ export default function Sidebar({
             type="button"
             onClick={onCloseMobile}
             aria-label={copy.closeMenu}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-slate-800 hover:text-white focus-visible:outline-2 focus-visible:outline-[#F15A24]"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[var(--sidebar-icon)] transition-colors hover:bg-[var(--sidebar-hover-bg)] hover:text-[var(--sidebar-hover-text)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -288,7 +284,7 @@ export default function Sidebar({
           );
           const panelId = `${idPrefix}-category-panel-${category.id}`;
           const dividerClass =
-            index > 0 ? 'border-t border-slate-800/75 pt-3' : '';
+            index > 0 ? 'border-t border-[var(--sidebar-divider)] pt-3' : '';
 
           if (isCollapsedView) {
             return (
@@ -312,20 +308,20 @@ export default function Sidebar({
                 aria-expanded={isOpen}
                 aria-controls={panelId}
                 onClick={() => handleToggleCategory(category.id)}
-                className="group flex w-full min-h-[44px] lg:min-h-[30px] items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-left transition-colors hover:bg-slate-800/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F15A24]"
+                className="group flex w-full min-h-[44px] lg:min-h-[30px] items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-left transition-colors hover:bg-[var(--sidebar-hover-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)]"
               >
                 <span
                   className={`text-[11px] font-semibold uppercase tracking-[0.06em] transition-colors ${
                     hasActiveItem
-                      ? 'text-slate-300'
-                      : 'text-slate-400 group-hover:text-slate-200'
+                      ? 'text-[var(--sidebar-text)]'
+                      : 'text-[var(--sidebar-text-secondary)] group-hover:text-[var(--sidebar-hover-text)]'
                   }`}
                 >
                   {categoryLabel}
                 </span>
                 <ChevronDown
                   aria-hidden="true"
-                  className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-200 ease-out group-hover:text-slate-200 ${
+                  className={`h-3.5 w-3.5 shrink-0 text-[var(--sidebar-icon)] transition-transform duration-200 ease-out group-hover:text-[var(--sidebar-hover-text)] ${
                     isOpen ? 'rotate-0' : '-rotate-90'
                   }`}
                 />
@@ -353,7 +349,7 @@ export default function Sidebar({
       </nav>
 
       {/* Footer logout & desktop collapse trigger */}
-      <div className="border-t border-slate-800/80 px-3 py-3 space-y-1.5">
+      <div className="border-t border-[var(--sidebar-divider)] px-3 py-3 space-y-1.5">
         <ul className="list-none p-0 m-0">
           {SIDEBAR_FOOTER_ITEMS.map((item) =>
             renderNavItem(item, isCollapsedView),
@@ -367,7 +363,7 @@ export default function Sidebar({
             aria-label={
               isCollapsedView ? copy.expandSidebar : copy.collapseSidebar
             }
-            className="hidden lg:flex w-full min-h-[40px] items-center justify-center gap-2 rounded-xl border border-slate-800 bg-[#171C2A] px-3 py-2 text-xs font-medium text-slate-300 transition-colors hover:bg-[#1E2436] hover:text-white focus-visible:outline-2 focus-visible:outline-[#F15A24]"
+            className="hidden lg:flex w-full min-h-[40px] items-center justify-center gap-2 rounded-xl border border-[var(--sidebar-divider)] bg-[var(--sidebar-collapse-bg)] px-3 py-2 text-xs font-medium text-[var(--sidebar-text-secondary)] transition-colors hover:bg-[var(--sidebar-collapse-hover)] hover:text-[var(--sidebar-hover-text)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             {isCollapsedView ? (
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -387,7 +383,7 @@ export default function Sidebar({
     <>
       {/* Desktop persistent sidebar */}
       <aside
-        className={`hidden h-full lg:block shrink-0 border-r border-slate-800/90 transition-[width] duration-200 ${
+        className={`hidden h-full lg:block shrink-0 border-r border-[var(--sidebar-divider)] transition-[width] duration-200 ${
           collapsed ? 'w-[78px]' : 'w-[268px]'
         }`}
       >

@@ -25,6 +25,7 @@ export default function DashboardLayout({
   uiState,
   onChangeUiState,
   userPermissions = null,
+  scrollAreaClassName = '',
   children,
 }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -32,7 +33,7 @@ export default function DashboardLayout({
 
   return (
     <div className={darkMode ? 'dark' : ''}>
-      <div className="relative flex h-dvh w-full overflow-hidden bg-[#F7F9FC] text-slate-900 transition-colors dark:bg-[#0B0F17] dark:text-slate-100">
+      <div className="relative flex h-dvh w-full overflow-hidden bg-[var(--app-page-bg)] text-[var(--app-text-primary)] transition-colors">
         <Sidebar
           lang={lang}
           copy={copy}
@@ -71,7 +72,7 @@ export default function DashboardLayout({
             onChangeUiState={onChangeUiState}
           />
 
-          <div className="relative flex-1 overflow-y-auto overflow-x-hidden">
+          <div className={`relative flex-1 overflow-y-auto overflow-x-hidden ${scrollAreaClassName}`}>
             <main className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">
               {children}
             </main>

@@ -296,7 +296,7 @@ export default function TransactionForm({
     <form
       onSubmit={handleSubmit}
       noValidate
-      className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-xs transition-colors dark:border-slate-800 dark:bg-[#151B28] sm:p-7"
+      className="rounded-3xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)] p-5 shadow-2xs transition-colors sm:p-7"
     >
       {/* Focusable validation error summary */}
       {errorEntries.length > 0 && (
@@ -305,17 +305,17 @@ export default function TransactionForm({
           tabIndex={-1}
           role="alert"
           aria-labelledby="form-error-summary-title"
-          className="mb-5 rounded-2xl border border-rose-200 bg-rose-50/90 p-4 text-rose-900 focus:outline-2 focus:outline-rose-600 dark:border-rose-800/70 dark:bg-rose-950/50 dark:text-rose-200"
+          className="mb-5 rounded-2xl border border-[var(--tx-danger-border)] bg-[var(--tx-danger-bg)] p-4 text-[var(--tx-danger-text)] focus:outline-2 focus:outline-[#B91C1C]"
         >
           <div className="flex items-start gap-2.5">
             <AlertCircle
-              className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400"
+              className="mt-0.5 h-4 w-4 shrink-0 text-[var(--tx-danger-text)]"
               aria-hidden="true"
             />
             <div className="min-w-0 flex-1">
               <h2
                 id="form-error-summary-title"
-                className="text-xs font-bold text-rose-900 dark:text-rose-100"
+                className="text-xs font-bold text-[var(--tx-danger-text)]"
               >
                 {copy.errorSummaryTitle}
               </h2>
@@ -324,7 +324,7 @@ export default function TransactionForm({
                   <li key={field}>
                     <a
                       href={fieldTargetMap[field] || '#transaction-amount-input'}
-                      className="font-semibold underline decoration-rose-400 underline-offset-2 hover:text-rose-700 dark:hover:text-white"
+                      className="font-semibold underline underline-offset-2 hover:opacity-80"
                     >
                       {message}
                     </a>
@@ -340,7 +340,7 @@ export default function TransactionForm({
       {submitError && (
         <div
           role="alert"
-          className="mb-5 flex items-start justify-between gap-3 rounded-2xl border border-rose-300 bg-rose-50 p-4 text-xs font-semibold text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/50 dark:text-rose-200"
+          className="mb-5 flex items-start justify-between gap-3 rounded-2xl border border-[var(--tx-danger-border)] bg-[var(--tx-danger-bg)] p-4 text-xs font-semibold text-[var(--tx-danger-text)]"
         >
           <div className="flex items-start gap-2">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -350,7 +350,7 @@ export default function TransactionForm({
             type="button"
             onClick={onClearSubmitError}
             aria-label={lang === 'ID' ? 'Tutup pesan error' : 'Dismiss error'}
-            className="rounded-lg p-1 hover:bg-rose-200/60 dark:hover:bg-rose-900/60"
+            className="rounded-lg p-1 hover:bg-black/5 dark:hover:bg-white/10"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -367,8 +367,8 @@ export default function TransactionForm({
 
         {/* Quick context-aware templates for rapid cashier entry */}
         {quickTemplates.length > 0 && (
-          <div className="rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3 dark:border-slate-800 dark:bg-slate-900/50">
-            <p className="mb-2 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+          <div className="rounded-2xl border border-[var(--tx-border)] bg-[var(--tx-surface-secondary)] p-3.5">
+            <p className="mb-2 text-[11px] font-bold text-[var(--tx-text-secondary)]">
               {formData.type === 'expense'
                 ? copy.quickTemplateLabelExpense
                 : copy.quickTemplateLabelIncome}
@@ -387,12 +387,12 @@ export default function TransactionForm({
                     type="button"
                     onClick={() => handleApplyTemplate(tpl)}
                     aria-pressed={isApplied}
-                    className={`min-h-[34px] rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[#C24615] ${
+                    className={`min-h-[34px] rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] ${
                       isApplied
                         ? formData.type === 'expense'
-                          ? 'border-rose-500 bg-rose-600 text-white'
-                          : 'border-[#C24615] bg-[#C24615] text-white'
-                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#151B28] dark:text-slate-200 dark:hover:bg-slate-800'
+                          ? 'border-[var(--tx-danger-border)] bg-[var(--tx-danger-bg)] text-[var(--tx-danger-text)]'
+                          : 'border-[var(--tx-primary)] bg-[var(--tx-primary-light)] text-[var(--tx-primary-accent)]'
+                        : 'border-[var(--tx-border)] bg-[var(--tx-card-bg)] text-[var(--tx-text-primary)] hover:border-[#CBD5E1] hover:bg-[var(--tx-surface-elevated)] dark:hover:border-[#475569]'
                     }`}
                   >
                     {lang === 'ID' ? tpl.labelId : tpl.labelEn}
@@ -405,31 +405,33 @@ export default function TransactionForm({
 
         {/* Catalog Menu Selector for Automated Price & Recipe Stock Deduction */}
         {formData.type === 'income' && activeCatalogMenus.length > 0 && (
-          <div className="rounded-2xl border border-[#F6C8AE] bg-[#FFF8F2]/80 p-3 dark:border-orange-500/30 dark:bg-orange-950/20">
+          <div className="rounded-2xl border border-[var(--tx-border)] bg-[var(--tx-surface-secondary)] p-3.5">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[11px] font-bold text-[#C24615] dark:text-orange-300">
+              <p className="text-[11px] font-bold text-[var(--tx-text-primary)]">
                 {lang === 'ID'
                   ? 'Pilih Menu Katalog (Harga Otomatis & Potong Stok Resep)'
                   : 'Select Catalog Menu (Auto Price & Recipe Stock Deduction)'}
               </p>
               {formData.menuItems?.length > 0 && (
-                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                <span className="rounded-full border border-[var(--tx-success-border)] bg-[var(--tx-success-bg)] px-2 py-0.5 text-[10px] font-bold text-[var(--tx-success-text)]">
                   {lang === 'ID' ? 'Terhubung Resep Stok' : 'Recipe Stock Linked'}
                 </span>
               )}
             </div>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                <ProductThumbnail
-                  iconKey={selectedCatalogProduct?.iconKey || 'pie'}
-                  product={selectedCatalogProduct}
-                  size="sm"
-                />
+                <div className="tx-product-thumb shrink-0">
+                  <ProductThumbnail
+                    iconKey={selectedCatalogProduct?.iconKey || 'pie'}
+                    product={selectedCatalogProduct}
+                    size="sm"
+                  />
+                </div>
                 <select
                   aria-label={lang === 'ID' ? 'Pilih menu katalog' : 'Select catalog menu'}
                   value={selectedCatalogProduct?.id || selectedCatalogMenuId}
                   onChange={(e) => setSelectedCatalogMenuId(e.target.value)}
-                  className="h-10 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-[#C24615] focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  className="h-10 min-w-0 flex-1 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] px-3 text-xs font-semibold text-[var(--tx-text-primary)] focus:border-[var(--tx-primary-accent)] focus:outline-none"
                 >
                   {activeCatalogMenus.map((prod) => (
                     <option key={prod.id} value={prod.id}>
@@ -446,12 +448,12 @@ export default function TransactionForm({
                   aria-label={lang === 'ID' ? 'Jumlah porsi' : 'Portions'}
                   value={selectedCatalogQty}
                   onChange={(e) => setSelectedCatalogQty(e.target.value)}
-                  className="h-10 w-20 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-extrabold tabular-nums text-slate-900 focus:border-[#C24615] focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                  className="h-10 w-20 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] px-2.5 text-xs font-extrabold tabular-nums text-[var(--tx-text-primary)] focus:border-[var(--tx-primary-accent)] focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={handleApplyCatalogMenu}
-                  className="h-10 shrink-0 rounded-xl bg-[#C24615] px-3.5 text-xs font-bold text-white hover:bg-[#D9531E]"
+                  className="h-10 shrink-0 rounded-xl bg-[var(--tx-primary)] px-3.5 text-xs font-bold text-white transition-colors hover:bg-[var(--tx-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tx-primary-accent)]"
                 >
                   {lang === 'ID' ? 'Terapkan Menu' : 'Apply Menu'}
                 </button>
@@ -480,7 +482,7 @@ export default function TransactionForm({
             <div className="mb-1.5 flex items-center justify-between gap-2">
               <label
                 htmlFor="transaction-datetime-input"
-                className="text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="text-xs font-bold text-[var(--tx-text-primary)]"
               >
                 {copy.dateTimeLabel}
               </label>
@@ -492,22 +494,22 @@ export default function TransactionForm({
                   });
                   clearFieldError('transactionDate');
                 }}
-                className="text-[11px] font-bold text-[#C24615] hover:underline focus-visible:outline-2 focus-visible:outline-[#C24615] dark:text-orange-300"
+                className="text-[11px] font-bold text-[var(--tx-primary-accent)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)]"
               >
                 {copy.setNowBtn}
               </button>
             </div>
 
             <div
-              className={`flex min-h-[46px] items-center gap-2.5 rounded-xl border bg-[#F8FAFC] px-3 transition-colors focus-within:border-[#C24615] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#C24615]/15 dark:bg-slate-900/70 dark:focus-within:border-orange-400 dark:focus-within:bg-slate-900 ${
+              className={`flex min-h-[46px] items-center gap-2.5 rounded-xl border bg-[var(--tx-input-bg)] px-3 transition-colors focus-within:border-[var(--tx-primary-accent)] focus-within:ring-2 focus-within:ring-[#B85C2A]/15 dark:focus-within:ring-[#FDBA85]/15 ${
                 errors.transactionDate
-                  ? 'border-rose-500 dark:border-rose-400'
-                  : 'border-slate-200 dark:border-slate-700'
+                  ? 'border-[#B91C1C] dark:border-[#F87171]'
+                  : 'border-[var(--tx-border)]'
               }`}
             >
               <Calendar
                 aria-hidden="true"
-                className="h-4 w-4 shrink-0 text-slate-400"
+                className="h-4 w-4 shrink-0 text-[var(--tx-text-muted)]"
               />
               <input
                 id="transaction-datetime-input"
@@ -520,20 +522,20 @@ export default function TransactionForm({
                 }}
                 aria-invalid={Boolean(errors.transactionDate)}
                 aria-describedby="transaction-datetime-hint"
-                className="w-full min-w-0 bg-transparent py-2 text-sm font-semibold text-slate-800 focus:outline-none tabular-nums dark:text-slate-100"
+                className="w-full min-w-0 bg-transparent py-2 text-sm font-semibold text-[var(--tx-text-primary)] focus:outline-none tabular-nums"
               />
             </div>
 
             <p
               id="transaction-datetime-hint"
-              className="mt-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400"
+              className="mt-1.5 text-[11px] font-medium text-[var(--tx-text-secondary)]"
             >
-              WIB: <span className="font-semibold text-slate-700 dark:text-slate-200">{readableWib}</span> ({copy.dateTimeHint})
+              WIB: <span className="font-semibold text-[var(--tx-text-primary)]">{readableWib}</span> ({copy.dateTimeHint})
             </p>
             {errors.transactionDate && (
               <p
                 role="alert"
-                className="mt-1 text-xs font-semibold text-rose-700 dark:text-rose-400"
+                className="mt-1 text-xs font-semibold text-[var(--tx-danger-text)]"
               >
                 {errors.transactionDate}
               </p>
@@ -544,7 +546,7 @@ export default function TransactionForm({
           <div ref={categoryDropdownRef} className="relative">
             <label
               htmlFor="transaction-category-button"
-              className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1.5 block text-xs font-bold text-[var(--tx-text-primary)]"
             >
               {copy.categoryLabel}
             </label>
@@ -556,16 +558,16 @@ export default function TransactionForm({
               aria-haspopup="listbox"
               aria-expanded={categoryMenuOpen}
               aria-invalid={Boolean(errors.category)}
-              className={`flex min-h-[46px] w-full items-center justify-between gap-2 rounded-xl border bg-[#F8FAFC] px-3 py-2 text-left text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-100/70 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:bg-slate-900/70 dark:text-slate-100 dark:hover:bg-slate-800 ${
+              className={`flex min-h-[46px] w-full items-center justify-between gap-2 rounded-xl border bg-[var(--tx-input-bg)] px-3 py-2 text-left text-sm font-semibold text-[var(--tx-text-primary)] transition-colors hover:bg-[var(--tx-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] ${
                 errors.category
-                  ? 'border-rose-500 dark:border-rose-400'
-                  : 'border-slate-200 dark:border-slate-700'
+                  ? 'border-[#B91C1C] dark:border-[#F87171]'
+                  : 'border-[var(--tx-border)]'
               }`}
             >
               <span className="flex min-w-0 items-center gap-2.5">
                 <SelectedCategoryIcon
                   aria-hidden="true"
-                  className="h-4 w-4 shrink-0 text-[#C24615] dark:text-orange-300"
+                  className="h-4 w-4 shrink-0 text-[var(--tx-primary-accent)]"
                 />
                 <span className="truncate">
                   {selectedCategory
@@ -577,26 +579,26 @@ export default function TransactionForm({
               </span>
               <ChevronDown
                 aria-hidden="true"
-                className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${
+                className={`h-4 w-4 shrink-0 text-[var(--tx-text-muted)] transition-transform ${
                   categoryMenuOpen ? 'rotate-180' : ''
                 }`}
               />
             </button>
 
-            <p className="mt-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            <p className="mt-1.5 text-[11px] font-medium text-[var(--tx-text-secondary)]">
               {copy.categoryHint}
             </p>
             {errors.category && (
               <p
                 role="alert"
-                className="mt-1 text-xs font-semibold text-rose-700 dark:text-rose-400"
+                className="mt-1 text-xs font-semibold text-[var(--tx-danger-text)]"
               >
                 {errors.category}
               </p>
             )}
 
             {categoryMenuOpen && (
-              <div className="absolute left-0 right-0 top-[76px] z-30 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-[#182032]">
+              <div className="absolute left-0 right-0 top-[76px] z-30 rounded-2xl border border-[var(--tx-border)] bg-[var(--tx-surface-elevated)] p-2 shadow-xl">
                 <ul
                   role="listbox"
                   aria-label={copy.categoryLabel}
@@ -620,8 +622,8 @@ export default function TransactionForm({
                           }}
                           className={`flex min-h-[40px] w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors ${
                             isSelected
-                              ? 'bg-orange-50 text-[#C24615] dark:bg-orange-950/60 dark:text-orange-300'
-                              : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800'
+                              ? 'bg-[var(--tx-primary-light)] text-[var(--tx-primary-accent)]'
+                              : 'text-[var(--tx-text-primary)] hover:bg-[var(--tx-surface-secondary)]'
                           }`}
                         >
                           <span className="flex min-w-0 items-center gap-2.5">
@@ -640,7 +642,7 @@ export default function TransactionForm({
                 </ul>
 
                 {/* Inline custom category creator for future extensibility */}
-                <div className="mt-2 border-t border-slate-100 pt-2 dark:border-slate-800">
+                <div className="mt-2 border-t border-[var(--tx-divider)] pt-2">
                   <div className="flex items-center gap-1.5">
                     <input
                       type="text"
@@ -661,20 +663,20 @@ export default function TransactionForm({
                           : 'New category name...'
                       }
                       aria-label={copy.addCategoryBtn}
-                      className="h-9 min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#C24615] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      className="h-9 min-w-0 flex-1 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] px-2.5 text-xs text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] focus:border-[var(--tx-primary-accent)] focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={handleAddCustomCategorySubmit}
                       aria-label={lang === 'ID' ? 'Tambah kategori' : 'Add category'}
-                      className="flex h-9 shrink-0 items-center gap-1 rounded-xl bg-[#C24615] px-2.5 text-xs font-bold text-white hover:bg-[#D9531E]"
+                      className="flex h-9 shrink-0 items-center gap-1 rounded-xl bg-[var(--tx-primary)] px-2.5 text-xs font-bold text-white transition-colors hover:bg-[var(--tx-primary-hover)]"
                     >
                       <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{lang === 'ID' ? 'Tambah' : 'Add'}</span>
                     </button>
                   </div>
                   {categoryAddError && (
-                    <p className="mt-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                    <p className="mt-1 text-[11px] font-semibold text-[var(--tx-danger-text)]">
                       {categoryAddError}
                     </p>
                   )}
@@ -688,20 +690,20 @@ export default function TransactionForm({
         <div>
           <label
             htmlFor="transaction-description-input"
-            className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+            className="mb-1.5 block text-xs font-bold text-[var(--tx-text-primary)]"
           >
             {copy.descriptionLabel}
           </label>
           <div
-            className={`flex min-h-[46px] items-center gap-2.5 rounded-xl border bg-[#F8FAFC] px-3 transition-colors focus-within:border-[#C24615] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#C24615]/15 dark:bg-slate-900/70 dark:focus-within:border-orange-400 dark:focus-within:bg-slate-900 ${
+            className={`flex min-h-[46px] items-center gap-2.5 rounded-xl border bg-[var(--tx-input-bg)] px-3 transition-colors focus-within:border-[var(--tx-primary-accent)] focus-within:ring-2 focus-within:ring-[#B85C2A]/15 dark:focus-within:ring-[#FDBA85]/15 ${
               errors.description
-                ? 'border-rose-500 dark:border-rose-400'
-                : 'border-slate-200 dark:border-slate-700'
+                ? 'border-[#B91C1C] dark:border-[#F87171]'
+                : 'border-[var(--tx-border)]'
             }`}
           >
             <FileText
               aria-hidden="true"
-              className="h-4 w-4 shrink-0 text-slate-400"
+              className="h-4 w-4 shrink-0 text-[var(--tx-text-muted)]"
             />
             <input
               id="transaction-description-input"
@@ -722,14 +724,14 @@ export default function TransactionForm({
               aria-describedby={
                 errors.description ? 'transaction-description-error' : undefined
               }
-              className="w-full min-w-0 bg-transparent py-2.5 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-slate-100 dark:placeholder:text-slate-500"
+              className="w-full min-w-0 bg-transparent py-2.5 text-sm font-medium text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] focus:outline-none"
             />
           </div>
           {errors.description && (
             <p
               id="transaction-description-error"
               role="alert"
-              className="mt-1.5 text-xs font-semibold text-rose-700 dark:text-rose-400"
+              className="mt-1.5 text-xs font-semibold text-[var(--tx-danger-text)]"
             >
               {errors.description}
             </p>
@@ -775,25 +777,25 @@ export default function TransactionForm({
           <div>
             <label
               htmlFor="transaction-receipt-input"
-              className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1.5 block text-xs font-bold text-[var(--tx-text-primary)]"
             >
               {formData.type === 'expense'
                 ? copy.receiptLabelExpense
                 : copy.receiptLabelIncome}{' '}
-              <span className="font-normal text-slate-500 dark:text-slate-400">
+              <span className="font-normal text-[var(--tx-text-secondary)]">
                 {copy.optionalLabel}
               </span>
             </label>
             <div
-              className={`flex min-h-[46px] items-center gap-2.5 rounded-xl border bg-[#F8FAFC] px-3 transition-colors focus-within:border-[#C24615] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#C24615]/15 dark:bg-slate-900/70 dark:focus-within:border-orange-400 dark:focus-within:bg-slate-900 ${
+              className={`flex min-h-[46px] items-center gap-2.5 rounded-xl border bg-[var(--tx-input-bg)] px-3 transition-colors focus-within:border-[var(--tx-primary-accent)] focus-within:ring-2 focus-within:ring-[#B85C2A]/15 dark:focus-within:ring-[#FDBA85]/15 ${
                 errors.receiptNumber
-                  ? 'border-rose-500 dark:border-rose-400'
-                  : 'border-slate-200 dark:border-slate-700'
+                  ? 'border-[#B91C1C] dark:border-[#F87171]'
+                  : 'border-[var(--tx-border)]'
               }`}
             >
               <Hash
                 aria-hidden="true"
-                className="h-4 w-4 shrink-0 text-slate-400"
+                className="h-4 w-4 shrink-0 text-[var(--tx-text-muted)]"
               />
               <input
                 id="transaction-receipt-input"
@@ -807,13 +809,13 @@ export default function TransactionForm({
                 }}
                 placeholder={copy.receiptPlaceholder}
                 aria-invalid={Boolean(errors.receiptNumber)}
-                className="w-full min-w-0 bg-transparent py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none tabular-nums dark:text-slate-100 dark:placeholder:text-slate-500"
+                className="w-full min-w-0 bg-transparent py-2.5 text-sm text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] focus:outline-none tabular-nums"
               />
             </div>
             {errors.receiptNumber && (
               <p
                 role="alert"
-                className="mt-1.5 text-xs font-semibold text-rose-700 dark:text-rose-400"
+                className="mt-1.5 text-xs font-semibold text-[var(--tx-danger-text)]"
               >
                 {errors.receiptNumber}
               </p>
@@ -823,19 +825,19 @@ export default function TransactionForm({
           <div>
             <label
               htmlFor="transaction-customer-input"
-              className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1.5 block text-xs font-bold text-[var(--tx-text-primary)]"
             >
               {formData.type === 'expense'
                 ? copy.customerLabelExpense
                 : copy.customerLabelIncome}{' '}
-              <span className="font-normal text-slate-500 dark:text-slate-400">
+              <span className="font-normal text-[var(--tx-text-secondary)]">
                 {copy.optionalLabel}
               </span>
             </label>
-            <div className="flex min-h-[46px] items-center gap-2.5 rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 transition-colors focus-within:border-[#C24615] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#C24615]/15 dark:border-slate-700 dark:bg-slate-900/70 dark:focus-within:border-orange-400 dark:focus-within:bg-slate-900">
+            <div className="flex min-h-[46px] items-center gap-2.5 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] px-3 transition-colors focus-within:border-[var(--tx-primary-accent)] focus-within:ring-2 focus-within:ring-[#B85C2A]/15 dark:focus-within:ring-[#FDBA85]/15">
               <User
                 aria-hidden="true"
-                className="h-4 w-4 shrink-0 text-slate-400"
+                className="h-4 w-4 shrink-0 text-[var(--tx-text-muted)]"
               />
               <input
                 id="transaction-customer-input"
@@ -851,7 +853,7 @@ export default function TransactionForm({
                     ? copy.customerPlaceholderIncome
                     : copy.customerPlaceholderExpense
                 }
-                className="w-full min-w-0 bg-transparent py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-slate-100 dark:placeholder:text-slate-500"
+                className="w-full min-w-0 bg-transparent py-2.5 text-sm text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] focus:outline-none"
               />
             </div>
           </div>
@@ -862,15 +864,15 @@ export default function TransactionForm({
           <div className="mb-1.5 flex items-center justify-between gap-2">
             <label
               htmlFor="transaction-notes-input"
-              className="text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="text-xs font-bold text-[var(--tx-text-primary)]"
             >
               {copy.notesLabel}
             </label>
             <span
               className={`text-[11px] font-medium tabular-nums ${
                 notesLength >= 280
-                  ? 'text-amber-700 dark:text-amber-400'
-                  : 'text-slate-400 dark:text-slate-500'
+                  ? 'text-[var(--tx-warning-text)]'
+                  : 'text-[var(--tx-text-muted)]'
               }`}
             >
               {notesLength}/300
@@ -889,12 +891,12 @@ export default function TransactionForm({
               clearFieldError('notes');
             }}
             placeholder={copy.notesPlaceholder}
-            className="w-full resize-none rounded-xl border border-slate-200 bg-[#F8FAFC] p-3.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-[#C24615] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C24615]/15 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-orange-400 dark:focus:bg-slate-900"
+            className="w-full resize-none rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] p-3.5 text-sm text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] transition-colors focus:border-[var(--tx-primary-accent)] focus:outline-none focus:ring-2 focus:ring-[#B85C2A]/15 dark:focus:ring-[#FDBA85]/15"
           />
           {errors.notes && (
             <p
               role="alert"
-              className="mt-1 text-xs font-semibold text-rose-700 dark:text-rose-400"
+              className="mt-1 text-xs font-semibold text-[var(--tx-danger-text)]"
             >
               {errors.notes}
             </p>
@@ -902,12 +904,12 @@ export default function TransactionForm({
         </div>
 
         {/* Form Actions Footer */}
-        <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col-reverse gap-3 border-t border-[var(--tx-divider)] pt-5 sm:flex-row sm:items-center sm:justify-between">
           <button
             type="button"
             onClick={onRequestReset}
             disabled={isSubmitting}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-[#C24615] disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold text-[var(--tx-text-secondary)] transition-colors hover:bg-[var(--tx-surface-secondary)] hover:text-[var(--tx-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] disabled:opacity-50"
           >
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
             <span>{copy.resetFormBtn}</span>
@@ -918,19 +920,19 @@ export default function TransactionForm({
               type="button"
               onClick={onPreviewReceipt}
               disabled={isSubmitting}
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#C24615] disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)] px-4 py-2 text-xs font-bold text-[var(--tx-text-primary)] transition-colors hover:bg-[var(--tx-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] disabled:opacity-50"
             >
-              <Printer className="h-4 w-4" aria-hidden="true" />
+              <Printer className="h-4 w-4 text-[var(--tx-text-secondary)]" aria-hidden="true" />
               <span>{copy.printSlipBtn}</span>
             </button>
 
             <button
               type="submit"
               disabled={isSubmitting}
-              className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C24615] disabled:opacity-65 ${
+              className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white shadow-2xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tx-primary-accent)] disabled:opacity-65 ${
                 formData.type === 'expense'
-                  ? 'bg-rose-600 hover:bg-rose-700'
-                  : 'bg-[#C24615] hover:bg-[#D9531E]'
+                  ? 'bg-[#B91C1C] hover:bg-[#991B1B] dark:hover:bg-[#DC2626]'
+                  : 'bg-[var(--tx-primary)] hover:bg-[var(--tx-primary-hover)]'
               }`}
             >
               {isSubmitting ? (
