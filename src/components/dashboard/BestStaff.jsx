@@ -55,10 +55,9 @@ export default function BestStaff({
   return (
     <section
       aria-labelledby="best-staff-heading"
-      className="flex h-full flex-col justify-between rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors sm:p-6"
+      className="flex h-full flex-col justify-between rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-6 shadow-2xs transition-colors"
     >
       <div>
-        {/* Card Header */}
         <div className="mb-5 flex items-center justify-between gap-2">
           <h2
             id="best-staff-heading"
@@ -84,7 +83,7 @@ export default function BestStaff({
             {menuOpen && (
               <div
                 role="menu"
-                className="absolute right-0 top-[calc(100%+4px)] z-30 w-48 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-elevated)] p-1.5 shadow-xl"
+                className="anim-pop-in absolute right-0 top-[calc(100%+4px)] z-30 w-48 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-elevated)] p-1.5 shadow-xl"
               >
                 {[
                   {
@@ -202,7 +201,7 @@ export default function BestStaff({
         >
           <div
             style={{ width: `${Math.min(100, targetPercent)}%` }}
-            className="h-full rounded-full bg-[var(--app-primary)]"
+            className="h-full rounded-full bg-[var(--app-primary)] transition-[width] duration-500 ease-out"
           />
         </div>
       </div>

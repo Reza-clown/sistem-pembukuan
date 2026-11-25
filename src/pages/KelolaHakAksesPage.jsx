@@ -74,7 +74,6 @@ const ROUTE_BY_MENU = {
   staff: '/mitra-gerai-staf',
   reports: '/laporan-keuangan',
   reviews: '/ulasan-kepuasan',
-  integrations: '/integrasi-qris-bank',
   'outlet-settings': '/pengaturan-gerai',
   'help-center': '/pusat-bantuan',
 };

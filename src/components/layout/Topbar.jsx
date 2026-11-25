@@ -239,7 +239,7 @@ export default function Topbar({
                 aria-label={
                   lang === 'ID' ? 'Hasil pencarian cepat' : 'Quick search results'
                 }
-                className="absolute left-0 right-0 top-[calc(100%+8px)] z-40 max-h-[360px] overflow-y-auto rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-elevated)] p-2 shadow-xl"
+                className="anim-pop-in absolute left-0 right-0 top-[calc(100%+8px)] z-40 max-h-[360px] overflow-y-auto rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-elevated)] p-2 shadow-xl"
               >
                 {searchResults.total === 0 ? (
                   <p className="px-3 py-4 text-center text-xs text-[var(--app-text-secondary)]">
@@ -432,7 +432,7 @@ export default function Topbar({
               <div
                 role="region"
                 aria-label={copy.notificationsTitle}
-                className="absolute right-0 top-[calc(100%+8px)] z-40 w-[300px] sm:w-[340px] max-w-[calc(100vw-24px)] rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-elevated)] p-3 shadow-xl"
+                className="anim-pop-in absolute right-0 top-[calc(100%+8px)] z-40 w-[300px] sm:w-[340px] max-w-[calc(100vw-24px)] rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-elevated)] p-3 shadow-xl"
               >
                 <div className="mb-2 flex items-center justify-between px-1">
                   <div className="flex items-center gap-2">
@@ -538,7 +538,7 @@ export default function Topbar({
               <div
                 role="menu"
                 aria-label={lang === 'ID' ? 'Menu Akun' : 'Account Menu'}
-                className="absolute right-0 top-[calc(100%+8px)] z-40 w-[264px] rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-elevated)] p-2 shadow-xl"
+                className="anim-pop-in absolute right-0 top-[calc(100%+8px)] z-40 w-[264px] rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-elevated)] p-2 shadow-xl"
               >
                 <div className="border-b border-[var(--app-divider)] px-3 py-2.5">
                   <p className="text-xs font-bold text-[var(--app-text-primary)]">
@@ -602,12 +602,15 @@ export default function Topbar({
                   </button>
                 </div>
 
-                {/* UI State Verification Controls */}
-                <div className="border-t border-[var(--app-divider)] px-3 py-2">
-                  <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--app-text-muted)]">
-                    {copy.profileStatePreview}
-                  </p>
-                  <div className="grid grid-cols-4 gap-1">
+                <details className="group border-t border-[var(--app-divider)] px-3 py-2">
+                  <summary className="flex list-none items-center justify-between text-[11px] font-semibold text-[var(--app-text-secondary)] hover:text-[var(--app-text-primary)]">
+                    <span>{copy.profileStatePreview}</span>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className="h-3.5 w-3.5 text-[var(--app-text-muted)] transition-transform duration-150 group-open:rotate-180"
+                    />
+                  </summary>
+                  <div className="mt-2 grid grid-cols-4 gap-1">
                     {[
                       { id: 'ready', label: 'Normal' },
                       { id: 'loading', label: 'Load' },
@@ -631,7 +634,7 @@ export default function Topbar({
                       </button>
                     ))}
                   </div>
-                </div>
+                </details>
 
                 <div className="border-t border-[var(--app-divider)] pt-1.5">
                   <button

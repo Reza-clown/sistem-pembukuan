@@ -180,7 +180,7 @@ export default function ActiveCashierShift({
             <span>
               {isId ? 'Dibuka:' : 'Opened:'}{' '}
               {cashierShift.openedAt ? formatWibTime(cashierShift.openedAt) : '08:00 WIB'}{' '}
-              • QRIS/Transfer ({formatRupiah(cashierShift.nonCashIncomeTotal, true)}) {isId ? 'terpisah' : 'separate'}
+              • Transfer Bank ({formatRupiah(cashierShift.nonCashIncomeTotal, true)}) {isId ? 'terpisah' : 'separate'}
             </span>
           </p>
 

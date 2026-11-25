@@ -11,7 +11,6 @@ import ManajemenSupplierPage from './pages/ManajemenSupplierPage';
 import MitraGeraiStaffPage from './pages/MitraGeraiStaffPage';
 import LaporanKeuanganPage from './pages/LaporanKeuanganPage';
 import UlasanKepuasanPage from './pages/UlasanKepuasanPage';
-import IntegrasiQrisBankPage from './pages/IntegrasiQrisBankPage';
 import PengaturanGeraiPage from './pages/PengaturanGeraiPage';
 import PusatBantuanPage from './pages/PusatBantuanPage';
 import KelolaHakAksesPage from './pages/KelolaHakAksesPage';
@@ -92,7 +91,7 @@ export default function App() {
         />
         <Route
           path="/integrasi-qris-bank"
-          element={<IntegrasiQrisBankPage {...sharedProps} />}
+          element={<Navigate to="/dashboard" replace />}
         />
         <Route
           path="/pengaturan-gerai"

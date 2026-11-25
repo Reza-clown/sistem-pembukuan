@@ -219,8 +219,8 @@ export function validateTransactionForm(
       : 'Please choose a payment method.';
   } else if (formData.paymentMethod === 'non_cash' && !formData.paymentAccountId) {
     errors.paymentAccountId = isId
-      ? 'Pilih rekening atau kanal QRIS tujuan.'
-      : 'Please choose a bank account or QRIS channel.';
+      ? 'Pilih rekening bank tujuan.'
+      : 'Please choose a destination bank account.';
   }
 
   const trimmedReceipt = String(formData.receiptNumber ?? '').trim();

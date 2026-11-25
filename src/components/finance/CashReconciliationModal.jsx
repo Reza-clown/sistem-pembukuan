@@ -117,8 +117,8 @@ export default function CashReconciliationModal({
       }
       subtitle={
         isId
-          ? 'QRIS & Transfer bank tidak menambah kas fisik laci. Saldo sistem tidak pernah diubah otomatis saat terjadi selisih.'
-          : 'QRIS & bank transfers are tracked separately from physical cash. System balances are preserved on variance.'
+          ? 'Transfer bank tidak menambah kas fisik laci. Saldo sistem tidak pernah diubah otomatis saat terjadi selisih.'
+          : 'Bank transfers are tracked separately from physical cash. System balances are preserved on variance.'
       }
       maxWidthClass="max-w-3xl"
       onClose={onClose}
@@ -224,7 +224,7 @@ export default function CashReconciliationModal({
               </div>
               <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-3">
                 <p className="text-[10px] font-bold uppercase text-[var(--app-text-secondary)]">
-                  {isId ? 'Penjualan Non-Tunai (QRIS/Bank)' : 'Non-Cash Sales'}
+                  {isId ? 'Penjualan Non-Tunai (Transfer Bank)' : 'Non-Cash Sales'}
                 </p>
                 <p className="mt-1 text-sm font-extrabold text-[var(--app-info-text)] tabular-nums">
                   +{formatRupiah(cashierShift?.nonCashIncomeTotal || 0, true)}

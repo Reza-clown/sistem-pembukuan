@@ -18,14 +18,12 @@ import { computeTodayScheduleSummary } from '../utils/outletSettingsValidation';
 import { getShiftConfig } from './cashRegisterService';
 import { getInventoryItems } from './inventoryService';
 import { getOutletSettings } from './outletSettingsService';
-import { getPaymentAccounts } from './paymentService';
 import { getReviewIntegrations } from './reviewIntegrationService';
-import { getSoundboxDevice } from './soundboxService';
 import { getStaffMembers } from './staffService';
 import { getTaxConfig } from './taxService';
 import { addSharedNotification, getRecentTransactions } from './transactionService';
 
-export const HELP_TICKETS_STORAGE_KEY = 'pumpkinut_help_tickets_v1';
+export const HELP_TICKETS_STORAGE_KEY = 'pumpkinut_help_tickets_v2';
 export const HELP_PREFS_STORAGE_KEY = 'pumpkinut_help_prefs_v1';
 export const HELP_CHECKLIST_STORAGE_KEY = 'pumpkinut_help_shift_checklist_v1';
 
@@ -371,7 +369,6 @@ export async function updateTicketStatus(ticketId, nextStatus, actorName, lang =
 export function getTicketReferenceOptions(lang = 'ID') {
   const isId = lang === 'ID';
   const transactions = getRecentTransactions().slice(0, 5);
-  const accounts = getPaymentAccounts();
 
   const options = [
     {
@@ -387,12 +384,16 @@ export function getTicketReferenceOptions(lang = 'ID') {
     });
   }
 
-  for (const acc of accounts) {
-    options.push({
-      value: `${acc.providerName} (${acc.accountName})`,
-      label: `${isId ? 'Kanal Pembayaran' : 'Payment Channel'}: ${acc.providerName} (${acc.accountName})`,
-    });
-  }
+  options.push(
+    {
+      value: 'Transfer Bank BCA Bisnis',
+      label: `${isId ? 'Kanal Pembayaran' : 'Payment Channel'}: Transfer Bank BCA Bisnis`,
+    },
+    {
+      value: 'Transfer Bank Mandiri Bisnis',
+      label: `${isId ? 'Kanal Pembayaran' : 'Payment Channel'}: Transfer Bank Mandiri Bisnis`,
+    },
+  );
 
   return options;
 }
@@ -430,8 +431,6 @@ export function runOutletDiagnostics(lang = 'ID') {
   );
   const shiftConfig = getShiftConfig();
   const transactions = getRecentTransactions();
-  const accounts = getPaymentAccounts();
-  const soundbox = getSoundboxDevice();
   const taxConfig = getTaxConfig();
   const staff = getStaffMembers();
   const inventoryItems = getInventoryItems();
@@ -457,27 +456,7 @@ export function runOutletDiagnostics(lang = 'ID') {
   const posStatus =
     drawers.length === 0 ? 'error' : pendingTrxCount > 0 ? 'warn' : 'ok';
 
-  // Check 3: QRIS, Bank & Soundbox readiness
-  const disruptedCount = accounts.filter((a) => a.status === 'disrupted').length;
-  const pendingVerifyCount = accounts.filter(
-    (a) => a.status === 'pending_verification',
-  ).length;
-  const activeChannelCount = accounts.filter(
-    (a) => a.status === 'active' || a.status === 'connected',
-  ).length;
-  const soundboxBlocked =
-    soundbox.status === 'offline' || soundbox.status === 'error';
-  const soundboxMuted = Boolean(soundbox.silentMode) || Number(soundbox.volumePct) === 0;
-  const qrisStatus =
-    disruptedCount > 0 || soundboxBlocked
-      ? 'error'
-      : pendingVerifyCount > 0 || soundboxMuted
-        ? 'warn'
-        : 'ok';
-  const primaryQris =
-    accounts.find((a) => a.accountType === 'qris_dynamic') || accounts[0] || null;
-
-  // Check 4: Tax config & SHU split
+  // Check 3: Tax config & SHU split
   const shuSum =
     Math.round(Number(settings.bookkeeping.shuReservePct || 0)) +
     Math.round(Number(settings.bookkeeping.shuDistributionPct || 0));
@@ -540,20 +519,6 @@ export function runOutletDiagnostics(lang = 'ID') {
       actionState: pendingTrxCount > 0 ? undefined : { initialTab: 'pos_receipt' },
     },
     {
-      id: 'qris_soundbox',
-      status: qrisStatus,
-      title: isId
-        ? 'Kanal QRIS, Bank & Soundbox 4G'
-        : 'QRIS Channels, Bank & 4G Soundbox',
-      detail: isId
-        ? `${activeChannelCount}/${accounts.length} kanal aktif/terhubung (${disruptedCount} gangguan, ${pendingVerifyCount} tunggu verifikasi). Soundbox ${soundbox.serialNumber}: ${soundbox.status}, volume ${soundbox.volumePct}%${soundboxMuted ? ' (mode senyap/0%)' : ''}.`
-        : `${activeChannelCount}/${accounts.length} channels active (${disruptedCount} disrupted, ${pendingVerifyCount} pending verification). Soundbox ${soundbox.serialNumber}: ${soundbox.status}, volume ${soundbox.volumePct}%${soundboxMuted ? ' (muted)' : ''}.`,
-      actionLabel: isId ? 'Kelola QRIS & Bank' : 'Manage QRIS & Bank',
-      actionRoute: '/integrasi-qris-bank',
-      supportsLiveSoundboxTest: true,
-      supportsLiveQrisTest: Boolean(primaryQris),
-    },
-    {
       id: 'tax_bookkeeping',
       status: taxStatus,
       title: isId ? 'Konfigurasi Pajak & Rasio SHU' : 'Tax Configuration & SHU Split',
@@ -606,8 +571,6 @@ export function runOutletDiagnostics(lang = 'ID') {
       overallStatus: errorCount > 0 ? 'error' : warnCount > 0 ? 'warn' : 'ok',
     },
     checks,
-    primaryQrisAccountId: primaryQris?.id || null,
-    soundboxDeviceId: soundbox.id || 'SBX-001',
     environment: {
       outletCode: settings.profile.code || 'CPU-01',
       outletName: settings.profile.displayName || 'Gerai Produksi Khas Cepu',

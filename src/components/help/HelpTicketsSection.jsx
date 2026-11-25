@@ -124,8 +124,8 @@ export default function HelpTicketsSection({
             title={isId ? 'Buat Tiket Bantuan Admin' : 'Create Admin Support Ticket'}
             subtitle={
               isId
-                ? 'Sertakan modul, referensi transaksi/QRIS, dan ringkasan diagnostik agar admin lebih cepat menindaklanjuti.'
-                : 'Include module category, transaction or QRIS reference, and live diagnostic details.'
+                ? 'Sertakan modul, referensi transaksi/transfer bank, dan ringkasan diagnostik agar admin lebih cepat menindaklanjuti.'
+                : 'Include module category, transaction or bank reference, and live diagnostic details.'
             }
           >
             <SettingsErrorSummary
@@ -221,8 +221,8 @@ export default function HelpTicketsSection({
                   onChange={(e) => onChangeTicketField('subject', e.target.value)}
                   placeholder={
                     isId
-                      ? 'Contoh: Selisih settlement QRIS BCA shift malam'
-                      : 'Example: Evening shift QRIS BCA settlement mismatch'
+                      ? 'Contoh: Konfirmasi transfer BCA shift malam'
+                      : 'Example: Evening shift BCA transfer confirmation'
                   }
                   aria-invalid={Boolean(ticketErrors.subject)}
                   aria-describedby={

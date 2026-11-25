@@ -61,12 +61,12 @@ function HistoryModalShell({
       aria-labelledby={titleId}
     >
       <div
-        className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px]"
+        className="anim-backdrop-in fixed inset-0 bg-slate-950/60 backdrop-blur-[2px]"
         onClick={onClose}
         aria-hidden="true"
       />
       <div
-        className={`relative z-10 w-full ${maxWidthClass} max-h-[90vh] overflow-y-auto rounded-3xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-2xl sm:p-6`}
+        className={`anim-modal-in relative z-10 w-full ${maxWidthClass} max-h-[90vh] overflow-y-auto rounded-3xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-2xl sm:p-6`}
       >
         <div className="mb-4 flex items-start justify-between gap-3 border-b border-[var(--app-divider)] pb-3.5">
           <div className="min-w-0">
@@ -786,7 +786,7 @@ export function TransactionEditModal({
               value={
                 formState.paymentMethod === 'cash'
                   ? 'cash'
-                  : formState.paymentAccountId || 'ACC-QRIS-BCA'
+                  : formState.paymentAccountId || 'ACC-BCA-8821'
               }
               onChange={(e) => {
                 const val = e.target.value;

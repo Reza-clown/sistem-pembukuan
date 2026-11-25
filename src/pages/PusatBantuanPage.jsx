@@ -48,8 +48,6 @@ import {
   getOutletSettings,
   OUTLET_SETTINGS_UPDATED_EVENT,
 } from '../services/outletSettingsService';
-import { testChannelConnection } from '../services/paymentGatewayService';
-import { testSoundboxVoiceNotification } from '../services/soundboxService';
 import { getOutlets, getStaffMembers } from '../services/staffService';
 import {
   getRecentTransactions,
@@ -164,11 +162,6 @@ export default function PusatBantuanPage({
   const [ticketErrors, setTicketErrors] = useState({});
   const [isSubmittingTicket, setIsSubmittingTicket] = useState(false);
 
-  const [soundboxTesting, setSoundboxTesting] = useState(false);
-  const [soundboxResult, setSoundboxResult] = useState(null);
-  const [qrisTesting, setQrisTesting] = useState(false);
-  const [qrisResult, setQrisResult] = useState(null);
-
   const [footerInfoTopic, setFooterInfoTopic] = useState(null);
   const [toastState, setToastState] = useState(null);
 
@@ -255,56 +248,6 @@ export default function PusatBantuanPage({
     );
   }, [isId, lang, showToast]);
 
-  const handleTestSoundbox = async () => {
-    if (soundboxTesting) return;
-    setSoundboxTesting(true);
-    try {
-      const res = await testSoundboxVoiceNotification(
-        diagnostics?.soundboxDeviceId || 'SBX-001',
-        148000,
-      );
-      setSoundboxResult({
-        ok: true,
-        message: isId
-          ? `Simulasi suara berhasil diputar: "${res.spokenText}"`
-          : `Simulated audio triggered: "${res.spokenText}"`,
-      });
-      setDiagRevision((r) => r + 1);
-    } catch (err) {
-      setSoundboxResult({
-        ok: false,
-        message: err?.message || 'Gagal menjalankan uji suara Soundbox.',
-      });
-      setDiagRevision((r) => r + 1);
-    } finally {
-      setSoundboxTesting(false);
-    }
-  };
-
-  const handleTestQris = async () => {
-    if (qrisTesting || !diagnostics?.primaryQrisAccountId) return;
-    setQrisTesting(true);
-    try {
-      const res = await testChannelConnection(diagnostics.primaryQrisAccountId);
-      setQrisResult({
-        ok: res.ok,
-        message: res.ok
-          ? isId
-            ? `Koneksi QRIS (${res.account.providerName}) merespons dalam ${res.latencyMs} ms.`
-            : `QRIS channel (${res.account.providerName}) responded in ${res.latencyMs} ms.`
-          : res.safeError,
-      });
-      setDiagRevision((r) => r + 1);
-    } catch (err) {
-      setQrisResult({
-        ok: false,
-        message: err?.message || 'Gagal menguji koneksi kanal QRIS.',
-      });
-    } finally {
-      setQrisTesting(false);
-    }
-  };
-
   const handleRunBackup = () => {
     const res = exportLocalBackupSnapshot(outletSettings.owner.name);
     setDiagRevision((r) => r + 1);
@@ -365,10 +308,6 @@ export default function PusatBantuanPage({
     }
     if (menuId === 'reviews') {
       navigate('/ulasan-kepuasan');
-      return;
-    }
-    if (menuId === 'integrations') {
-      navigate('/integrasi-qris-bank');
       return;
     }
     if (menuId === 'outlet-settings') {
@@ -1026,12 +965,6 @@ export default function PusatBantuanPage({
                       attachDiagnostics: true,
                     })
                   }
-                  onTestSoundbox={handleTestSoundbox}
-                  soundboxTesting={soundboxTesting}
-                  soundboxResult={soundboxResult}
-                  onTestQris={handleTestQris}
-                  qrisTesting={qrisTesting}
-                  qrisResult={qrisResult}
                   onRunBackup={handleRunBackup}
                   onNavigateAction={handleNavigateAction}
                 />

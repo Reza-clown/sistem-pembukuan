@@ -21,7 +21,7 @@ const REPORT_TYPES = [
     id: 'cash_flow',
     labelId: 'Laporan Arus Kas (Cash Flow)',
     labelEn: 'Cash Flow Statement',
-    descId: 'Operasional, Investasi, Pendanaan, serta saldo terpisah Kas Fisik, Bank, & QRIS.',
+    descId: 'Operasional, Investasi, Pendanaan, serta saldo terpisah Kas Fisik & Rekening Bank.',
     descEn: 'Operating, Investing, Financing cash flows and separated channel balances.',
   },
   {

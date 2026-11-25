@@ -10,7 +10,6 @@ import {
   LifeBuoy,
   LogOut,
   Package,
-  QrCode,
   Receipt,
   Settings,
   ShieldCheck,
@@ -38,7 +37,6 @@ const ICON_MAP = {
   Users,
   BarChart3,
   Star,
-  QrCode,
   Settings,
   ShieldCheck,
   LifeBuoy,
@@ -156,7 +154,7 @@ export default function Sidebar({
     const isActive = resolvedActiveMenu === item.id;
     const isLogout = item.id === 'logout';
 
-    const sharedClasses = `group flex w-full min-h-[44px] lg:min-h-[38px] items-center rounded-xl px-3 py-2 text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] ${
+    const sharedClasses = `btn-press group flex w-full min-h-[44px] lg:min-h-[40px] items-center rounded-xl px-3 py-2.5 text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] ${
       isCollapsedView ? 'justify-center px-0' : 'justify-between gap-2.5'
     } ${
       isActive
@@ -270,10 +268,9 @@ export default function Sidebar({
         )}
       </div>
 
-      {/* Scrollable categorized navigation */}
       <nav
         aria-label={lang === 'ID' ? 'Navigasi Utama' : 'Primary Navigation'}
-        className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-3.5 space-y-3"
+        className="flex-1 overflow-y-auto overflow-x-hidden px-3.5 py-4 space-y-4"
       >
         {visibleCategories.map((category, index) => {
           const categoryLabel =
@@ -284,12 +281,12 @@ export default function Sidebar({
           );
           const panelId = `${idPrefix}-category-panel-${category.id}`;
           const dividerClass =
-            index > 0 ? 'border-t border-[var(--sidebar-divider)] pt-3' : '';
+            index > 0 ? 'border-t border-[var(--sidebar-divider)] pt-4' : '';
 
           if (isCollapsedView) {
             return (
               <div key={category.id} className={dividerClass}>
-                <ul className="space-y-1">
+                <ul className="space-y-1.5">
                   {category.items.map((item) => renderNavItem(item, true))}
                 </ul>
               </div>
@@ -308,10 +305,10 @@ export default function Sidebar({
                 aria-expanded={isOpen}
                 aria-controls={panelId}
                 onClick={() => handleToggleCategory(category.id)}
-                className="group flex w-full min-h-[44px] lg:min-h-[30px] items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-left transition-colors hover:bg-[var(--sidebar-hover-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)]"
+                className="group flex w-full min-h-[44px] lg:min-h-[32px] items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-left transition-colors hover:bg-[var(--sidebar-hover-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)]"
               >
                 <span
-                  className={`text-[11px] font-semibold uppercase tracking-[0.06em] transition-colors ${
+                  className={`text-xs font-semibold transition-colors ${
                     hasActiveItem
                       ? 'text-[var(--sidebar-text)]'
                       : 'text-[var(--sidebar-text-secondary)] group-hover:text-[var(--sidebar-hover-text)]'
@@ -338,7 +335,7 @@ export default function Sidebar({
                 }`}
               >
                 <div className="overflow-hidden">
-                  <ul className="space-y-0.5 pt-1">
+                  <ul className="space-y-1 pt-1.5">
                     {category.items.map((item) => renderNavItem(item, false))}
                   </ul>
                 </div>
@@ -392,7 +389,6 @@ export default function Sidebar({
         </div>
       </aside>
 
-      {/* Tablet & Mobile slide-over drawer */}
       {mobileOpen && (
         <div
           className="fixed inset-0 z-50 flex lg:hidden"
@@ -401,11 +397,11 @@ export default function Sidebar({
           aria-label={lang === 'ID' ? 'Menu Navigasi' : 'Navigation Drawer'}
         >
           <div
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px]"
+            className="anim-backdrop-in fixed inset-0 bg-slate-950/60 backdrop-blur-[2px]"
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <aside className="relative z-10 h-full w-[280px] max-w-[85vw] shadow-2xl">
+          <aside className="anim-drawer-in relative z-10 h-full w-[280px] max-w-[85vw] shadow-2xl">
             {renderSidebarBody(false, true, 'mobile')}
           </aside>
         </div>

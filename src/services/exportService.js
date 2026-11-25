@@ -405,7 +405,6 @@ function buildSectionRows({
     [isId ? 'Kas Fisik Laci Kasir' : 'Physical Cashier Drawer', cashFlowStatement.channels.physicalDrawerCash, 'Tunai Fisik'],
     ['Rekening Bank BCA', cashFlowStatement.channels.bankBca, 'Bank Transfer'],
     ['Rekening Bank Mandiri', cashFlowStatement.channels.bankMandiri, 'Bank Transfer'],
-    ['Settlement QRIS Dinamis', cashFlowStatement.channels.qrisSettlement, 'QRIS'],
   ];
 
   const buildCogsRows = () => [
@@ -495,7 +494,7 @@ function buildSectionRows({
     [isId ? 'Kas Masuk Tunai' : 'Cash Inflow', cashRegisterSummary?.cashIncomeTotal || 0],
     [isId ? 'Pengeluaran Tunai' : 'Cash Outflow', -(cashRegisterSummary?.cashExpenseTotal || 0)],
     [isId ? 'Saldo Sistem' : 'System Cash Balance', cashRegisterSummary?.physicalCashBalance || 0],
-    [isId ? 'Penjualan Non-Tunai (QRIS & Transfer)' : 'Non-Cash Sales (Separate)', cashRegisterSummary?.nonCashIncomeTotal || 0],
+    [isId ? 'Penjualan Non-Tunai (Transfer Bank)' : 'Non-Cash Sales (Separate)', cashRegisterSummary?.nonCashIncomeTotal || 0],
     [isId ? 'Selisih Terakhir' : 'Latest Variance', cashRegisterSummary?.latestOpname?.difference || 0],
   ];
 

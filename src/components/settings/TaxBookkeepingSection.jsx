@@ -20,7 +20,6 @@ export default function TaxBookkeepingSection({
   onChangeBookkeeping,
   onBlurValidate,
   onNavigateReports,
-  onNavigatePayments,
   lang,
 }) {
   const isId = lang === 'ID';
@@ -371,16 +370,6 @@ export default function TaxBookkeepingSection({
           isId
             ? 'Menentukan target performa harian gerai, ambang peringatan stok inventaris, dan pembagian laba bersih pasca-pajak.'
             : 'Configure daily revenue & margin targets, default stock alert threshold, and post-tax SHU reserve split.'
-        }
-        rightAction={
-          <button
-            type="button"
-            onClick={onNavigatePayments}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 py-1.5 text-xs font-bold text-[var(--app-text-secondary)] hover:bg-[var(--app-card-bg)]"
-          >
-            <span>{isId ? 'Atur Rekening & Settlement' : 'Manage QRIS & Settlement'}</span>
-            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
         }
       >
         <div className="space-y-5">

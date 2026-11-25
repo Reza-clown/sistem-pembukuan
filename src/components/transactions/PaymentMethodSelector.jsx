@@ -1,10 +1,10 @@
 import React from 'react';
-import { Banknote, Building2, Info, QrCode } from 'lucide-react';
+import { Banknote, Building2, Info, Landmark } from 'lucide-react';
 import { NON_CASH_ACCOUNTS, PAYMENT_METHODS } from '../../constants/transactionData';
 
 const ICON_MAP = {
   Banknote,
-  QrCode,
+  Landmark,
 };
 
 export default function PaymentMethodSelector({
@@ -100,9 +100,8 @@ export default function PaymentMethodSelector({
         })}
       </div>
 
-      {/* Sub-account channel picker when Transfer / QRIS is selected */}
       {paymentMethod === 'non_cash' && (
-        <div className="mt-3 rounded-2xl border border-[var(--tx-info-border)] bg-[var(--tx-info-bg)] p-3.5">
+        <div className="anim-pop-in mt-3 rounded-2xl border border-[var(--tx-info-border)] bg-[var(--tx-info-bg)] p-3.5">
           <label
             htmlFor="payment-account-select"
             className="mb-2 flex items-center gap-1.5 text-xs font-bold text-[var(--tx-text-primary)]"
@@ -177,7 +176,7 @@ export default function PaymentMethodSelector({
                     type="text"
                     value={paymentReference}
                     onChange={(e) => onChangePaymentReference(e.target.value)}
-                    placeholder="Contoh: QRIS-REF-9921"
+                    placeholder="Contoh: TRF-BCA-9921"
                     className="min-h-[38px] w-full rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] focus:border-[var(--tx-primary-accent)] focus:outline-none"
                   />
                 </div>

@@ -1,57 +1,19 @@
-export const SIDEBAR_CATEGORY_STORAGE_KEY = 'pumpkinut_sidebar_categories_v1';
+export const SIDEBAR_CATEGORY_STORAGE_KEY = 'pumpkinut_sidebar_categories_v2';
 
 export const SIDEBAR_CATEGORIES = [
   {
-    id: 'overview',
-    labelId: 'IKHTISAR',
-    labelEn: 'OVERVIEW',
+    id: 'main',
+    labelId: 'Kasir & Keuangan',
+    labelEn: 'POS & Finance',
     items: [
       {
         id: 'dashboard',
         route: '/dashboard',
         icon: 'LayoutGrid',
-        labelId: 'Dashboard',
-        labelEn: 'Dashboard',
+        labelId: 'Ringkasan Usaha',
+        labelEn: 'Business Overview',
         requiredCapability: 'view',
       },
-    ],
-  },
-  {
-    id: 'operations',
-    labelId: 'OPERASIONAL GERAI',
-    labelEn: 'OUTLET OPERATIONS',
-    items: [
-      {
-        id: 'inventory',
-        route: '/menu-inventaris',
-        icon: 'Package',
-        labelId: 'Menu & Inventaris',
-        labelEn: 'Menu & Inventory',
-        requiredCapability: 'view',
-      },
-      {
-        id: 'suppliers',
-        route: '/manajemen-supplier',
-        icon: 'Truck',
-        labelId: 'Manajemen Supplier',
-        labelEn: 'Supplier Management',
-        requiredCapability: 'view',
-      },
-      {
-        id: 'staff',
-        route: '/mitra-gerai-staf',
-        icon: 'Users',
-        labelId: 'Tim Gerai & Staf',
-        labelEn: 'Team & Staff',
-        requiredCapability: 'view',
-      },
-    ],
-  },
-  {
-    id: 'finance',
-    labelId: 'KASIR & KEUANGAN',
-    labelEn: 'POS & FINANCE',
-    items: [
       {
         id: 'pos-entry',
         route: '/catat-transaksi',
@@ -76,35 +38,51 @@ export const SIDEBAR_CATEGORIES = [
         labelEn: 'Financial Reports',
         requiredCapability: 'financial_access',
       },
-      {
-        id: 'integrations',
-        route: '/integrasi-qris-bank',
-        icon: 'QrCode',
-        labelId: 'Integrasi QRIS & Bank',
-        labelEn: 'QRIS & Bank Sync',
-        requiredCapability: 'financial_access',
-      },
     ],
   },
   {
-    id: 'customers',
-    labelId: 'PELANGGAN',
-    labelEn: 'CUSTOMERS',
+    id: 'operations',
+    labelId: 'Kelola Gerai',
+    labelEn: 'Outlet Operations',
     items: [
+      {
+        id: 'inventory',
+        route: '/menu-inventaris',
+        icon: 'Package',
+        labelId: 'Menu & Stok Bahan',
+        labelEn: 'Menu & Stock',
+        requiredCapability: 'view',
+      },
+      {
+        id: 'suppliers',
+        route: '/manajemen-supplier',
+        icon: 'Truck',
+        labelId: 'Data Supplier',
+        labelEn: 'Suppliers',
+        requiredCapability: 'view',
+      },
+      {
+        id: 'staff',
+        route: '/mitra-gerai-staf',
+        icon: 'Users',
+        labelId: 'Staf & Shift',
+        labelEn: 'Staff & Shifts',
+        requiredCapability: 'view',
+      },
       {
         id: 'reviews',
         route: '/ulasan-kepuasan',
         icon: 'Star',
-        labelId: 'Ulasan & Kepuasan',
-        labelEn: 'Reviews & Satisfaction',
+        labelId: 'Ulasan Pelanggan',
+        labelEn: 'Customer Reviews',
         requiredCapability: 'view',
       },
     ],
   },
   {
     id: 'account-system',
-    labelId: 'AKUN & SISTEM',
-    labelEn: 'ACCOUNT & SYSTEM',
+    labelId: 'Pengaturan & Bantuan',
+    labelEn: 'Settings & Help',
     items: [
       {
         id: 'outlet-settings',
@@ -118,7 +96,7 @@ export const SIDEBAR_CATEGORIES = [
         id: 'access-control',
         route: '/kelola-hak-akses',
         icon: 'ShieldCheck',
-        labelId: 'Kelola Hak Akses',
+        labelId: 'Hak Akses Akun',
         labelEn: 'Access Control',
         requiredCapability: 'staff_management',
       },

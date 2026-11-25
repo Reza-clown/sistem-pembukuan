@@ -135,7 +135,7 @@ export default function CashReconciliationCard({
       </dl>
 
       <p className="mt-2.5 text-[11px] text-[var(--app-text-secondary)] tabular-nums">
-        {isId ? 'Non-tunai QRIS & Transfer:' : 'Non-cash QRIS & Transfer:'}{' '}
+        {isId ? 'Non-tunai (Transfer Bank):' : 'Non-cash (Bank Transfer):'}{' '}
         <span className="font-semibold text-[var(--app-text-primary)]">
           {formatRupiah(cashierShift?.nonCashIncomeTotal || 0, true)}
         </span>{' '}

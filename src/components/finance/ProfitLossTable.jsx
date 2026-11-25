@@ -220,8 +220,8 @@ function CashFlowStatementView({ cashFlow, onReturnToLedger, lang }) {
           </h3>
           <p className="text-xs text-[var(--app-text-secondary)]">
             {isId
-              ? 'Terpisah dari laba akrual: menunjukkan pergerakan kas nyata di laci kasir, rekening bank, dan QRIS.'
-              : 'Separated from accrual profit: tracks real cash movement across drawer, bank accounts, and QRIS.'}
+              ? 'Terpisah dari laba akrual: menunjukkan pergerakan kas nyata di laci kasir dan rekening bank.'
+              : 'Separated from accrual profit: tracks real cash movement across drawer and bank accounts.'}
           </p>
         </div>
         <button
@@ -387,7 +387,7 @@ function CashFlowStatementView({ cashFlow, onReturnToLedger, lang }) {
           <h4 className="mb-3 text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]">
             {isId ? 'Pemisahan Saldo per Kanal Kas' : 'Separated Channel Balances'}
           </h4>
-          <div className="grid grid-cols-2 gap-2.5 text-xs tabular-nums">
+          <div className="grid grid-cols-1 gap-2.5 text-xs tabular-nums sm:grid-cols-3">
             <div className="rounded-xl bg-[var(--app-surface-secondary)] p-2.5">
               <p className="text-[10px] font-bold text-[var(--app-text-secondary)]">{isId ? 'Kas Fisik Laci' : 'Physical Cash'}</p>
               <p className="mt-1 font-extrabold text-[var(--app-text-primary)]">
@@ -404,12 +404,6 @@ function CashFlowStatementView({ cashFlow, onReturnToLedger, lang }) {
               <p className="text-[10px] font-bold text-[var(--app-text-secondary)]">Rekening Bank Mandiri</p>
               <p className="mt-1 font-extrabold text-[var(--app-text-primary)]">
                 {formatRupiah(cf.channels.bankMandiri, true)}
-              </p>
-            </div>
-            <div className="rounded-xl bg-[var(--app-surface-secondary)] p-2.5">
-              <p className="text-[10px] font-bold text-[var(--app-text-secondary)]">Settlement QRIS</p>
-              <p className="mt-1 font-extrabold text-[var(--app-text-primary)]">
-                {formatRupiah(cf.channels.qrisSettlement, true)}
               </p>
             </div>
           </div>

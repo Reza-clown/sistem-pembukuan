@@ -7,11 +7,8 @@ import {
   CheckCircle2,
   Copy,
   Download,
-  Loader2,
   RefreshCw,
   Ticket,
-  Volume2,
-  Wifi,
 } from 'lucide-react';
 import { SettingsSectionCard } from '../settings/SettingsPrimitives';
 
@@ -49,12 +46,6 @@ export default function HelpDiagnosticsSection({
   onRerunDiagnostics,
   onCopyDiagnostics,
   onAttachDiagnosticsToTicket,
-  onTestSoundbox,
-  soundboxTesting,
-  soundboxResult,
-  onTestQris,
-  qrisTesting,
-  qrisResult,
   onRunBackup,
   onNavigateAction,
 }) {
@@ -75,8 +66,8 @@ export default function HelpDiagnosticsSection({
         title={isId ? 'Pemeriksaan Langsung Status Gerai' : 'Live Outlet Health Diagnostics'}
         subtitle={
           isId
-            ? `Membaca kondisi langsung dari konfigurasi Gerai Khas Cepu, laci kasir, Soundbox QRIS, pajak, stok gudang, dan penyimpanan lokal. Terakhir diperiksa: ${diagnostics?.checkedAt || '-'}.`
-            : `Reads live configuration across Khas Cepu registers, QRIS Soundbox, tax setup, inventory, and local storage. Last checked: ${diagnostics?.checkedAt || '-'}.`
+            ? `Membaca kondisi langsung dari konfigurasi Gerai Khas Cepu, laci kasir, pajak, stok gudang, dan penyimpanan lokal. Terakhir diperiksa: ${diagnostics?.checkedAt || '-'}.`
+            : `Reads live configuration across Khas Cepu registers, tax setup, inventory, and local storage. Last checked: ${diagnostics?.checkedAt || '-'}.`
         }
         rightAction={
           <div className="flex flex-wrap gap-2">
@@ -171,38 +162,6 @@ export default function HelpDiagnosticsSection({
                   </div>
 
                   <div className="flex shrink-0 flex-wrap gap-2">
-                    {item.supportsLiveSoundboxTest && (
-                      <button
-                        type="button"
-                        disabled={soundboxTesting}
-                        onClick={onTestSoundbox}
-                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 py-1.5 text-xs font-bold text-[var(--app-text-primary)] transition-colors hover:border-[var(--app-primary-border)] hover:text-[var(--app-primary-accent)] disabled:opacity-50"
-                      >
-                        {soundboxTesting ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                        ) : (
-                          <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        )}
-                        <span>{isId ? 'Uji Soundbox' : 'Test Soundbox'}</span>
-                      </button>
-                    )}
-
-                    {item.supportsLiveQrisTest && (
-                      <button
-                        type="button"
-                        disabled={qrisTesting}
-                        onClick={onTestQris}
-                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 py-1.5 text-xs font-bold text-[var(--app-text-primary)] transition-colors hover:border-[var(--app-primary-border)] hover:text-[var(--app-primary-accent)] disabled:opacity-50"
-                      >
-                        {qrisTesting ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                        ) : (
-                          <Wifi className="h-3.5 w-3.5" aria-hidden="true" />
-                        )}
-                        <span>{isId ? 'Uji Koneksi QRIS' : 'Test QRIS Ping'}</span>
-                      </button>
-                    )}
-
                     {item.supportsBackupExport && (
                       <button
                         type="button"
@@ -224,36 +183,6 @@ export default function HelpDiagnosticsSection({
                     </button>
                   </div>
                 </div>
-
-                {/* Inline live test output for Soundbox or QRIS */}
-                {item.id === 'qris_soundbox' && (soundboxResult || qrisResult) && (
-                  <div className="mt-3 space-y-2 border-t border-[var(--app-divider)] pt-3">
-                    {soundboxResult && (
-                      <p
-                        role={soundboxResult.ok ? 'status' : 'alert'}
-                        className={`rounded-xl border px-3 py-2 text-xs font-semibold ${
-                          soundboxResult.ok
-                            ? 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
-                            : 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
-                        }`}
-                      >
-                        {soundboxResult.message}
-                      </p>
-                    )}
-                    {qrisResult && (
-                      <p
-                        role={qrisResult.ok ? 'status' : 'alert'}
-                        className={`rounded-xl border px-3 py-2 text-xs font-semibold ${
-                          qrisResult.ok
-                            ? 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
-                            : 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
-                        }`}
-                      >
-                        {qrisResult.message}
-                      </p>
-                    )}
-                  </div>
-                )}
               </li>
             );
           })}

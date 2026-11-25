@@ -45,11 +45,6 @@ import {
   sendTestOutletNotification,
 } from '../services/outletSettingsService';
 import { getProfitLossReport } from '../services/profitLossService';
-import {
-  getSoundboxDevice,
-  testSoundboxVoiceNotification,
-  updateSoundboxSettings,
-} from '../services/soundboxService';
 import { getOutlets, getStaffMembers } from '../services/staffService';
 import { getTaxConfig } from '../services/taxService';
 import {
@@ -177,7 +172,6 @@ export default function PengaturanGeraiPage({
   const [draftTax, setDraftTax] = useState(() => buildTaxFormFromConfig(getTaxConfig()));
   const [auditLogs, setAuditLogs] = useState(() => getOutletSettingsAuditLogs());
   const [outlets, setOutlets] = useState(() => getOutlets());
-  const [soundboxDevice, setSoundboxDevice] = useState(() => getSoundboxDevice());
 
   const [staffList] = useState(() => getStaffMembers());
   const [posTransactions] = useState(() => getRecentTransactions());
@@ -276,7 +270,6 @@ export default function PengaturanGeraiPage({
       setDraftTax(freshTax);
       setAuditLogs(getOutletSettingsAuditLogs());
       setOutlets(getOutlets());
-      setSoundboxDevice(getSoundboxDevice());
       setFieldErrors({});
       setUiState('ready');
     }, 180);
@@ -445,22 +438,6 @@ export default function PengaturanGeraiPage({
     }
   };
 
-  const handleUpdateSoundbox = async (patch) => {
-    const res = await updateSoundboxSettings(patch);
-    setSoundboxDevice(res.device);
-  };
-
-  const handleTestSoundbox = async (deviceId) => {
-    const res = await testSoundboxVoiceNotification(deviceId, 148000);
-    setSoundboxDevice(res.device);
-    showToast(
-      isId
-        ? 'Simulasi notifikasi suara QRIS dijalankan.'
-        : 'Simulated QRIS voice alert triggered.',
-    );
-    return res;
-  };
-
   const handleSendTestNotification = () => {
     const res = sendTestOutletNotification(savedSettings.owner.name, lang);
     setNotifications(res.notifications);
@@ -495,7 +472,6 @@ export default function PengaturanGeraiPage({
     setDraftTax(freshTax);
     setAuditLogs(res.auditLogs);
     setOutlets(getOutlets());
-    setSoundboxDevice(getSoundboxDevice());
     setLang(res.settings.system.lang);
     setDarkMode(res.settings.system.darkMode);
     setFieldErrors({});
@@ -569,10 +545,6 @@ export default function PengaturanGeraiPage({
     }
     if (menuId === 'reviews') {
       navigate('/ulasan-kepuasan');
-      return;
-    }
-    if (menuId === 'integrations') {
-      navigate('/integrasi-qris-bank');
       return;
     }
     if (menuId === 'access-control') {
@@ -999,7 +971,6 @@ export default function PengaturanGeraiPage({
                   }
                   onBlurValidate={handleBlurValidate}
                   onNavigateReports={() => navigate('/laporan-keuangan')}
-                  onNavigatePayments={() => navigate('/integrasi-qris-bank')}
                   lang={lang}
                 />
               )}
@@ -1008,7 +979,6 @@ export default function PengaturanGeraiPage({
                 <HardwareAlertsSection
                   hardware={draftSettings.hardware}
                   notifications={draftSettings.notifications}
-                  soundboxDevice={soundboxDevice}
                   errors={fieldErrors}
                   onChangeHardware={(patch) =>
                     setDraftSettings((prev) => ({
@@ -1022,11 +992,8 @@ export default function PengaturanGeraiPage({
                       notifications: { ...prev.notifications, ...patch },
                     }))
                   }
-                  onUpdateSoundbox={handleUpdateSoundbox}
-                  onTestSoundbox={handleTestSoundbox}
                   onSendTestNotification={handleSendTestNotification}
                   onBlurValidate={handleBlurValidate}
-                  onNavigatePayments={() => navigate('/integrasi-qris-bank')}
                   lang={lang}
                 />
               )}
@@ -1058,7 +1025,6 @@ export default function PengaturanGeraiPage({
                   onRestoreBackup={handleRestoreBackup}
                   onResetDefaults={handleResetDefaults}
                   onNavigateAccessControl={() => navigate('/kelola-hak-akses')}
-                  onNavigatePayments={() => navigate('/integrasi-qris-bank')}
                   onNavigateSupport={() =>
                     navigate('/pusat-bantuan', { state: { initialTab: 'tickets' } })
                   }

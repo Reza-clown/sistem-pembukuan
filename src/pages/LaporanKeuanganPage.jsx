@@ -50,15 +50,7 @@ import {
 } from '../services/shiftService';
 import { getOutlets, getStaffMembers } from '../services/staffService';
 import { getStaffEffectivePermissions } from '../services/permissionService';
-import {
-  calculatePaymentDashboardKpis,
-  getPaymentAccounts,
-  getPaymentTransactions,
-} from '../services/paymentService';
-import { getReconciliationForAccount } from '../services/reconciliationService';
-import { getSettlements } from '../services/settlementService';
 import { formatRupiah } from '../utils/currency';
-import { toRupiahInt } from '../utils/paymentCalculator';
 import {
   getRecentTransactions,
   getSharedNotifications,
@@ -229,31 +221,6 @@ export default function LaporanKeuanganPage({
     () => staffList.find((m) => m.role === 'owner') || staffList[0],
     [staffList],
   );
-
-  const digitalLedgerSummary = useMemo(() => {
-    const accounts = getPaymentAccounts();
-    const payTx = getPaymentTransactions();
-    const settlements = getSettlements();
-    const kpi = calculatePaymentDashboardKpis(accounts, payTx, settlements);
-    const settledNet = settlements
-      .filter((s) => s.status === 'success')
-      .reduce((sum, s) => sum + toRupiahInt(s.netAmount), 0);
-    const recon = getReconciliationForAccount('PAY-002', []);
-    return {
-      grossPayment: kpi.fees.monthlyGrossVolume,
-      mdrTotal: kpi.fees.totalMdrQris,
-      transferFees:
-        kpi.fees.totalTransferFee +
-        kpi.fees.totalSettlementFee +
-        kpi.fees.totalGatewayFee,
-      netSettlement: Math.max(
-        0,
-        kpi.fees.monthlyGrossVolume - kpi.fees.totalMonthlyFees,
-      ),
-      bankReceipts: settledNet,
-      reconciliationVariance: recon.summary?.totalDifference || 0,
-    };
-  }, []);
   const actorPermissions = useMemo(
     () => getStaffEffectivePermissions(actorStaff),
     [actorStaff],
@@ -635,10 +602,6 @@ export default function LaporanKeuanganPage({
       navigate('/ulasan-kepuasan');
       return;
     }
-    if (menuId === 'integrations') {
-      navigate('/integrasi-qris-bank');
-      return;
-    }
     if (menuId === 'outlet-settings') {
       navigate('/pengaturan-gerai');
       return;
@@ -671,8 +634,8 @@ export default function LaporanKeuanganPage({
     guide: {
       title: copy.footerGuide,
       body: isId
-        ? 'Rekonsiliasi kas laci memisahkan kas fisik tunai dari transaksi non-tunai (QRIS & Transfer). Saldo sistem tidak berubah otomatis ketika terjadi selisih agar jejak audit tutup buku (Z-Report) tetap terjaga.'
-        : 'Drawer reconciliation separates physical cash from QRIS and bank transfers. System balances never auto-adjust on variance to preserve Z-Report audit integrity.',
+        ? 'Rekonsiliasi kas laci memisahkan kas fisik tunai dari transaksi non-tunai (Transfer Bank). Saldo sistem tidak berubah otomatis ketika terjadi selisih agar jejak audit tutup buku tetap terjaga.'
+        : 'Drawer reconciliation separates physical cash from bank transfers. System balances never auto-adjust on variance to preserve audit integrity.',
     },
     tax: {
       title: copy.footerTax,
@@ -1053,65 +1016,6 @@ export default function LaporanKeuanganPage({
                         plReport.supplierPurchaseSummary?.totalReceivedValue ?? 0,
                         true,
                       )}
-                    </dd>
-                  </div>
-                </dl>
-              </section>
-
-              <section
-                aria-label={isId ? 'Rekap Pembayaran Digital & MDR' : 'Digital Payment & MDR Summary'}
-                className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-sm font-extrabold text-[var(--app-text-primary)]">
-                    {isId ? 'Settlement Digital & MDR' : 'Digital Settlement & MDR'}
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/integrasi-qris-bank')}
-                    className="text-[11px] font-bold text-[var(--app-primary-accent)] hover:underline"
-                  >
-                    {isId ? 'Detail QRIS' : 'QRIS Details'}
-                  </button>
-                </div>
-                <p className="mt-1 text-[11px] text-[var(--app-text-secondary)]">
-                  {isId
-                    ? 'Penerimaan settlement bank dicatat sebagai perpindahan kas internal (non-double counting terhadap omzet penjualan).'
-                    : 'Bank settlement clearing is tracked as internal transfer to prevent revenue double counting.'}
-                </p>
-                <dl className="mt-3 space-y-2 text-xs">
-                  <div className="flex items-center justify-between">
-                    <dt className="text-[var(--app-text-secondary)]">Gross Payment</dt>
-                    <dd className="font-bold text-[var(--app-text-primary)] tabular-nums">
-                      {formatRupiah(digitalLedgerSummary.grossPayment, true)}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <dt className="text-[var(--app-text-secondary)]">Biaya MDR &amp; Transfer</dt>
-                    <dd className="font-bold text-[var(--app-danger-text)] tabular-nums">
-                      -{formatRupiah(digitalLedgerSummary.mdrTotal + digitalLedgerSummary.transferFees, true)}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <dt className="text-[var(--app-text-secondary)]">Net Settlement</dt>
-                    <dd className="font-extrabold text-[var(--app-success-text)] tabular-nums">
-                      {formatRupiah(digitalLedgerSummary.netSettlement, true)}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <dt className="text-[var(--app-text-secondary)]">
-                      {isId ? 'Penerimaan Kliring Bank' : 'Bank Clearing Receipts'}
-                    </dt>
-                    <dd className="font-bold text-[var(--app-info-text)] tabular-nums">
-                      {formatRupiah(digitalLedgerSummary.bankReceipts, true)}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between border-t border-[var(--app-divider)] pt-2">
-                    <dt className="text-[var(--app-text-secondary)]">
-                      {isId ? 'Selisih Rekonsiliasi BCA' : 'BCA Recon Variance'}
-                    </dt>
-                    <dd className="font-bold text-[var(--app-warning-text)] tabular-nums">
-                      {formatRupiah(Math.abs(digitalLedgerSummary.reconciliationVariance), true)}
                     </dd>
                   </div>
                 </dl>

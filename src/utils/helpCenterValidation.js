@@ -2,7 +2,7 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const VALID_CATEGORIES = new Set([
   'pos_cashier',
-  'qris_bank',
+  'bank_transfer',
   'inventory_recipe',
   'tax_reports',
   'account_access',

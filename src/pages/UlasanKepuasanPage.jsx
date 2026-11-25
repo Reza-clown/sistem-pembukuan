@@ -729,10 +729,6 @@ export default function UlasanKepuasanPage({
       navigate('/laporan-keuangan');
       return;
     }
-    if (menuId === 'integrations') {
-      navigate('/integrasi-qris-bank');
-      return;
-    }
     if (menuId === 'outlet-settings') {
       navigate('/pengaturan-gerai');
       return;

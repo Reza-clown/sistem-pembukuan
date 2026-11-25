@@ -23,16 +23,16 @@ export const HELP_CENTER_TABS = [
     icon: 'HelpCircle',
     labelId: 'Tanya Jawab (FAQ)',
     labelEn: 'Frequently Asked',
-    descId: 'Jawaban spesifik seputar transaksi void, stok resep, pajak PB1, dan QRIS.',
-    descEn: 'Specific answers for void entries, recipe stock, PB1 tax, and QRIS setup.',
+    descId: 'Jawaban spesifik seputar transaksi void, stok resep, pajak PB1, dan pencatatan bank.',
+    descEn: 'Specific answers for void entries, recipe stock, PB1 tax, and bank recording.',
   },
   {
     id: 'diagnostics',
     icon: 'Activity',
     labelId: 'Diagnostik Gerai',
     labelEn: 'Outlet Diagnostics',
-    descId: 'Pemeriksaan langsung kasir, Soundbox QRIS, stok menipis, pajak, dan penyimpanan.',
-    descEn: 'Live checks on registers, QRIS Soundbox, low stock, tax, and local storage.',
+    descId: 'Pemeriksaan langsung kasir, stok menipis, pajak, dan penyimpanan lokal.',
+    descEn: 'Live checks on registers, low stock, tax, and local storage.',
   },
   {
     id: 'tickets',
@@ -47,23 +47,23 @@ export const HELP_CENTER_TABS = [
     icon: 'Compass',
     labelId: 'Pintasan & Kamus',
     labelEn: 'Shortcuts & Glossary',
-    descId: 'Direktori 9 modul aktif, tombol pintas keyboard, dan istilah pembukuan F&B.',
-    descEn: 'Directory of all 9 active modules, keyboard shortcuts, and F&B accounting terms.',
+    descId: 'Direktori 8 modul aktif, tombol pintas keyboard, dan istilah pembukuan F&B.',
+    descEn: 'Directory of all 8 active modules, keyboard shortcuts, and F&B accounting terms.',
   },
 ];
 
 export const HELP_MODULE_FILTERS = [
   { id: 'all', labelId: 'Semua Modul', labelEn: 'All Modules' },
   { id: 'pos', labelId: 'Kasir & Transaksi', labelEn: 'POS & Transactions' },
-  { id: 'payments', labelId: 'QRIS & Bank', labelEn: 'QRIS & Banking' },
+  { id: 'payments', labelId: 'Transfer Bank & Kas', labelEn: 'Bank Transfer & Cash' },
   { id: 'inventory', labelId: 'Menu & Inventaris', labelEn: 'Menu & Inventory' },
   { id: 'finance', labelId: 'Laporan & Pajak', labelEn: 'Reports & Tax' },
   { id: 'staff_settings', labelId: 'Staf & Pengaturan', labelEn: 'Staff & Settings' },
 ];
 
 export const QUICK_SEARCH_SUGGESTIONS = {
-  ID: ['Void Transaksi', 'Soundbox QRIS', 'Pajak PB1', 'Backup JSON', 'Hak Akses'],
-  EN: ['Void Transaction', 'QRIS Soundbox', 'PB1 Tax', 'JSON Backup', 'Access Control'],
+  ID: ['Void Transaksi', 'Opname Kas', 'Pajak PB1', 'Backup JSON', 'Hak Akses'],
+  EN: ['Void Transaction', 'Cash Count', 'PB1 Tax', 'JSON Backup', 'Access Control'],
 };
 
 export const DAILY_CLOSING_CHECKLIST = [
@@ -86,16 +86,6 @@ export const DAILY_CLOSING_CHECKLIST = [
     actionLabelId: 'Buka Opname Kas',
     actionLabelEn: 'Open Cash Count',
     actionRoute: '/catat-transaksi',
-  },
-  {
-    id: 'chk-qris-settlement',
-    labelId: 'Periksa status settlement QRIS & mutasi rekening BCA',
-    labelEn: 'Check QRIS settlement status and BCA mutations',
-    hintId: 'Tinjau dana pending QRIS yang dijadwalkan cair pukul 23:00 WIB dan cocokan mutasi bank.',
-    hintEn: 'Review pending QRIS balances scheduled at 23:00 WIB and match incoming bank mutations.',
-    actionLabelId: 'Cek Integrasi QRIS',
-    actionLabelEn: 'Check QRIS Sync',
-    actionRoute: '/integrasi-qris-bank',
   },
   {
     id: 'chk-low-stock',
@@ -168,59 +158,6 @@ export const HELP_GUIDES = [
     ],
     noteId: 'Transaksi yang di-void tidak dihapus dari daftar, melainkan ditandai status Dibatalkan dan stok bahan resep yang sempat terpotong akan dikembalikan otomatis.',
     noteEn: 'Voided entries stay visible with Cancelled status for audit clarity, and linked recipe stock deductions are reversed automatically.',
-  },
-  {
-    id: 'guide-qris-reconcile',
-    module: 'payments',
-    titleId: 'Rekonsiliasi Mutasi Bank & Jadwal Settlement QRIS',
-    titleEn: 'Reconciling Bank Mutations & QRIS Settlement Schedule',
-    summaryId: 'Cocokkan dana QRIS dan e-wallet yang cair ke rekening BCA Bisnis serta tangani item yang belum padan.',
-    summaryEn: 'Match settled QRIS and e-wallet funds against BCA Business mutations and resolve unmatched entries.',
-    actionLabelId: 'Buka Integrasi QRIS & Bank',
-    actionLabelEn: 'Open QRIS & Bank Sync',
-    actionRoute: '/integrasi-qris-bank',
-    stepsId: [
-      'Buka halaman Integrasi QRIS & Bank lalu periksa kartu saldo tersedia versus dana pending settlement.',
-      'Buka bagian Rekening Tujuan Settlement untuk memastikan rekening bank bisnis berstatus terverifikasi.',
-      'Gunakan tab atau panel Rekonsiliasi Mutasi untuk mencocokkan transaksi POS terhadap mutasi rekening secara otomatis.',
-      'Jika ada mutasi CSV dari internet banking yang belum masuk, unggah CSV tersebut lalu verifikasi item yang statusnya masih butuh pengecekan.',
-      'Catat jadwal settlement H+0 atau H+1 (pukul 23:00 WIB) agar tidak tertukar dengan saldo kas tunai laci.',
-    ],
-    stepsEn: [
-      'Open QRIS & Bank Sync and inspect Available Balance versus Pending Settlement.',
-      'Verify that the target settlement bank account shows verified status.',
-      'Run Auto Reconciliation to match POS digital transactions against bank statement mutations.',
-      'If needed, import a bank statement CSV and review any flagged variance entries.',
-      'Keep track of H+0 or H+1 settlement cutoff times (23:00 WIB) separate from physical cash drawer totals.',
-    ],
-    noteId: 'Settlement otomatis hanya dapat diarahkan ke rekening bank bisnis yang sudah terverifikasi.',
-    noteEn: 'Automatic settlement can only route to a verified business bank account.',
-  },
-  {
-    id: 'guide-soundbox-fix',
-    module: 'payments',
-    titleId: 'Mengatasi Soundbox QRIS Tidak Bersuara atau Offline',
-    titleEn: 'Troubleshooting Silent or Offline QRIS Soundbox',
-    summaryId: 'Langkah cepat memeriksa status mode senyap, level volume, dan uji suara simulasi perangkat Soundbox.',
-    summaryEn: 'Quick steps to inspect silent mode, volume level, and run simulated audio playback checks.',
-    actionLabelId: 'Cek Perangkat & Soundbox',
-    actionLabelEn: 'Check Hardware & Soundbox',
-    actionRoute: '/pengaturan-gerai',
-    actionState: { initialTab: 'hardware_alerts' },
-    stepsId: [
-      'Periksa di tab Diagnostik Gerai atau buka Pengaturan Gerai -> Perangkat & Notifikasi.',
-      'Pastikan perangkat Soundbox tidak berstatus Offline atau Error dan volume berada di atas 0%.',
-      'Matikan sakelar Mode Senyap jika tidak sengaja aktif saat pergantian shift.',
-      'Tekan tombol Uji Notifikasi Suara QRIS (Simulasi) untuk memverifikasi bunyi notifikasi pada speaker browser kasir.',
-    ],
-    stepsEn: [
-      'Check Outlet Diagnostics here or open Outlet Settings -> Hardware & Alerts.',
-      'Verify the Soundbox is not Offline or Error and volume is above 0%.',
-      'Disable Silent Mode if it was toggled on during a previous shift.',
-      'Press Test QRIS Voice Alert (Simulation) to confirm audio output on the cashier device.',
-    ],
-    noteId: 'Browser modern membutuhkan interaksi klik pengguna pertama kali sebelum suara speechSynthesis dapat diputar.',
-    noteEn: 'Modern browsers require a direct button click before playing speechSynthesis audio output.',
   },
   {
     id: 'guide-recipe-stock',
@@ -367,32 +304,6 @@ export const HELP_FAQS = [
     actionRoute: '/laporan-keuangan',
   },
   {
-    id: 'faq-soundbox-silent',
-    module: 'payments',
-    questionId: 'Mengapa tombol uji suara Soundbox QRIS menampilkan pesan mode senyap atau tidak berbunyi?',
-    questionEn: 'Why does the QRIS Soundbox test show a silent-mode error or produce no sound?',
-    answerId:
-      'Uji suara Soundbox akan ditolak bila status perangkat Offline/Error, sakelar Mode Senyap aktif, atau volume speaker berada di 0%. Pastikan volume diatur di atas 0% dan Mode Senyap dimatikan pada Pengaturan Gerai -> Perangkat & Notifikasi, lalu periksa kembali melalui tab Diagnostik Gerai.',
-    answerEn:
-      'Voice playback is blocked when the Soundbox is Offline or Error, Silent Mode is turned on, or speaker volume is 0%. Set volume above 0% and disable Silent Mode in Outlet Settings -> Hardware & Alerts, then re-test via Outlet Diagnostics.',
-    actionLabelId: 'Jalankan Diagnostik Soundbox',
-    actionLabelEn: 'Run Soundbox Diagnostics',
-    actionType: 'diagnostics',
-  },
-  {
-    id: 'faq-settlement-bank',
-    module: 'payments',
-    questionId: 'Mengapa rekening tujuan settlement QRIS menolak akun e-wallet atau akun yang belum terverifikasi?',
-    questionEn: 'Why cannot an e-wallet or unverified account be selected as the QRIS settlement destination?',
-    answerId:
-      'Untuk mencegah dana cair tersangkut, kebijakan rekonsiliasi mewajibkan rekening tujuan settlement berupa Rekening Bank Bisnis (tipe bank_account) yang berstatus aktif dan sudah terverifikasi (verifiedForSettlement). Anda dapat meninjau status verifikasi rekening di halaman Integrasi QRIS & Bank.',
-    answerEn:
-      'To keep settlement payouts reliable, the settlement engine requires an active, verified Business Bank Account (bank_account). Check account verification status on the QRIS & Bank Sync page.',
-    actionLabelId: 'Buka Integrasi QRIS & Bank',
-    actionLabelEn: 'Open QRIS & Bank Sync',
-    actionRoute: '/integrasi-qris-bank',
-  },
-  {
     id: 'faq-reset-settings',
     module: 'staff_settings',
     questionId: 'Apakah menekan "Reset Pengaturan Gerai" akan menghapus transaksi kasir dan data stok saya?',
@@ -451,7 +362,7 @@ export const HELP_FAQS = [
 
 export const TICKET_CATEGORIES = [
   { id: 'pos_cashier', labelId: 'Kasir POS & Void Transaksi', labelEn: 'POS Register & Void' },
-  { id: 'qris_bank', labelId: 'QRIS, Soundbox & Mutasi Bank', labelEn: 'QRIS, Soundbox & Bank Sync' },
+  { id: 'bank_transfer', labelId: 'Transfer Bank & Pembukuan', labelEn: 'Bank Transfer & Bookkeeping' },
   { id: 'inventory_recipe', labelId: 'Menu, Resep & Stok Gudang', labelEn: 'Menu, Recipes & Inventory' },
   { id: 'tax_reports', labelId: 'Laporan Keuangan & Pajak PB1', labelEn: 'Financial Reports & PB1 Tax' },
   { id: 'account_access', labelId: 'Akun Email & Hak Akses', labelEn: 'Email Account & Access' },
@@ -460,7 +371,7 @@ export const TICKET_CATEGORIES = [
 export const TICKET_PRIORITIES = [
   { id: 'normal', labelId: 'Normal (Pertanyaan / Bantuan Rutin)', labelEn: 'Normal (Routine Assistance)' },
   { id: 'high', labelId: 'Tinggi (Menghambat Shift Kasir)', labelEn: 'High (Impacting Active Shift)' },
-  { id: 'urgent', labelId: 'Mendesak (Transaksi / QRIS Terhenti)', labelEn: 'Urgent (POS or QRIS Blocked)' },
+  { id: 'urgent', labelId: 'Mendesak (Transaksi Kasir Terhenti)', labelEn: 'Urgent (POS Register Blocked)' },
 ];
 
 export const TICKET_STATUS_META = {
@@ -495,18 +406,18 @@ export const INITIAL_SUPPORT_TICKETS = [
     id: 'TKT-20261118-001',
     outletId: 'OUTLET-001',
     outletName: 'Gerai Produksi Khas Cepu',
-    category: 'qris_bank',
+    category: 'bank_transfer',
     priority: 'high',
     status: 'in_progress',
-    subject: 'Verifikasi settlement QRIS malam sempat tertunda pada mutasi BCA',
+    subject: 'Konfirmasi pencatatan transfer BCA malam pada tutup buku shift',
     description:
-      'Batch settlement tanggal 18 Nov pukul 23:00 WIB sudah tercatat di Integrasi QRIS & Bank namun mutasi masuk baru tampil pagi ini. Mohon konfirmasi status rekonsiliasi.',
-    referenceLabel: 'BCA Merchant (QRIS Dinamis Gerai)',
+      'Ada dua transaksi transfer BCA sekitar pukul 20:30 WIB yang baru dicek mutasinya pagi ini. Mohon konfirmasi apakah statusnya sudah masuk ke ringkasan saldo bank.',
+    referenceLabel: 'Transfer Bank BCA Bisnis',
     reporterName: 'Arif Yuridul Firdaus',
     reporterEmail: 'arif.firdaus@pumpkinutfood.id',
     source: 'help_center',
     isDemoSeed: true,
-    diagnosticSummary: 'QRIS Aktif/Siaga, Soundbox Online (85%), PB1 10%.',
+    diagnosticSummary: 'Laci Kasir Aktif, Transfer BCA/Mandiri Siap, PB1 10%.',
     createdAt: '2026-11-18T19:15:00+07:00',
     updatedAt: '2026-11-19T08:40:00+07:00',
     messages: [
@@ -514,14 +425,14 @@ export const INITIAL_SUPPORT_TICKETS = [
         id: 'MSG-SEED-01',
         senderRole: 'user',
         senderName: 'Arif Yuridul Firdaus',
-        text: 'Batch settlement tanggal 18 Nov pukul 23:00 WIB sudah tercatat di Integrasi QRIS & Bank namun mutasi masuk baru tampil pagi ini. Mohon konfirmasi status rekonsiliasi.',
+        text: 'Ada dua transaksi transfer BCA sekitar pukul 20:30 WIB yang baru dicek mutasinya pagi ini. Mohon konfirmasi apakah statusnya sudah masuk ke ringkasan saldo bank.',
         at: '2026-11-18T19:15:00+07:00',
       },
       {
         id: 'MSG-SEED-02',
         senderRole: 'admin',
         senderName: 'Admin Support Pumpkinut',
-        text: 'Tim rekonsiliasi sudah menerima nomor referensi settlement. Silakan jalankan tombol Rekonsiliasi Otomatis atau unggah mutasi CSV terbaru di halaman Integrasi QRIS & Bank untuk memadankan baris mutasi.',
+        text: 'Tim admin sudah memeriksa nomor referensinya. Pastikan status transaksi di Riwayat Transaksi sudah Lunas agar nominalnya ikut terhitung pada Laporan Keuangan.',
         at: '2026-11-19T08:40:00+07:00',
       },
     ],
@@ -600,20 +511,6 @@ export const HELP_GLOSSARY = [
     titleEn: 'Cost of Goods Sold',
     descId: 'Total biaya bahan baku dan kemasan berdasarkan takaran resep per porsi menu yang terjual.',
     descEn: 'Direct ingredient and packaging cost derived from each menu item recipe bill of materials.',
-  },
-  {
-    term: 'MDR',
-    titleId: 'Merchant Discount Rate',
-    titleEn: 'Merchant Discount Rate',
-    descId: 'Biaya transaksi (dalam basis poin / persen) yang dipotong penyelenggara QRIS, e-wallet, atau payment gateway sebelum settlement bersih.',
-    descEn: 'Transaction fee rate deducted by QRIS, e-wallet, or payment gateway providers prior to net settlement.',
-  },
-  {
-    term: 'Settlement H+0 / H+1',
-    titleId: 'Jadwal Pencairan Dana Digital',
-    titleEn: 'Digital Payment Settlement Cycle',
-    descId: 'Jadwal pemindahan saldo pembayaran QRIS/e-wallet ke rekening bank bisnis gerai (hari yang sama H+0 atau hari kerja berikutnya H+1).',
-    descEn: 'Schedule for transferring collected QRIS or e-wallet balances into the verified business bank account.',
   },
   {
     term: 'Opname Kas',
@@ -704,20 +601,12 @@ export const HELP_MODULE_DIRECTORY = [
     descEn: 'Respond to GoFood and counter reviews, resolve complaints, and inspect webhooks.',
   },
   {
-    id: 'integrations',
-    route: '/integrasi-qris-bank',
-    titleId: 'Integrasi QRIS & Bank',
-    titleEn: 'QRIS & Bank Sync',
-    descId: 'Kelola terminal QRIS, rekening bank bisnis, settlement H+1, dan rekonsiliasi mutasi.',
-    descEn: 'Manage QRIS channels, business bank accounts, H+1 settlements, and bank reconciliation.',
-  },
-  {
     id: 'outlet-settings',
     route: '/pengaturan-gerai',
     titleId: 'Pengaturan Gerai',
     titleEn: 'Outlet Settings',
-    descId: 'Konfigurasi profil Cepu, jam operasional, lebar struk, pajak, Soundbox, dan backup JSON.',
-    descEn: 'Configure Cepu outlet profile, hours, receipt format, tax, Soundbox, and JSON backups.',
+    descId: 'Konfigurasi profil Cepu, jam operasional, lebar struk, pajak, dan backup JSON.',
+    descEn: 'Configure Cepu outlet profile, hours, receipt format, tax, and JSON backups.',
   },
 ];
 
@@ -729,14 +618,14 @@ export const HELP_CENTER_COPY = {
     pageSubtitle:
       'Temukan panduan operasional kasir, jawaban kendala teknis, pemeriksaan langsung status gerai Khas Cepu, dan tiket dukungan admin.',
     searchLabel: 'Cari panduan, FAQ, atau ID tiket bantuan',
-    searchPlaceholder: 'Cari topik (misal: void transaksi, Soundbox, pajak PB1, backup)... Tekan "/"',
+    searchPlaceholder: 'Cari topik (misal: void transaksi, opname kas, pajak PB1, backup)... Tekan "/"',
     clearSearchBtn: 'Hapus pencarian',
     quickTopicsLabel: 'Topik cepat:',
     searchResultsTitle: 'Hasil Pencarian Cepat',
     searchMatchesUnit: 'kecocokan ditemukan',
     searchNoMatchTitle: 'Belum ada panduan atau FAQ yang cocok dengan kata kunci tersebut',
     searchNoMatchDesc:
-      'Coba gunakan kata kunci yang lebih singkat seperti "void", "QRIS", atau buat tiket langsung agar admin membantu.',
+      'Coba gunakan kata kunci yang lebih singkat seperti "void", "transfer bank", atau buat tiket langsung agar admin membantu.',
     createTicketFromSearchBtn: 'Buat Tiket untuk Topik Ini',
     loadingLabel: 'Memuat Pusat Bantuan...',
     errorTitle: 'Gagal memuat Pusat Bantuan',
@@ -762,14 +651,14 @@ export const HELP_CENTER_COPY = {
     pageSubtitle:
       'Browse cashier SOP guides, troubleshooting answers, live Khas Cepu outlet diagnostics, and admin support tickets.',
     searchLabel: 'Search guides, FAQs, or support ticket IDs',
-    searchPlaceholder: 'Search topics (e.g. void transaction, Soundbox, PB1 tax, backup)... Press "/"',
+    searchPlaceholder: 'Search topics (e.g. void transaction, cash count, PB1 tax, backup)... Press "/"',
     clearSearchBtn: 'Clear search',
     quickTopicsLabel: 'Quick topics:',
     searchResultsTitle: 'Quick Search Results',
     searchMatchesUnit: 'matches found',
     searchNoMatchTitle: 'No guides, FAQs, or tickets matched that query',
     searchNoMatchDesc:
-      'Try a shorter keyword such as "void", "QRIS", or create a support ticket directly.',
+      'Try a shorter keyword such as "void", "bank transfer", or create a support ticket directly.',
     createTicketFromSearchBtn: 'Create Ticket for This Topic',
     loadingLabel: 'Loading Help Center...',
     errorTitle: 'Unable to load Help Center',

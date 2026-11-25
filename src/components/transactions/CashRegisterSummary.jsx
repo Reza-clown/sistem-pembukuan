@@ -210,7 +210,6 @@ export default function CashRegisterSummary({
         </div>
       </div>
 
-      {/* Separate Non-Cash (QRIS & Bank Transfer) Balance */}
       <div className="mt-3 rounded-2xl border border-[var(--tx-info-border)] bg-[var(--tx-info-bg)] p-3">
         <div className="flex items-center justify-between gap-2">
           <span className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--tx-info-text)]">

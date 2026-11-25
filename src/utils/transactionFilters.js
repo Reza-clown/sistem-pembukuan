@@ -289,15 +289,7 @@ export function resolvePaymentMethodInfo(trx) {
       labelEn: 'Cash Drawer',
     };
   }
-  const accountId = String(trx.paymentAccountId || '');
   const paymentLabel = String(trx.paymentLabel || '');
-  if (accountId.includes('QRIS') || /qris/i.test(paymentLabel)) {
-    return {
-      filterKey: 'qris',
-      labelId: paymentLabel || 'QRIS BCA',
-      labelEn: paymentLabel || 'QRIS BCA',
-    };
-  }
   return {
     filterKey: 'transfer',
     labelId: paymentLabel || 'Transfer Bank',

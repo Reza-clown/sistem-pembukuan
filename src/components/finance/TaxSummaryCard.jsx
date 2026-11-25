@@ -354,7 +354,7 @@ export function TaxManagementModal({
                 >
                   <option value="Transfer Bank BCA (•••• 8821)">Transfer Bank BCA (•••• 8821)</option>
                   <option value="Transfer Bank Mandiri (•••• 4410)">Transfer Bank Mandiri (•••• 4410)</option>
-                  <option value="Virtual Account Bapenda / QRIS">Virtual Account Bapenda / QRIS</option>
+                  <option value="Virtual Account Bapenda / Transfer Bank">Virtual Account Bapenda / Transfer Bank</option>
                 </select>
               </div>
             </div>

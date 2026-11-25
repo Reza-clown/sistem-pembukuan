@@ -161,8 +161,8 @@ export function AdjustingJournalModal({
             }}
             placeholder={
               isId
-                ? 'Contoh: Penyesuaian selisih settlement QRIS akhir bulan atau akrual tagihan listrik.'
-                : 'e.g. Month-end QRIS settlement timing adjustment or utility accrual.'
+                ? 'Contoh: Penyesuaian selisih mutasi bank akhir bulan atau akrual tagihan listrik.'
+                : 'e.g. Month-end bank mutation timing adjustment or utility accrual.'
             }
             className="w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] p-3 text-xs text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)]"
           />

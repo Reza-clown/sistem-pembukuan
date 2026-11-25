@@ -1,14 +1,11 @@
 import React, { useState } from 'react';
 import {
-  ArrowUpRight,
   Bell,
   CheckCircle2,
   Printer,
   Send,
 } from 'lucide-react';
-import { PAYMENT_COPY } from '../../constants/paymentData';
 import { PRINTER_CONNECTION_OPTIONS } from '../../constants/outletSettingsData';
-import SoundboxStatusCard from '../payments/SoundboxStatusCard';
 import {
   FieldError,
   SettingsSectionCard,
@@ -18,19 +15,14 @@ import {
 export default function HardwareAlertsSection({
   hardware,
   notifications,
-  soundboxDevice,
   errors = {},
   onChangeHardware,
   onChangeNotifications,
-  onUpdateSoundbox,
-  onTestSoundbox,
   onSendTestNotification,
   onBlurValidate,
-  onNavigatePayments,
   lang,
 }) {
   const isId = lang === 'ID';
-  const paymentCopy = PAYMENT_COPY[lang] || PAYMENT_COPY.ID;
   const [printerTestStatus, setPrinterTestStatus] = useState(null);
 
   const handleTestPrinter = () => {
@@ -55,153 +47,124 @@ export default function HardwareAlertsSection({
 
   return (
     <div className="space-y-6">
-      {/* Hardware Grid: Soundbox 4G + Thermal Printer */}
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        <div className="space-y-3 lg:col-span-6">
-          <SoundboxStatusCard
-            device={soundboxDevice}
-            onUpdateSettings={onUpdateSoundbox}
-            onTestAudio={onTestSoundbox}
-            canManage
-            lang={lang}
-            copy={paymentCopy}
-          />
-          <div className="flex items-center justify-between rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 py-3 text-xs">
-            <span className="font-medium text-[var(--app-text-secondary)]">
-              {isId
-                ? 'Ingin kelola QRIS Dinamis & Webhook Bank?'
-                : 'Manage Dynamic QRIS & Bank Webhooks?'}
-            </span>
-            <button
-              type="button"
-              onClick={onNavigatePayments}
-              className="inline-flex items-center gap-1 font-extrabold text-[var(--app-primary-accent)] hover:underline"
-            >
-              <span>{isId ? 'Integrasi QRIS' : 'QRIS Sync'}</span>
-              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-
-        <div className="lg:col-span-6">
-          <SettingsSectionCard
-            id="settings-card-printer"
-            icon={Printer}
-            title={isId ? 'Printer Thermal & Laci Kasir' : 'Thermal Printer & Cash Drawer'}
-            subtitle={
-              isId
-                ? 'Atur koneksi printer meja kasir dan perintah buka laci otomatis saat pembayaran tunai.'
-                : 'Configure counter receipt printer link and automatic cash drawer kick.'
-            }
-          >
-            <div className="space-y-4">
-              <div>
-                <label
-                  htmlFor="settings-hw-printer-name"
-                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
-                >
-                  {isId ? 'Model / Nama Printer Thermal' : 'Thermal Printer Model Name'}{' '}
-                  <span className="text-[var(--app-danger-text)]">*</span>
-                </label>
-                <input
-                  id="settings-hw-printer-name"
-                  type="text"
-                  value={hardware.printerName}
-                  onChange={(e) => onChangeHardware({ printerName: e.target.value })}
-                  onBlur={onBlurValidate}
-                  placeholder="Epson TM-T82X Thermal"
-                  className={inputClass(Boolean(errors.printerName))}
-                />
-                <FieldError id="err-printer-name" message={errors.printerName} />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="settings-hw-printer-conn"
-                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
-                >
-                  {isId ? 'Metode Koneksi Perangkat' : 'Device Connection Method'}
-                </label>
-                <select
-                  id="settings-hw-printer-conn"
-                  value={hardware.printerConnection}
-                  onChange={(e) =>
-                    onChangeHardware({ printerConnection: e.target.value })
-                  }
-                  className={inputClass(false)}
-                >
-                  {PRINTER_CONNECTION_OPTIONS.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      {isId ? opt.labelId : opt.labelEn}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {hardware.printerConnection === 'lan' && (
-                <div>
-                  <label
-                    htmlFor="settings-hw-printer-ip"
-                    className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
-                  >
-                    {isId ? 'Alamat IP Printer Jaringan (LAN)' : 'LAN Printer IP Address'}
-                  </label>
-                  <input
-                    id="settings-hw-printer-ip"
-                    type="text"
-                    value={hardware.printerIp}
-                    onChange={(e) => onChangeHardware({ printerIp: e.target.value })}
-                    onBlur={onBlurValidate}
-                    placeholder="192.168.1.120"
-                    className={`${inputClass(Boolean(errors.printerIp))} tabular-nums`}
-                  />
-                  <FieldError id="err-printer-ip" message={errors.printerIp} />
-                </div>
-              )}
-
-              <div className="space-y-2">
-                <SettingsToggleSwitch
-                  id="settings-hw-autocut"
-                  label={isId ? 'Potong Kertas Otomatis (Auto-Cut)' : 'Auto-Cut Receipt Paper'}
-                  checked={hardware.autoCutPaper}
-                  onChange={(val) => onChangeHardware({ autoCutPaper: val })}
-                  lang={lang}
-                />
-                <SettingsToggleSwitch
-                  id="settings-hw-kick-drawer"
-                  label={
-                    isId
-                      ? 'Buka Laci Kasir Otomatis pada Transaksi Tunai'
-                      : 'Open Cash Drawer Automatically on Cash Sale'
-                  }
-                  checked={hardware.openDrawerOnCash}
-                  onChange={(val) => onChangeHardware({ openDrawerOnCash: val })}
-                  lang={lang}
-                />
-              </div>
-
-              {printerTestStatus && (
-                <div
-                  role="status"
-                  className="flex items-start gap-2 rounded-xl border border-[var(--app-success-border)] bg-[var(--app-success-bg)] p-3 text-xs font-semibold text-[var(--app-success-text)]"
-                >
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>{printerTestStatus.text}</span>
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={handleTestPrinter}
-                className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-card-bg)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+      <SettingsSectionCard
+        id="settings-card-printer"
+        icon={Printer}
+        title={isId ? 'Printer Thermal & Laci Kasir' : 'Thermal Printer & Cash Drawer'}
+        subtitle={
+          isId
+            ? 'Atur koneksi printer meja kasir dan perintah buka laci otomatis saat pembayaran tunai.'
+            : 'Configure counter receipt printer link and automatic cash drawer kick.'
+        }
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <label
+                htmlFor="settings-hw-printer-name"
+                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
               >
-                <Printer className="h-4 w-4 text-[var(--app-primary-accent)]" aria-hidden="true" />
-                <span>{isId ? 'Uji Koneksi Printer (Simulasi)' : 'Test Printer Link (Simulation)'}</span>
-              </button>
+                {isId ? 'Model / Nama Printer Thermal' : 'Thermal Printer Model Name'}{' '}
+                <span className="text-[var(--app-danger-text)]">*</span>
+              </label>
+              <input
+                id="settings-hw-printer-name"
+                type="text"
+                value={hardware.printerName}
+                onChange={(e) => onChangeHardware({ printerName: e.target.value })}
+                onBlur={onBlurValidate}
+                placeholder="Epson TM-T82X Thermal"
+                className={inputClass(Boolean(errors.printerName))}
+              />
+              <FieldError id="err-printer-name" message={errors.printerName} />
             </div>
-          </SettingsSectionCard>
+
+            <div>
+              <label
+                htmlFor="settings-hw-printer-conn"
+                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
+              >
+                {isId ? 'Metode Koneksi Perangkat' : 'Device Connection Method'}
+              </label>
+              <select
+                id="settings-hw-printer-conn"
+                value={hardware.printerConnection}
+                onChange={(e) =>
+                  onChangeHardware({ printerConnection: e.target.value })
+                }
+                className={inputClass(false)}
+              >
+                {PRINTER_CONNECTION_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {isId ? opt.labelId : opt.labelEn}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {hardware.printerConnection === 'lan' && (
+            <div>
+              <label
+                htmlFor="settings-hw-printer-ip"
+                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
+              >
+                {isId ? 'Alamat IP Printer Jaringan (LAN)' : 'LAN Printer IP Address'}
+              </label>
+              <input
+                id="settings-hw-printer-ip"
+                type="text"
+                value={hardware.printerIp}
+                onChange={(e) => onChangeHardware({ printerIp: e.target.value })}
+                onBlur={onBlurValidate}
+                placeholder="192.168.1.120"
+                className={`${inputClass(Boolean(errors.printerIp))} max-w-md tabular-nums`}
+              />
+              <FieldError id="err-printer-ip" message={errors.printerIp} />
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+            <SettingsToggleSwitch
+              id="settings-hw-autocut"
+              label={isId ? 'Potong Kertas Otomatis (Auto-Cut)' : 'Auto-Cut Receipt Paper'}
+              checked={hardware.autoCutPaper}
+              onChange={(val) => onChangeHardware({ autoCutPaper: val })}
+              lang={lang}
+            />
+            <SettingsToggleSwitch
+              id="settings-hw-kick-drawer"
+              label={
+                isId
+                  ? 'Buka Laci Kasir Otomatis pada Transaksi Tunai'
+                  : 'Open Cash Drawer Automatically on Cash Sale'
+              }
+              checked={hardware.openDrawerOnCash}
+              onChange={(val) => onChangeHardware({ openDrawerOnCash: val })}
+              lang={lang}
+            />
+          </div>
+
+          {printerTestStatus && (
+            <div
+              role="status"
+              className="flex items-start gap-2 rounded-xl border border-[var(--app-success-border)] bg-[var(--app-success-bg)] p-3 text-xs font-semibold text-[var(--app-success-text)]"
+            >
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{printerTestStatus.text}</span>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={handleTestPrinter}
+            className="btn-press inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-5 py-2 text-xs font-bold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-card-bg)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+          >
+            <Printer className="h-4 w-4 text-[var(--app-primary-accent)]" aria-hidden="true" />
+            <span>{isId ? 'Uji Koneksi Printer (Simulasi)' : 'Test Printer Link (Simulation)'}</span>
+          </button>
         </div>
-      </div>
+      </SettingsSectionCard>
 
       {/* Card 3: Notification Rules */}
       <SettingsSectionCard
@@ -251,15 +214,15 @@ export default function HardwareAlertsSection({
               lang={lang}
             />
             <SettingsToggleSwitch
-              id="settings-notif-qris"
-              label={isId ? 'Notifikasi Settlement QRIS & Bank' : 'QRIS & Bank Settlement Alerts'}
+              id="settings-notif-bank"
+              label={isId ? 'Notifikasi Mutasi & Rekonsiliasi Bank' : 'Bank Transfer & Reconciliation Alerts'}
               description={
                 isId
-                  ? 'Memberi tanda ketika pencairan dana atau rekonsiliasi saldo selesai.'
-                  : 'Signals when digital payout clearing or bank reconciliation completes.'
+                  ? 'Memberi tanda ketika mutasi rekening atau pencocokan saldo selesai.'
+                  : 'Signals when incoming bank transfer or reconciliation completes.'
               }
-              checked={notifications.qrisSettlement}
-              onChange={(val) => onChangeNotifications({ qrisSettlement: val })}
+              checked={Boolean(notifications.bankSettlement ?? notifications.qrisSettlement)}
+              onChange={(val) => onChangeNotifications({ bankSettlement: val })}
               lang={lang}
             />
             <SettingsToggleSwitch

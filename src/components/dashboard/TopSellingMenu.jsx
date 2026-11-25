@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Check, MoreHorizontal } from 'lucide-react';
+import { Check, MoreHorizontal } from 'lucide-react';
 import { ProductThumbnail } from './CulinaryIcons';
+import { formatRupiah } from '../../services/dashboardService';
 
 export default function TopSellingMenu({
   lang,
@@ -46,10 +47,9 @@ export default function TopSellingMenu({
   return (
     <section
       aria-labelledby="top-selling-heading"
-      className="flex h-full flex-col justify-between rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors sm:p-6"
+      className="flex h-full flex-col justify-between rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-6 shadow-2xs transition-colors"
     >
       <div>
-        {/* Card Header */}
         <div className="mb-5 flex items-center justify-between gap-2">
           <h2
             id="top-selling-heading"
@@ -75,13 +75,13 @@ export default function TopSellingMenu({
             {menuOpen && (
               <div
                 role="menu"
-                className="absolute right-0 top-[calc(100%+4px)] z-30 w-48 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-elevated)] p-1.5 shadow-xl"
+                className="anim-pop-in absolute right-0 top-[calc(100%+4px)] z-30 w-52 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-elevated)] p-1.5 shadow-xl"
               >
                 {[
                   {
                     id: 'default',
                     label:
-                      lang === 'ID' ? 'Urutan Bawaan (#1-#3)' : 'Default Rank',
+                      lang === 'ID' ? 'Urutan Bawaan (#1 - #3)' : 'Default Rank',
                   },
                   { id: 'sold', label: copy.sortByPopular },
                   { id: 'margin', label: copy.sortByMargin },
@@ -111,8 +111,7 @@ export default function TopSellingMenu({
           </div>
         </div>
 
-        {/* Product List */}
-        <ul className="space-y-3">
+        <ul className="space-y-3.5">
           {sortedMenus.map((item) => {
             const unitLabel = lang === 'ID' ? item.unitId : item.unitEn;
             return (
@@ -120,7 +119,7 @@ export default function TopSellingMenu({
                 <button
                   type="button"
                   onClick={() => onOpenRecipeModal(item)}
-                  className="group flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-2.5 text-left transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+                  className="interactive-lift group flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3 text-left hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-subtle)] hover:shadow-xs focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <div className="relative">
@@ -141,9 +140,16 @@ export default function TopSellingMenu({
                       <p className="truncate text-sm font-bold text-[var(--app-text-primary)] transition-colors group-hover:text-[var(--app-primary-accent)]">
                         {item.name}
                       </p>
-                      <p className="mt-0.5 text-xs font-medium text-[var(--app-text-muted)]">
-                        ID: {item.sku}
-                      </p>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--app-text-secondary)]">
+                        <span className="font-medium tabular-nums">
+                          {formatRupiah(item.price)} / {lang === 'ID' ? 'porsi' : 'item'}
+                        </span>
+                        {item.isLowStock && (
+                          <span className="rounded-md border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--app-warning-text)]">
+                            {lang === 'ID' ? 'Stok menipis' : 'Low stock'}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
 
@@ -151,7 +157,7 @@ export default function TopSellingMenu({
                     className={`shrink-0 rounded-xl px-3 py-1.5 text-right tabular-nums ${
                       item.highlightOrange
                         ? 'bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]'
-                        : 'bg-[var(--app-surface-secondary)] text-[var(--app-text-primary)]'
+                        : 'bg-[var(--app-card-bg)] text-[var(--app-text-primary)]'
                     }`}
                   >
                     <p className="text-xs font-extrabold leading-tight">
@@ -168,7 +174,6 @@ export default function TopSellingMenu({
         </ul>
       </div>
 
-      {/* Footer */}
       <div className="mt-5 flex items-center justify-between border-t border-[var(--app-divider)] pt-4">
         <span className="text-xs font-medium text-[var(--app-text-secondary)]">
           {copy.topSellingTotalLabel}
@@ -177,10 +182,9 @@ export default function TopSellingMenu({
         <button
           type="button"
           onClick={() => onOpenRecipeModal(sortedMenus[0] || null)}
-          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-bold text-[var(--app-primary-accent)] transition-colors hover:bg-[var(--app-primary-light)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+          className="btn-press inline-flex min-h-[36px] items-center rounded-lg px-2.5 py-1 text-xs font-bold text-[var(--app-primary-accent)] transition-colors hover:bg-[var(--app-primary-light)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
         >
-          <span>{copy.manageRecipesBtn}</span>
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          {copy.manageRecipesBtn}
         </button>
       </div>
     </section>

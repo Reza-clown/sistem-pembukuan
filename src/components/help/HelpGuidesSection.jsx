@@ -172,8 +172,8 @@ export default function HelpGuidesSection({
         title={isId ? 'Panduan Operasional Per Modul' : 'Operational Module Guides'}
         subtitle={
           isId
-            ? 'Langkah praktis untuk kasir, rekonsiliasi QRIS, stok resep, dan pengaturan pajak gerai.'
-            : 'Step-by-step procedures for cashier shifts, QRIS reconciliation, recipe stock, and tax setup.'
+            ? 'Langkah praktis untuk kasir, cek mutasi bank, stok resep, dan pengaturan pajak gerai.'
+            : 'Step-by-step procedures for cashier shifts, bank transfer checks, recipe stock, and tax setup.'
         }
         rightAction={
           <button

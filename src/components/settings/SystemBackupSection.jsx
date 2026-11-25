@@ -39,7 +39,6 @@ export default function SystemBackupSection({
   onRestoreBackup,
   onResetDefaults,
   onNavigateAccessControl,
-  onNavigatePayments,
   onNavigateSupport,
 }) {
   const isId = lang === 'ID';
@@ -416,14 +415,6 @@ export default function SystemBackupSection({
               className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[var(--app-primary-hover)]"
             >
               <span>{isId ? 'Kelola User & Hak Akses' : 'Manage Users & Access'}</span>
-              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={onNavigatePayments}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 py-2 text-xs font-bold text-[var(--app-text-secondary)] transition-colors hover:bg-[var(--app-surface-secondary)]"
-            >
-              <span>{isId ? 'Kredensial API & QRIS' : 'API & QRIS Credentials'}</span>
               <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
             <button

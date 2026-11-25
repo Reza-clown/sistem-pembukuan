@@ -41,8 +41,8 @@ export const OUTLET_SETTINGS_TABS = [
     icon: 'Bell',
     labelId: 'Perangkat & Notifikasi',
     labelEn: 'Hardware & Alerts',
-    descId: 'Printer struk, Soundbox QRIS 4G, dan pengingat operasional otomatis.',
-    descEn: 'Thermal printer, 4G QRIS Soundbox, and automated operational alerts.',
+    descId: 'Printer struk, laci kasir, dan pengingat operasional otomatis.',
+    descEn: 'Thermal printer, cash drawer, and automated operational alerts.',
   },
   {
     id: 'system_backup',
@@ -255,7 +255,7 @@ export const INITIAL_OUTLET_SETTINGS = {
   notifications: {
     newTransaction: true,
     lowStock: true,
-    qrisSettlement: true,
+    bankSettlement: true,
     taxDueReminder: true,
     taxReminderDaysBefore: 3,
     opnameVariance: true,

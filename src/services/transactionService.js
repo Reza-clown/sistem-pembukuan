@@ -19,7 +19,6 @@ import {
   consumeInventoryForTransaction,
   reverseInventoryForVoidedTransaction,
 } from './recipeService';
-import { recordPosDigitalPayment } from './paymentService';
 
 export const TRANSACTION_API_ENDPOINTS = {
   LIST_TRANSACTIONS: '/api/v1/transactions',
@@ -33,10 +32,10 @@ export const TRANSACTION_API_ENDPOINTS = {
 };
 
 // Local browser storage acts only as a single-device demo fallback until REST API is connected.
-const TRANSACTIONS_STORAGE_KEY = 'pumpkinut_pos_transactions_v1';
-const LEDGER_SEED_VERSION_KEY = 'pumpkinut_pos_ledger_seed_v2';
+const TRANSACTIONS_STORAGE_KEY = 'pumpkinut_pos_transactions_v2';
+const LEDGER_SEED_VERSION_KEY = 'pumpkinut_pos_ledger_seed_v3';
 const CUSTOM_CATEGORIES_STORAGE_KEY = 'pumpkinut_pos_custom_categories_v1';
-const SHARED_NOTIFICATIONS_KEY = 'pumpkinut_shared_notifications_v1';
+const SHARED_NOTIFICATIONS_KEY = 'pumpkinut_shared_notifications_v2';
 
 function readJsonStorage(key, fallback) {
   try {
@@ -136,7 +135,7 @@ export function getRecentTransactions() {
   if (!Array.isArray(stored) || stored.length === 0) {
     writeJsonStorage(TRANSACTIONS_STORAGE_KEY, INITIAL_RECENT_POS_TRANSACTIONS);
     try {
-      window.localStorage.setItem(LEDGER_SEED_VERSION_KEY, 'v2');
+      window.localStorage.setItem(LEDGER_SEED_VERSION_KEY, 'v3');
     } catch {
       // Ignore storage errors in private browsing.
     }
@@ -154,7 +153,7 @@ export function getRecentTransactions() {
         : item,
     );
 
-  if (seedVersion !== 'v2') {
+  if (seedVersion !== 'v3') {
     const existingIds = new Set(stored.map((item) => item.id));
     const missingSeeds = INITIAL_RECENT_POS_TRANSACTIONS.filter(
       (seed) => !existingIds.has(seed.id),
@@ -162,7 +161,7 @@ export function getRecentTransactions() {
     const merged = sortByNewest(normalizeOutlet([...stored, ...missingSeeds]));
     writeJsonStorage(TRANSACTIONS_STORAGE_KEY, merged);
     try {
-      window.localStorage.setItem(LEDGER_SEED_VERSION_KEY, 'v2');
+      window.localStorage.setItem(LEDGER_SEED_VERSION_KEY, 'v3');
     } catch {
       // Ignore storage errors in private browsing.
     }
@@ -182,7 +181,7 @@ function generateTransactionId(existingList, isoDate) {
 function resolvePaymentLabel(paymentMethod, paymentAccountId) {
   if (paymentMethod === 'cash') return 'Tunai Laci Kasir';
   const account = NON_CASH_ACCOUNTS.find((acc) => acc.id === paymentAccountId);
-  return account ? account.shortLabel : 'Transfer / QRIS';
+  return account ? account.shortLabel : 'Transfer Bank';
 }
 
 export function buildTransactionQueryParams(filters = {}) {
@@ -274,11 +273,7 @@ export async function createTransaction(payload) {
       ? String(payload.paymentReference || trimmedReceipt || txId).trim()
       : null,
     paymentStatus: isNonCash ? digitalPaymentStatus : 'paid',
-    settlementStatus: isNonCash
-      ? nonCashMeta?.channelType === 'QRIS'
-        ? 'pending_settlement'
-        : 'settled'
-      : null,
+    settlementStatus: isNonCash ? 'settled' : null,
     paymentDestinationLabel: nonCashMeta?.destinationLabel || null,
     paymentLabel: resolvePaymentLabel(
       payload.paymentMethod,
@@ -307,14 +302,6 @@ export async function createTransaction(payload) {
 
   const nextList = sortByNewest([created, ...currentList]);
   writeJsonStorage(TRANSACTIONS_STORAGE_KEY, nextList);
-
-  if (created.paymentMethod === 'non_cash') {
-    try {
-      recordPosDigitalPayment(created);
-    } catch {
-      // Preserve ledger save if payment channel sync fails.
-    }
-  }
 
   let inventoryDeduction = { skipped: true };
   if (

@@ -43,8 +43,8 @@ export default function HelpFaqSection({
       title={isId ? 'Pertanyaan Umum Operasional (FAQ)' : 'Operational Frequently Asked Questions'}
       subtitle={
         isId
-          ? 'Jawaban terverifikasi atas kendala harian kasir, stok resep, pajak PB1, dan sinkronisasi QRIS Gerai Khas Cepu.'
-          : 'Verified answers for cashier workflows, recipe stock, PB1 tax, and QRIS sync at Khas Cepu.'
+          ? 'Jawaban terverifikasi atas kendala harian kasir, stok resep, pajak PB1, dan pencatatan transfer bank Gerai Khas Cepu.'
+          : 'Verified answers for cashier workflows, recipe stock, PB1 tax, and bank transfer bookkeeping at Khas Cepu.'
       }
       rightAction={
         faqs.length > 0 && (

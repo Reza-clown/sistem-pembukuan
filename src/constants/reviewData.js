@@ -244,7 +244,7 @@ export const COMPLAINT_SOP_CONTENT = {
     },
     {
       level: 'Prioritas Kritis',
-      criteria: 'Isu keamanan pangan, kebersihan serius, atau selisih tagihan/pembayaran QRIS.',
+      criteria: 'Isu keamanan pangan, kebersihan serius, atau selisih tagihan pembayaran.',
       sla: 'Eskalasi langsung ke Owner / Manager Gerai <= 15 menit; dokumentasi foto & audit batch.',
     },
   ],
@@ -261,7 +261,7 @@ export const COMPLAINT_SOP_CONTENT = {
     },
     {
       level: 'Critical Priority',
-      criteria: 'Food safety concern, serious hygiene issue, or QRIS payment discrepancy.',
+      criteria: 'Food safety concern, serious hygiene issue, or payment discrepancy.',
       sla: 'Immediate escalation to Outlet Owner / Manager <= 15 mins with batch audit.',
     },
   ],

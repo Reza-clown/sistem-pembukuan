@@ -422,10 +422,6 @@ export default function CatatTransaksiPage({
       navigate('/ulasan-kepuasan');
       return;
     }
-    if (menuId === 'integrations') {
-      navigate('/integrasi-qris-bank');
-      return;
-    }
     if (menuId === 'outlet-settings') {
       navigate('/pengaturan-gerai');
       return;
@@ -456,7 +452,7 @@ export default function CatatTransaksiPage({
           : 'Cash (Drawer)'
         : accountObj
           ? accountObj.shortLabel
-          : 'Transfer / QRIS';
+          : 'Transfer Bank';
 
     const catObj = allCategoriesMap[formData.category];
     setReceiptModalState({
@@ -523,8 +519,8 @@ export default function CatatTransaksiPage({
       title: copy.footerGuide,
       body:
         lang === 'ID'
-          ? 'Gunakan menu Pemasukan untuk setiap penjualan di meja kasir, dan menu Pengeluaran untuk kas keluar operasional seperti bahan baku mendadak. Periksa ulang metode pembayaran agar transaksi QRIS atau transfer bank tidak masuk ke perhitungan kas fisik laci.'
-          : 'Use Income for all outlet sales and Expense for operational costs such as urgent ingredient purchases. Verify payment methods so QRIS and bank transfers never mix with physical drawer cash.',
+          ? 'Gunakan menu Pemasukan untuk setiap penjualan di meja kasir, dan menu Pengeluaran untuk kas keluar operasional seperti bahan baku mendadak. Periksa ulang metode pembayaran agar transaksi transfer bank tidak masuk ke perhitungan kas fisik laci.'
+          : 'Use Income for all outlet sales and Expense for operational costs such as urgent ingredient purchases. Verify payment methods so bank transfers never mix with physical drawer cash.',
     },
     tax: {
       title: copy.footerTax,

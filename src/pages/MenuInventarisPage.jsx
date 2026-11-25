@@ -816,10 +816,6 @@ export default function MenuInventarisPage({
       navigate('/ulasan-kepuasan');
       return;
     }
-    if (menuId === 'integrations') {
-      navigate('/integrasi-qris-bank');
-      return;
-    }
     if (menuId === 'outlet-settings') {
       navigate('/pengaturan-gerai');
       return;

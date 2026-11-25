@@ -30,11 +30,11 @@ function ModalShell({ titleId, title, subtitle, onClose, children }) {
       aria-labelledby={titleId}
     >
       <div
-        className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px]"
+        className="anim-backdrop-in fixed inset-0 bg-slate-950/60 backdrop-blur-[2px]"
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className="relative z-10 w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-2xl sm:p-6">
+      <div className="anim-modal-in relative z-10 w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-2xl sm:p-6">
         <div className="mb-4 flex items-start justify-between gap-3 border-b border-[var(--app-divider)] pb-3.5">
           <div className="min-w-0">
             <h3
@@ -337,7 +337,7 @@ export function RecordSaleModal({ lang, menus, staff, onAddSale, onClose }) {
   const [quantity, setQuantity] = useState(1);
   const [customerName, setCustomerName] = useState('');
   const [channel, setChannel] = useState('Dine-in');
-  const [paymentMethod, setPaymentMethod] = useState('QRIS Dinamis');
+  const [paymentMethod, setPaymentMethod] = useState('Tunai Kasir');
   const [cashierName, setCashierName] = useState(
     staff[0]?.name || 'Marks Hoverson',
   );
@@ -486,9 +486,9 @@ export function RecordSaleModal({ lang, menus, staff, onAddSale, onClose }) {
               onChange={(e) => setPaymentMethod(e.target.value)}
               className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-medium text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             >
-              <option value="QRIS Dinamis">QRIS Dinamis</option>
               <option value="Tunai Kasir">Tunai Kasir</option>
-              <option value="Debit BCA">Debit BCA</option>
+              <option value="Transfer BCA">Transfer BCA</option>
+              <option value="Transfer Mandiri">Transfer Mandiri</option>
               <option value="GoFood Wallet">GoFood Wallet</option>
             </select>
           </div>

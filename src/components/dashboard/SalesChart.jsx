@@ -37,19 +37,13 @@ export default function SalesChart({
   onChangeChartRange,
   chartSeries,
 }) {
-  const { points = [], yMax = 10000000, yTicks = [], defaultFocusIndex = 0 } =
-    chartSeries || {};
+  const { points = [], yMax = 10000000, yTicks = [] } = chartSeries || {};
 
   const [showSales, setShowSales] = useState(true);
   const [showProfit, setShowProfit] = useState(true);
-  const [focusByRange, setFocusByRange] = useState({});
+  const [hoveredIndex, setHoveredIndex] = useState(null);
   const [rangeOpen, setRangeOpen] = useState(false);
   const rangeRef = useRef(null);
-
-  const activeIndex = focusByRange[chartRange] ?? defaultFocusIndex;
-  const setActiveIndex = (idx) => {
-    setFocusByRange((prev) => ({ ...prev, [chartRange]: idx }));
-  };
 
   useEffect(() => {
     if (!rangeOpen) return undefined;
@@ -76,6 +70,18 @@ export default function SalesChart({
     CHART_RANGE_OPTIONS[0];
   const selectedRangeLabel =
     lang === 'ID' ? selectedRangeObj.labelId : selectedRangeObj.labelEn;
+
+  const totals = useMemo(
+    () =>
+      points.reduce(
+        (acc, pt) => ({
+          sales: acc.sales + (Number(pt.sales) || 0),
+          profit: acc.profit + (Number(pt.profit) || 0),
+        }),
+        { sales: 0, profit: 0 },
+      ),
+    [points],
+  );
 
   const geometry = useMemo(() => {
     if (points.length === 0) {
@@ -106,8 +112,11 @@ export default function SalesChart({
     return { salesPath, profitPath, profitArea, items };
   }, [points, yMax]);
 
-  const safeIndex = Math.min(activeIndex, Math.max(0, geometry.items.length - 1));
-  const activePoint = geometry.items[safeIndex];
+  const safeIndex =
+    hoveredIndex !== null && hoveredIndex < geometry.items.length
+      ? hoveredIndex
+      : null;
+  const activePoint = safeIndex !== null ? geometry.items[safeIndex] : null;
   const yTicksDescending = useMemo(() => [...yTicks].reverse(), [yTicks]);
 
   const tooltipAlignClass =
@@ -130,9 +139,8 @@ export default function SalesChart({
   return (
     <section
       aria-labelledby="sales-chart-heading"
-      className="flex h-full flex-col rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors sm:p-6"
+      className="flex h-full flex-col rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-6 shadow-2xs transition-colors"
     >
-      {/* Header */}
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h2
@@ -141,24 +149,23 @@ export default function SalesChart({
           >
             {copy.salesChartTitle}
           </h2>
-          <p className="mt-0.5 text-xs text-[var(--app-text-secondary)]">
+          <p className="mt-1 text-xs text-[var(--app-text-secondary)]">
             {copy.salesChartSub}
           </p>
         </div>
 
-        {/* Chart Range Selector */}
         <div ref={rangeRef} className="relative self-start">
           <button
             type="button"
             onClick={() => setRangeOpen((prev) => !prev)}
             aria-expanded={rangeOpen}
             aria-haspopup="listbox"
-            className="flex h-10 items-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 text-xs font-semibold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-elevated)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+            className="btn-press flex h-10 items-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3.5 text-xs font-semibold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-elevated)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             <Calendar className="h-3.5 w-3.5 text-[var(--app-text-muted)]" aria-hidden="true" />
             <span>{selectedRangeLabel}</span>
             <ChevronDown
-              className={`h-3.5 w-3.5 text-[var(--app-text-muted)] transition-transform ${
+              className={`h-3.5 w-3.5 text-[var(--app-text-muted)] transition-transform duration-150 ${
                 rangeOpen ? 'rotate-180' : ''
               }`}
               aria-hidden="true"
@@ -169,7 +176,7 @@ export default function SalesChart({
             <ul
               role="listbox"
               aria-label={lang === 'ID' ? 'Rentang grafik' : 'Chart range'}
-              className="absolute right-0 top-[calc(100%+6px)] z-30 min-w-[168px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-elevated)] p-1 shadow-xl"
+              className="anim-pop-in absolute right-0 top-[calc(100%+6px)] z-30 min-w-[168px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-elevated)] p-1 shadow-xl"
             >
               {CHART_RANGE_OPTIONS.map((option) => {
                 const label = lang === 'ID' ? option.labelId : option.labelEn;
@@ -180,6 +187,7 @@ export default function SalesChart({
                       type="button"
                       onClick={() => {
                         onChangeChartRange(option.id);
+                        setHoveredIndex(null);
                         setRangeOpen(false);
                       }}
                       className={`flex w-full min-h-[38px] items-center justify-between rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
@@ -201,13 +209,12 @@ export default function SalesChart({
         </div>
       </div>
 
-      {/* Interactive Legend */}
-      <div className="mb-6 flex flex-wrap items-center gap-2.5">
+      <div className="mb-6 flex flex-wrap items-center gap-3">
         <button
           type="button"
           onClick={() => setShowSales((prev) => !prev)}
           aria-pressed={showSales}
-          className={`inline-flex min-h-[36px] items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
+          className={`btn-press inline-flex min-h-[38px] items-center gap-2.5 rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
             showSales
               ? 'border-[var(--app-info-border)] bg-[var(--app-info-bg)] text-[var(--app-text-primary)]'
               : 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-muted)] opacity-75'
@@ -218,13 +225,16 @@ export default function SalesChart({
             className="h-2.5 w-2.5 rounded-full bg-[var(--chart-sales)]"
           />
           <span>{copy.legendTotalSales}</span>
+          <span className="font-bold text-[var(--app-info-text)] tabular-nums">
+            {formatCompactRupiah(totals.sales)}
+          </span>
         </button>
 
         <button
           type="button"
           onClick={() => setShowProfit((prev) => !prev)}
           aria-pressed={showProfit}
-          className={`inline-flex min-h-[36px] items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
+          className={`btn-press inline-flex min-h-[38px] items-center gap-2.5 rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
             showProfit
               ? 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-text-primary)]'
               : 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-muted)] opacity-75'
@@ -232,19 +242,21 @@ export default function SalesChart({
         >
           <span
             aria-hidden="true"
-            className="h-2.5 w-2.5 rounded-full bg-[var(--chart-profit)]"
+            className="h-0.5 w-3 border-t-2 border-dashed border-[var(--chart-profit)]"
           />
           <span>{copy.legendNetProfit}</span>
+          <span className="font-bold text-[var(--app-success-text)] tabular-nums">
+            {formatCompactRupiah(totals.profit)}
+          </span>
         </button>
       </div>
 
-      {/* Chart Plot or Fallback if Both Hidden */}
       {!showSales && !showProfit ? (
         <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-[var(--app-border)] py-14 text-center">
           <p className="text-xs font-medium text-[var(--app-text-secondary)]">
             {lang === 'ID'
-              ? 'Pilih minimal satu seri data pada legenda di atas untuk menampilkan grafik.'
-              : 'Enable at least one data series in the legend above to display the chart.'}
+              ? 'Pilih minimal satu data di atas untuk menampilkan grafik.'
+              : 'Enable at least one series above to display the chart.'}
           </p>
           <button
             type="button"
@@ -252,24 +264,29 @@ export default function SalesChart({
               setShowSales(true);
               setShowProfit(true);
             }}
-            className="mt-3 rounded-lg bg-[var(--app-primary)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--app-primary-hover)]"
+            className="btn-press mt-3 rounded-lg bg-[var(--app-primary)] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[var(--app-primary-hover)]"
           >
-            {lang === 'ID' ? 'Tampilkan Semua Seri' : 'Show All Series'}
+            {lang === 'ID' ? 'Tampilkan Grafik' : 'Show Chart'}
           </button>
         </div>
       ) : (
         <div className="flex flex-1 flex-col justify-between">
           <div className="flex items-stretch gap-3">
-            {/* Y-Axis Labels */}
             <div className="flex h-[220px] shrink-0 flex-col justify-between py-0.5 text-right text-[11px] font-medium text-[var(--app-text-muted)] tabular-nums">
               {yTicksDescending.map((tick) => (
                 <span key={tick}>{formatCompactRupiah(tick)}</span>
               ))}
             </div>
 
-            {/* Plot Canvas */}
-            <div className="relative h-[220px] flex-1 min-w-0 px-3 sm:px-5">
-              {/* Horizontal dashed gridlines */}
+            <div
+              className="relative h-[220px] flex-1 min-w-0 px-3 sm:px-5"
+              onMouseLeave={() => setHoveredIndex(null)}
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) {
+                  setHoveredIndex(null);
+                }
+              }}
+            >
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-x-3 inset-y-0 flex flex-col justify-between sm:inset-x-5"
@@ -282,18 +299,7 @@ export default function SalesChart({
                 ))}
               </div>
 
-              {/* Inner exact coordinate box */}
               <div className="relative h-full w-full">
-                {/* Active vertical column highlight */}
-                {activePoint && (
-                  <div
-                    aria-hidden="true"
-                    style={{ left: `${activePoint.xPercent}%` }}
-                    className="pointer-events-none absolute inset-y-0 w-9 -translate-x-1/2 rounded-lg bg-[var(--app-surface-secondary)]/80 transition-[left] duration-150"
-                  />
-                )}
-
-                {/* SVG Curves */}
                 <svg
                   viewBox="0 0 600 200"
                   preserveAspectRatio="none"
@@ -308,7 +314,7 @@ export default function SalesChart({
                       x2="0"
                       y2="1"
                     >
-                      <stop offset="0%" stopColor="var(--chart-profit)" stopOpacity="0.16" />
+                      <stop offset="0%" stopColor="var(--chart-profit)" stopOpacity="0.14" />
                       <stop offset="100%" stopColor="var(--chart-profit)" stopOpacity="0" />
                     </linearGradient>
                   </defs>
@@ -324,6 +330,7 @@ export default function SalesChart({
                         fill="none"
                         stroke="var(--chart-profit)"
                         strokeWidth="2.5"
+                        strokeDasharray="6 4"
                         strokeLinecap="round"
                         vectorEffect="non-scaling-stroke"
                       />
@@ -335,52 +342,91 @@ export default function SalesChart({
                       d={geometry.salesPath}
                       fill="none"
                       stroke="var(--chart-sales)"
-                      strokeWidth="2.5"
+                      strokeWidth="2.75"
                       strokeLinecap="round"
                       vectorEffect="non-scaling-stroke"
                     />
                   )}
                 </svg>
 
-                {/* Active Data Dots */}
-                {activePoint && showProfit && (
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      left: `${activePoint.xPercent}%`,
-                      top: `${activePoint.profitTopPercent}%`,
-                    }}
-                    className="pointer-events-none absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--app-card-bg)] bg-[var(--chart-profit)] shadow-xs"
-                  />
-                )}
-                {activePoint && showSales && (
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      left: `${activePoint.xPercent}%`,
-                      top: `${activePoint.salesTopPercent}%`,
-                    }}
-                    className="pointer-events-none absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--app-card-bg)] bg-[var(--chart-sales)] shadow-xs"
-                  />
+                {geometry.items.length <= 8 &&
+                  geometry.items.map((pt, index) => {
+                    const isFocused = index === safeIndex;
+                    return (
+                      <React.Fragment key={`dot-${pt.label}`}>
+                        {showProfit && (
+                          <span
+                            aria-hidden="true"
+                            style={{
+                              left: `${pt.xPercent}%`,
+                              top: `${pt.profitTopPercent}%`,
+                            }}
+                            className={`pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--app-card-bg)] bg-[var(--chart-profit)] transition-all duration-150 ${
+                              isFocused
+                                ? 'h-3.5 w-3.5 shadow-sm ring-4 ring-[var(--chart-profit)]/25'
+                                : 'h-2 w-2 opacity-85'
+                            }`}
+                          />
+                        )}
+                        {showSales && (
+                          <span
+                            aria-hidden="true"
+                            style={{
+                              left: `${pt.xPercent}%`,
+                              top: `${pt.salesTopPercent}%`,
+                            }}
+                            className={`pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--app-card-bg)] bg-[var(--chart-sales)] transition-all duration-150 ${
+                              isFocused
+                                ? 'h-3.5 w-3.5 shadow-sm ring-4 ring-[var(--chart-sales)]/25'
+                                : 'h-2 w-2 opacity-85'
+                            }`}
+                          />
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
+
+                {geometry.items.length > 8 && activePoint && (
+                  <>
+                    {showProfit && (
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          left: `${activePoint.xPercent}%`,
+                          top: `${activePoint.profitTopPercent}%`,
+                        }}
+                        className="pointer-events-none absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--app-card-bg)] bg-[var(--chart-profit)] shadow-sm ring-4 ring-[var(--chart-profit)]/25 transition-all duration-150"
+                      />
+                    )}
+                    {showSales && (
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          left: `${activePoint.xPercent}%`,
+                          top: `${activePoint.salesTopPercent}%`,
+                        }}
+                        className="pointer-events-none absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--app-card-bg)] bg-[var(--chart-sales)] shadow-sm ring-4 ring-[var(--chart-sales)]/25 transition-all duration-150"
+                      />
+                    )}
+                  </>
                 )}
 
-                {/* Floating Callout Tooltip */}
                 {activePoint && (
                   <div
                     role="status"
                     aria-live="polite"
                     style={{
                       left: `${activePoint.xPercent}%`,
-                      top: `${Math.max(4, tooltipTopPercent - 8)}%`,
+                      top: `${Math.max(4, tooltipTopPercent - 10)}%`,
                     }}
-                    className={`pointer-events-none absolute z-20 -translate-y-full whitespace-nowrap rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-elevated)] px-3 py-2 shadow-lg ${tooltipAlignClass}`}
+                    className={`anim-pop-in pointer-events-none absolute z-20 -translate-y-full whitespace-nowrap rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-elevated)] px-3.5 py-2.5 shadow-lg ${tooltipAlignClass}`}
                   >
-                    <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[var(--app-text-muted)]">
+                    <p className="mb-1 text-[11px] font-bold text-[var(--app-text-muted)]">
                       {activePoint.label}
                     </p>
-                    <div className="space-y-0.5 text-xs tabular-nums">
+                    <div className="space-y-1 text-xs tabular-nums">
                       {showSales && (
-                        <p className="flex items-center justify-between gap-3 font-bold text-[var(--app-text-primary)]">
+                        <p className="flex items-center justify-between gap-4 font-bold text-[var(--app-text-primary)]">
                           <span className="flex items-center gap-1.5 font-medium text-[var(--app-text-secondary)]">
                             <span className="h-2 w-2 rounded-full bg-[var(--chart-sales)]" />
                             {lang === 'ID' ? 'Penjualan' : 'Sales'}
@@ -389,10 +435,10 @@ export default function SalesChart({
                         </p>
                       )}
                       {showProfit && (
-                        <p className="flex items-center justify-between gap-3 font-bold text-[var(--app-success-text)]">
+                        <p className="flex items-center justify-between gap-4 font-bold text-[var(--app-success-text)]">
                           <span className="flex items-center gap-1.5 font-medium text-[var(--app-text-secondary)]">
                             <span className="h-2 w-2 rounded-full bg-[var(--chart-profit)]" />
-                            {lang === 'ID' ? 'Laba' : 'Profit'}
+                            {lang === 'ID' ? 'Laba Bersih' : 'Net Profit'}
                           </span>
                           <span>{formatRupiah(activePoint.profit)}</span>
                         </p>
@@ -401,29 +447,27 @@ export default function SalesChart({
                   </div>
                 )}
 
-                {/* Interactive Keyboard & Pointer Hit Zones */}
                 {geometry.items.map((pt, index) => (
                   <button
                     key={pt.label}
                     type="button"
-                    onMouseEnter={() => setActiveIndex(index)}
-                    onFocus={() => setActiveIndex(index)}
-                    onClick={() => setActiveIndex(index)}
+                    onMouseEnter={() => setHoveredIndex(index)}
+                    onFocus={() => setHoveredIndex(index)}
+                    onClick={() => setHoveredIndex(index)}
                     aria-label={`${pt.label}: ${copy.legendTotalSales} ${formatRupiah(pt.sales)}, ${copy.legendNetProfit} ${formatRupiah(pt.profit)}`}
                     style={{ left: `${pt.xPercent}%` }}
-                    className="absolute inset-y-0 z-10 w-8 -translate-x-1/2 bg-transparent focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+                    className="absolute inset-y-0 z-10 w-10 -translate-x-1/2 bg-transparent focus:outline-none"
                   />
                 ))}
               </div>
             </div>
           </div>
 
-          {/* X-Axis Labels */}
-          <div className="mt-3 flex items-center pl-12 pr-3 sm:pl-14 sm:pr-5">
+          <div className="mt-3.5 flex items-center pl-12 pr-3 sm:pl-14 sm:pr-5">
             <div className="relative flex w-full items-center justify-between">
               {geometry.items.map((pt, index) => {
                 const isSelected = index === safeIndex;
-                // On 12-month mobile view, hide alternating labels to prevent crowding
+                // Hide alternating labels on mobile 12-month view so labels stay legible.
                 const mobileHide =
                   geometry.items.length > 8 && index % 2 === 1
                     ? 'hidden sm:inline-flex'
@@ -432,10 +476,12 @@ export default function SalesChart({
                   <button
                     key={pt.label}
                     type="button"
-                    onClick={() => setActiveIndex(index)}
-                    className={`${mobileHide} min-h-[28px] items-center justify-center rounded-lg px-1.5 py-0.5 text-[11px] transition-colors ${
+                    onMouseEnter={() => setHoveredIndex(index)}
+                    onFocus={() => setHoveredIndex(index)}
+                    onClick={() => setHoveredIndex(index)}
+                    className={`${mobileHide} min-h-[28px] items-center justify-center rounded-lg px-2 py-0.5 text-[11px] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
                       isSelected
-                        ? 'bg-[var(--app-surface-secondary)] font-bold text-[var(--app-text-primary)]'
+                        ? 'bg-[var(--app-primary-light)] font-bold text-[var(--app-primary-accent)]'
                         : 'font-medium text-[var(--app-text-muted)] hover:text-[var(--app-text-primary)]'
                     }`}
                   >

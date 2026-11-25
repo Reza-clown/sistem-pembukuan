@@ -39,7 +39,6 @@ export function calculateCashFlowStatement({
         physicalDrawerCash: 0,
         bankBca: 0,
         bankMandiri: 0,
-        qrisSettlement: 0,
       },
       weeklyTrend: [],
       accrualVsCashDiff: 0,
@@ -143,20 +142,17 @@ export function calculateCashFlowStatement({
       : 4820000;
 
   const remainingLiquid = Math.max(0, closingCashBalance - physicalDrawerCash);
-  const baseChannelSum =
+  const baseChannelSum = Math.max(
+    1,
     INITIAL_CASH_FLOW_BASELINE.channelBalances.bankBca +
-    INITIAL_CASH_FLOW_BASELINE.channelBalances.bankMandiri +
-    INITIAL_CASH_FLOW_BASELINE.channelBalances.qrisSettlement;
+      INITIAL_CASH_FLOW_BASELINE.channelBalances.bankMandiri,
+  );
 
   const bankBca = Math.round(
     remainingLiquid *
       (INITIAL_CASH_FLOW_BASELINE.channelBalances.bankBca / baseChannelSum),
   );
-  const bankMandiri = Math.round(
-    remainingLiquid *
-      (INITIAL_CASH_FLOW_BASELINE.channelBalances.bankMandiri / baseChannelSum),
-  );
-  const qrisSettlement = Math.max(0, remainingLiquid - bankBca - bankMandiri);
+  const bankMandiri = Math.max(0, remainingLiquid - bankBca);
 
   const weeklyTrend = [
     {
@@ -216,7 +212,6 @@ export function calculateCashFlowStatement({
       physicalDrawerCash,
       bankBca,
       bankMandiri,
-      qrisSettlement,
     },
     weeklyTrend,
     accrualVsCashDiff: closingCashBalance - netProfitAfterTax,

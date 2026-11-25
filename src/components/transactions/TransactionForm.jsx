@@ -14,7 +14,6 @@ import {
   Package,
   Plus,
   Printer,
-  QrCode,
   Receipt,
   RotateCcw,
   ShoppingCart,
@@ -53,7 +52,6 @@ const CATEGORY_ICON_MAP = {
   Coffee,
   Package,
   Smartphone,
-  QrCode,
   Coins,
   ShoppingCart,
   Users,
@@ -86,6 +84,9 @@ export default function TransactionForm({
   const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState('');
   const [categoryAddError, setCategoryAddError] = useState('');
+  const [optionalDetailsOpen, setOptionalDetailsOpen] = useState(() =>
+    Boolean(formData.receiptNumber || formData.customerName || formData.notes),
+  );
 
   const categoryDropdownRef = useRef(null);
   const errorSummaryRef = useRef(null);
@@ -184,6 +185,9 @@ export default function TransactionForm({
 
     if (!validation.isValid) {
       setErrors(validation.errors);
+      if (validation.errors.receiptNumber || validation.errors.notes) {
+        setOptionalDetailsOpen(true);
+      }
       setTimeout(() => {
         errorSummaryRef.current?.focus();
       }, 0);
@@ -750,7 +754,7 @@ export default function TransactionForm({
               paymentMethod: methodId,
               paymentAccountId:
                 methodId === 'non_cash'
-                  ? formData.paymentAccountId || 'ACC-QRIS-BCA'
+                  ? formData.paymentAccountId || 'ACC-BCA-8821'
                   : null,
               paymentStatus: methodId === 'non_cash' ? formData.paymentStatus || 'confirmed' : 'confirmed',
             });
@@ -772,134 +776,157 @@ export default function TransactionForm({
           copy={copy}
         />
 
-        {/* G & H. Receipt Number & Customer/Vendor Name */}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div>
-            <label
-              htmlFor="transaction-receipt-input"
-              className="mb-1.5 block text-xs font-bold text-[var(--tx-text-primary)]"
-            >
-              {formData.type === 'expense'
-                ? copy.receiptLabelExpense
-                : copy.receiptLabelIncome}{' '}
-              <span className="font-normal text-[var(--tx-text-secondary)]">
-                {copy.optionalLabel}
-              </span>
-            </label>
-            <div
-              className={`flex min-h-[46px] items-center gap-2.5 rounded-xl border bg-[var(--tx-input-bg)] px-3 transition-colors focus-within:border-[var(--tx-primary-accent)] focus-within:ring-2 focus-within:ring-[var(--app-primary)]/15 dark:focus-within:ring-[var(--app-primary-accent)]/15 ${
-                errors.receiptNumber
-                  ? 'border-[var(--tx-danger-text)]'
-                  : 'border-[var(--tx-border)]'
-              }`}
-            >
-              <Hash
-                aria-hidden="true"
-                className="h-4 w-4 shrink-0 text-[var(--tx-text-muted)]"
-              />
-              <input
-                id="transaction-receipt-input"
-                name="receiptNumber"
-                type="text"
-                maxLength={40}
-                value={formData.receiptNumber}
-                onChange={(e) => {
-                  onChangeFormData({ receiptNumber: e.target.value });
-                  clearFieldError('receiptNumber');
-                }}
-                placeholder={copy.receiptPlaceholder}
-                aria-invalid={Boolean(errors.receiptNumber)}
-                className="w-full min-w-0 bg-transparent py-2.5 text-sm text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] focus:outline-none tabular-nums"
-              />
-            </div>
-            {errors.receiptNumber && (
-              <p
-                role="alert"
-                className="mt-1.5 text-xs font-semibold text-[var(--tx-danger-text)]"
-              >
-                {errors.receiptNumber}
-              </p>
-            )}
-          </div>
-
-          <div>
-            <label
-              htmlFor="transaction-customer-input"
-              className="mb-1.5 block text-xs font-bold text-[var(--tx-text-primary)]"
-            >
-              {formData.type === 'expense'
-                ? copy.customerLabelExpense
-                : copy.customerLabelIncome}{' '}
-              <span className="font-normal text-[var(--tx-text-secondary)]">
-                {copy.optionalLabel}
-              </span>
-            </label>
-            <div className="flex min-h-[46px] items-center gap-2.5 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] px-3 transition-colors focus-within:border-[var(--tx-primary-accent)] focus-within:ring-2 focus-within:ring-[var(--app-primary)]/15 dark:focus-within:ring-[var(--app-primary-accent)]/15">
-              <User
-                aria-hidden="true"
-                className="h-4 w-4 shrink-0 text-[var(--tx-text-muted)]"
-              />
-              <input
-                id="transaction-customer-input"
-                name="customerName"
-                type="text"
-                maxLength={80}
-                value={formData.customerName}
-                onChange={(e) =>
-                  onChangeFormData({ customerName: e.target.value })
-                }
-                placeholder={
-                  formData.type === 'income'
-                    ? copy.customerPlaceholderIncome
-                    : copy.customerPlaceholderExpense
-                }
-                className="w-full min-w-0 bg-transparent py-2.5 text-sm text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] focus:outline-none"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* I. Additional Notes */}
-        <div>
-          <div className="mb-1.5 flex items-center justify-between gap-2">
-            <label
-              htmlFor="transaction-notes-input"
-              className="text-xs font-bold text-[var(--tx-text-primary)]"
-            >
-              {copy.notesLabel}
-            </label>
-            <span
-              className={`text-[11px] font-medium tabular-nums ${
-                notesLength >= 280
-                  ? 'text-[var(--tx-warning-text)]'
-                  : 'text-[var(--tx-text-muted)]'
-              }`}
-            >
-              {notesLength}/300
+        <div className="rounded-2xl border border-[var(--tx-border)] bg-[var(--tx-surface-secondary)]/60">
+          <button
+            type="button"
+            onClick={() => setOptionalDetailsOpen((prev) => !prev)}
+            aria-expanded={optionalDetailsOpen}
+            className="flex w-full min-h-[46px] items-center justify-between gap-2 px-4 py-3 text-left text-xs font-bold text-[var(--tx-text-primary)] transition-colors hover:bg-[var(--tx-surface-secondary)] rounded-2xl focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)]"
+          >
+            <span>
+              {lang === 'ID'
+                ? 'Rincian Nota, Pelanggan & Catatan (Opsional)'
+                : 'Receipt, Customer & Notes (Optional)'}
             </span>
-          </div>
+            <ChevronDown
+              aria-hidden="true"
+              className={`h-4 w-4 text-[var(--tx-text-muted)] transition-transform duration-150 ${
+                optionalDetailsOpen ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
 
-          <textarea
-            ref={notesTextareaRef}
-            id="transaction-notes-input"
-            name="notes"
-            rows={3}
-            maxLength={300}
-            value={formData.notes}
-            onChange={(e) => {
-              onChangeFormData({ notes: e.target.value });
-              clearFieldError('notes');
-            }}
-            placeholder={copy.notesPlaceholder}
-            className="w-full resize-none rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] p-3.5 text-sm text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] transition-colors focus:border-[var(--tx-primary-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--app-primary)]/15 dark:focus:ring-[var(--app-primary-accent)]/15"
-          />
-          {errors.notes && (
-            <p
-              role="alert"
-              className="mt-1 text-xs font-semibold text-[var(--tx-danger-text)]"
-            >
-              {errors.notes}
-            </p>
+          {optionalDetailsOpen && (
+            <div className="anim-pop-in space-y-4 border-t border-[var(--tx-divider)] p-4">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="transaction-receipt-input"
+                    className="mb-1.5 block text-xs font-bold text-[var(--tx-text-primary)]"
+                  >
+                    {formData.type === 'expense'
+                      ? copy.receiptLabelExpense
+                      : copy.receiptLabelIncome}{' '}
+                    <span className="font-normal text-[var(--tx-text-secondary)]">
+                      {copy.optionalLabel}
+                    </span>
+                  </label>
+                  <div
+                    className={`flex min-h-[46px] items-center gap-2.5 rounded-xl border bg-[var(--tx-input-bg)] px-3 transition-colors focus-within:border-[var(--tx-primary-accent)] focus-within:ring-2 focus-within:ring-[var(--app-primary)]/15 dark:focus-within:ring-[var(--app-primary-accent)]/15 ${
+                      errors.receiptNumber
+                        ? 'border-[var(--tx-danger-text)]'
+                        : 'border-[var(--tx-border)]'
+                    }`}
+                  >
+                    <Hash
+                      aria-hidden="true"
+                      className="h-4 w-4 shrink-0 text-[var(--tx-text-muted)]"
+                    />
+                    <input
+                      id="transaction-receipt-input"
+                      name="receiptNumber"
+                      type="text"
+                      maxLength={40}
+                      value={formData.receiptNumber}
+                      onChange={(e) => {
+                        onChangeFormData({ receiptNumber: e.target.value });
+                        clearFieldError('receiptNumber');
+                      }}
+                      placeholder={copy.receiptPlaceholder}
+                      aria-invalid={Boolean(errors.receiptNumber)}
+                      className="w-full min-w-0 bg-transparent py-2.5 text-sm text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] focus:outline-none tabular-nums"
+                    />
+                  </div>
+                  {errors.receiptNumber && (
+                    <p
+                      role="alert"
+                      className="mt-1.5 text-xs font-semibold text-[var(--tx-danger-text)]"
+                    >
+                      {errors.receiptNumber}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="transaction-customer-input"
+                    className="mb-1.5 block text-xs font-bold text-[var(--tx-text-primary)]"
+                  >
+                    {formData.type === 'expense'
+                      ? copy.customerLabelExpense
+                      : copy.customerLabelIncome}{' '}
+                    <span className="font-normal text-[var(--tx-text-secondary)]">
+                      {copy.optionalLabel}
+                    </span>
+                  </label>
+                  <div className="flex min-h-[46px] items-center gap-2.5 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] px-3 transition-colors focus-within:border-[var(--tx-primary-accent)] focus-within:ring-2 focus-within:ring-[var(--app-primary)]/15 dark:focus-within:ring-[var(--app-primary-accent)]/15">
+                    <User
+                      aria-hidden="true"
+                      className="h-4 w-4 shrink-0 text-[var(--tx-text-muted)]"
+                    />
+                    <input
+                      id="transaction-customer-input"
+                      name="customerName"
+                      type="text"
+                      maxLength={80}
+                      value={formData.customerName}
+                      onChange={(e) =>
+                        onChangeFormData({ customerName: e.target.value })
+                      }
+                      placeholder={
+                        formData.type === 'income'
+                          ? copy.customerPlaceholderIncome
+                          : copy.customerPlaceholderExpense
+                      }
+                      className="w-full min-w-0 bg-transparent py-2.5 text-sm text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="transaction-notes-input"
+                    className="text-xs font-bold text-[var(--tx-text-primary)]"
+                  >
+                    {copy.notesLabel}
+                  </label>
+                  <span
+                    className={`text-[11px] font-medium tabular-nums ${
+                      notesLength >= 280
+                        ? 'text-[var(--tx-warning-text)]'
+                        : 'text-[var(--tx-text-muted)]'
+                    }`}
+                  >
+                    {notesLength}/300
+                  </span>
+                </div>
+
+                <textarea
+                  ref={notesTextareaRef}
+                  id="transaction-notes-input"
+                  name="notes"
+                  rows={3}
+                  maxLength={300}
+                  value={formData.notes}
+                  onChange={(e) => {
+                    onChangeFormData({ notes: e.target.value });
+                    clearFieldError('notes');
+                  }}
+                  placeholder={copy.notesPlaceholder}
+                  className="w-full resize-none rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] p-3.5 text-sm text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] transition-colors focus:border-[var(--tx-primary-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--app-primary)]/15 dark:focus:ring-[var(--app-primary-accent)]/15"
+                />
+                {errors.notes && (
+                  <p
+                    role="alert"
+                    className="mt-1 text-xs font-semibold text-[var(--tx-danger-text)]"
+                  >
+                    {errors.notes}
+                  </p>
+                )}
+              </div>
+            </div>
           )}
         </div>
 

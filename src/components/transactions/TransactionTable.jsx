@@ -12,7 +12,6 @@ import {
   MoreVertical,
   Pencil,
   Printer,
-  QrCode,
   RefreshCw,
   SearchX,
 } from 'lucide-react';
@@ -41,14 +40,6 @@ function getPageNumbers(currentPage, totalPages) {
 }
 
 function PaymentIcon({ filterKey }) {
-  if (filterKey === 'qris') {
-    return (
-      <QrCode
-        className="h-3.5 w-3.5 shrink-0 text-[var(--app-primary-accent)]"
-        aria-hidden="true"
-      />
-    );
-  }
   if (filterKey === 'transfer') {
     return (
       <Landmark

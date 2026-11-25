@@ -5,7 +5,6 @@ import {
   ArrowLeft,
   CheckCircle2,
   FolderOpen,
-  QrCode,
   RefreshCw,
   X,
 } from 'lucide-react';
@@ -39,12 +38,6 @@ import {
   markAllSharedNotificationsRead,
   markSharedNotificationRead,
 } from '../services/transactionService';
-import {
-  calculatePaymentDashboardKpis,
-  getPaymentAccounts,
-  getPaymentTransactions,
-} from '../services/paymentService';
-import { getSettlements } from '../services/settlementService';
 import { getOutletSettings } from '../services/outletSettingsService';
 import { getProducts, PRODUCTS_UPDATED_EVENT } from '../services/productService';
 import { formatRupiah } from '../utils/currency';
@@ -52,26 +45,19 @@ import { formatWibTimeOnly } from '../utils/transactionValidation';
 
 function DashboardSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Memuat data dashboard" className="space-y-6">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
-        {Array.from({ length: 5 }).map((_, idx) => (
-          <div
-            key={idx}
-            className="h-32 animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-4"
-          >
-            <div className="h-3 w-28 rounded bg-[var(--app-surface-secondary)]" />
-            <div className="mt-4 h-7 w-36 rounded bg-[var(--app-surface-secondary)]" />
-            <div className="mt-4 h-4 w-24 rounded bg-[var(--app-surface-secondary)]" />
-          </div>
-        ))}
+    <div aria-busy="true" aria-label="Memuat data dashboard" className="space-y-7">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="h-36 animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-6 lg:col-span-5" />
+        <div className="h-36 animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-6 lg:col-span-4" />
+        <div className="h-36 animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-6 lg:col-span-3" />
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="h-[360px] animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-6 lg:col-span-8" />
         <div className="h-[360px] animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-6 lg:col-span-4" />
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="h-[320px] animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-6 lg:col-span-8" />
         <div className="h-[320px] animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-6 lg:col-span-4" />
       </div>
@@ -187,8 +173,8 @@ export default function DashboardPage({
       ...baseCopy,
       greeting:
         lang === 'ID'
-          ? `Selamat Datang Kembali, ${ownerName}!`
-          : `Welcome Back, ${ownerName}!`,
+          ? `Halo, ${ownerName}`
+          : `Hello, ${ownerName}`,
     };
   }, [baseCopy, lang, liveSettings]);
 
@@ -257,15 +243,32 @@ export default function DashboardPage({
     [period, chartRange],
   );
 
-  const paymentSummary = useMemo(
-    () =>
-      calculatePaymentDashboardKpis(
-        getPaymentAccounts(),
-        getPaymentTransactions(),
-        getSettlements(),
-      ),
-    [],
-  );
+  const ownerKpiSummary = useMemo(() => {
+    const byId = Object.fromEntries(snapshot.kpis.map((item) => [item.id, item]));
+    const revenue = byId.revenue;
+    const netMargin = byId.net_margin;
+    const aov = byId.aov;
+    const newCustomers = byId.new_customers;
+    const repeatOrder = byId.repeat_order;
+
+    const estimatedProfit =
+      revenue && netMargin
+        ? Math.round(revenue.value * (netMargin.value / 100))
+        : 0;
+    const marginPercentText = netMargin
+      ? `${netMargin.value.toFixed(2).replace('.', lang === 'ID' ? ',' : '.')}%`
+      : '0%';
+
+    return {
+      revenue,
+      netMargin,
+      aov,
+      newCustomers,
+      repeatOrder,
+      estimatedProfit,
+      marginPercentText,
+    };
+  }, [snapshot.kpis, lang]);
 
   const filteredTransactions = useMemo(() => {
     const combinedQuery = (tableQuery || searchQuery).trim().toLowerCase();
@@ -291,7 +294,7 @@ export default function DashboardPage({
     if (showAllTransactions || tableQuery || searchQuery || statusFilter !== 'all') {
       return filteredTransactions;
     }
-    return filteredTransactions.slice(0, 3);
+    return filteredTransactions.slice(0, 4);
   }, [
     filteredTransactions,
     showAllTransactions,
@@ -340,10 +343,6 @@ export default function DashboardPage({
     }
     if (menuId === 'reviews') {
       navigate('/ulasan-kepuasan');
-      return;
-    }
-    if (menuId === 'integrations') {
-      navigate('/integrasi-qris-bank');
       return;
     }
     if (menuId === 'outlet-settings') {
@@ -635,18 +634,79 @@ export default function DashboardPage({
       )}
 
       {uiState === 'ready' && (
-        <div className="space-y-5">
-          {/* Row 1: 5 Financial KPI Cards */}
-          <section aria-label={lang === 'ID' ? 'Ringkasan KPI Finansial' : 'Financial KPI Summary'}>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
-              {snapshot.kpis.map((kpi) => (
-                <StatCard key={kpi.id} kpi={kpi} lang={lang} />
-              ))}
+        <div className="space-y-7 sm:space-y-8">
+          <section
+            aria-label={lang === 'ID' ? 'Ringkasan Utama Usaha' : 'Key Business Summary'}
+            className="anim-stagger-1"
+          >
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+              {ownerKpiSummary.revenue && (
+                <StatCard
+                  kpi={ownerKpiSummary.revenue}
+                  lang={lang}
+                  variant="hero"
+                  overrideTitle={
+                    lang === 'ID' ? 'Total Omzet Penjualan' : 'Total Sales Revenue'
+                  }
+                  overrideSecondary={
+                    lang === 'ID' ? 'dibanding periode lalu' : 'vs previous period'
+                  }
+                  className="lg:col-span-5"
+                />
+              )}
+
+              {ownerKpiSummary.netMargin && (
+                <StatCard
+                  kpi={ownerKpiSummary.netMargin}
+                  lang={lang}
+                  overrideTitle={
+                    lang === 'ID' ? 'Estimasi Laba Bersih' : 'Estimated Net Profit'
+                  }
+                  overrideValue={formatRupiah(ownerKpiSummary.estimatedProfit)}
+                  overrideBadgeText={
+                    lang === 'ID'
+                      ? `Margin ${ownerKpiSummary.marginPercentText}`
+                      : `${ownerKpiSummary.marginPercentText} margin`
+                  }
+                  overrideBadgePositive={ownerKpiSummary.netMargin.value >= 20}
+                  overrideSecondary={
+                    lang === 'ID'
+                      ? 'Setelah modal bahan & operasional'
+                      : 'After ingredients & operations'
+                  }
+                  className="lg:col-span-4"
+                />
+              )}
+
+              {ownerKpiSummary.aov && (
+                <StatCard
+                  kpi={ownerKpiSummary.aov}
+                  lang={lang}
+                  overrideTitle={
+                    lang === 'ID' ? 'Rata-rata Nilai Nota' : 'Average Receipt Value'
+                  }
+                  overrideBadgeText={
+                    ownerKpiSummary.newCustomers
+                      ? `${ownerKpiSummary.newCustomers.value} ${
+                          lang === 'ID' ? 'pelanggan baru' : 'new orders'
+                        }`
+                      : undefined
+                  }
+                  overrideBadgePositive={true}
+                  overrideSecondary={
+                    ownerKpiSummary.repeatOrder
+                      ? `${Math.round(ownerKpiSummary.repeatOrder.value)}% ${
+                          lang === 'ID' ? 'pelanggan kembali' : 'repeat buyers'
+                        }`
+                      : undefined
+                  }
+                  className="lg:col-span-3"
+                />
+              )}
             </div>
           </section>
 
-          {/* Row 2: Sales & Cash Flow Chart (8 cols) + Top Selling Menu (4 cols) */}
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <div className="anim-stagger-2 grid grid-cols-1 gap-6 lg:grid-cols-12">
             <div className="lg:col-span-8">
               <SalesChart
                 lang={lang}
@@ -669,8 +729,7 @@ export default function DashboardPage({
             </div>
           </div>
 
-          {/* Row 3: Recent Cashier Transactions (8 cols) + Best Staff & Bonus (4 cols) */}
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <div className="anim-stagger-3 grid grid-cols-1 gap-6 lg:grid-cols-12">
             <div className="lg:col-span-8">
               <RecentTransactions
                 lang={lang}
@@ -681,6 +740,7 @@ export default function DashboardPage({
                 onToggleShowAll={() =>
                   setShowAllTransactions((prev) => !prev)
                 }
+                onOpenFullHistory={() => navigate('/riwayat-transaksi')}
                 localQuery={tableQuery}
                 onChangeLocalQuery={setTableQuery}
                 statusFilter={statusFilter}
@@ -704,77 +764,6 @@ export default function DashboardPage({
               />
             </div>
           </div>
-
-          {/* Row 4: Digital Payment & Settlement Snapshot (separated from physical drawer cash) */}
-          <section
-            aria-label={lang === 'ID' ? 'Ringkasan Pembayaran Digital & Settlement' : 'Digital Payment & Settlement Summary'}
-            className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <div
-                  aria-hidden="true"
-                  className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
-                >
-                  <QrCode className="h-4 w-4" />
-                </div>
-                <div>
-                  <h2 className="text-sm font-extrabold text-[var(--app-text-primary)]">
-                    {lang === 'ID'
-                      ? 'Ringkasan Saldo Digital, Settlement & MDR'
-                      : 'Digital Balance, Settlement & MDR Snapshot'}
-                  </h2>
-                  <p className="text-xs text-[var(--app-text-secondary)]">
-                    {lang === 'ID'
-                      ? 'Terpisah dari kas laci tunai fisik untuk mencegah pencampuran saldo.'
-                      : 'Kept strictly separate from physical drawer cash.'}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => navigate('/integrasi-qris-bank')}
-                className="min-h-[38px] rounded-xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] px-3.5 py-1.5 text-xs font-bold text-[var(--app-primary-accent)] transition-colors hover:bg-[var(--app-primary-subtle)]"
-              >
-                {lang === 'ID' ? 'Kelola QRIS & Bank' : 'Manage QRIS & Bank'}
-              </button>
-            </div>
-
-            <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded-xl border border-[var(--app-divider)] bg-[var(--app-surface-secondary)] p-3">
-                <dt className="text-[11px] font-semibold text-[var(--app-text-secondary)]">
-                  {lang === 'ID' ? 'Total Pembayaran Digital (Bln Ini)' : 'Digital Gross (This Mo)'}
-                </dt>
-                <dd className="mt-1 text-sm font-extrabold text-[var(--app-text-primary)] tabular-nums">
-                  {formatRupiah(paymentSummary.fees.monthlyGrossVolume, true)}
-                </dd>
-              </div>
-              <div className="rounded-xl border border-[var(--app-divider)] bg-[var(--app-surface-secondary)] p-3">
-                <dt className="text-[11px] font-semibold text-[var(--app-text-secondary)]">
-                  {lang === 'ID' ? 'Saldo Digital Tersedia' : 'Available Digital Balance'}
-                </dt>
-                <dd className="mt-1 text-sm font-extrabold text-[var(--app-success-text)] tabular-nums">
-                  {formatRupiah(paymentSummary.balance.totalAvailableDigital, true)}
-                </dd>
-              </div>
-              <div className="rounded-xl border border-[var(--app-divider)] bg-[var(--app-surface-secondary)] p-3">
-                <dt className="text-[11px] font-semibold text-[var(--app-text-secondary)]">
-                  {lang === 'ID' ? 'Settlement Hari Ini' : 'Settlement Today'}
-                </dt>
-                <dd className="mt-1 text-sm font-extrabold text-[var(--app-info-text)] tabular-nums">
-                  {formatRupiah(paymentSummary.settlement.todayTotal, true)}
-                </dd>
-              </div>
-              <div className="rounded-xl border border-[var(--app-divider)] bg-[var(--app-surface-secondary)] p-3">
-                <dt className="text-[11px] font-semibold text-[var(--app-text-secondary)]">
-                  {lang === 'ID' ? 'Biaya MDR & Lainnya (Bln Ini)' : 'MDR & Fees (This Mo)'}
-                </dt>
-                <dd className="mt-1 text-sm font-extrabold text-[var(--app-danger-text)] tabular-nums">
-                  {formatRupiah(paymentSummary.fees.totalMonthlyFees, true)}
-                </dd>
-              </div>
-            </dl>
-          </section>
         </div>
       )}
 
