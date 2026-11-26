@@ -27,6 +27,7 @@ import {
   getDefaultOpenCategories,
   resolveActiveMenuId,
 } from '../../constants/navigationData';
+import { BrandLogoMark } from '../BrandLogo';
 
 const ICON_MAP = {
   LayoutGrid,
@@ -183,7 +184,7 @@ export default function Sidebar({
         {isActive && (
           <span
             aria-hidden="true"
-            className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-[var(--sidebar-accent-indicator)]"
+            className="anim-pop-in absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-[var(--sidebar-accent-indicator)]"
           />
         )}
         <span
@@ -193,7 +194,7 @@ export default function Sidebar({
         >
           <IconComponent
             aria-hidden="true"
-            className={`h-[18px] w-[18px] shrink-0 transition-colors duration-150 ${
+            className={`h-[18px] w-[18px] shrink-0 transition-transform duration-200 group-hover:scale-110 ${
               isActive
                 ? 'text-[var(--sidebar-active-icon)]'
                 : 'text-[var(--sidebar-icon)] group-hover:text-[var(--sidebar-hover-text)]'
@@ -253,14 +254,7 @@ export default function Sidebar({
         }`}
       >
         <div className="flex min-w-0 items-center gap-3">
-          <img
-            src="/logo-pumpkinut.png"
-            alt="Logo Pumpkinut"
-            width={38}
-            height={38}
-            fetchPriority="high"
-            className="h-[38px] w-[38px] shrink-0 rounded-xl object-contain"
-          />
+          <BrandLogoMark size="md" className="h-[38px] w-[38px]" />
 
           {!isCollapsedView && (
             <div className="min-w-0">

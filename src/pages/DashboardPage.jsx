@@ -491,6 +491,7 @@ export default function DashboardPage({
       onInspectStaff={(person) => setActiveStaff(person)}
       uiState={uiState}
       onChangeUiState={setUiState}
+      disableAutoStagger={true}
     >
       {/* Toast Feedback */}
       {toastMessage && (
@@ -642,13 +643,15 @@ export default function DashboardPage({
           {/* SECTION 1: Business Overview (4 Essential Owner KPIs) */}
           <section
             aria-label={isId ? 'Ringkasan Bisnis Utama' : 'Business Overview'}
-            className="anim-stagger-1 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
           >
             {ownerKpiSummary.revenue && (
               <StatCard
                 kpi={ownerKpiSummary.revenue}
                 lang={lang}
                 variant="hero"
+                staggerIndex={1}
+                countTriggerKey={`${period}-${lang}`}
                 numericValue={ownerKpiSummary.revenue.value}
                 formatNumericValue={(val) => formatRupiah(val)}
                 overrideTitle={isId ? 'Total Omzet' : 'Total Revenue'}
@@ -667,6 +670,8 @@ export default function DashboardPage({
               <StatCard
                 kpi={ownerKpiSummary.netMargin}
                 lang={lang}
+                staggerIndex={2}
+                countTriggerKey={`${period}-${lang}`}
                 numericValue={ownerKpiSummary.estimatedProfit}
                 formatNumericValue={(val) => formatRupiah(val)}
                 overrideTitle={
@@ -689,6 +694,8 @@ export default function DashboardPage({
 
             <StatCard
               lang={lang}
+              staggerIndex={3}
+              countTriggerKey={`${period}-${lang}`}
               numericValue={ownerKpiSummary.totalExpenses}
               formatNumericValue={(val) => formatRupiah(val)}
               overrideTitle={isId ? 'Total Pengeluaran' : 'Total Expenses'}
@@ -707,6 +714,8 @@ export default function DashboardPage({
 
             <StatCard
               lang={lang}
+              staggerIndex={4}
+              countTriggerKey={`${period}-${lang}`}
               numericValue={ownerKpiSummary.totalTransactionsCount}
               formatNumericValue={(val) =>
                 `${val.toLocaleString(isId ? 'id-ID' : 'en-US')} ${
@@ -738,13 +747,15 @@ export default function DashboardPage({
           </section>
 
           {/* SECTION 2: Sales Performance (Clean Smooth Line Chart) */}
-          <div className="anim-stagger-2">
+          <div>
             <SalesChart
               lang={lang}
               copy={copy}
               chartRange={chartRange}
               onChangeChartRange={setChartRange}
               chartSeries={snapshot.chartSeries}
+              staggerIndex={5}
+              period={period}
             />
           </div>
 

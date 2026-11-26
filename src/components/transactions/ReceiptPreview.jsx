@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo } from 'react';
 import { Printer, Receipt, X } from 'lucide-react';
+import { BrandLogoMark } from '../BrandLogo';
 import { OUTLET_CASHIER_SESSION } from '../../constants/transactionData';
 import { getOutletSettings } from '../../services/outletSettingsService';
 import { getTaxConfig } from '../../services/taxService';
@@ -111,12 +112,10 @@ export default function ReceiptPreview({
 
           <div className="border-b border-dashed border-[var(--app-border)] pb-3.5 text-center">
             {receiptCfg.showLogo && (
-              <img
-                src="/logo-pumpkinut.png"
-                alt="Logo Pumpkinut"
-                width={36}
-                height={36}
-                className="mx-auto mb-2 h-9 w-9 rounded-lg object-contain"
+              <BrandLogoMark
+                size="md"
+                animated={false}
+                className="mx-auto mb-2 shadow-none"
               />
             )}
             <p className="text-sm font-extrabold tracking-tight">

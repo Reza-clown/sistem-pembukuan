@@ -1,49 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowDownRight, ArrowUpRight, Info } from 'lucide-react';
+import { useCountUp } from '../../hooks/useCountUp';
 import { formatKpiValue } from '../../services/dashboardService';
-
-let hasPlayedInitialKpiCountUp = false;
-
-function useInitialCountUp(targetNumber, shouldAnimate) {
-  const canAnimate =
-    shouldAnimate &&
-    Number.isFinite(targetNumber) &&
-    typeof window !== 'undefined' &&
-    !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
-  const [animatedNumber, setAnimatedNumber] = useState(0);
-  const [animFinished, setAnimFinished] = useState(false);
-
-  useEffect(() => {
-    if (!canAnimate) return undefined;
-
-    let rafId = null;
-    const durationMs = 520;
-    const startTime = performance.now();
-
-    const step = (now) => {
-      const elapsed = Math.min(1, (now - startTime) / durationMs);
-      const eased = 1 - Math.pow(1 - elapsed, 3);
-      setAnimatedNumber(Math.round(targetNumber * eased));
-      if (elapsed < 1) {
-        rafId = window.requestAnimationFrame(step);
-      } else {
-        setAnimatedNumber(targetNumber);
-        setAnimFinished(true);
-      }
-    };
-
-    rafId = window.requestAnimationFrame(step);
-    return () => {
-      if (rafId) window.cancelAnimationFrame(rafId);
-    };
-  }, [targetNumber, canAnimate]);
-
-  if (!canAnimate || animFinished) {
-    return targetNumber;
-  }
-  return animatedNumber;
-}
 
 export default function StatCard({
   kpi,
@@ -57,15 +15,13 @@ export default function StatCard({
   overrideBadgePositive,
   overrideSecondary,
   overrideTooltip,
+  staggerIndex,
+  countTriggerKey,
   className = '',
 }) {
   const [tooltipOpen, setTooltipOpen] = useState(false);
-  const [animateOnMount] = useState(() => !hasPlayedInitialKpiCountUp);
+  const [entered, setEntered] = useState(false);
   const wrapRef = useRef(null);
-
-  useEffect(() => {
-    hasPlayedInitialKpiCountUp = true;
-  }, []);
 
   const isHero = variant === 'hero';
   const title = overrideTitle || (lang === 'ID' ? kpi?.titleId : kpi?.titleEn);
@@ -82,17 +38,15 @@ export default function StatCard({
 
   const rawTarget =
     typeof numericValue === 'number' ? numericValue : Number(kpi?.value ?? 0);
-  const animatedVal = useInitialCountUp(
-    rawTarget,
-    animateOnMount && (typeof numericValue === 'number' || Boolean(kpi)),
-  );
+  const animatedVal = useCountUp(rawTarget, {
+    duration: 1800,
+    triggerKey: countTriggerKey,
+  });
 
   const formattedValue = formatNumericValue
-    ? formatNumericValue(animateOnMount ? animatedVal : rawTarget)
+    ? formatNumericValue(animatedVal)
     : overrideValue ||
-      (animateOnMount && kpi
-        ? formatKpiValue({ ...kpi, value: animatedVal }, lang)
-        : formatKpiValue(kpi, lang));
+      (kpi ? formatKpiValue({ ...kpi, value: animatedVal }, lang) : '');
 
   useEffect(() => {
     if (!tooltipOpen) return undefined;
@@ -116,9 +70,19 @@ export default function StatCard({
     };
   }, [tooltipOpen]);
 
+  const shouldRise = staggerIndex !== undefined && !entered;
+
   return (
     <article
-      className={`surface-card-interactive relative flex flex-col justify-between rounded-2xl p-5 sm:p-6 ${
+      style={staggerIndex !== undefined ? { '--i': staggerIndex } : undefined}
+      onAnimationEnd={(event) => {
+        if (event.animationName === 'bo-rise') {
+          setEntered(true);
+        }
+      }}
+      className={`bo-kpi-card relative flex flex-col justify-between rounded-2xl p-5 sm:p-6 ${
+        shouldRise ? 'bo-rise' : ''
+      } ${
         isHero
           ? 'border-[var(--app-primary-border)] bg-gradient-to-br from-[var(--app-card-bg)] via-[var(--app-card-bg)] to-[var(--app-primary-subtle)]'
           : ''

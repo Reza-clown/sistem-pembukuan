@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import BrandLogo from './BrandLogo';
 import TopRightControls from './TopRightControls';
+import './login/login.css';
 
 export default function AuthLayout({
   children,
@@ -11,11 +12,16 @@ export default function AuthLayout({
   setDarkMode,
 }) {
   return (
-    <div className="relative flex min-h-screen flex-col justify-between overflow-hidden bg-[var(--app-page-bg)] p-6 text-[var(--app-text-primary)] sm:p-8">
-      <header className="relative z-10 mx-auto flex w-full max-w-7xl items-center justify-between">
+    <div className="auth-shell">
+      <div className="auth-bg" aria-hidden="true">
+        <div className="auth-orb auth-orb-1" />
+        <div className="auth-orb auth-orb-2" />
+      </div>
+
+      <header className="auth-header">
         <Link
           to="/login"
-          className="rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)]"
+          className="rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--login-brand)]"
         >
           <BrandLogo variant="light" showBadge={true} />
         </Link>
@@ -27,11 +33,9 @@ export default function AuthLayout({
         />
       </header>
 
-      <main className="anim-page-enter relative z-10 my-auto flex flex-col items-center py-8">
-        {children}
-      </main>
+      <main className="auth-main">{children}</main>
 
-      <div className="h-4" />
+      <div className="h-4" aria-hidden="true" />
     </div>
   );
 }

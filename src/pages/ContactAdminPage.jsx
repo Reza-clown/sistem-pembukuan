@@ -1,10 +1,31 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, CheckCircle2, ChevronLeft, Loader2, Send } from 'lucide-react';
+import {
+  AlertCircle,
+  Check,
+  CheckCircle2,
+  ChevronLeft,
+  Mail,
+  Send,
+  User,
+} from 'lucide-react';
 import AuthLayout from '../components/AuthLayout';
-import InputField from '../components/InputField';
 import InventoryModalShell from '../components/inventory/InventoryModalShell';
+import {
+  prefersReducedMotion,
+  triggerFieldShake,
+} from '../components/login/authMotion';
 import { submitExternalContactTicket } from '../services/helpCenterService';
+import { validateSupportTicketForm } from '../utils/helpCenterValidation';
+
+function mapServerErrorsToFields(fieldErrors = {}) {
+  return {
+    nama: fieldErrors.reporterName || '',
+    email: fieldErrors.reporterEmail || '',
+    subjek: fieldErrors.subject || '',
+    pesan: fieldErrors.description || '',
+  };
+}
 
 export default function ContactAdminPage({
   lang,
@@ -19,36 +40,97 @@ export default function ContactAdminPage({
     subjek: '',
     pesan: '',
   });
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({
+    nama: '',
+    email: '',
+    subjek: '',
+    pesan: '',
+  });
+  const [submitState, setSubmitState] = useState('idle'); // 'idle' | 'loading' | 'done'
   const [errorMessage, setErrorMessage] = useState('');
   const [submittedTicketId, setSubmittedTicketId] = useState('');
   const [policyModal, setPolicyModal] = useState(null);
 
-  const handleChange = (field) => (e) => {
-    setContactForm((prev) => ({ ...prev, [field]: e.target.value }));
+  const wrapRefs = useRef({});
+  const inputRefs = useRef({});
+  const doneTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (doneTimerRef.current) {
+        window.clearTimeout(doneTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleChange = (field) => (event) => {
+    setContactForm((prev) => ({ ...prev, [field]: event.target.value }));
+    if (fieldErrors[field]) {
+      setFieldErrors((prev) => ({ ...prev, [field]: '' }));
+    }
     if (errorMessage) setErrorMessage('');
   };
 
-  const handleContactSubmit = async (e) => {
-    e.preventDefault();
-    if (isSubmitting) return;
+  const applyFieldErrors = (mappedErrors) => {
+    setFieldErrors(mappedErrors);
+    const orderedKeys = ['nama', 'email', 'subjek', 'pesan'];
+    let firstInvalid = null;
+    orderedKeys.forEach((key) => {
+      if (mappedErrors[key]) {
+        triggerFieldShake({ current: wrapRefs.current[key] });
+        if (!firstInvalid) firstInvalid = key;
+      }
+    });
+    if (firstInvalid) {
+      inputRefs.current[firstInvalid]?.focus();
+    }
+  };
+
+  const handleContactSubmit = async (event) => {
+    event.preventDefault();
+    if (submitState !== 'idle') return;
+
+    const validation = validateSupportTicketForm(
+      {
+        category: 'account_access',
+        priority: 'normal',
+        reporterName: contactForm.nama,
+        reporterEmail: contactForm.email,
+        subject: contactForm.subjek,
+        description: contactForm.pesan,
+      },
+      lang,
+    );
+
+    if (!validation.isValid) {
+      applyFieldErrors(mapServerErrorsToFields(validation.errors));
+      return;
+    }
+
     setErrorMessage('');
-    setIsSubmitting(true);
+    setFieldErrors({ nama: '', email: '', subjek: '', pesan: '' });
+    setSubmitState('loading');
+
     try {
       const res = await submitExternalContactTicket(contactForm, lang);
-      setSubmittedTicketId(res.ticket.id);
+      setSubmitState('done');
+      const delayMs = prefersReducedMotion() ? 40 : 520;
+      doneTimerRef.current = window.setTimeout(() => {
+        setSubmittedTicketId(res.ticket.id);
+        setSubmitState('idle');
+      }, delayMs);
     } catch (err) {
-      const firstError = err?.fieldErrors
-        ? Object.values(err.fieldErrors)[0]
-        : err?.message;
-      setErrorMessage(
-        firstError ||
-          (isId
-            ? 'Periksa kembali kelengkapan nama, email, subjek, dan pesan Anda.'
-            : 'Please verify your name, email, subject, and message.'),
-      );
-    } finally {
-      setIsSubmitting(false);
+      setSubmitState('idle');
+      if (err?.fieldErrors) {
+        applyFieldErrors(mapServerErrorsToFields(err.fieldErrors));
+      } else {
+        setErrorMessage(
+          err?.message ||
+            (isId
+              ? 'Periksa kembali kelengkapan nama, email, subjek, dan pesan Anda.'
+              : 'Please verify your name, email, subject, and message.'),
+        );
+      }
     }
   };
 
@@ -74,121 +156,254 @@ export default function ContactAdminPage({
       darkMode={darkMode}
       setDarkMode={setDarkMode}
     >
-      <div className="w-full max-w-[460px]">
+      <div className="w-full max-w-[470px]">
         <Link
           to="/login"
-          className="mb-4 inline-flex min-h-[40px] items-center gap-1 text-xs font-semibold text-[var(--app-primary-accent)] hover:underline"
+          className="auth-back-link login-stagger login-stagger-1 mb-4 min-h-[36px]"
         >
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           <span>{isId ? 'Kembali ke Masuk' : 'Back to Sign In'}</span>
         </Link>
 
-        <div className="rounded-3xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-7 shadow-sm transition-colors sm:p-9">
-          <p className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[var(--app-primary-accent)]">
+        <div className="auth-card p-7 sm:p-9">
+          <p className="login-stagger login-stagger-1 mb-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[var(--login-link)]">
             PUMPKINUTFOOD FINANCE
           </p>
 
-          <h1 className="mb-1.5 text-2xl font-extrabold text-[var(--app-text-primary)]">
+          <h1 className="login-stagger login-stagger-2 mb-1.5 text-2xl font-extrabold tracking-tight text-[var(--login-text)]">
             {isId ? 'Hubungi Admin' : 'Contact Admin'}
           </h1>
-          <p className="mb-6 text-xs leading-relaxed text-[var(--app-text-secondary)]">
+          <p className="login-stagger login-stagger-3 mb-6 text-xs leading-relaxed text-[var(--login-muted)] sm:text-sm">
             {isId
               ? 'Tulis pesan kepada admin Pumpkinutfood Finance. Pesan Anda langsung tercatat ke daftar tiket di Pusat Bantuan gerai.'
               : 'Write a message to Pumpkinutfood Finance admin. Submissions are tracked directly in the outlet Help Center ticket list.'}
           </p>
 
           {!submittedTicketId ? (
-            <form onSubmit={handleContactSubmit} noValidate className="space-y-4">
+            <form onSubmit={handleContactSubmit} noValidate>
               {errorMessage && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2 rounded-xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-3.5 py-2.5 text-xs font-semibold text-[var(--app-danger-text)]"
-                >
+                <div className="login-alert flex items-start gap-2" role="alert">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{errorMessage}</span>
                 </div>
               )}
 
-              <InputField
-                label={isId ? 'Nama' : 'Name'}
-                required
-                darkMode={darkMode}
-                type="text"
-                value={contactForm.nama}
-                onChange={handleChange('nama')}
-                placeholder={
-                  isId
-                    ? 'Nama lengkap penanggung jawab gerai'
-                    : 'Full name of outlet person in charge'
-                }
-              />
+              {/* Name */}
+              <div className="login-field-group login-stagger login-stagger-3">
+                <div className="login-field-row">
+                  <label htmlFor="contact-nama">
+                    {isId ? 'Nama' : 'Name'} *
+                  </label>
+                </div>
+                <div
+                  ref={(el) => {
+                    wrapRefs.current.nama = el;
+                  }}
+                  className={`login-input-wrap${fieldErrors.nama ? ' is-error' : ''}`}
+                >
+                  <input
+                    ref={(el) => {
+                      inputRefs.current.nama = el;
+                    }}
+                    id="contact-nama"
+                    type="text"
+                    required
+                    value={contactForm.nama}
+                    onChange={handleChange('nama')}
+                    placeholder={
+                      isId
+                        ? 'Nama lengkap penanggung jawab gerai'
+                        : 'Full name of outlet person in charge'
+                    }
+                    aria-invalid={Boolean(fieldErrors.nama)}
+                    aria-describedby={
+                      fieldErrors.nama ? 'contact-nama-error' : undefined
+                    }
+                  />
+                  <span className="login-input-icon" aria-hidden="true">
+                    <User className="h-[18px] w-[18px]" />
+                  </span>
+                </div>
+                <div
+                  className={`login-err-collapse${fieldErrors.nama ? ' is-open' : ''}`}
+                  aria-live="polite"
+                >
+                  <p id="contact-nama-error" className="login-err-text" role="alert">
+                    {fieldErrors.nama}
+                  </p>
+                </div>
+              </div>
 
-              <InputField
-                label="Email"
-                required
-                darkMode={darkMode}
-                type="email"
-                value={contactForm.email}
-                onChange={handleChange('email')}
-                placeholder="email@domain.com"
-              />
+              {/* Email */}
+              <div className="login-field-group login-stagger login-stagger-4">
+                <div className="login-field-row">
+                  <label htmlFor="contact-email">Email *</label>
+                </div>
+                <div
+                  ref={(el) => {
+                    wrapRefs.current.email = el;
+                  }}
+                  className={`login-input-wrap${fieldErrors.email ? ' is-error' : ''}`}
+                >
+                  <input
+                    ref={(el) => {
+                      inputRefs.current.email = el;
+                    }}
+                    id="contact-email"
+                    type="email"
+                    required
+                    value={contactForm.email}
+                    onChange={handleChange('email')}
+                    placeholder="email@domain.com"
+                    aria-invalid={Boolean(fieldErrors.email)}
+                    aria-describedby={
+                      fieldErrors.email ? 'contact-email-error' : undefined
+                    }
+                  />
+                  <span className="login-input-icon" aria-hidden="true">
+                    <Mail className="h-[18px] w-[18px]" />
+                  </span>
+                </div>
+                <div
+                  className={`login-err-collapse${fieldErrors.email ? ' is-open' : ''}`}
+                  aria-live="polite"
+                >
+                  <p id="contact-email-error" className="login-err-text" role="alert">
+                    {fieldErrors.email}
+                  </p>
+                </div>
+              </div>
 
-              <InputField
-                label={isId ? 'Subjek' : 'Subject'}
-                required
-                darkMode={darkMode}
-                type="text"
-                value={contactForm.subjek}
-                onChange={handleChange('subjek')}
-                placeholder={
-                  isId
-                    ? 'Contoh: Kendala Akses Akun / Pengaturan Jam Kasir'
-                    : 'Example: Account Access Issue / Cashier Hours Setup'
-                }
-              />
+              {/* Subject */}
+              <div className="login-field-group login-stagger login-stagger-5">
+                <div className="login-field-row">
+                  <label htmlFor="contact-subjek">
+                    {isId ? 'Subjek' : 'Subject'} *
+                  </label>
+                </div>
+                <div
+                  ref={(el) => {
+                    wrapRefs.current.subjek = el;
+                  }}
+                  className={`login-input-wrap${fieldErrors.subjek ? ' is-error' : ''}`}
+                >
+                  <input
+                    ref={(el) => {
+                      inputRefs.current.subjek = el;
+                    }}
+                    id="contact-subjek"
+                    type="text"
+                    required
+                    value={contactForm.subjek}
+                    onChange={handleChange('subjek')}
+                    placeholder={
+                      isId
+                        ? 'Contoh: Kendala Akses Akun / Pengaturan Jam Kasir'
+                        : 'Example: Account Access Issue / Cashier Hours Setup'
+                    }
+                    aria-invalid={Boolean(fieldErrors.subjek)}
+                    aria-describedby={
+                      fieldErrors.subjek ? 'contact-subjek-error' : undefined
+                    }
+                  />
+                </div>
+                <div
+                  className={`login-err-collapse${fieldErrors.subjek ? ' is-open' : ''}`}
+                  aria-live="polite"
+                >
+                  <p id="contact-subjek-error" className="login-err-text" role="alert">
+                    {fieldErrors.subjek}
+                  </p>
+                </div>
+              </div>
 
-              <InputField
-                as="textarea"
-                rows={4}
-                label={isId ? 'Pesan' : 'Message'}
-                required
-                darkMode={darkMode}
-                value={contactForm.pesan}
-                onChange={handleChange('pesan')}
-                placeholder={
-                  isId
-                    ? 'Jelaskan kebutuhan atau detail permasalahan Anda (min. 15 karakter)...'
-                    : 'Describe your needs or issue details (min. 15 chars)...'
-                }
-              />
+              {/* Message */}
+              <div className="login-field-group login-stagger login-stagger-6">
+                <div className="login-field-row">
+                  <label htmlFor="contact-pesan">
+                    {isId ? 'Pesan' : 'Message'} *
+                  </label>
+                </div>
+                <div
+                  ref={(el) => {
+                    wrapRefs.current.pesan = el;
+                  }}
+                  className={`login-input-wrap${fieldErrors.pesan ? ' is-error' : ''}`}
+                >
+                  <textarea
+                    ref={(el) => {
+                      inputRefs.current.pesan = el;
+                    }}
+                    id="contact-pesan"
+                    rows={4}
+                    required
+                    value={contactForm.pesan}
+                    onChange={handleChange('pesan')}
+                    placeholder={
+                      isId
+                        ? 'Jelaskan kebutuhan atau detail permasalahan Anda (min. 15 karakter)...'
+                        : 'Describe your needs or issue details (min. 15 chars)...'
+                    }
+                    aria-invalid={Boolean(fieldErrors.pesan)}
+                    aria-describedby={
+                      fieldErrors.pesan ? 'contact-pesan-error' : undefined
+                    }
+                  />
+                </div>
+                <div
+                  className={`login-err-collapse${fieldErrors.pesan ? ' is-open' : ''}`}
+                  aria-live="polite"
+                >
+                  <p id="contact-pesan-error" className="login-err-text" role="alert">
+                    {fieldErrors.pesan}
+                  </p>
+                </div>
+              </div>
 
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--app-primary)] py-3 text-sm font-semibold text-white shadow-2xs transition-colors hover:bg-[var(--app-primary-hover)] disabled:opacity-50"
-              >
-                {isSubmitting ? (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                ) : (
-                  <Send className="h-4 w-4" aria-hidden="true" />
-                )}
-                <span>
-                  {isSubmitting
-                    ? isId
-                      ? 'Mengirim pesan...'
-                      : 'Sending message...'
-                    : isId
-                      ? 'Kirim pesan ke admin'
-                      : 'Send message to admin'}
-                </span>
-              </button>
+              {/* Submit Button */}
+              <div className="login-stagger login-stagger-7">
+                <button
+                  type="submit"
+                  disabled={submitState !== 'idle'}
+                  aria-busy={submitState === 'loading'}
+                  className={`login-submit${
+                    submitState === 'loading'
+                      ? ' is-loading'
+                      : submitState === 'done'
+                        ? ' is-done'
+                        : ''
+                  }`}
+                >
+                  <span className="login-submit-hover-layer" aria-hidden="true" />
+                  <span className="login-submit-label inline-flex items-center justify-center gap-2">
+                    <Send className="h-4 w-4" aria-hidden="true" />
+                    <span>
+                      {isId ? 'Kirim pesan ke admin' : 'Send message to admin'}
+                    </span>
+                  </span>
+                  <span
+                    className="login-submit-spinner"
+                    aria-hidden={submitState !== 'loading'}
+                  >
+                    <span className="login-spinner-ring" />
+                  </span>
+                  <span
+                    className="login-submit-check"
+                    aria-hidden={submitState !== 'done'}
+                  >
+                    <Check className="h-5 w-5" strokeWidth={3} />
+                  </span>
+                </button>
+              </div>
 
-              <p className="pt-1 text-center text-[11px] leading-relaxed text-[var(--app-text-secondary)]">
-                {isId ? 'Dengan mengirim pesan, Anda menyetujui ' : 'By submitting, you agree to our '}
+              <p className="login-stagger login-stagger-8 pt-4 text-center text-[11px] leading-relaxed text-[var(--login-muted)]">
+                {isId
+                  ? 'Dengan mengirim pesan, Anda menyetujui '
+                  : 'By submitting, you agree to our '}
                 <button
                   type="button"
                   onClick={() => setPolicyModal('terms')}
-                  className="font-semibold text-[var(--app-primary-accent)] hover:underline"
+                  className="font-semibold text-[var(--login-link)] hover:underline"
                 >
                   {isId ? 'Ketentuan Penggunaan' : 'Terms of Use'}
                 </button>
@@ -196,7 +411,7 @@ export default function ContactAdminPage({
                 <button
                   type="button"
                   onClick={() => setPolicyModal('privacy')}
-                  className="font-semibold text-[var(--app-primary-accent)] hover:underline"
+                  className="font-semibold text-[var(--login-link)] hover:underline"
                 >
                   {isId ? 'Kebijakan Privasi' : 'Privacy Policy'}
                 </button>
@@ -204,26 +419,28 @@ export default function ContactAdminPage({
               </p>
             </form>
           ) : (
-            <div className="py-6 text-center">
+            <div className="auth-success-panel py-6 text-center">
               <CheckCircle2
-                className="mx-auto mb-3 h-12 w-12 text-[var(--app-success-text)]"
+                className="auth-success-icon mx-auto mb-3 h-12 w-12"
                 aria-hidden="true"
               />
-              <h2 className="mb-1 text-lg font-bold text-[var(--app-text-primary)]">
+              <h2 className="mb-1 text-lg font-extrabold text-[var(--login-text)]">
                 {isId ? 'Pesan Terkirim!' : 'Message Sent!'}
               </h2>
-              <p className="mb-3 inline-block rounded-lg border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] px-3 py-1 font-mono text-xs font-bold text-[var(--app-primary-accent)]">
+              <p className="mb-3 inline-block rounded-lg border border-[var(--login-hd-border)] bg-[var(--login-hd-bg)] px-3 py-1 font-mono text-xs font-bold text-[var(--login-link)]">
                 {submittedTicketId}
               </p>
-              <p className="mb-5 text-xs leading-relaxed text-[var(--app-text-secondary)]">
+              <p className="mb-5 text-xs leading-relaxed text-[var(--login-muted)]">
                 {isId ? (
                   <>
-                    Terima kasih, <strong>{contactForm.nama}</strong>. Tiket Anda sudah tercatat dan balasan akan diarahkan ke{' '}
+                    Terima kasih, <strong>{contactForm.nama}</strong>. Tiket
+                    Anda sudah tercatat dan balasan akan diarahkan ke{' '}
                     <strong>{contactForm.email}</strong>.
                   </>
                 ) : (
                   <>
-                    Thank you, <strong>{contactForm.nama}</strong>. Your ticket has been logged and replies will be sent to{' '}
+                    Thank you, <strong>{contactForm.nama}</strong>. Your ticket
+                    has been logged and replies will be sent to{' '}
                     <strong>{contactForm.email}</strong>.
                   </>
                 )}
@@ -231,14 +448,14 @@ export default function ContactAdminPage({
               <div className="flex flex-wrap justify-center gap-2">
                 <Link
                   to="/login"
-                  className="inline-flex min-h-[42px] items-center rounded-xl bg-[var(--app-primary)] px-5 py-2 text-xs font-semibold text-white hover:bg-[var(--app-primary-hover)]"
+                  className="inline-flex min-h-[42px] items-center rounded-xl bg-[var(--login-brand)] px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--login-brand-dark)]"
                 >
                   {isId ? 'Kembali ke Halaman Masuk' : 'Back to Sign In'}
                 </Link>
                 <Link
                   to="/pusat-bantuan"
                   state={{ initialTab: 'tickets' }}
-                  className="inline-flex min-h-[42px] items-center rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-5 py-2 text-xs font-semibold text-[var(--app-text-primary)] hover:bg-[var(--app-card-bg)]"
+                  className="inline-flex min-h-[42px] items-center rounded-xl border border-[var(--login-line)] bg-[var(--login-field)] px-5 py-2 text-xs font-semibold text-[var(--login-text)] transition-colors hover:border-[var(--login-brand)]"
                 >
                   {isId ? 'Lihat di Pusat Bantuan' : 'View in Help Center'}
                 </Link>

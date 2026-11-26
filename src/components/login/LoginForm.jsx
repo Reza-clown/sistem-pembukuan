@@ -1,0 +1,314 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Check, Eye, EyeOff, Mail } from 'lucide-react';
+import TopRightControls from '../TopRightControls';
+import {
+  EMAIL_PATTERN,
+  prefersReducedMotion,
+  triggerFieldShake,
+} from './authMotion';
+
+const COPY = {
+  ID: {
+    title: 'Selamat datang',
+    subtitle: 'Masuk untuk mengelola pembukuan dan laporan keuangan gerai Anda.',
+    emailLabel: 'Email',
+    emailPlaceholder: 'nama@pumpkinutfood.id',
+    passwordLabel: 'Kata sandi',
+    passwordPlaceholder: '••••••••',
+    forgotPassword: 'Lupa kata sandi?',
+    submit: 'Masuk ke Sistem',
+    submittingLabel: 'Memproses masuk',
+    successLabel: 'Berhasil masuk',
+    helpPrompt: 'Mengalami kendala saat masuk?',
+    contactAdmin: 'Hubungi admin',
+    emailError: 'Email tidak valid',
+    passwordError: 'Kata sandi minimal 6 karakter',
+    showPassword: 'Tampilkan kata sandi',
+    hidePassword: 'Sembunyikan kata sandi',
+  },
+  EN: {
+    title: 'Welcome back',
+    subtitle:
+      'Sign in to manage your outlet bookkeeping and financial reports.',
+    emailLabel: 'Email',
+    emailPlaceholder: 'name@pumpkinutfood.id',
+    passwordLabel: 'Password',
+    passwordPlaceholder: '••••••••',
+    forgotPassword: 'Forgot password?',
+    submit: 'Sign in',
+    submittingLabel: 'Signing in',
+    successLabel: 'Signed in',
+    helpPrompt: 'Having trouble signing in?',
+    contactAdmin: 'Contact admin',
+    emailError: 'Invalid email address',
+    passwordError: 'Password must be at least 6 characters',
+    showPassword: 'Show password',
+    hidePassword: 'Hide password',
+  },
+};
+
+export default function LoginForm({
+  lang,
+  setLang,
+  darkMode,
+  setDarkMode,
+  onAuthenticate,
+  onAuthSuccess,
+}) {
+  const t = COPY[lang === 'EN' ? 'EN' : 'ID'];
+  const isEn = lang === 'EN';
+
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+
+  const [emailError, setEmailError] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [submitState, setSubmitState] = useState('idle'); // 'idle' | 'loading' | 'done'
+
+  const emailWrapRef = useRef(null);
+  const passwordWrapRef = useRef(null);
+  const emailInputRef = useRef(null);
+  const passwordInputRef = useRef(null);
+  const doneTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (doneTimerRef.current) {
+        window.clearTimeout(doneTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleEmailChange = (event) => {
+    setEmail(event.target.value);
+    if (emailError) setEmailError('');
+    if (authError) setAuthError('');
+  };
+
+  const handlePasswordChange = (event) => {
+    setPassword(event.target.value);
+    if (passwordError) setPasswordError('');
+    if (authError) setAuthError('');
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (submitState !== 'idle') return;
+
+    const trimmedEmail = email.trim();
+    let hasInvalidField = false;
+
+    if (!EMAIL_PATTERN.test(trimmedEmail)) {
+      setEmailError(t.emailError);
+      triggerFieldShake(emailWrapRef);
+      hasInvalidField = true;
+    } else {
+      setEmailError('');
+    }
+
+    if (password.length < 6) {
+      setPasswordError(t.passwordError);
+      triggerFieldShake(passwordWrapRef);
+      hasInvalidField = true;
+    } else {
+      setPasswordError('');
+    }
+
+    if (hasInvalidField) {
+      if (!EMAIL_PATTERN.test(trimmedEmail)) {
+        emailInputRef.current?.focus();
+      } else {
+        passwordInputRef.current?.focus();
+      }
+      return;
+    }
+
+    setAuthError('');
+    setSubmitState('loading');
+
+    try {
+      const result = await onAuthenticate({ email: trimmedEmail, password });
+      if (!result?.ok) {
+        setSubmitState('idle');
+        const message = isEn ? result?.messageEn : result?.messageId;
+        if (result?.reason === 'invalid_password') {
+          setPasswordError(message || t.passwordError);
+          triggerFieldShake(passwordWrapRef);
+          passwordInputRef.current?.focus();
+        } else {
+          setAuthError(message || t.emailError);
+          triggerFieldShake(emailWrapRef);
+        }
+        return;
+      }
+
+      setSubmitState('done');
+      const delayMs = prefersReducedMotion() ? 60 : 550;
+      doneTimerRef.current = window.setTimeout(() => {
+        onAuthSuccess(result.user);
+      }, delayMs);
+    } catch {
+      setSubmitState('idle');
+      setAuthError(
+        isEn
+          ? 'Unable to verify credentials right now.'
+          : 'Tidak dapat memverifikasi akun saat ini.',
+      );
+    }
+  };
+
+  return (
+    <section className="login-right">
+      {/* Top-Right Language & Theme Controls */}
+      <div className="login-tools">
+        <TopRightControls
+          lang={lang}
+          setLang={setLang}
+          darkMode={darkMode}
+          setDarkMode={setDarkMode}
+        />
+      </div>
+
+      {/* Main Login Form */}
+      <form className="login-form" onSubmit={handleSubmit} noValidate>
+        <h1 className="login-title login-stagger login-stagger-1">{t.title}</h1>
+        <p className="login-sub login-stagger login-stagger-2">{t.subtitle}</p>
+
+        {authError && (
+          <div className="login-alert" role="alert">
+            {authError}
+          </div>
+        )}
+
+        {/* Email Field */}
+        <div className="login-field-group login-stagger login-stagger-3">
+          <div className="login-field-row">
+            <label htmlFor="login-email">{t.emailLabel} *</label>
+          </div>
+          <div
+            ref={emailWrapRef}
+            className={`login-input-wrap${emailError ? ' is-error' : ''}`}
+          >
+            <input
+              ref={emailInputRef}
+              id="login-email"
+              type="email"
+              name="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={handleEmailChange}
+              placeholder={t.emailPlaceholder}
+              aria-invalid={Boolean(emailError)}
+              aria-describedby={emailError ? 'login-email-error' : undefined}
+            />
+            <span className="login-input-icon" aria-hidden="true">
+              <Mail className="h-[18px] w-[18px]" />
+            </span>
+          </div>
+          <div
+            className={`login-err-collapse${emailError ? ' is-open' : ''}`}
+            aria-live="polite"
+          >
+            <p id="login-email-error" className="login-err-text" role="alert">
+              {emailError}
+            </p>
+          </div>
+        </div>
+
+        {/* Password Field */}
+        <div className="login-field-group login-stagger login-stagger-4">
+          <div className="login-field-row">
+            <label htmlFor="login-password">{t.passwordLabel} *</label>
+            <Link to="/forgot-password">{t.forgotPassword}</Link>
+          </div>
+          <div
+            ref={passwordWrapRef}
+            className={`login-input-wrap${passwordError ? ' is-error' : ''}`}
+          >
+            <input
+              ref={passwordInputRef}
+              id="login-password"
+              type={showPassword ? 'text' : 'password'}
+              name="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={handlePasswordChange}
+              placeholder={t.passwordPlaceholder}
+              aria-invalid={Boolean(passwordError)}
+              aria-describedby={
+                passwordError ? 'login-password-error' : undefined
+              }
+            />
+            <button
+              type="button"
+              className={`login-eye-btn${showPassword ? ' is-visible' : ''}`}
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-pressed={showPassword}
+              aria-label={showPassword ? t.hidePassword : t.showPassword}
+            >
+              {showPassword ? (
+                <EyeOff className="h-[18px] w-[18px]" aria-hidden="true" />
+              ) : (
+                <Eye className="h-[18px] w-[18px]" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+          <div
+            className={`login-err-collapse${passwordError ? ' is-open' : ''}`}
+            aria-live="polite"
+          >
+            <p id="login-password-error" className="login-err-text" role="alert">
+              {passwordError}
+            </p>
+          </div>
+        </div>
+
+        {/* Submit Button */}
+        <div className="login-stagger login-stagger-5">
+          <button
+            type="submit"
+            disabled={submitState !== 'idle'}
+            aria-busy={submitState === 'loading'}
+            className={`login-submit${
+              submitState === 'loading'
+                ? ' is-loading'
+                : submitState === 'done'
+                  ? ' is-done'
+                  : ''
+            }`}
+          >
+            <span className="login-submit-hover-layer" aria-hidden="true" />
+            <span className="login-submit-label">{t.submit}</span>
+            <span
+              className="login-submit-spinner"
+              aria-label={
+                submitState === 'loading' ? t.submittingLabel : undefined
+              }
+              aria-hidden={submitState !== 'loading'}
+            >
+              <span className="login-spinner-ring" />
+            </span>
+            <span
+              className="login-submit-check"
+              aria-label={submitState === 'done' ? t.successLabel : undefined}
+              aria-hidden={submitState !== 'done'}
+            >
+              <Check className="h-5 w-5" strokeWidth={3} />
+            </span>
+          </button>
+        </div>
+
+        {/* Footer Help Link */}
+        <p className="login-help login-stagger login-stagger-6">
+          {t.helpPrompt}{' '}
+          <Link to="/contact-admin">{t.contactAdmin}</Link>
+        </p>
+      </form>
+    </section>
+  );
+}

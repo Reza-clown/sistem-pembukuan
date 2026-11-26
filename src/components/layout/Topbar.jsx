@@ -358,18 +358,24 @@ export default function Topbar({
           <div
             role="group"
             aria-label={lang === 'ID' ? 'Pilih Bahasa' : 'Select Language'}
-            className="flex h-11 items-center rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-1 text-xs font-semibold"
+            className="app-lang-seg"
           >
+            <span
+              aria-hidden="true"
+              style={{
+                transform:
+                  lang === 'EN' ? 'translate3d(100%, 0, 0)' : 'translate3d(0, 0, 0)',
+              }}
+              className="app-lang-thumb pointer-events-none"
+            />
             {['ID', 'EN'].map((code) => (
               <button
                 key={code}
                 type="button"
                 onClick={() => setLang(code)}
                 aria-pressed={lang === code}
-                className={`h-8 rounded-lg px-2 sm:px-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
-                  lang === code
-                    ? 'bg-[var(--app-card-bg)] text-[var(--app-primary-accent)] shadow-2xs'
-                    : 'text-[var(--app-text-secondary)] hover:text-[var(--app-text-primary)]'
+                className={`focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
+                  lang === code ? 'is-active' : ''
                 }`}
               >
                 {code}
@@ -400,14 +406,12 @@ export default function Topbar({
                   : 'Switch to dark mode'
             }
             aria-pressed={darkMode}
-            className={`btn-press flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] transition-colors hover:bg-[var(--app-surface-elevated)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
-              darkMode ? 'text-[var(--app-warning)]' : 'text-[var(--app-text-secondary)] hover:text-[var(--app-text-primary)]'
-            }`}
+            className="app-theme-btn focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             {darkMode ? (
-              <Moon className="h-4 w-4" aria-hidden="true" />
+              <Moon className="h-[18px] w-[18px]" aria-hidden="true" />
             ) : (
-              <Sun className="h-4 w-4" aria-hidden="true" />
+              <Sun className="h-[18px] w-[18px]" aria-hidden="true" />
             )}
           </button>
 
@@ -426,14 +430,22 @@ export default function Topbar({
                   ? `${copy.notificationsTitle} (${unreadCount})`
                   : copy.notificationsTitle
               }
-              className="relative flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)] transition-colors hover:bg-[var(--app-surface-elevated)] hover:text-[var(--app-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+              className={`app-notif-btn focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
+                unreadCount > 0 ? 'has-unread' : ''
+              }`}
             >
-              <Bell className="h-4 w-4" aria-hidden="true" />
+              <Bell
+                className="app-notif-bell-icon h-[18px] w-[18px]"
+                aria-hidden="true"
+              />
               {unreadCount > 0 && (
                 <span
                   aria-hidden="true"
-                  className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-[var(--app-primary)] ring-2 ring-[var(--app-card-bg)]"
-                />
+                  className="pointer-events-none absolute right-2 top-2 flex h-2 w-2"
+                >
+                  <span className="app-notif-ping" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-[var(--app-primary)] ring-2 ring-[var(--app-card-bg)]" />
+                </span>
               )}
             </button>
 
@@ -441,7 +453,7 @@ export default function Topbar({
               <div
                 role="region"
                 aria-label={copy.notificationsTitle}
-                className="anim-pop-in absolute right-0 top-[calc(100%+8px)] z-40 w-[300px] sm:w-[340px] max-w-[calc(100vw-24px)] rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-elevated)] p-3 shadow-xl"
+                className="app-notif-popover absolute right-0 top-[calc(100%+8px)] z-40 w-[300px] sm:w-[340px] max-w-[calc(100vw-24px)] rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-elevated)] p-3 shadow-xl"
               >
                 <div className="mb-2 flex items-center justify-between px-1">
                   <div className="flex items-center gap-2">
@@ -449,7 +461,7 @@ export default function Topbar({
                       {copy.notificationsTitle}
                     </h2>
                     {unreadCount > 0 && (
-                      <span className="rounded-full border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] px-2 py-0.5 text-[11px] font-bold text-[var(--app-primary-accent)]">
+                      <span className="anim-pop-in rounded-full border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] px-2 py-0.5 text-[11px] font-bold text-[var(--app-primary-accent)] tabular-nums">
                         {unreadCount}
                       </span>
                     )}
@@ -458,7 +470,7 @@ export default function Topbar({
                     <button
                       type="button"
                       onClick={onMarkAllNotificationsRead}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--app-primary-accent)] hover:underline"
+                      className="btn-press inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-xs font-semibold text-[var(--app-primary-accent)] hover:underline"
                     >
                       <Check className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{copy.markAllRead}</span>
@@ -472,8 +484,12 @@ export default function Topbar({
                   </p>
                 ) : (
                   <ul className="space-y-1.5 max-h-[300px] overflow-y-auto">
-                    {notifications.map((notif) => (
-                      <li key={notif.id}>
+                    {notifications.map((notif, index) => (
+                      <li
+                        key={notif.id}
+                        style={{ '--notif-i': Math.min(index, 6) }}
+                        className="app-notif-item"
+                      >
                         <button
                           type="button"
                           onClick={() => onMarkNotificationRead(notif.id)}
@@ -487,12 +503,14 @@ export default function Topbar({
                             <p className="text-xs font-semibold text-[var(--app-text-primary)]">
                               {lang === 'ID' ? notif.titleId : notif.titleEn}
                             </p>
-                            {notif.unread && (
-                              <span
-                                aria-hidden="true"
-                                className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[var(--app-primary)]"
-                              />
-                            )}
+                            <span
+                              aria-hidden="true"
+                              className={`mt-1 h-2 w-2 shrink-0 rounded-full bg-[var(--app-primary)] transition-[opacity,transform] duration-200 ${
+                                notif.unread
+                                  ? 'scale-100 opacity-100'
+                                  : 'scale-0 opacity-0'
+                              }`}
+                            />
                           </div>
                           <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--app-text-secondary)]">
                             {lang === 'ID' ? notif.descId : notif.descEn}

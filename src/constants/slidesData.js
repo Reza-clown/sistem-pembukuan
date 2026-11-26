@@ -1,29 +1,32 @@
 export const SLIDES = [
   {
     id: 0,
+    revenue: 'Rp 4.250.000',
     title: 'Kelola Pembukuan & Kasir Jadi Lebih Mudah',
     subtitle:
-      'Sistem Pembukuan Digital dan Rekapitulasi Laporan Keuangan gerai kuliner Pumpkinutfood.',
-    titleEn: 'Manage Bookkeeping & Cashier Effortlessly',
+      'Sistem pembukuan digital dan rekapitulasi laporan keuangan gerai kuliner Pumpkinutfood.',
+    titleEn: 'Bookkeeping & POS Made Easier',
     subtitleEn:
-      'Digital Bookkeeping System and Financial Report Recapitulation for Pumpkinutfood culinary outlets.',
+      'Digital bookkeeping and financial reporting for the Pumpkinutfood culinary shop.',
   },
   {
     id: 1,
-    title: 'Pantau Omzet & Shift Kasir Secara Real-Time',
+    revenue: 'Rp 245.900.000',
+    title: 'Pantau Omzet & Laba Real-time',
     subtitle:
-      'Sinkronisasi otomatis transaksi POS harian dengan akurasi 100% langsung dari perangkat kasir.',
-    titleEn: 'Monitor Revenue & Cashier Shifts in Real-Time',
+      'Lihat performa penjualan harian, margin, dan menu terlaris dalam satu dasbor.',
+    titleEn: 'Track Revenue & Profit Live',
     subtitleEn:
-      'Automatic synchronization of daily POS transactions with 100% accuracy directly from cashier devices.',
+      'See daily sales, margins and best sellers in a single dashboard.',
   },
   {
     id: 2,
-    title: 'Laporan Laba-Rugi Terintegrasi Dalam Satu Klik',
+    revenue: 'Rp 80.581.430',
+    title: 'Stok & Staf Terkontrol Rapi',
     subtitle:
-      'Analisis performa menu terlaris dan arus kas bersih setiap gerai tanpa rekap manual.',
-    titleEn: 'Integrated Profit & Loss Reports in One Click',
+      'Atur stok bahan, supplier, dan shift staf tanpa ribet — semua tersinkron otomatis.',
+    titleEn: 'Stock & Staff Under Control',
     subtitleEn:
-      'Analyze best-selling menu performance and net cash flow across outlets without manual recap.',
+      'Manage ingredients, suppliers and shifts effortlessly — all synced automatically.',
   },
 ];

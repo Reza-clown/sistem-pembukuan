@@ -37,6 +37,7 @@ export default function DashboardLayout({
   onChangeUiState,
   userPermissions = null,
   scrollAreaClassName = '',
+  disableAutoStagger = false,
   children,
 }) {
   const location = useLocation();
@@ -108,7 +109,9 @@ export default function DashboardLayout({
         >
           <main
             key={location.pathname}
-            className="anim-page-enter mx-auto w-full max-w-[1380px] px-4 py-6 sm:px-7 sm:py-7 lg:px-9 lg:py-8"
+            className={`app-menu-main mx-auto w-full max-w-[1380px] px-4 py-6 sm:px-7 sm:py-7 lg:px-9 lg:py-8 ${
+              disableAutoStagger ? 'anim-page-enter' : 'app-menu-stagger'
+            }`}
           >
             {children}
           </main>

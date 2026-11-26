@@ -43,9 +43,9 @@ export default function DashboardHeader({
   return (
     <section
       aria-label={lang === 'ID' ? 'Header Ringkasan' : 'Summary Header'}
-      className="mb-7 flex flex-col gap-5 sm:mb-8 lg:flex-row lg:items-center lg:justify-between"
+      className="relative z-20 mb-7 flex flex-col gap-5 sm:mb-8 lg:flex-row lg:items-center lg:justify-between"
     >
-      <div className="min-w-0">
+      <div className="min-w-0 bo-rise" style={{ '--i': 0 }}>
         <h1 className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] sm:text-[28px]">
           {copy.greeting}
         </h1>
@@ -54,7 +54,7 @@ export default function DashboardHeader({
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 bo-rise" style={{ '--i': 1 }}>
         <div ref={dropdownRef} className="relative">
           <button
             type="button"

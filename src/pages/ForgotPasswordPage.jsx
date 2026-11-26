@@ -1,8 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Lock, ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, Check, CheckCircle2, Lock, Mail } from 'lucide-react';
 import AuthLayout from '../components/AuthLayout';
-import InputField from '../components/InputField';
+import {
+  EMAIL_PATTERN,
+  prefersReducedMotion,
+  triggerFieldShake,
+} from '../components/login/authMotion';
 
 export default function ForgotPasswordPage({
   lang,
@@ -10,13 +14,51 @@ export default function ForgotPasswordPage({
   darkMode,
   setDarkMode,
 }) {
+  const isId = lang === 'ID';
   const [resetEmail, setResetEmail] = useState('');
+  const [emailError, setEmailError] = useState('');
+  const [submitState, setSubmitState] = useState('idle'); // 'idle' | 'loading' | 'done'
   const [resetSent, setResetSent] = useState(false);
 
-  const handleForgotSubmit = (e) => {
-    e.preventDefault();
-    if (!resetEmail) return;
-    setResetSent(true);
+  const emailWrapRef = useRef(null);
+  const emailInputRef = useRef(null);
+  const timersRef = useRef([]);
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      timers.forEach((id) => window.clearTimeout(id));
+    };
+  }, []);
+
+  const handleForgotSubmit = (event) => {
+    event.preventDefault();
+    if (submitState !== 'idle') return;
+
+    const cleanEmail = resetEmail.trim();
+    if (!EMAIL_PATTERN.test(cleanEmail)) {
+      setEmailError(isId ? 'Email tidak valid' : 'Invalid email address');
+      triggerFieldShake(emailWrapRef);
+      emailInputRef.current?.focus();
+      return;
+    }
+
+    setEmailError('');
+    setResetEmail(cleanEmail);
+    setSubmitState('loading');
+
+    const loadMs = prefersReducedMotion() ? 20 : 380;
+    const doneMs = prefersReducedMotion() ? 40 : 520;
+
+    const t1 = window.setTimeout(() => {
+      setSubmitState('done');
+      const t2 = window.setTimeout(() => {
+        setResetSent(true);
+        setSubmitState('idle');
+      }, doneMs);
+      timersRef.current.push(t2);
+    }, loadMs);
+    timersRef.current.push(t1);
   };
 
   return (
@@ -26,12 +68,12 @@ export default function ForgotPasswordPage({
       darkMode={darkMode}
       setDarkMode={setDarkMode}
     >
-      <div className="w-full max-w-[420px] rounded-3xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-8 shadow-sm transition-colors sm:p-10">
-        {/* Icon */}
-        <div className="mb-6 flex justify-center">
-          <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]">
+      <div className="auth-card max-w-[430px] p-8 sm:p-10">
+        {/* Lock Icon Badge */}
+        <div className="login-stagger login-stagger-1 mb-6 flex justify-center">
+          <div className="auth-lock-badge">
             <Lock className="h-7 w-7" aria-hidden="true" />
-            <span className="absolute -bottom-1.5 right-1.5 rounded-full bg-[var(--app-primary)] px-1.5 py-0.5 text-[9px] font-black text-white shadow-2xs">
+            <span className="auth-lock-dots" aria-hidden="true">
               ••••
             </span>
           </div>
@@ -40,59 +82,112 @@ export default function ForgotPasswordPage({
         {!resetSent ? (
           <>
             <div className="mb-6 text-center">
-              <h1 className="mb-2 text-2xl font-extrabold text-[var(--app-text-primary)]">
-                {lang === 'ID' ? 'Lupa kata sandi?' : 'Forgot password?'}
+              <h1 className="login-stagger login-stagger-2 mb-2 text-2xl font-extrabold tracking-tight text-[var(--login-text)]">
+                {isId ? 'Lupa kata sandi?' : 'Forgot password?'}
               </h1>
-              <p className="text-xs leading-relaxed text-[var(--app-text-secondary)] sm:text-sm">
-                {lang === 'ID'
+              <p className="login-stagger login-stagger-3 text-xs leading-relaxed text-[var(--login-muted)] sm:text-sm">
+                {isId
                   ? 'Jangan khawatir, kami akan mengirimkan tautan reset agar Anda dapat kembali masuk.'
                   : "Don't worry, we'll send you a reset link so you can get back in."}
               </p>
             </div>
 
-            <form onSubmit={handleForgotSubmit} className="space-y-4">
-              <InputField
-                label={lang === 'ID' ? 'Email terdaftar' : 'Registered email'}
-                type="email"
-                required
-                darkMode={darkMode}
-                value={resetEmail}
-                onChange={(e) => setResetEmail(e.target.value)}
-                placeholder="nama@pumpkinutfood.id"
-              />
+            <form onSubmit={handleForgotSubmit} noValidate>
+              <div className="login-field-group login-stagger login-stagger-4">
+                <div className="login-field-row">
+                  <label htmlFor="forgot-email">
+                    {isId ? 'Email terdaftar' : 'Registered email'} *
+                  </label>
+                </div>
+                <div
+                  ref={emailWrapRef}
+                  className={`login-input-wrap${emailError ? ' is-error' : ''}`}
+                >
+                  <input
+                    ref={emailInputRef}
+                    id="forgot-email"
+                    type="email"
+                    name="email"
+                    autoComplete="email"
+                    required
+                    value={resetEmail}
+                    onChange={(event) => {
+                      setResetEmail(event.target.value);
+                      if (emailError) setEmailError('');
+                    }}
+                    placeholder="nama@pumpkinutfood.id"
+                    aria-invalid={Boolean(emailError)}
+                    aria-describedby={emailError ? 'forgot-email-error' : undefined}
+                  />
+                  <span className="login-input-icon" aria-hidden="true">
+                    <Mail className="h-[18px] w-[18px]" />
+                  </span>
+                </div>
+                <div
+                  className={`login-err-collapse${emailError ? ' is-open' : ''}`}
+                  aria-live="polite"
+                >
+                  <p id="forgot-email-error" className="login-err-text" role="alert">
+                    {emailError}
+                  </p>
+                </div>
+              </div>
 
-              <button
-                type="submit"
-                className="w-full min-h-[44px] cursor-pointer rounded-xl bg-[var(--app-primary)] py-3 text-sm font-semibold text-white shadow-2xs transition-colors hover:bg-[var(--app-primary-hover)]"
-              >
-                {lang === 'ID' ? 'Kirim tautan reset' : 'Send reset link'}
-              </button>
+              <div className="login-stagger login-stagger-5">
+                <button
+                  type="submit"
+                  disabled={submitState !== 'idle'}
+                  aria-busy={submitState === 'loading'}
+                  className={`login-submit${
+                    submitState === 'loading'
+                      ? ' is-loading'
+                      : submitState === 'done'
+                        ? ' is-done'
+                        : ''
+                  }`}
+                >
+                  <span className="login-submit-hover-layer" aria-hidden="true" />
+                  <span className="login-submit-label">
+                    {isId ? 'Kirim tautan reset' : 'Send reset link'}
+                  </span>
+                  <span
+                    className="login-submit-spinner"
+                    aria-hidden={submitState !== 'loading'}
+                  >
+                    <span className="login-spinner-ring" />
+                  </span>
+                  <span
+                    className="login-submit-check"
+                    aria-hidden={submitState !== 'done'}
+                  >
+                    <Check className="h-5 w-5" strokeWidth={3} />
+                  </span>
+                </button>
+              </div>
             </form>
           </>
         ) : (
-          <div className="py-4 text-center">
-            <CheckCircle2 className="mx-auto mb-3 h-12 w-12 text-[var(--app-success-text)]" aria-hidden="true" />
-            <h2 className="mb-1 text-lg font-bold text-[var(--app-text-primary)]">
-              {lang === 'ID' ? 'Tautan Terkirim!' : 'Reset Link Sent!'}
+          <div className="auth-success-panel py-4 text-center">
+            <CheckCircle2
+              className="auth-success-icon mx-auto mb-3 h-12 w-12"
+              aria-hidden="true"
+            />
+            <h2 className="mb-1.5 text-lg font-extrabold text-[var(--login-text)]">
+              {isId ? 'Tautan Terkirim!' : 'Reset Link Sent!'}
             </h2>
-            <p className="mb-4 text-xs text-[var(--app-text-secondary)]">
-              {lang === 'ID'
+            <p className="mb-2 text-xs leading-relaxed text-[var(--login-muted)] sm:text-sm">
+              {isId
                 ? `Silakan periksa kotak masuk email ${resetEmail} untuk mengatur ulang kata sandi Anda.`
                 : `Please check your inbox at ${resetEmail} to reset your password.`}
             </p>
           </div>
         )}
 
-        <div className="mt-6 text-center">
-          <Link
-            to="/login"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--app-text-secondary)] transition-colors hover:text-[var(--app-text-primary)]"
-          >
+        <div className="login-stagger login-stagger-6 mt-6 text-center">
+          <Link to="/login" className="auth-back-link">
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>
-              {lang === 'ID'
-                ? 'Kembali ke halaman masuk'
-                : 'Back to sign in page'}
+              {isId ? 'Kembali ke halaman masuk' : 'Back to sign in page'}
             </span>
           </Link>
         </div>

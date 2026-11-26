@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Plus, Printer, Receipt, Wallet, X } from 'lucide-react';
+import { BrandLogoMark } from '../BrandLogo';
 import { RECEIPT_WIDTH_OPTIONS } from '../../constants/outletSettingsData';
 import {
   formatRupiah,
@@ -562,12 +563,10 @@ export default function PosReceiptSection({
             >
               <div className="border-b border-dashed border-[var(--app-border)] pb-3 text-center">
                 {receipt.showLogo && (
-                  <img
-                    src="/logo-pumpkinut.png"
-                    alt="Logo Pumpkinut"
-                    width={36}
-                    height={36}
-                    className="mx-auto mb-2 h-9 w-9 rounded-lg object-contain"
+                  <BrandLogoMark
+                    size="md"
+                    animated={false}
+                    className="mx-auto mb-2 shadow-none"
                   />
                 )}
                 <p className="text-sm font-extrabold tracking-tight">
