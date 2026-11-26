@@ -97,11 +97,13 @@ export default function TransactionForm({
   const [optionalDetailsOpen, setOptionalDetailsOpen] = useState(() =>
     Boolean(formData.receiptNumber || formData.customerName || formData.notes),
   );
+  const [tabSlideDir, setTabSlideDir] = useState(null);
 
   const categoryDropdownRef = useRef(null);
   const errorSummaryRef = useRef(null);
   const notesTextareaRef = useRef(null);
   const submitLockRef = useRef(false);
+  const slideRafRef = useRef(null);
 
   const selectedCategory = useMemo(
     () => categories.find((cat) => cat.id === formData.category) || categories[0],
@@ -144,6 +146,9 @@ export default function TransactionForm({
     return () => {
       clearInterval(timer);
       window.removeEventListener('focus', syncClock);
+      if (slideRafRef.current !== null) {
+        window.cancelAnimationFrame(slideRafRef.current);
+      }
     };
   }, []);
 
@@ -168,10 +173,18 @@ export default function TransactionForm({
 
   const handleFlowTypeChange = (nextType) => {
     if (nextType === formData.type) return;
+    if (slideRafRef.current !== null) {
+      window.cancelAnimationFrame(slideRafRef.current);
+    }
+    setTabSlideDir(null);
     onChangeFormData({ type: nextType });
     setErrors({});
     setCategoryMenuOpen(false);
     if (submitError) onClearSubmitError();
+    slideRafRef.current = window.requestAnimationFrame(() => {
+      slideRafRef.current = null;
+      setTabSlideDir(nextType === 'expense' ? 'to-expense' : 'to-income');
+    });
   };
 
   const handleAddCustomCategorySubmit = () => {
@@ -337,6 +350,12 @@ export default function TransactionForm({
 
   const showCatalogPicker =
     formData.type === 'income' && activeCatalogMenus.length > 0;
+  const tabSlideClass =
+    tabSlideDir === 'to-expense'
+      ? 'tx-tab-slide-right'
+      : tabSlideDir === 'to-income'
+        ? 'tx-tab-slide-left'
+        : '';
 
   return (
     <form
@@ -430,6 +449,18 @@ export default function TransactionForm({
           </div>
         </div>
 
+        {/* Transitioning Form Content (preserves input state without remounting) */}
+        <div
+          onAnimationEnd={(event) => {
+            if (
+              event.animationName === 'tx-slide-from-right' ||
+              event.animationName === 'tx-slide-from-left'
+            ) {
+              setTabSlideDir(null);
+            }
+          }}
+          className={`space-y-4 overflow-x-clip ${tabSlideClass}`}
+        >
         {/* Warm Recessed Box: Nominal + Quick Presets + Menu Katalog + Kategori */}
         <div className="space-y-4 rounded-2xl border border-[var(--tx-border)] bg-[var(--tx-surface-secondary)] p-4 sm:p-5">
           <TransactionAmountInput
@@ -919,6 +950,7 @@ export default function TransactionForm({
               <Printer className="h-4 w-4 text-[var(--tx-text-secondary)]" aria-hidden="true" />
             </button>
           </div>
+        </div>
         </div>
       </div>
     </form>
