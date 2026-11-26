@@ -121,12 +121,7 @@ export default function HelpTicketsSection({
           <SettingsSectionCard
             id="help-create-ticket-card"
             icon={Send}
-            title={isId ? 'Buat Tiket Bantuan Admin' : 'Create Admin Support Ticket'}
-            subtitle={
-              isId
-                ? 'Sertakan modul, referensi transaksi/transfer bank, dan ringkasan diagnostik agar admin lebih cepat menindaklanjuti.'
-                : 'Include module category, transaction or bank reference, and live diagnostic details.'
-            }
+            title={isId ? 'Buat Tiket Bantuan' : 'Create Ticket'}
           >
             <SettingsErrorSummary
               summaryRef={errorSummaryRef}
@@ -401,12 +396,7 @@ export default function HelpTicketsSection({
           <SettingsSectionCard
             id="help-ticket-history-card"
             icon={Ticket}
-            title={isId ? 'Daftar Tiket & Riwayat Bantuan' : 'Support Ticket Tracker'}
-            subtitle={
-              isId
-                ? 'Pantau progres kendala yang dilaporkan dari Pusat Bantuan maupun halaman Hubungi Admin.'
-                : 'Track support requests submitted from the Help Center or Contact Admin page.'
-            }
+            title={isId ? 'Daftar Tiket' : 'Support Tickets'}
           >
             <div className="mb-4 flex flex-wrap gap-2">
               {STATUS_FILTERS.map((opt) => {
@@ -514,12 +504,7 @@ export default function HelpTicketsSection({
           <SettingsSectionCard
             id="help-official-channels"
             icon={Mail}
-            title={isId ? 'Saluran Kontak Resmi & Identitas Gerai' : 'Official Support Channels & Outlet ID'}
-            subtitle={
-              isId
-                ? 'Gunakan identitas gerai di bawah ini saat menghubungi admin pusat melalui email atau halaman kontak tanpa login.'
-                : 'Reference this outlet identifier when contacting central admin via email or the pre-login contact form.'
-            }
+            title={isId ? 'Kontak Resmi' : 'Official Support'}
           >
             <div className="flex flex-col gap-3 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">

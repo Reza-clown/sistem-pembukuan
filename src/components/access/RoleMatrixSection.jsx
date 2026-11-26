@@ -30,24 +30,19 @@ export default function RoleMatrixSection({
       className="space-y-4"
     >
       {/* 6-Role Summary Strip */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {PERMISSION_ROLES.map((role) => {
           const activeCount = userCountsByRole[role.id] || 0;
           return (
             <div
               key={role.id}
-              className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-4"
+              className="surface-card rounded-2xl p-3.5"
             >
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-xs font-extrabold text-[var(--app-text-primary)]">
-                  {isId ? role.labelId : role.labelEn}
-                </h3>
-                <span className="rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-2 py-0.5 text-[11px] font-bold text-[var(--app-text-secondary)] tabular-nums">
-                  {activeCount} {isId ? 'akun aktif' : 'active'}
-                </span>
-              </div>
-              <p className="mt-1.5 text-xs leading-relaxed text-[var(--app-text-secondary)]">
-                {isId ? role.descId : role.descEn}
+              <p className="truncate text-xs font-extrabold text-[var(--app-text-primary)]">
+                {isId ? role.labelId : role.labelEn}
+              </p>
+              <p className="mt-1 text-[11px] font-semibold text-[var(--app-text-muted)] tabular-nums">
+                {activeCount} {isId ? 'akun' : 'users'}
               </p>
             </div>
           );
@@ -55,21 +50,14 @@ export default function RoleMatrixSection({
       </div>
 
       {/* Role Matrix Table */}
-      <div className="overflow-hidden rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] shadow-xs">
-        <div className="border-b border-[var(--app-divider)] px-5 py-4">
+      <div className="surface-card overflow-hidden rounded-2xl">
+        <div className="border-b border-[var(--app-divider)] px-5 py-3.5">
           <h2
             id="role-matrix-heading"
             className="text-sm font-extrabold text-[var(--app-text-primary)]"
           >
-            {isId
-              ? 'Matriks Izin Standar (6 Peran Sistem)'
-              : 'Default Role Permission Matrix (6 Roles)'}
+            {isId ? 'Matriks Izin Peran' : 'Role Permission Matrix'}
           </h2>
-          <p className="mt-0.5 text-xs text-[var(--app-text-secondary)]">
-            {isId
-              ? 'Perubahan pada matriks berlaku sebagai izin standar untuk seluruh akun pada role terkait, kecuali akun yang memiliki override kustom.'
-              : 'Matrix changes apply as defaults for users on each role unless customized per user.'}
-          </p>
         </div>
 
         <div className="overflow-x-auto">

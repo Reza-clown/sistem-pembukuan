@@ -2,9 +2,42 @@
 <html lang="id">
   <head>
     <meta charset="UTF-8" />
+    <meta name="darkreader-lock" />
+    <meta id="app-color-scheme" name="color-scheme" content="only light" />
     <link rel="icon" type="image/png" href="/logo-pumpkinut.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Pumpkinut Finance - Culinary Ledger Hub</title>
+    <script>
+      (function () {
+        try {
+          var savedTheme = window.localStorage.getItem('pumpkinut_theme_v1');
+          var isDark = false;
+          if (savedTheme === 'dark') {
+            isDark = true;
+          } else if (savedTheme === 'light') {
+            isDark = false;
+          } else {
+            var rawSettings = window.localStorage.getItem('pumpkinut_outlet_settings_v1');
+            if (rawSettings) {
+              var parsed = JSON.parse(rawSettings);
+              if (parsed && parsed.system && typeof parsed.system.darkMode === 'boolean') {
+                isDark = parsed.system.darkMode;
+              }
+            }
+            window.localStorage.setItem('pumpkinut_theme_v1', isDark ? 'dark' : 'light');
+          }
+          var scheme = isDark ? 'dark' : 'only light';
+          var root = document.documentElement;
+          root.classList.toggle('dark', isDark);
+          root.dataset.theme = isDark ? 'dark' : 'light';
+          root.style.colorScheme = scheme;
+          var metaScheme = document.getElementById('app-color-scheme');
+          if (metaScheme) {
+            metaScheme.setAttribute('content', scheme);
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

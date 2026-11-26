@@ -46,11 +46,7 @@ import {
   getPeriodDropdownOptions,
   sortTransactions,
 } from '../utils/transactionFilters';
-import {
-  formatWibTimeOnly,
-  getWibDateKey,
-  toWibIsoString,
-} from '../utils/transactionValidation';
+import { getWibDateKey } from '../utils/transactionValidation';
 
 function HistoryPageSkeleton({ label }) {
   return (
@@ -59,7 +55,7 @@ function HistoryPageSkeleton({ label }) {
         {Array.from({ length: 4 }).map((_, idx) => (
           <div
             key={idx}
-            className="h-32 animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5"
+            className="surface-card h-32 animate-pulse rounded-2xl p-5"
           >
             <div className="h-3 w-28 rounded bg-[var(--app-surface-secondary)]" />
             <div className="mt-4 h-7 w-40 rounded bg-[var(--app-surface-secondary)]" />
@@ -68,9 +64,9 @@ function HistoryPageSkeleton({ label }) {
         ))}
       </div>
 
-      <div className="h-[74px] animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-4" />
+      <div className="surface-card h-[74px] animate-pulse rounded-2xl p-4" />
 
-      <div className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5">
+      <div className="surface-card rounded-2xl p-5">
         <div className="mb-4 h-6 w-52 animate-pulse rounded bg-[var(--app-surface-secondary)]" />
         <div className="space-y-3">
           {Array.from({ length: 7 }).map((_, idx) => (
@@ -102,7 +98,7 @@ function FooterInfoDialog({ title, body, closeLabel, onClose }) {
       aria-labelledby="history-footer-info-title"
     >
       <div
-        className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px]"
+        className="fixed inset-0 bg-[var(--app-overlay-bg)] backdrop-blur-[2px]"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -159,7 +155,6 @@ export default function RiwayatTransaksiPage({
   const [transactions, setTransactions] = useState(() => getRecentTransactions());
   const [customCategories] = useState(() => getCustomCategories());
   const [referenceDate] = useState(() => new Date());
-  const [lastSyncedAt, setLastSyncedAt] = useState(() => toWibIsoString());
 
   // Filter, sort, and pagination state
   const [filterSearch, setFilterSearch] = useState('');
@@ -225,7 +220,6 @@ export default function RiwayatTransaksiPage({
         pageSize,
       });
       setTransactions(res.transactions);
-      setLastSyncedAt(res.lastSyncedAt);
       setUiState('ready');
     } catch {
       setUiState('error');
@@ -452,7 +446,6 @@ export default function RiwayatTransaksiPage({
     );
     setTransactions(res.transactions);
     setNotifications(getSharedNotifications());
-    setLastSyncedAt(toWibIsoString());
     if (detailTransaction?.id === trxId) {
       setDetailTransaction(res.transaction);
     }
@@ -472,7 +465,6 @@ export default function RiwayatTransaksiPage({
     );
     setTransactions(res.transactions);
     setNotifications(getSharedNotifications());
-    setLastSyncedAt(toWibIsoString());
     if (detailTransaction?.id === trxId) {
       setDetailTransaction(res.transaction);
     }
@@ -517,8 +509,6 @@ export default function RiwayatTransaksiPage({
         : 'This demo mode stores transactions and audit history locally in your browser (localStorage) until connected to the backend REST API.',
     },
   };
-
-  const lastSyncedTimeWib = formatWibTimeOnly(lastSyncedAt);
 
   return (
     <DashboardLayout
@@ -583,7 +573,7 @@ export default function RiwayatTransaksiPage({
             type="button"
             onClick={() => setToastState(null)}
             aria-label={isId ? 'Tutup notifikasi' : 'Dismiss notification'}
-            className="rounded-lg p-1 hover:bg-black/5 dark:hover:bg-white/10"
+            className="rounded-lg p-1 transition-colors hover:bg-[var(--app-surface-secondary)]"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -761,7 +751,6 @@ export default function RiwayatTransaksiPage({
             }}
             categoriesMap={categoriesMap}
             permissions={OUTLET_CASHIER_SESSION.permissions}
-            lastSyncedTimeWib={lastSyncedTimeWib}
             onViewDetail={(trx) => setDetailTransaction(trx)}
             onPrintReceipt={handleOpenReceipt}
             onEditTransaction={(trx) => setEditTransaction(trx)}

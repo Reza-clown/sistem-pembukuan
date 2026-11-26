@@ -80,7 +80,6 @@ import {
   resolveProductHpp,
   resolveStockStatus,
 } from '../utils/inventoryCalculations';
-import { formatWibTimeOnly, toWibIsoString } from '../utils/transactionValidation';
 
 function InventoryPageSkeleton({ label }) {
   return (
@@ -89,7 +88,7 @@ function InventoryPageSkeleton({ label }) {
         {Array.from({ length: 4 }).map((_, idx) => (
           <div
             key={idx}
-            className="h-32 animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5"
+            className="surface-card h-32 animate-pulse rounded-2xl p-5"
           >
             <div className="h-3 w-28 rounded bg-[var(--app-surface-secondary)]" />
             <div className="mt-4 h-7 w-36 rounded bg-[var(--app-surface-secondary)]" />
@@ -98,13 +97,13 @@ function InventoryPageSkeleton({ label }) {
         ))}
       </div>
 
-      <div className="h-[72px] animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-4" />
+      <div className="surface-card h-[72px] animate-pulse rounded-2xl p-4" />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="h-[460px] animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 lg:col-span-8" />
+        <div className="surface-card h-[460px] animate-pulse rounded-2xl p-5 lg:col-span-8" />
         <div className="space-y-5 lg:col-span-4">
-          <div className="h-[240px] animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5" />
-          <div className="h-[200px] animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5" />
+          <div className="surface-card h-[240px] animate-pulse rounded-2xl p-5" />
+          <div className="surface-card h-[200px] animate-pulse rounded-2xl p-5" />
         </div>
       </div>
     </div>
@@ -128,7 +127,7 @@ function FooterInfoDialog({ title, body, closeLabel, onClose }) {
       aria-labelledby="inventory-footer-info-title"
     >
       <div
-        className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px]"
+        className="fixed inset-0 bg-[var(--app-overlay-bg)] backdrop-blur-[2px]"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -196,7 +195,6 @@ export default function MenuInventarisPage({
   );
   const [suppliers, setSuppliers] = useState(() => getSuppliers());
   const [categories] = useState(() => getAllInventoryCategories());
-  const [lastSyncedAt, setLastSyncedAt] = useState(() => toWibIsoString());
 
   // Tabs, search, filters, sorting, and pagination
   const [activeTab, setActiveTab] = useState('all');
@@ -262,7 +260,6 @@ export default function MenuInventarisPage({
     setPurchaseOrders(getPurchaseOrders());
     setSuppliers(getSuppliers());
     setNotifications(getSharedNotifications());
-    setLastSyncedAt(toWibIsoString());
   }, []);
 
   useEffect(() => {
@@ -882,8 +879,6 @@ export default function MenuInventarisPage({
     },
   };
 
-  const lastSyncedTimeWib = formatWibTimeOnly(lastSyncedAt);
-
   return (
     <DashboardLayout
       lang={lang}
@@ -946,7 +941,7 @@ export default function MenuInventarisPage({
             type="button"
             onClick={() => setToastState(null)}
             aria-label={isId ? 'Tutup notifikasi' : 'Dismiss notification'}
-            className="rounded-lg p-1 hover:bg-black/5 dark:hover:bg-white/10"
+            className="rounded-lg p-1 transition-colors hover:bg-[var(--app-surface-secondary)]"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -1224,7 +1219,6 @@ export default function MenuInventarisPage({
                   setPageSize(nextSize);
                   setPage(1);
                 }}
-                lastSyncedTimeWib={lastSyncedTimeWib}
                 permissions={INVENTORY_OUTLET_CONTEXT.permissions}
                 onViewDetail={(row) =>
                   setDetailModalState({ mode: 'detail', row })

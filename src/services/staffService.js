@@ -809,7 +809,7 @@ export function exportStaffRecapCsv({
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   const todayWib = getTodayWibKey();
-  const filename = `PumpkinItuFood_Rekap_Tim_Shift_${todayWib}.csv`;
+  const filename = `PumpkinutFood_Rekap_Tim_Shift_${todayWib}.csv`;
 
   link.href = url;
   link.setAttribute('download', filename);

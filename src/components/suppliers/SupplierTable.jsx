@@ -109,30 +109,30 @@ export default function SupplierTable({
   return (
     <section
       aria-labelledby="supplier-table-heading"
-      className="overflow-hidden rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] shadow-xs transition-colors"
+      className="surface-card overflow-hidden rounded-2xl transition-colors"
     >
       {/* Card Header */}
-      <div className="flex flex-col gap-2.5 border-b border-[var(--app-divider)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-divider)] px-5 py-3.5">
+        <div className="flex items-center gap-2.5">
           <div
             aria-hidden="true"
-            className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
+            className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
           >
             <Building2 className="h-4 w-4" />
           </div>
           <h2
             id="supplier-table-heading"
-            className="text-base font-extrabold text-[var(--app-text-primary)]"
+            className="text-sm font-bold text-[var(--app-text-primary)]"
           >
             {copy.tableTitle}
           </h2>
-          <span className="rounded-full border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-2.5 py-0.5 text-xs font-bold text-[var(--app-text-primary)] tabular-nums">
+          <span className="rounded-full bg-[var(--app-surface-secondary)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--app-text-secondary)] tabular-nums">
             {totalEntries} {copy.totalDataSuffix}
           </span>
         </div>
 
-        <span className="inline-flex w-fit items-center rounded-md border border-[var(--app-success-border)] bg-[var(--app-success-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--app-success-text)]">
-          {copy.demoDataBadge}
+        <span className="text-[11px] text-[var(--app-text-muted)]">
+          {isId ? 'Klik nama untuk detail & email' : 'Click name for details'}
         </span>
       </div>
 
@@ -179,20 +179,13 @@ export default function SupplierTable({
         </div>
       ) : (
         <>
-          {/* Desktop & Tablet 10-Column Table */}
+          {/* Desktop & Tablet 7-Column Table */}
           <div className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[980px] border-collapse text-left">
+            <table className="w-full min-w-[680px] border-collapse text-left">
               <thead>
-                <tr className="border-b border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
+                <tr className="border-b border-[var(--app-divider)] bg-[var(--app-surface-secondary)] text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
                   <SortableHeader
-                    label={isId ? 'Kode Supplier' : 'Code'}
-                    ascKey="code_asc"
-                    descKey="code_desc"
-                    sortBy={sortBy}
-                    onToggleSort={handleHeaderSort}
-                  />
-                  <SortableHeader
-                    label={isId ? 'Nama Supplier' : 'Supplier Name'}
+                    label={isId ? 'Supplier' : 'Supplier'}
                     ascKey="name_asc"
                     descKey="name_desc"
                     sortBy={sortBy}
@@ -205,24 +198,18 @@ export default function SupplierTable({
                     sortBy={sortBy}
                     onToggleSort={handleHeaderSort}
                   />
-                  <th scope="col" className="whitespace-nowrap px-3 py-3.5">
-                    {isId ? 'Kontak Person' : 'Contact Person'}
-                  </th>
-                  <th scope="col" className="whitespace-nowrap px-3 py-3.5">
-                    {isId ? 'Nomor Telepon' : 'Phone'}
-                  </th>
-                  <th scope="col" className="whitespace-nowrap px-3 py-3.5">
-                    Email
+                  <th scope="col" className="whitespace-nowrap px-3 py-3">
+                    {isId ? 'Kontak' : 'Contact'}
                   </th>
                   <SortableHeader
-                    label={isId ? 'Kota/Alamat' : 'City / Address'}
+                    label={isId ? 'Kota' : 'City'}
                     ascKey="city_asc"
                     descKey="city_desc"
                     sortBy={sortBy}
                     onToggleSort={handleHeaderSort}
                   />
                   <SortableHeader
-                    label={isId ? 'Total PO' : 'Total PO'}
+                    label="PO"
                     ascKey="po_asc"
                     descKey="po_desc"
                     sortBy={sortBy}
@@ -238,7 +225,7 @@ export default function SupplierTable({
                   />
                   <th
                     scope="col"
-                    className="whitespace-nowrap py-3.5 pl-3 pr-4 text-right"
+                    className="whitespace-nowrap py-3 pl-3 pr-4 text-right"
                   >
                     {isId ? 'Aksi' : 'Actions'}
                   </th>
@@ -251,45 +238,35 @@ export default function SupplierTable({
                     categoryMap[sup.category] || SUPPLIER_CATEGORIES[0];
                   const isActive = sup.status === 'active';
                   const metrics = sup.metrics || {};
-                  const locationText =
-                    [sup.city, sup.province].filter(Boolean).join(', ') ||
-                    sup.address ||
-                    '-';
+                  const cityLabel = sup.city || sup.province || '-';
 
                   return (
                     <tr
                       key={sup.id}
                       className={`group transition-colors ${
                         !isActive
-                          ? 'bg-[var(--app-surface-secondary)] opacity-85'
+                          ? 'bg-[var(--app-surface-secondary)] opacity-80'
                           : 'hover:bg-[var(--app-primary-subtle)]'
                       }`}
                     >
-                      {/* Kode Supplier */}
-                      <td className="whitespace-nowrap px-3 py-3.5 align-middle">
-                        <span className="inline-flex rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-2 py-1 text-xs font-extrabold text-[var(--app-text-primary)] tabular-nums">
-                          {sup.code}
-                        </span>
-                      </td>
-
-                      {/* Nama Supplier */}
-                      <td className="max-w-[220px] px-3 py-3.5 align-middle">
+                      {/* Supplier & Kode */}
+                      <td className="max-w-[230px] py-3 pl-4 pr-3 align-middle">
                         <button
                           type="button"
                           onClick={() => onViewDetail(sup)}
                           className="text-left focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                         >
-                          <p className="truncate text-xs font-extrabold text-[var(--app-text-primary)] transition-colors group-hover:text-[var(--app-primary-accent)]">
+                          <p className="truncate text-xs font-bold text-[var(--app-text-primary)] transition-colors group-hover:text-[var(--app-primary-accent)]">
                             {sup.name}
                           </p>
-                          <p className="mt-0.5 truncate text-[11px] text-[var(--app-text-secondary)] tabular-nums">
-                            {formatRupiah(metrics.totalPurchaseValue || 0, true)}
+                          <p className="mt-0.5 truncate text-[11px] font-medium text-[var(--app-text-muted)] tabular-nums">
+                            {sup.code}
                           </p>
                         </button>
                       </td>
 
                       {/* Kategori */}
-                      <td className="whitespace-nowrap px-3 py-3.5 align-middle">
+                      <td className="whitespace-nowrap px-3 py-3 align-middle">
                         <span
                           className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${catMeta.badgeClass}`}
                         >
@@ -297,45 +274,33 @@ export default function SupplierTable({
                         </span>
                       </td>
 
-                      {/* Kontak Person */}
-                      <td className="whitespace-nowrap px-3 py-3.5 align-middle text-xs font-semibold text-[var(--app-text-primary)]">
-                        {sup.contactPerson || '-'}
-                      </td>
-
-                      {/* Nomor Telepon */}
-                      <td className="whitespace-nowrap px-3 py-3.5 align-middle text-xs font-medium text-[var(--app-text-secondary)] tabular-nums">
-                        {sup.phone || '-'}
-                      </td>
-
-                      {/* Email */}
-                      <td className="max-w-[175px] truncate px-3 py-3.5 align-middle text-xs text-[var(--app-text-secondary)]">
-                        {sup.email || '-'}
-                      </td>
-
-                      {/* Kota/Alamat */}
-                      <td
-                        className="max-w-[180px] px-3 py-3.5 align-middle"
-                        title={sup.address || locationText}
-                      >
+                      {/* Kontak & Telepon */}
+                      <td className="px-3 py-3 align-middle">
                         <p className="truncate text-xs font-semibold text-[var(--app-text-primary)]">
-                          {locationText}
+                          {sup.contactPerson || '-'}
                         </p>
-                        {sup.address && sup.city && (
-                          <p className="truncate text-[11px] text-[var(--app-text-secondary)]">
-                            {sup.address}
-                          </p>
-                        )}
+                        <p className="mt-0.5 truncate text-[11px] text-[var(--app-text-secondary)] tabular-nums">
+                          {sup.phone || '-'}
+                        </p>
+                      </td>
+
+                      {/* Kota */}
+                      <td
+                        className="max-w-[160px] truncate px-3 py-3 align-middle text-xs text-[var(--app-text-secondary)]"
+                        title={sup.address || cityLabel}
+                      >
+                        {cityLabel}
                       </td>
 
                       {/* Total PO */}
-                      <td className="whitespace-nowrap px-3 py-3.5 text-right align-middle">
-                        <span className="text-xs font-extrabold text-[var(--app-text-primary)] tabular-nums">
+                      <td className="whitespace-nowrap px-3 py-3 text-right align-middle">
+                        <span className="text-xs font-bold text-[var(--app-text-primary)] tabular-nums">
                           {metrics.totalPo || 0} PO
                         </span>
                       </td>
 
                       {/* Status */}
-                      <td className="whitespace-nowrap px-3 py-3.5 align-middle">
+                      <td className="whitespace-nowrap px-3 py-3 align-middle">
                         <span
                           className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
                             isActive
@@ -348,7 +313,7 @@ export default function SupplierTable({
                       </td>
 
                       {/* Aksi */}
-                      <td className="whitespace-nowrap py-3.5 pl-3 pr-4 text-right align-middle">
+                      <td className="whitespace-nowrap py-3 pl-3 pr-4 text-right align-middle">
                         <div className="inline-flex items-center justify-end gap-1">
                           <button
                             type="button"

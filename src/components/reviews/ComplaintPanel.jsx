@@ -23,63 +23,49 @@ import {
 
 export function ComplaintSopCard({ onOpenComplaints, openComplaintsCount, lang = 'ID', copy }) {
   const isId = lang === 'ID';
-  const steps = isId
-    ? COMPLAINT_SOP_CONTENT.quickStepsId.slice(0, 3)
-    : COMPLAINT_SOP_CONTENT.quickStepsEn.slice(0, 3);
 
   return (
     <section
       aria-labelledby="complaint-sop-heading"
-      className="rounded-2xl border border-[var(--app-primary-border)] bg-[var(--app-primary-subtle)] p-5 shadow-xs transition-colors dark:border-[var(--app-border)] dark:bg-[var(--app-surface-secondary)]"
+      className="surface-card rounded-2xl p-5"
     >
-      <div className="flex items-start gap-3">
-        <div
-          aria-hidden="true"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
-        >
-          <ShieldAlert className="h-4 w-4" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center justify-between gap-1.5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div
+            aria-hidden="true"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
+          >
+            <ShieldAlert className="h-4 w-4" />
+          </div>
+          <div className="min-w-0">
             <h2
               id="complaint-sop-heading"
-              className="text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]"
+              className="truncate text-sm font-extrabold text-[var(--app-text-primary)]"
             >
               {copy.sopTitle}
             </h2>
-            {openComplaintsCount > 0 && (
-              <span className="rounded-full bg-[var(--app-danger-bg)] px-2 py-0.5 text-[10px] font-extrabold text-[var(--app-danger-text)] tabular-nums">
-                {openComplaintsCount} {isId ? 'Aktif' : 'Open'}
-              </span>
-            )}
-          </div>
-
-          <p className="mt-1.5 text-xs leading-relaxed text-[var(--app-text-secondary)]">
-            {copy.sopDesc}
-          </p>
-
-          <ol className="mt-3 space-y-2">
-            {steps.map((step, index) => (
-              <li key={index} className="flex items-start gap-2 text-[11px] leading-relaxed text-[var(--app-text-secondary)]">
-                <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[var(--app-primary-light)] text-[10px] font-extrabold text-[var(--app-primary-accent)]">
-                  {index + 1}
-                </span>
-                <span>{step}</span>
-              </li>
-            ))}
-          </ol>
-
-          <div className="mt-3.5">
-            <button
-              type="button"
-              onClick={onOpenComplaints}
-              className="inline-flex items-center gap-1 text-xs font-extrabold text-[var(--app-primary-accent)] transition-colors hover:underline focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
-            >
-              <span>{copy.sopButton}</span>
-              <span aria-hidden="true">&rarr;</span>
-            </button>
+            <p className="mt-0.5 text-xs text-[var(--app-text-muted)]">
+              {copy.sopDesc}
+            </p>
           </div>
         </div>
+
+        {openComplaintsCount > 0 && (
+          <span className="shrink-0 rounded-full bg-[var(--app-danger-bg)] px-2.5 py-0.5 text-[11px] font-extrabold text-[var(--app-danger-text)] tabular-nums">
+            {openComplaintsCount} {isId ? 'Aktif' : 'Open'}
+          </span>
+        )}
+      </div>
+
+      <div className="mt-4">
+        <button
+          type="button"
+          onClick={onOpenComplaints}
+          className="btn-press inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] px-3.5 py-1.5 text-xs font-bold text-[var(--app-primary-accent)] transition-colors hover:opacity-90 focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+        >
+          <span>{copy.sopButton}</span>
+          <span aria-hidden="true">&rarr;</span>
+        </button>
       </div>
     </section>
   );

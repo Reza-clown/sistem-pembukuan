@@ -3,21 +3,19 @@ import {
   BadgeCheck,
   ChevronDown,
   ChevronUp,
-  Radio,
+  MessageSquareWarning,
   Smile,
   Sparkles,
   Star,
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
-import { formatWibTime } from '../../utils/dateFormatter';
 
 export default function ReviewSummaryCards({
   kpis,
   comparisonLabel,
   onAnalyzeUnanalyzed,
   isAnalyzingBatch,
-  onOpenWebhookLogs,
   lang,
   copy,
 }) {
@@ -36,14 +34,7 @@ export default function ReviewSummaryCards({
   const totalDelta = kpis.totalDeltaPct;
   const totalUp = totalDelta === null || totalDelta >= 0;
 
-  const sentDelta = kpis.sentimentDeltaPct;
-  const sentUp = sentDelta === null || sentDelta >= 0;
-
   const ratingDelta = kpis.ratingDelta;
-  const intStats = kpis.integrationStats || {};
-  const lastSyncTime = intStats.latestSyncedAt
-    ? formatWibTime(intStats.latestSyncedAt)
-    : '-';
 
   const ratingQualLabel =
     kpis.totalVerified === 0
@@ -62,14 +53,10 @@ export default function ReviewSummaryCards({
             ? 'Perlu Perhatian'
             : 'Needs Attention';
 
-  const webhookHeadline =
-    intStats.isDemoMode
-      ? isId
-        ? `${intStats.simulatedCount} Simulasi`
-        : `${intStats.simulatedCount} Simulated`
-      : isId
-        ? `${intStats.connectedCount} Terhubung`
-        : `${intStats.connectedCount} Connected`;
+  const analyzedTotal = Math.max(1, kpis.analyzedCount || 0);
+  const posShare = kpis.analyzedCount > 0 ? Math.round(((kpis.positiveCount || 0) / analyzedTotal) * 100) : 0;
+  const negShare = kpis.analyzedCount > 0 ? Math.round(((kpis.negativeCount || 0) / analyzedTotal) * 100) : 0;
+  const neuShare = kpis.analyzedCount > 0 ? Math.max(0, 100 - posShare - negShare) : 0;
 
   return (
     <section
@@ -77,75 +64,10 @@ export default function ReviewSummaryCards({
       className="space-y-3"
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {/* 1. Total Ulasan Terverifikasi */}
-        <article className="flex flex-col justify-between rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors">
+        {/* 1. Rating Rata-Rata Toko (Primary KPI) */}
+        <article className="surface-card-interactive flex flex-col justify-between rounded-2xl p-5">
           <div className="flex items-start justify-between gap-3">
-            <h2 className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-muted)]">
-              {copy.kpiTotalTitle}
-            </h2>
-            <div
-              aria-hidden="true"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
-            >
-              <BadgeCheck className="h-4 w-4" />
-            </div>
-          </div>
-
-          <div className="mt-2.5">
-            <div className="flex items-baseline gap-1.5">
-              <p className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] tabular-nums">
-                {fmtNum(kpis.totalVerified)}
-              </p>
-              <span className="text-sm font-semibold text-[var(--app-text-secondary)]">
-                {isId ? 'Ulasan' : 'Reviews'}
-              </span>
-            </div>
-            <p className="mt-1 text-xs font-medium text-[var(--app-text-secondary)] tabular-nums">
-              {fmtNum(kpis.satisfiedCount)} {isId ? 'Puas' : 'Satisfied'} •{' '}
-              {fmtNum(kpis.needsResponseCount)}{' '}
-              {isId ? 'Perlu Respons' : 'Needs Reply'}
-            </p>
-            {kpis.spamQuarantinedCount > 0 && (
-              <p className="mt-0.5 text-[11px] text-[var(--app-text-muted)] tabular-nums">
-                {kpis.spamQuarantinedCount}{' '}
-                {isId
-                  ? 'indikasi spam dikecualikan'
-                  : 'suspected spam excluded'}
-              </p>
-            )}
-
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-              <span
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums ${
-                  totalUp
-                    ? 'bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
-                    : 'bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
-                }`}
-              >
-                {totalUp ? (
-                  <TrendingUp className="h-3 w-3" aria-hidden="true" />
-                ) : (
-                  <TrendingDown className="h-3 w-3" aria-hidden="true" />
-                )}
-                <span>
-                  {totalDelta === null
-                    ? isId
-                      ? 'Periode Dasar'
-                      : 'Baseline'
-                    : `${totalDelta >= 0 ? '+' : ''}${fmtPct(totalDelta, 1)}% ${comparisonLabel}`}
-                </span>
-              </span>
-              <span className="text-[11px] font-medium text-[var(--app-text-muted)] tabular-nums">
-                {isId ? `Sync ${lastSyncTime}` : `Sync ${lastSyncTime}`}
-              </span>
-            </div>
-          </div>
-        </article>
-
-        {/* 2. Rating Rata-Rata Toko (Weighted Average) */}
-        <article className="flex flex-col justify-between rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors">
-          <div className="flex items-start justify-between gap-3">
-            <h2 className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-muted)]">
+            <h2 className="text-xs font-bold text-[var(--app-text-secondary)]">
               {copy.kpiRatingTitle}
             </h2>
             <button
@@ -157,13 +79,13 @@ export default function ReviewSummaryCards({
                   ? 'Tampilkan rincian rating tertimbang per kanal'
                   : 'Toggle weighted channel rating breakdown'
               }
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--app-warning-bg)] text-[var(--app-warning-text)] transition-colors hover:opacity-90 focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--app-warning-bg)] text-[var(--app-warning-text)] transition-colors hover:opacity-90 focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
             >
               <Star className="h-4 w-4 fill-current" aria-hidden="true" />
             </button>
           </div>
 
-          <div className="mt-2.5">
+          <div className="mt-3">
             <div className="flex items-baseline gap-1">
               <p className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] tabular-nums">
                 {fmtPct(kpis.weightedAvgRating, 1)}
@@ -172,13 +94,8 @@ export default function ReviewSummaryCards({
                 / 5.0
               </span>
             </div>
-            <p className="mt-1 text-xs font-medium text-[var(--app-text-secondary)] tabular-nums">
-              {isId
-                ? `Rata-rata tertimbang dari ${fmtNum(kpis.totalVerified)} ulasan valid`
-                : `Weighted mean across ${fmtNum(kpis.totalVerified)} valid reviews`}
-            </p>
 
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => setShowChannelRatings((p) => !p)}
@@ -194,147 +111,170 @@ export default function ReviewSummaryCards({
               <span className="text-[11px] font-medium text-[var(--app-text-muted)] tabular-nums">
                 {ratingDelta === null
                   ? isId
-                    ? 'Semua Kanal'
-                    : 'All Channels'
-                  : `${ratingDelta >= 0 ? '+' : ''}${fmtPct(ratingDelta, 1)} vs bln lalu`}
+                    ? 'Semua kanal'
+                    : 'All channels'
+                  : `${ratingDelta >= 0 ? '+' : ''}${fmtPct(ratingDelta, 1)}`}
               </span>
             </div>
           </div>
         </article>
 
-        {/* 3. Sentimen Positif Bulan Ini */}
-        <article className="flex flex-col justify-between rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors">
+        {/* 2. Sentimen Pelanggan dengan Visualisasi Sederhana */}
+        <article className="surface-card-interactive flex flex-col justify-between rounded-2xl p-5">
           <div className="flex items-start justify-between gap-3">
-            <h2 className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-muted)]">
+            <h2 className="text-xs font-bold text-[var(--app-text-secondary)]">
               {copy.kpiSentimentTitle}
             </h2>
             <div
               aria-hidden="true"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--app-success-bg)] text-[var(--app-success-text)]"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--app-success-bg)] text-[var(--app-success-text)]"
             >
               <Smile className="h-4 w-4" />
             </div>
           </div>
 
-          <div className="mt-2.5">
-            <p className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] tabular-nums">
-              {kpis.analyzedCount > 0 ? `${fmtPct(kpis.positivePct, 1)}%` : '-'}
-            </p>
-            <p className="mt-1 text-xs font-medium text-[var(--app-text-secondary)] tabular-nums">
-              {isId
-                ? `Target Kepuasan Rasa ${kpis.satisfactionTargetPct}% (${kpis.positiveCount}/${kpis.analyzedCount} teranalisis)`
-                : `Taste Target ${kpis.satisfactionTargetPct}% (${kpis.positiveCount}/${kpis.analyzedCount} analyzed)`}
-            </p>
-            {kpis.unanalyzedCount > 0 && (
-              <div className="mt-1 flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-semibold text-[var(--app-warning-text)] tabular-nums">
-                  {kpis.unanalyzedCount}{' '}
-                  {isId ? 'belum dianalisis' : 'unanalyzed'}
-                </span>
-                {onAnalyzeUnanalyzed && (
-                  <button
-                    type="button"
-                    disabled={isAnalyzingBatch}
-                    onClick={onAnalyzeUnanalyzed}
-                    className="inline-flex items-center gap-1 rounded-md border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--app-warning-text)] hover:opacity-90 disabled:opacity-50"
-                  >
-                    <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
-                    <span>{isId ? 'Analisis Demo' : 'Run Demo'}</span>
-                  </button>
-                )}
-              </div>
-            )}
+          <div className="mt-3">
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] tabular-nums">
+                {kpis.analyzedCount > 0 ? `${fmtPct(kpis.positivePct, 1)}%` : '-'}
+              </p>
+              {kpis.unanalyzedCount > 0 && onAnalyzeUnanalyzed && (
+                <button
+                  type="button"
+                  disabled={isAnalyzingBatch}
+                  onClick={onAnalyzeUnanalyzed}
+                  className="inline-flex items-center gap-1 rounded-md border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-2 py-0.5 text-[10px] font-bold text-[var(--app-warning-text)] hover:opacity-90 disabled:opacity-50"
+                >
+                  <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
+                  <span>{isId ? `Analisis (${kpis.unanalyzedCount})` : `Analyze (${kpis.unanalyzedCount})`}</span>
+                </button>
+              )}
+            </div>
 
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-              <span
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums ${
-                  sentUp
-                    ? 'bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
-                    : 'bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
-                }`}
-              >
-                {sentUp ? (
-                  <TrendingUp className="h-3 w-3" aria-hidden="true" />
-                ) : (
-                  <TrendingDown className="h-3 w-3" aria-hidden="true" />
-                )}
-                <span>
-                  {sentDelta === null
-                    ? isId
-                      ? 'Analisis Demo'
-                      : 'Demo Analysis'
-                    : `${sentDelta >= 0 ? '+' : ''}${fmtPct(sentDelta, 1)}% ${comparisonLabel}`}
-                </span>
+            {/* Simple 3-Part Sentiment Visualization Bar */}
+            <div
+              aria-hidden="true"
+              className="mt-2.5 flex h-2 w-full overflow-hidden rounded-full bg-[var(--app-surface-secondary)]"
+            >
+              <div
+                className="bg-[var(--app-success)] transition-[width]"
+                style={{ width: `${posShare}%` }}
+              />
+              <div
+                className="bg-[var(--app-warning)] transition-[width]"
+                style={{ width: `${neuShare}%` }}
+              />
+              <div
+                className="bg-[var(--app-danger)] transition-[width]"
+                style={{ width: `${negShare}%` }}
+              />
+            </div>
+
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-[var(--app-text-muted)] tabular-nums">
+              <span className="text-[var(--app-success-text)]">
+                {kpis.positiveCount} {isId ? 'Positif' : 'Pos'}
               </span>
-              <span className="text-[11px] font-medium text-[var(--app-text-muted)] tabular-nums">
-                {kpis.negativeCount} {isId ? 'negatif' : 'negative'}
+              <span>
+                {Math.max(0, (kpis.analyzedCount || 0) - (kpis.positiveCount || 0) - (kpis.negativeCount || 0))}{' '}
+                {isId ? 'Netral' : 'Neu'}
+              </span>
+              <span className={kpis.negativeCount > 0 ? 'text-[var(--app-danger-text)]' : ''}>
+                {kpis.negativeCount} {isId ? 'Negatif' : 'Neg'}
               </span>
             </div>
           </div>
         </article>
 
-        {/* 4. Status Webhook & Kanal */}
-        <article className="flex flex-col justify-between rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors">
+        {/* 3. Total Ulasan Terverifikasi */}
+        <article className="surface-card-interactive flex flex-col justify-between rounded-2xl p-5">
           <div className="flex items-start justify-between gap-3">
-            <h2 className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-muted)]">
-              {copy.kpiWebhookTitle}
+            <h2 className="text-xs font-bold text-[var(--app-text-secondary)]">
+              {copy.kpiTotalTitle}
             </h2>
-            <button
-              type="button"
-              onClick={onOpenWebhookLogs}
-              aria-label={
-                isId
-                  ? 'Buka log webhook & simulasi integrasi'
-                  : 'Open webhook logs & simulation'
-              }
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--app-info-bg)] text-[var(--app-info-text)] transition-colors hover:opacity-90 focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+            <div
+              aria-hidden="true"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
             >
-              <Radio className="h-4 w-4" aria-hidden="true" />
-            </button>
+              <BadgeCheck className="h-4 w-4" />
+            </div>
           </div>
 
-          <div className="mt-2.5">
-            <p className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] tabular-nums">
-              {webhookHeadline}
-            </p>
-            <p className="mt-1 text-xs font-medium text-[var(--app-text-secondary)]">
-              {isId
-                ? `Google Maps, GoFood, GrabFood (${intStats.manualCount} Impor Manual)`
-                : `Google Maps, GoFood, GrabFood (${intStats.manualCount} Manual CSV)`}
-            </p>
+          <div className="mt-3">
+            <div className="flex items-baseline gap-1.5">
+              <p className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] tabular-nums">
+                {fmtNum(kpis.totalVerified)}
+              </p>
+              <span className="text-sm font-semibold text-[var(--app-text-secondary)]">
+                {isId ? 'Ulasan' : 'Reviews'}
+              </span>
+            </div>
 
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={onOpenWebhookLogs}
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold transition-colors ${
-                  intStats.isDemoMode
-                    ? 'bg-[var(--app-warning-bg)] text-[var(--app-warning-text)] hover:opacity-90'
-                    : 'bg-[var(--app-success-bg)] text-[var(--app-success-text)] hover:opacity-90'
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums ${
+                  totalUp
+                    ? 'bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
+                    : 'bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
                 }`}
               >
-                <span
-                  aria-hidden="true"
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    intStats.isDemoMode ? 'bg-[var(--app-warning)]' : 'bg-[var(--app-success)]'
-                  }`}
-                />
+                {totalUp ? (
+                  <TrendingUp className="h-3 w-3" aria-hidden="true" />
+                ) : (
+                  <TrendingDown className="h-3 w-3" aria-hidden="true" />
+                )}
                 <span>
-                  {intStats.isDemoMode
-                    ? isId
-                      ? 'Simulasi Integrasi'
-                      : 'Integration Simulation'
-                    : isId
-                      ? 'Live Siaga'
-                      : 'Live Ready'}
+                  {totalDelta === null
+                    ? comparisonLabel
+                    : `${totalDelta >= 0 ? '+' : ''}${fmtPct(totalDelta, 1)}%`}
                 </span>
-              </button>
-              <span className="text-[11px] font-medium text-[var(--app-text-muted)] tabular-nums">
-                {intStats.errorCount > 0
-                  ? `${intStats.errorCount} ${isId ? 'gangguan' : 'errors'}`
+              </span>
+            </div>
+          </div>
+        </article>
+
+        {/* 4. Ulasan Perlu Balasan / Tindak Lanjut */}
+        <article className="surface-card-interactive flex flex-col justify-between rounded-2xl p-5">
+          <div className="flex items-start justify-between gap-3">
+            <h2 className="text-xs font-bold text-[var(--app-text-secondary)]">
+              {isId ? 'Perlu Balasan' : 'Awaiting Reply'}
+            </h2>
+            <div
+              aria-hidden="true"
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                kpis.needsResponseCount > 0
+                  ? 'bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]'
+                  : 'bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
+              }`}
+            >
+              <MessageSquareWarning className="h-4 w-4" />
+            </div>
+          </div>
+
+          <div className="mt-3">
+            <div className="flex items-baseline gap-1.5">
+              <p className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] tabular-nums">
+                {fmtNum(kpis.needsResponseCount)}
+              </p>
+              <span className="text-sm font-semibold text-[var(--app-text-secondary)]">
+                {isId ? 'Ulasan' : 'Pending'}
+              </span>
+            </div>
+
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              <span
+                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                  kpis.needsResponseCount > 0
+                    ? 'bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]'
+                    : 'bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
+                }`}
+              >
+                {kpis.needsResponseCount > 0
+                  ? isId
+                    ? 'Belum dibalas'
+                    : 'Needs Reply'
                   : isId
-                    ? 'Mode Demo Lokal'
-                    : 'Local Demo Mode'}
+                    ? 'Semua terbalas'
+                    : 'All Replied'}
               </span>
             </div>
           </div>

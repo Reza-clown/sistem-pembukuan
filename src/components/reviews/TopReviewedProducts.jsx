@@ -190,7 +190,7 @@ export default function TopReviewedProducts({
     <>
       <section
         aria-labelledby="top-reviewed-products-heading"
-        className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors"
+        className="surface-card rounded-2xl p-5"
       >
         <div className="mb-4 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
@@ -202,7 +202,7 @@ export default function TopReviewedProducts({
             </div>
             <h2
               id="top-reviewed-products-heading"
-              className="truncate text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]"
+              className="truncate text-sm font-extrabold text-[var(--app-text-primary)]"
             >
               {copy.highlightsTitle}
             </h2>
@@ -297,8 +297,8 @@ export default function TopReviewedProducts({
           </div>
           <p className="mt-2 text-[11px] text-[var(--app-text-muted)] tabular-nums">
             {isId
-              ? `Target minimal: ${targetPct}% sentimen positif • Rating rata-rata: ${weightedRating.toFixed(1)}/5.0`
-              : `Target: ${targetPct}% positive sentiment • Avg rating: ${weightedRating.toFixed(1)}/5.0`}
+              ? `Target ${targetPct}% • Rating ${weightedRating.toFixed(1)}/5.0`
+              : `Target ${targetPct}% • Rating ${weightedRating.toFixed(1)}/5.0`}
           </p>
         </div>
       </section>

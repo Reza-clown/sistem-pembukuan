@@ -58,7 +58,7 @@ export default function SecurityAuditSection({ logs, lang }) {
   return (
     <section
       aria-labelledby="security-audit-heading"
-      className="overflow-hidden rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] shadow-xs"
+      className="surface-card overflow-hidden rounded-2xl"
     >
       <div className="flex flex-col gap-3 border-b border-[var(--app-divider)] p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
         <div>
@@ -66,13 +66,8 @@ export default function SecurityAuditSection({ logs, lang }) {
             id="security-audit-heading"
             className="text-sm font-extrabold text-[var(--app-text-primary)]"
           >
-            {isId ? 'Audit Trail Keamanan & Akses' : 'Security & Access Audit Trail'}
+            {isId ? 'Riwayat Audit Keamanan' : 'Security Audit Log'}
           </h2>
-          <p className="mt-0.5 text-xs text-[var(--app-text-secondary)]">
-            {isId
-              ? 'Catatan kronologis pembuatan user, perubahan role/izin, dan pembaruan password akun.'
-              : 'Chronological log of user provisioning, role/permission updates, and account password changes.'}
-          </p>
         </div>
 
         <div className="relative w-full sm:w-72">

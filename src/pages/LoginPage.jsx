@@ -3,8 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   Eye,
   EyeOff,
+  Loader2,
   Mail,
-  ShieldCheck,
 } from 'lucide-react';
 import AuthShowcase from '../components/AuthShowCase';
 import InputField from '../components/InputField';
@@ -53,14 +53,10 @@ export default function LoginPage({
   };
 
   return (
-    <div
-      className={`login-root flex min-h-screen flex-col lg:flex-row ${
-        darkMode ? 'dark' : ''
-      }`}
-    >
+    <div className="login-root flex min-h-screen flex-col bg-[var(--app-page-bg)] text-[var(--app-text-primary)] lg:flex-row">
       <AuthShowcase lang={lang} />
 
-      <section className="relative flex min-h-screen flex-1 flex-col bg-[#FFFDFB] text-slate-900 transition-colors dark:bg-[var(--app-page-bg)] dark:text-[var(--app-text-primary)]">
+      <section className="relative flex min-h-screen flex-1 flex-col bg-[var(--app-page-bg)] text-[var(--app-text-primary)]">
         <div className="flex justify-end p-6 sm:p-8">
           <TopRightControls
             lang={lang}
@@ -70,17 +66,13 @@ export default function LoginPage({
           />
         </div>
 
-        <main className="flex flex-1 items-center justify-center px-6 pb-12 sm:px-12 lg:px-16">
-          <div className="w-full max-w-md">
+        <main className="anim-page-enter flex flex-1 items-center justify-center px-6 pb-12 sm:px-12 lg:px-16">
+          <div className="w-full max-w-[410px]">
             <div className="mb-8">
-              <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-[#D9531E] dark:bg-[var(--app-primary-light)] dark:text-[var(--app-primary-accent)]">
-                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                <span>PUMPKINUTFOOD FINANCE</span>
-              </div>
-              <h1 className="mb-2 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-[var(--app-text-primary)] sm:text-4xl">
+              <h1 className="mb-2 text-3xl font-extrabold tracking-tight text-[var(--app-text-primary)] sm:text-[34px]">
                 {lang === 'ID' ? 'Selamat datang' : 'Welcome back'}
               </h1>
-              <p className="text-sm leading-relaxed text-slate-500 dark:text-[var(--app-text-secondary)]">
+              <p className="text-sm leading-relaxed text-[var(--app-text-secondary)]">
                 {lang === 'ID'
                   ? 'Masuk untuk mengelola pembukuan dan laporan keuangan gerai Anda.'
                   : 'Sign in to manage your outlet bookkeeping and financial reports.'}
@@ -111,20 +103,25 @@ export default function LoginPage({
                 }}
                 placeholder="nama@pumpkinutfood.id"
                 darkMode={darkMode}
-                rightIcon={<Mail className="h-4 w-4 text-slate-400 dark:text-[var(--app-text-muted)]" aria-hidden="true" />}
+                rightIcon={
+                  <Mail
+                    className="h-4 w-4 text-[var(--app-text-muted)]"
+                    aria-hidden="true"
+                  />
+                }
               />
 
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
                   <label
                     htmlFor="login-password"
-                    className="text-xs font-semibold text-slate-700 dark:text-[var(--app-text-secondary)]"
+                    className="text-xs font-semibold text-[var(--app-text-secondary)]"
                   >
                     {lang === 'ID' ? 'Kata sandi' : 'Password'}
                   </label>
                   <Link
                     to="/forgot-password"
-                    className="text-xs font-semibold text-[#C24615] transition-colors hover:text-[#D9531E] hover:underline dark:text-[var(--app-primary-accent)]"
+                    className="text-xs font-semibold text-[var(--app-primary-accent)] transition-colors hover:underline focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                   >
                     {lang === 'ID' ? 'Lupa kata sandi?' : 'Forgot password?'}
                   </Link>
@@ -158,7 +155,7 @@ export default function LoginPage({
                             ? 'Tampilkan kata sandi'
                             : 'Show password'
                       }
-                      className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-[#C24615] dark:text-[var(--app-text-secondary)] dark:hover:text-[var(--app-text-primary)]"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--app-text-secondary)] transition-colors hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                     >
                       {showPassword ? (
                         <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -173,19 +170,22 @@ export default function LoginPage({
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="flex min-h-[44px] w-full items-center justify-center rounded-xl bg-[#C24615] py-3 text-sm font-semibold text-white shadow-md shadow-orange-600/20 transition-colors hover:bg-[#D9531E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C24615] disabled:opacity-60"
+                className="btn-press flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--app-primary)] py-3 text-sm font-semibold text-white shadow-[0_6px_18px_-4px_rgba(242,92,16,0.36)] transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] disabled:opacity-60 dark:shadow-[0_8px_24px_-4px_rgba(242,92,16,0.48)]"
               >
+                {isSubmitting && (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                )}
                 <span>{lang === 'ID' ? 'Masuk ke Sistem' : 'Sign in'}</span>
               </button>
             </form>
 
-            <p className="mt-8 text-center text-sm text-slate-500 dark:text-[var(--app-text-secondary)]">
+            <p className="mt-8 text-center text-sm text-[var(--app-text-secondary)]">
               {lang === 'ID'
                 ? 'Mengalami kendala saat masuk?'
                 : 'Having trouble signing in?'}{' '}
               <Link
                 to="/contact-admin"
-                className="font-semibold text-[#D9531E] hover:underline dark:text-[var(--app-primary-accent)]"
+                className="font-semibold text-[var(--app-primary-accent)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
               >
                 {lang === 'ID' ? 'Hubungi admin' : 'Contact admin'}
               </Link>

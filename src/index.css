@@ -3,97 +3,105 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  color-scheme: light;
+  color-scheme: only light;
 
-  /* Core Light Mode Surfaces & Borders */
-  --app-page-bg: #F4F7FB;
+  /* Core Light Mode Surfaces & Borders (Warm Alabaster Cream + Pure White Cards) */
+  --app-page-bg: #FAF8F5;
+  --app-topbar-bg: #FFFFFF;
   --app-card-bg: #FFFFFF;
-  --app-surface-secondary: #F8FAFC;
-  --app-surface-soft: #F1F5F9;
+  --app-surface-secondary: #F5F1EB;
+  --app-surface-soft: #EDE7DF;
   --app-surface-elevated: #FFFFFF;
   --app-input-bg: #FFFFFF;
-  --app-input-disabled: #F1F5F9;
-  --app-border: #E2E8F0;
-  --app-border-soft: #EDF1F5;
-  --app-border-hover: #CBD5E1;
-  --app-divider: #E9EEF4;
+  --app-input-disabled: #F2EDE6;
+  --app-border: #E8E1D8;
+  --app-border-soft: #F1ECE5;
+  --app-border-hover: #D4C8BA;
+  --app-divider: #EFEAE2;
+  --app-overlay-bg: rgba(24, 20, 16, 0.45);
 
-  /* Core Light Mode Typography */
-  --app-text-primary: #1F2937;
-  --app-text-secondary: #64748B;
-  --app-text-muted: #94A3B8;
+  /* Standardized Elevations & Shadows (Light - Soft Warm Diffused) */
+  --app-shadow-card: 0 1px 2px rgba(24, 20, 16, 0.035), 0 4px 12px -2px rgba(24, 20, 16, 0.03);
+  --app-shadow-card-hover: 0 10px 24px -6px rgba(24, 20, 16, 0.08), 0 3px 8px -2px rgba(24, 20, 16, 0.04);
+  --app-shadow-popover: 0 14px 32px -8px rgba(24, 20, 16, 0.14), 0 4px 12px -3px rgba(24, 20, 16, 0.06);
 
-  /* Pumpkin Finance Brand Accent (Light) */
-  --app-primary: #B85C2A;
-  --app-primary-hover: #A34F22;
-  --app-primary-light: #FFF1E6;
-  --app-primary-light-hover: #FFE5D0;
-  --app-primary-subtle: #FFFAF5;
-  --app-primary-accent: #B85C2A;
-  --app-primary-border: #F2CDB4;
+  /* Core Light Mode Typography (WCAG AA Verified >= 4.5:1) */
+  --app-text-primary: #1A1816;
+  --app-text-secondary: #5A554E;
+  --app-text-muted: #706A62;
+
+  /* Vibrant Pumpkinutfood Brand Accent (Light - Luminous Orange + AA Text Accent) */
+  --app-primary: #F25C10;
+  --app-primary-hover: #DC4C06;
+  --app-primary-light: #FFF3EB;
+  --app-primary-light-hover: #FFE6D4;
+  --app-primary-subtle: #FFF9F4;
+  --app-primary-accent: #C44106;
+  --app-primary-border: #FAD2B8;
 
   /* Semantic Status Tokens (Light - AA contrast on tinted surfaces) */
-  --app-success: #15803D;
+  --app-success: #16A34A;
   --app-success-solid: #15803D;
   --app-success-solid-hover: #166534;
   --app-success-text: #15803D;
   --app-success-bg: #ECFDF3;
-  --app-success-border: #BBF7D0;
+  --app-success-border: #BCEFD0;
 
-  --app-danger: #B91C1C;
+  --app-danger: #DC2626;
   --app-danger-solid: #B91C1C;
   --app-danger-solid-hover: #991B1B;
   --app-danger-text: #B91C1C;
   --app-danger-bg: #FEF2F2;
   --app-danger-border: #FECACA;
 
-  --app-warning: #A16207;
-  --app-warning-solid: #A16207;
-  --app-warning-solid-hover: #854D0E;
-  --app-warning-text: #A16207;
+  --app-warning: #D97706;
+  --app-warning-solid: #B45309;
+  --app-warning-solid-hover: #92400E;
+  --app-warning-text: #92400E;
   --app-warning-bg: #FFFBEB;
   --app-warning-border: #FDE68A;
 
-  --app-info: #1D4ED8;
+  --app-info: #2563EB;
   --app-info-solid: #1D4ED8;
   --app-info-solid-hover: #1E40AF;
   --app-info-text: #1D4ED8;
   --app-info-bg: #EFF6FF;
   --app-info-border: #BFDBFE;
 
-  /* Unified White KPI Card Surfaces (Light) */
+  /* Unified KPI Card Surfaces */
   --app-kpi-primary-bg: var(--app-card-bg);
   --app-kpi-success-bg: var(--app-card-bg);
   --app-kpi-info-bg: var(--app-card-bg);
   --app-kpi-warning-bg: var(--app-card-bg);
   --app-kpi-danger-bg: var(--app-card-bg);
 
-  /* Chart Palette (Light) */
-  --chart-sales: #2563EB;
+  /* Chart Palette (Light - Vibrant Pumpkin Orange Sales & Emerald Net Profit) */
+  --chart-sales: #F25C10;
   --chart-profit: #16A34A;
+  --chart-grid: #EFEAE2;
 
-  /* Sidebar Tokens (Light Mode) */
+  /* Sidebar Tokens (Light Mode - Crisp White Surface with Warm Orange Active Pill) */
   --sidebar-bg: #FFFFFF;
-  --sidebar-text: #334155;
-  --sidebar-text-secondary: #64748B;
-  --sidebar-icon: #64748B;
-  --sidebar-hover-bg: #F1F5F9;
-  --sidebar-hover-text: #1F2937;
-  --sidebar-active-bg: #FFF1E6;
-  --sidebar-active-text: #9A4A20;
-  --sidebar-active-icon: #B85C2A;
-  --sidebar-accent-indicator: #B85C2A;
-  --sidebar-divider: #E2E8F0;
-  --sidebar-collapse-bg: #F8FAFC;
-  --sidebar-collapse-hover: #F1F5F9;
-  --sidebar-badge-bg: #FFF1E6;
-  --sidebar-badge-text: #9A4A20;
-  --sidebar-badge-border: #F2CDB4;
+  --sidebar-text: #2A2622;
+  --sidebar-text-secondary: #5A554E;
+  --sidebar-icon: #706A62;
+  --sidebar-hover-bg: #FAF6F1;
+  --sidebar-hover-text: #1A1816;
+  --sidebar-active-bg: #FFF3EB;
+  --sidebar-active-text: #C44106;
+  --sidebar-active-icon: #F25C10;
+  --sidebar-accent-indicator: #F25C10;
+  --sidebar-divider: #ECE5DC;
+  --sidebar-collapse-bg: #FAF8F5;
+  --sidebar-collapse-hover: #F2ECE4;
+  --sidebar-badge-bg: #FFF3EB;
+  --sidebar-badge-text: #C44106;
+  --sidebar-badge-border: #FAD2B8;
 
   /* Scoped Transaction Page Tokens (aliased to centralized tokens) */
   --tx-page-bg: var(--app-page-bg);
@@ -134,61 +142,68 @@
 .dark {
   color-scheme: dark;
 
-  /* Core Dark Mode Surfaces & Borders */
-  --app-page-bg: #0F172A;
-  --app-card-bg: #172033;
-  --app-surface-secondary: #1E293B;
-  --app-surface-soft: #1E293B;
-  --app-surface-elevated: #243247;
-  --app-input-bg: #111C2F;
-  --app-input-disabled: #1E293B;
-  --app-border: #334155;
-  --app-border-soft: #29384D;
-  --app-border-hover: #475569;
-  --app-divider: #29384D;
+  /* Core Dark Mode Surfaces & Borders (Deep Obsidian Charcoal + Subtle Slate Borders) */
+  --app-page-bg: #0F0F12;
+  --app-topbar-bg: #141418;
+  --app-card-bg: #1A1A20;
+  --app-surface-secondary: #24242C;
+  --app-surface-soft: #1F1F26;
+  --app-surface-elevated: #22222A;
+  --app-input-bg: #16161B;
+  --app-input-disabled: #24242C;
+  --app-border: #2C2C35;
+  --app-border-soft: #23232B;
+  --app-border-hover: #444452;
+  --app-divider: #25252E;
+  --app-overlay-bg: rgba(7, 7, 10, 0.78);
 
-  /* Core Dark Mode Typography */
-  --app-text-primary: #F1F5F9;
-  --app-text-secondary: #CBD5E1;
-  --app-text-muted: #94A3B8;
+  /* Standardized Elevations & Shadows (Dark) */
+  --app-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.42), 0 1px 2px rgba(0, 0, 0, 0.28);
+  --app-shadow-card-hover: 0 10px 26px -4px rgba(0, 0, 0, 0.62), 0 2px 8px -2px rgba(242, 92, 16, 0.12);
+  --app-shadow-popover: 0 16px 36px -6px rgba(0, 0, 0, 0.72), 0 4px 12px -3px rgba(0, 0, 0, 0.45);
 
-  /* Pumpkin Finance Brand Accent (Dark) */
-  --app-primary: #B85C2A;
-  --app-primary-hover: #C66A35;
-  --app-primary-light: #472A1F;
-  --app-primary-light-hover: #5A3527;
-  --app-primary-subtle: #1E293B;
-  --app-primary-accent: #FDBA85;
-  --app-primary-border: #6E3E29;
+  /* Dark Mode Typography (Crisp Off-White & Neutral Cool Gray - WCAG AA Verified >= 4.5:1) */
+  --app-text-primary: #F4F4F6;
+  --app-text-secondary: #B6B6C2;
+  --app-text-muted: #9494A1;
 
-  /* Semantic Status Tokens (Dark) */
-  --app-success: #4ADE80;
-  --app-success-solid: #16A34A;
-  --app-success-solid-hover: #15803D;
+  /* Pumpkinutfood Vibrant Brand Accent (Dark - Glowing Orange + Crisp Accent Text) */
+  --app-primary: #F25C10;
+  --app-primary-hover: #FF6E24;
+  --app-primary-light: #2B1B13;
+  --app-primary-light-hover: #382217;
+  --app-primary-subtle: #201612;
+  --app-primary-accent: #FB8C44;
+  --app-primary-border: #6E381B;
+
+  /* Semantic Status Tokens (Dark - Crisp Emerald, Coral, Amber, Sky) */
+  --app-success: #22C55E;
+  --app-success-solid: #15803D;
+  --app-success-solid-hover: #166534;
   --app-success-text: #4ADE80;
-  --app-success-bg: #153528;
-  --app-success-border: #246044;
+  --app-success-bg: #112A1D;
+  --app-success-border: #1E4D33;
 
   --app-danger: #F87171;
-  --app-danger-solid: #DC2626;
-  --app-danger-solid-hover: #B91C1C;
-  --app-danger-text: #F87171;
-  --app-danger-bg: #3B2028;
-  --app-danger-border: #71333C;
+  --app-danger-solid: #B91C1C;
+  --app-danger-solid-hover: #991B1B;
+  --app-danger-text: #FCA5A5;
+  --app-danger-bg: #2E161B;
+  --app-danger-border: #5C262E;
 
   --app-warning: #FBBF24;
-  --app-warning-solid: #D97706;
-  --app-warning-solid-hover: #B45309;
-  --app-warning-text: #FBBF24;
-  --app-warning-bg: #3B301B;
-  --app-warning-border: #70521C;
+  --app-warning-solid: #B45309;
+  --app-warning-solid-hover: #92400E;
+  --app-warning-text: #FCD34D;
+  --app-warning-bg: #2C2211;
+  --app-warning-border: #59431C;
 
   --app-info: #60A5FA;
-  --app-info-solid: #2563EB;
-  --app-info-solid-hover: #1D4ED8;
-  --app-info-text: #60A5FA;
-  --app-info-bg: #172D49;
-  --app-info-border: #284D76;
+  --app-info-solid: #1D4ED8;
+  --app-info-solid-hover: #1E40AF;
+  --app-info-text: #93C5FD;
+  --app-info-bg: #16243A;
+  --app-info-border: #25406B;
 
   /* Unified Dark KPI Card Surfaces */
   --app-kpi-primary-bg: var(--app-card-bg);
@@ -197,32 +212,62 @@
   --app-kpi-warning-bg: var(--app-card-bg);
   --app-kpi-danger-bg: var(--app-card-bg);
 
-  /* Chart Palette (Dark) */
-  --chart-sales: #60A5FA;
+  /* Chart Palette (Dark - Glowing Pumpkin Orange & Emerald) */
+  --chart-sales: #FB923C;
   --chart-profit: #4ADE80;
+  --chart-grid: #23232A;
 
-  /* Sidebar Tokens (Dark Mode - harmonized with main surface #172033) */
-  --sidebar-bg: #172033;
-  --sidebar-text: #CBD5E1;
-  --sidebar-text-secondary: #94A3B8;
-  --sidebar-icon: #94A3B8;
-  --sidebar-hover-bg: #1E293B;
-  --sidebar-hover-text: #F1F5F9;
-  --sidebar-active-bg: #472A1F;
-  --sidebar-active-text: #F1F5F9;
-  --sidebar-active-icon: #FDBA85;
-  --sidebar-accent-indicator: #FDBA85;
-  --sidebar-divider: #29384D;
-  --sidebar-collapse-bg: #1E293B;
-  --sidebar-collapse-hover: #243247;
-  --sidebar-badge-bg: #472A1F;
-  --sidebar-badge-text: #FDBA85;
-  --sidebar-badge-border: #6E3E29;
+  /* Sidebar Tokens (Dark Mode - Deep Graphite #141418 + Warm Orange Active Pill) */
+  --sidebar-bg: #141418;
+  --sidebar-text: #E4E4E8;
+  --sidebar-text-secondary: #9494A1;
+  --sidebar-icon: #9494A1;
+  --sidebar-hover-bg: #1E1E25;
+  --sidebar-hover-text: #FFFFFF;
+  --sidebar-active-bg: #2B1B13;
+  --sidebar-active-text: #FB8C44;
+  --sidebar-active-icon: #F96B16;
+  --sidebar-accent-indicator: #F25C10;
+  --sidebar-divider: #23232A;
+  --sidebar-collapse-bg: #1A1A20;
+  --sidebar-collapse-hover: #24242C;
+  --sidebar-badge-bg: #2B1B13;
+  --sidebar-badge-text: #FB8C44;
+  --sidebar-badge-border: #6E381B;
 
+  /* Re-alias Transaction Tokens in Dark Scope */
+  --tx-page-bg: var(--app-page-bg);
+  --tx-card-bg: var(--app-card-bg);
   --tx-surface-secondary: var(--app-surface-secondary);
   --tx-surface-soft: var(--app-surface-soft);
+  --tx-surface-elevated: var(--app-surface-elevated);
+  --tx-input-bg: var(--app-input-bg);
+  --tx-border: var(--app-border);
+  --tx-border-soft: var(--app-border-soft);
   --tx-border-hover: var(--app-border-hover);
+  --tx-divider: var(--app-divider);
+  --tx-text-primary: var(--app-text-primary);
+  --tx-text-secondary: var(--app-text-secondary);
+  --tx-text-muted: var(--app-text-muted);
+  --tx-primary: var(--app-primary);
+  --tx-primary-hover: var(--app-primary-hover);
+  --tx-primary-light: var(--app-primary-light);
   --tx-primary-light-hover: var(--app-primary-light-hover);
+  --tx-primary-subtle: var(--app-primary-subtle);
+  --tx-primary-accent: var(--app-primary-accent);
+  --tx-primary-border: var(--app-primary-border);
+  --tx-success-text: var(--app-success-text);
+  --tx-success-bg: var(--app-success-bg);
+  --tx-success-border: var(--app-success-border);
+  --tx-danger-text: var(--app-danger-text);
+  --tx-danger-bg: var(--app-danger-bg);
+  --tx-danger-border: var(--app-danger-border);
+  --tx-info-text: var(--app-info-text);
+  --tx-info-bg: var(--app-info-bg);
+  --tx-info-border: var(--app-info-border);
+  --tx-warning-text: var(--app-warning-text);
+  --tx-warning-bg: var(--app-warning-bg);
+  --tx-warning-border: var(--app-warning-border);
 }
 
 body {
@@ -231,6 +276,7 @@ body {
   margin: 0;
   background-color: var(--app-page-bg);
   color: var(--app-text-primary);
+  overflow-x: hidden;
 }
 
 #root {
@@ -242,15 +288,20 @@ body {
   a[href],
   select:not(:disabled),
   summary,
-  [role="button"]:not([aria-disabled="true"]),
-  [role="tab"]:not([aria-disabled="true"]),
-  [role="switch"]:not([aria-disabled="true"]) {
+  label[for],
+  [role='button']:not([aria-disabled='true']),
+  [role='tab']:not([aria-disabled='true']),
+  [role='switch']:not([aria-disabled='true']),
+  [role='radio']:not([aria-disabled='true']),
+  [role='option']:not([aria-disabled='true']),
+  [role='menuitem']:not([aria-disabled='true']) {
     cursor: pointer;
   }
 
   button:disabled,
   select:disabled,
-  input:disabled {
+  input:disabled,
+  textarea:disabled {
     cursor: not-allowed;
   }
 
@@ -260,11 +311,17 @@ body {
     color: var(--app-text-primary);
   }
 
+  input,
+  textarea,
+  select {
+    transition: border-color 120ms ease;
+  }
+
   input[type='date'],
   input[type='datetime-local'],
   input[type='time'],
   input[type='month'] {
-    color-scheme: light;
+    color-scheme: only light;
   }
 
   .dark input[type='date'],
@@ -273,6 +330,18 @@ body {
   .dark input[type='month'] {
     color-scheme: dark;
   }
+
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-text-fill-color: var(--app-text-primary);
+    -webkit-box-shadow: 0 0 0 1000px var(--app-input-bg) inset;
+    box-shadow: 0 0 0 1000px var(--app-input-bg) inset;
+    caret-color: var(--app-text-primary);
+    transition: background-color 5000s ease-in-out 0s;
+  }
 }
 
 .tabular-nums {
@@ -280,7 +349,7 @@ body {
 }
 
 .transaction-page {
-  color-scheme: light;
+  color-scheme: only light;
 }
 
 .dark .transaction-page {
@@ -306,36 +375,46 @@ input[type='month']::-webkit-calendar-picker-indicator:hover {
   fill: var(--tx-input-bg);
 }
 
-@keyframes app-fade-up {
+/* Lightweight GPU-Composited Micro-Animations */
+@keyframes app-page-fade {
   from {
     opacity: 0;
-    transform: translateY(8px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+  }
+}
+
+@keyframes app-fade-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 3px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
   }
 }
 
 @keyframes app-pop-in {
   from {
     opacity: 0;
-    transform: translateY(-4px) scale(0.98);
+    transform: translate3d(0, -3px, 0) scale(0.985);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 @keyframes app-modal-in {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.98);
+    transform: translate3d(0, 6px, 0) scale(0.99);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
@@ -350,67 +429,103 @@ input[type='month']::-webkit-calendar-picker-indicator:hover {
 
 @keyframes app-drawer-in {
   from {
-    transform: translateX(-100%);
+    transform: translate3d(-100%, 0, 0);
   }
   to {
-    transform: translateX(0);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes app-chart-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
 
 .anim-page-enter {
-  animation: app-fade-up 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: app-page-fade 130ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .anim-stagger-1 {
-  animation: app-fade-up 280ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both;
+  animation: app-fade-in 150ms cubic-bezier(0.22, 1, 0.36, 1) 15ms both;
 }
 
 .anim-stagger-2 {
-  animation: app-fade-up 280ms cubic-bezier(0.22, 1, 0.36, 1) 90ms both;
+  animation: app-fade-in 150ms cubic-bezier(0.22, 1, 0.36, 1) 35ms both;
 }
 
 .anim-stagger-3 {
-  animation: app-fade-up 280ms cubic-bezier(0.22, 1, 0.36, 1) 140ms both;
+  animation: app-fade-in 150ms cubic-bezier(0.22, 1, 0.36, 1) 55ms both;
 }
 
 .anim-pop-in {
-  animation: app-pop-in 170ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: app-pop-in 130ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .anim-modal-in {
-  animation: app-modal-in 210ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: app-modal-in 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .anim-backdrop-in {
-  animation: app-backdrop-in 170ms ease-out both;
+  animation: app-backdrop-in 130ms ease-out both;
 }
 
 .anim-drawer-in {
-  animation: app-drawer-in 230ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: app-drawer-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-chart-enter {
+  animation: app-chart-enter 160ms ease-out both;
+}
+
+.surface-card {
+  background-color: var(--app-card-bg);
+  border: 1px solid var(--app-border);
+  box-shadow: var(--app-shadow-card);
+  transition: border-color 140ms ease;
+}
+
+.surface-card-interactive {
+  background-color: var(--app-card-bg);
+  border: 1px solid var(--app-border);
+  box-shadow: var(--app-shadow-card);
+  transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 150ms ease;
+}
+
+.surface-card-interactive:hover {
+  transform: translate3d(0, -1.5px, 0);
+  border-color: var(--app-primary-border);
+  box-shadow: var(--app-shadow-card-hover);
 }
 
 .interactive-lift {
   transition:
-    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 180ms ease,
-    background-color 180ms ease;
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 150ms ease;
 }
 
 .interactive-lift:hover {
-  transform: translateY(-2px);
+  transform: translate3d(0, -1.5px, 0);
+  box-shadow: var(--app-shadow-card-hover);
 }
 
 .btn-press {
   transition:
-    transform 120ms ease,
-    background-color 150ms ease,
-    border-color 150ms ease,
-    color 150ms ease;
+    transform 100ms ease,
+    background-color 130ms ease,
+    border-color 130ms ease,
+    color 130ms ease;
 }
 
 .btn-press:active:not(:disabled) {
-  transform: scale(0.98);
+  transform: scale(0.985);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -424,6 +539,7 @@ input[type='month']::-webkit-calendar-picker-indicator:hover {
   }
 
   .interactive-lift:hover,
+  .surface-card-interactive:hover,
   .btn-press:active:not(:disabled) {
     transform: none !important;
   }

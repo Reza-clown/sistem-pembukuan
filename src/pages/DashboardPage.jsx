@@ -38,28 +38,40 @@ import {
   markAllSharedNotificationsRead,
   markSharedNotificationRead,
 } from '../services/transactionService';
-import { getOutletSettings } from '../services/outletSettingsService';
+import {
+  getOutletSettings,
+  OUTLET_SETTINGS_UPDATED_EVENT,
+} from '../services/outletSettingsService';
 import { getProducts, PRODUCTS_UPDATED_EVENT } from '../services/productService';
 import { formatRupiah } from '../utils/currency';
 import { formatWibTimeOnly } from '../utils/transactionValidation';
 
 function DashboardSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Memuat data dashboard" className="space-y-7">
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="h-36 animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-6 lg:col-span-5" />
-        <div className="h-36 animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-6 lg:col-span-4" />
-        <div className="h-36 animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-6 lg:col-span-3" />
+    <div aria-busy="true" aria-label="Memuat data dashboard" className="space-y-6">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, idx) => (
+          <div
+            key={idx}
+            className="surface-card h-36 animate-pulse rounded-2xl p-6"
+          />
+        ))}
+      </div>
+
+      <div className="surface-card h-[340px] animate-pulse rounded-2xl p-6" />
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, idx) => (
+          <div
+            key={idx}
+            className="surface-card h-32 animate-pulse rounded-2xl p-5"
+          />
+        ))}
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="h-[360px] animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-6 lg:col-span-8" />
-        <div className="h-[360px] animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-6 lg:col-span-4" />
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="h-[320px] animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-6 lg:col-span-8" />
-        <div className="h-[320px] animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-6 lg:col-span-4" />
+        <div className="surface-card h-[320px] animate-pulse rounded-2xl p-6 lg:col-span-8" />
+        <div className="surface-card h-[320px] animate-pulse rounded-2xl p-6 lg:col-span-4" />
       </div>
     </div>
   );
@@ -166,15 +178,13 @@ export default function DashboardPage({
   const navigate = useNavigate();
   const location = useLocation();
   const baseCopy = DASHBOARD_COPY[lang] || DASHBOARD_COPY.ID;
-  const liveSettings = useMemo(() => getOutletSettings(), []);
+  const [liveSettings, setLiveSettings] = useState(() => getOutletSettings());
+
   const copy = useMemo(() => {
     const ownerName = liveSettings?.owner?.name || 'Arif Yuridul Firdaus';
     return {
       ...baseCopy,
-      greeting:
-        lang === 'ID'
-          ? `Halo, ${ownerName}`
-          : `Hello, ${ownerName}`,
+      greeting: lang === 'ID' ? `Halo, ${ownerName}` : `Hello, ${ownerName}`,
     };
   }, [baseCopy, lang, liveSettings]);
 
@@ -184,11 +194,6 @@ export default function DashboardPage({
   const [period, setPeriod] = useState('year');
   const [chartRange, setChartRange] = useState('7d');
   const [searchQuery, setSearchQuery] = useState('');
-  const [tableQuery, setTableQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [showAllTransactions, setShowAllTransactions] = useState(
-    () => location.state?.openSection === 'transactions',
-  );
   const [uiState, setUiState] = useState('ready');
 
   const [menus, setMenus] = useState(() =>
@@ -230,9 +235,14 @@ export default function DashboardPage({
       setMenus((prev) => buildSyncedTopMenus(prev, nextCatalog));
       setTransactions(buildSyncedDashboardTransactions(nextCatalog));
     };
+    const syncSettings = (event) => {
+      setLiveSettings(event?.detail || getOutletSettings());
+    };
     window.addEventListener(PRODUCTS_UPDATED_EVENT, syncCatalogMedia);
+    window.addEventListener(OUTLET_SETTINGS_UPDATED_EVENT, syncSettings);
     return () => {
       window.removeEventListener(PRODUCTS_UPDATED_EVENT, syncCatalogMedia);
+      window.removeEventListener(OUTLET_SETTINGS_UPDATED_EVENT, syncSettings);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       if (loadTimerRef.current) clearTimeout(loadTimerRef.current);
     };
@@ -249,59 +259,51 @@ export default function DashboardPage({
     const netMargin = byId.net_margin;
     const aov = byId.aov;
     const newCustomers = byId.new_customers;
-    const repeatOrder = byId.repeat_order;
 
+    const revenueVal = Number(revenue?.value || 0);
     const estimatedProfit =
       revenue && netMargin
-        ? Math.round(revenue.value * (netMargin.value / 100))
+        ? Math.round(revenueVal * (netMargin.value / 100))
         : 0;
+    const totalExpenses = Math.max(0, revenueVal - estimatedProfit);
+    const expenseRatioPct =
+      revenueVal > 0 ? ((totalExpenses / revenueVal) * 100).toFixed(1) : '0.0';
     const marginPercentText = netMargin
-      ? `${netMargin.value.toFixed(2).replace('.', lang === 'ID' ? ',' : '.')}%`
+      ? `${netMargin.value.toFixed(1).replace('.', lang === 'ID' ? ',' : '.')}%`
       : '0%';
+
+    const baseOrdersCount =
+      aov && aov.value > 0
+        ? Math.max(1, Math.round(revenueVal / aov.value))
+        : transactions.length;
+    const totalTransactionsCount =
+      baseOrdersCount + (snapshot.expenseSummary?.expenseCount || 0);
 
     return {
       revenue,
       netMargin,
-      aov,
       newCustomers,
-      repeatOrder,
       estimatedProfit,
+      totalExpenses,
+      expenseRatioPct:
+        lang === 'ID' ? expenseRatioPct.replace('.', ',') : expenseRatioPct,
       marginPercentText,
+      totalTransactionsCount,
     };
-  }, [snapshot.kpis, lang]);
+  }, [snapshot.kpis, snapshot.expenseSummary, transactions.length, lang]);
 
   const filteredTransactions = useMemo(() => {
-    const combinedQuery = (tableQuery || searchQuery).trim().toLowerCase();
+    const combinedQuery = searchQuery.trim().toLowerCase();
+    if (!combinedQuery) return transactions;
 
-    return transactions.filter((trx) => {
-      const matchesStatus =
-        statusFilter === 'all'
-          ? true
-          : statusFilter === 'expense'
-            ? trx.type === 'expense'
-            : trx.status === statusFilter;
-      const matchesSearch =
-        !combinedQuery ||
+    return transactions.filter(
+      (trx) =>
         trx.id.toLowerCase().includes(combinedQuery) ||
         trx.menu.toLowerCase().includes(combinedQuery) ||
         trx.customer.toLowerCase().includes(combinedQuery) ||
-        trx.cashier.toLowerCase().includes(combinedQuery);
-      return matchesStatus && matchesSearch;
-    });
-  }, [transactions, tableQuery, searchQuery, statusFilter]);
-
-  const visibleTransactions = useMemo(() => {
-    if (showAllTransactions || tableQuery || searchQuery || statusFilter !== 'all') {
-      return filteredTransactions;
-    }
-    return filteredTransactions.slice(0, 4);
-  }, [
-    filteredTransactions,
-    showAllTransactions,
-    tableQuery,
-    searchQuery,
-    statusFilter,
-  ]);
+        trx.cashier.toLowerCase().includes(combinedQuery),
+    );
+  }, [transactions, searchQuery]);
 
   const handleChangePeriod = (nextPeriod) => {
     setPeriod(nextPeriod);
@@ -462,6 +464,8 @@ export default function DashboardPage({
   const activeModuleInfo =
     activeMenu !== 'dashboard' ? MODULE_CONTEXT_INFO[activeMenu] : null;
 
+  const isId = lang === 'ID';
+
   return (
     <DashboardLayout
       lang={lang}
@@ -493,7 +497,7 @@ export default function DashboardPage({
         <div
           role="status"
           aria-live="polite"
-          className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-[var(--app-success-border)] bg-[var(--app-success-bg)] px-4 py-3 text-xs font-semibold text-[var(--app-success-text)] shadow-xs"
+          className="anim-pop-in mb-4 flex items-center justify-between gap-3 rounded-2xl border border-[var(--app-success-border)] bg-[var(--app-success-bg)] px-4 py-3 text-xs font-semibold text-[var(--app-success-text)] shadow-xs"
         >
           <div className="flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -502,8 +506,8 @@ export default function DashboardPage({
           <button
             type="button"
             onClick={() => setToastMessage('')}
-            aria-label={lang === 'ID' ? 'Tutup notifikasi' : 'Dismiss notification'}
-            className="rounded-lg p-1 hover:bg-black/5 dark:hover:bg-white/10"
+            aria-label={isId ? 'Tutup notifikasi' : 'Dismiss notification'}
+            className="rounded-lg p-1 hover:bg-[var(--app-surface-secondary)]"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -515,20 +519,20 @@ export default function DashboardPage({
         <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm font-bold text-[var(--app-text-primary)]">
-              {lang === 'ID' ? activeModuleInfo.titleId : activeModuleInfo.titleEn}
+              {isId ? activeModuleInfo.titleId : activeModuleInfo.titleEn}
             </p>
             <p className="mt-0.5 text-xs text-[var(--app-text-secondary)]">
-              {lang === 'ID' ? activeModuleInfo.descId : activeModuleInfo.descEn}
+              {isId ? activeModuleInfo.descId : activeModuleInfo.descEn}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
             {activeMenu === 'transactions' && (
               <button
                 type="button"
                 onClick={() => navigate('/catat-transaksi?type=expense')}
                 className="min-h-[38px] rounded-xl bg-[var(--app-danger-solid)] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[var(--app-danger-solid-hover)]"
               >
-                {lang === 'ID' ? '+ Catat Pengeluaran' : '+ Record Expense'}
+                {isId ? '+ Catat Pengeluaran' : '+ Record Expense'}
               </button>
             )}
             {activeMenu === 'help-center' && (
@@ -537,7 +541,7 @@ export default function DashboardPage({
                 onClick={() => navigate('/pusat-bantuan')}
                 className="min-h-[38px] rounded-xl bg-[var(--app-primary)] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[var(--app-primary-hover)]"
               >
-                {lang === 'ID' ? 'Buka Pusat Bantuan' : 'Open Help Center'}
+                {isId ? 'Buka Pusat Bantuan' : 'Open Help Center'}
               </button>
             )}
             {activeMenu === 'reports' && (
@@ -555,7 +559,7 @@ export default function DashboardPage({
               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3.5 py-1.5 text-xs font-semibold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-secondary)]"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{lang === 'ID' ? 'Kembali ke Dashboard' : 'Back to Dashboard'}</span>
+              <span>{isId ? 'Kembali ke Dashboard' : 'Back to Dashboard'}</span>
             </button>
           </div>
         </div>
@@ -571,13 +575,13 @@ export default function DashboardPage({
         onDownloadReport={handleDownloadReport}
       />
 
-      {/* Explicit Loading / Error / Empty States (R-27) */}
+      {/* Explicit Loading / Error / Empty States */}
       {uiState === 'loading' && <DashboardSkeleton />}
 
       {uiState === 'error' && (
         <section
           role="alert"
-          className="flex flex-col items-center justify-center rounded-2xl border border-[var(--app-danger-border)] bg-[var(--app-card-bg)] px-6 py-14 text-center shadow-xs"
+          className="surface-card flex flex-col items-center justify-center rounded-2xl border-[var(--app-danger-border)] px-6 py-14 text-center"
         >
           <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]">
             <AlertTriangle className="h-6 w-6" aria-hidden="true" />
@@ -591,7 +595,7 @@ export default function DashboardPage({
           <button
             type="button"
             onClick={() => setUiState('ready')}
-            className="mt-5 inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--app-primary-hover)]"
+            className="btn-press mt-5 inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--app-primary-hover)]"
           >
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
             <span>{copy.retryBtn}</span>
@@ -605,12 +609,12 @@ export default function DashboardPage({
             <FolderOpen className="h-6 w-6" aria-hidden="true" />
           </div>
           <h2 className="text-base font-bold text-[var(--app-text-primary)]">
-            {lang === 'ID'
+            {isId
               ? 'Belum ada data transaksi pada periode ini'
               : 'No transactions recorded for this period'}
           </h2>
           <p className="mt-1 max-w-md text-xs text-[var(--app-text-secondary)]">
-            {lang === 'ID'
+            {isId
               ? 'Catat transaksi kasir pertama Anda atau tampilkan kembali data ringkasan gerai.'
               : 'Record your first cashier sale or restore the sample outlet ledger.'}
           </p>
@@ -618,138 +622,156 @@ export default function DashboardPage({
             <button
               type="button"
               onClick={() => navigate('/catat-transaksi')}
-              className="min-h-[42px] rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--app-primary-hover)]"
+              className="btn-press min-h-[42px] rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--app-primary-hover)]"
             >
               {copy.recordSaleBtn}
             </button>
             <button
               type="button"
               onClick={() => setUiState('ready')}
-              className="min-h-[42px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 py-2 text-xs font-semibold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-elevated)]"
+              className="btn-press min-h-[42px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 py-2 text-xs font-semibold text-[var(--app-text-primary)] hover:bg-[var(--app-card-bg)]"
             >
-              {lang === 'ID' ? 'Muat Data Ringkasan' : 'Load Summary Data'}
+              {isId ? 'Muat Data Ringkasan' : 'Load Summary Data'}
             </button>
           </div>
         </section>
       )}
 
       {uiState === 'ready' && (
-        <div className="space-y-7 sm:space-y-8">
+        <div className="space-y-6 sm:space-y-7">
+          {/* SECTION 1: Business Overview (4 Essential Owner KPIs) */}
           <section
-            aria-label={lang === 'ID' ? 'Ringkasan Utama Usaha' : 'Key Business Summary'}
-            className="anim-stagger-1"
+            aria-label={isId ? 'Ringkasan Bisnis Utama' : 'Business Overview'}
+            className="anim-stagger-1 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
           >
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-              {ownerKpiSummary.revenue && (
-                <StatCard
-                  kpi={ownerKpiSummary.revenue}
-                  lang={lang}
-                  variant="hero"
-                  overrideTitle={
-                    lang === 'ID' ? 'Total Omzet Penjualan' : 'Total Sales Revenue'
-                  }
-                  overrideSecondary={
-                    lang === 'ID' ? 'dibanding periode lalu' : 'vs previous period'
-                  }
-                  className="lg:col-span-5"
-                />
-              )}
-
-              {ownerKpiSummary.netMargin && (
-                <StatCard
-                  kpi={ownerKpiSummary.netMargin}
-                  lang={lang}
-                  overrideTitle={
-                    lang === 'ID' ? 'Estimasi Laba Bersih' : 'Estimated Net Profit'
-                  }
-                  overrideValue={formatRupiah(ownerKpiSummary.estimatedProfit)}
-                  overrideBadgeText={
-                    lang === 'ID'
-                      ? `Margin ${ownerKpiSummary.marginPercentText}`
-                      : `${ownerKpiSummary.marginPercentText} margin`
-                  }
-                  overrideBadgePositive={ownerKpiSummary.netMargin.value >= 20}
-                  overrideSecondary={
-                    lang === 'ID'
-                      ? 'Setelah modal bahan & operasional'
-                      : 'After ingredients & operations'
-                  }
-                  className="lg:col-span-4"
-                />
-              )}
-
-              {ownerKpiSummary.aov && (
-                <StatCard
-                  kpi={ownerKpiSummary.aov}
-                  lang={lang}
-                  overrideTitle={
-                    lang === 'ID' ? 'Rata-rata Nilai Nota' : 'Average Receipt Value'
-                  }
-                  overrideBadgeText={
-                    ownerKpiSummary.newCustomers
-                      ? `${ownerKpiSummary.newCustomers.value} ${
-                          lang === 'ID' ? 'pelanggan baru' : 'new orders'
-                        }`
-                      : undefined
-                  }
-                  overrideBadgePositive={true}
-                  overrideSecondary={
-                    ownerKpiSummary.repeatOrder
-                      ? `${Math.round(ownerKpiSummary.repeatOrder.value)}% ${
-                          lang === 'ID' ? 'pelanggan kembali' : 'repeat buyers'
-                        }`
-                      : undefined
-                  }
-                  className="lg:col-span-3"
-                />
-              )}
-            </div>
-          </section>
-
-          <div className="anim-stagger-2 grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div className="lg:col-span-8">
-              <SalesChart
+            {ownerKpiSummary.revenue && (
+              <StatCard
+                kpi={ownerKpiSummary.revenue}
                 lang={lang}
-                copy={copy}
-                chartRange={chartRange}
-                onChangeChartRange={setChartRange}
-                chartSeries={snapshot.chartSeries}
-              />
-            </div>
-
-            <div className="lg:col-span-4">
-              <TopSellingMenu
-                lang={lang}
-                copy={copy}
-                menus={menus}
-                onOpenRecipeModal={(menu) =>
-                  setRecipeModalMenuId(menu?.id || menus[0]?.id || 'menu-1')
+                variant="hero"
+                numericValue={ownerKpiSummary.revenue.value}
+                formatNumericValue={(val) => formatRupiah(val)}
+                overrideTitle={isId ? 'Total Omzet' : 'Total Revenue'}
+                overrideSecondary={
+                  isId ? 'vs periode lalu' : 'vs previous period'
+                }
+                overrideTooltip={
+                  isId
+                    ? 'Total uang masuk dari seluruh penjualan gerai pada periode yang dipilih.'
+                    : 'Total sales revenue collected across all outlet channels in this period.'
                 }
               />
-            </div>
+            )}
+
+            {ownerKpiSummary.netMargin && (
+              <StatCard
+                kpi={ownerKpiSummary.netMargin}
+                lang={lang}
+                numericValue={ownerKpiSummary.estimatedProfit}
+                formatNumericValue={(val) => formatRupiah(val)}
+                overrideTitle={
+                  isId ? 'Laba Bersih' : 'Net Profit'
+                }
+                overrideBadgeText={
+                  isId
+                    ? `Margin ${ownerKpiSummary.marginPercentText}`
+                    : `${ownerKpiSummary.marginPercentText} margin`
+                }
+                overrideBadgePositive={ownerKpiSummary.netMargin.value >= 20}
+                overrideSecondary=""
+                overrideTooltip={
+                  isId
+                    ? 'Perkiraan keuntungan bersih setelah dikurangi modal bahan baku dan biaya operasional toko.'
+                    : 'Estimated net profit after deducting ingredient costs and store operating expenses.'
+                }
+              />
+            )}
+
+            <StatCard
+              lang={lang}
+              numericValue={ownerKpiSummary.totalExpenses}
+              formatNumericValue={(val) => formatRupiah(val)}
+              overrideTitle={isId ? 'Total Pengeluaran' : 'Total Expenses'}
+              overrideBadgeText={`${ownerKpiSummary.expenseRatioPct}%`}
+              overrideBadgePositive={
+                ownerKpiSummary.totalExpenses <=
+                (ownerKpiSummary.revenue?.value || 0) * 0.7
+              }
+              overrideSecondary={isId ? 'dari omzet' : 'of revenue'}
+              overrideTooltip={
+                isId
+                  ? 'Gabungan modal bahan baku terpakai (HPP) dan seluruh pengeluaran operasional toko.'
+                  : 'Combined cost of ingredients used (COGS) and store operating expenses.'
+              }
+            />
+
+            <StatCard
+              lang={lang}
+              numericValue={ownerKpiSummary.totalTransactionsCount}
+              formatNumericValue={(val) =>
+                `${val.toLocaleString(isId ? 'id-ID' : 'en-US')} ${
+                  isId ? 'Nota' : 'Orders'
+                }`
+              }
+              overrideTitle={isId ? 'Jumlah Transaksi' : 'Transactions'}
+              overrideBadgeText={
+                ownerKpiSummary.newCustomers
+                  ? isId
+                    ? ownerKpiSummary.newCustomers.change
+                    : ownerKpiSummary.newCustomers.changeEn
+                  : '+8,4%'
+              }
+              overrideBadgePositive={
+                ownerKpiSummary.newCustomers
+                  ? ownerKpiSummary.newCustomers.isPositive
+                  : true
+              }
+              overrideSecondary={
+                isId ? 'vs periode lalu' : 'vs previous period'
+              }
+              overrideTooltip={
+                isId
+                  ? 'Jumlah nota transaksi penjualan dan pencatatan kas pada periode ini.'
+                  : 'Total number of recorded sales receipts and register entries in this period.'
+              }
+            />
+          </section>
+
+          {/* SECTION 2: Sales Performance (Clean Smooth Line Chart) */}
+          <div className="anim-stagger-2">
+            <SalesChart
+              lang={lang}
+              copy={copy}
+              chartRange={chartRange}
+              onChangeChartRange={setChartRange}
+              chartSeries={snapshot.chartSeries}
+            />
           </div>
 
+          {/* SECTION 3: Business Insights (Top Menu, Lowest Menu, Low Stock, Activity) */}
+          <div className="anim-stagger-2">
+            <TopSellingMenu
+              lang={lang}
+              menus={menus}
+              transactions={filteredTransactions}
+              onOpenRecipeModal={(menu) =>
+                setRecipeModalMenuId(menu?.id || menus[0]?.id || 'menu-1')
+              }
+              onNavigateInventory={() => navigate('/menu-inventaris')}
+              onNavigateHistory={() => navigate('/riwayat-transaksi')}
+            />
+          </div>
+
+          {/* SECTION 4 & 5: Recent Activities & Staff Performance */}
           <div className="anim-stagger-3 grid grid-cols-1 gap-6 lg:grid-cols-12">
             <div className="lg:col-span-8">
               <RecentTransactions
                 lang={lang}
                 copy={copy}
-                transactions={visibleTransactions}
-                totalCount={filteredTransactions.length}
-                showAll={showAllTransactions}
-                onToggleShowAll={() =>
-                  setShowAllTransactions((prev) => !prev)
-                }
+                transactions={filteredTransactions}
                 onOpenFullHistory={() => navigate('/riwayat-transaksi')}
-                localQuery={tableQuery}
-                onChangeLocalQuery={setTableQuery}
-                statusFilter={statusFilter}
-                onChangeStatusFilter={setStatusFilter}
-                onResetFilters={() => {
-                  setTableQuery('');
-                  setSearchQuery('');
-                  setStatusFilter('all');
-                }}
+                onRecordTransaction={() => navigate('/catat-transaksi')}
+                onResetFilters={() => setSearchQuery('')}
                 onInspectTransaction={(trx) => setActiveTransaction(trx)}
               />
             </div>
@@ -761,6 +783,7 @@ export default function DashboardPage({
                 staff={snapshot.staff}
                 incentive={snapshot.incentive}
                 onInspectStaff={(person) => setActiveStaff(person)}
+                onNavigateStaffPage={() => navigate('/mitra-gerai-staf')}
               />
             </div>
           </div>
@@ -802,7 +825,7 @@ export default function DashboardPage({
       {activeStaff && (
         <StaffDetailModal
           lang={lang}
-          person={activeStaff}
+          staffMember={activeStaff}
           onClose={() => setActiveStaff(null)}
         />
       )}

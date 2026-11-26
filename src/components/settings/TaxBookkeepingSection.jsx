@@ -7,7 +7,11 @@ import {
   formatThousandDots,
   parseRupiahInput,
 } from '../../utils/currency';
-import { FieldError, SettingsSectionCard } from './SettingsPrimitives';
+import {
+  FieldError,
+  SettingsAccordion,
+  SettingsSectionCard,
+} from './SettingsPrimitives';
 
 export default function TaxBookkeepingSection({
   taxConfig,
@@ -63,55 +67,41 @@ export default function TaxBookkeepingSection({
     `h-11 w-full rounded-xl border bg-[var(--app-input-bg)] px-3.5 text-sm font-semibold text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] transition-colors focus:outline-none focus:ring-2 ${
       hasError
         ? 'border-[var(--app-danger-border)] focus:border-[var(--app-danger)] focus:ring-[var(--app-danger)]/20'
-        : 'border-[var(--app-border)] focus:border-[var(--app-primary-accent)] focus:ring-[var(--app-primary-accent)]/15'
+        : 'border-[var(--app-border)] focus:border-[var(--app-primary)] focus:ring-[var(--app-primary)]/15'
     }`;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Card 1: Regional Tax Scheme & Billing Rules */}
       <SettingsSectionCard
         id="settings-card-tax"
         icon={Percent}
-        title={isId ? 'Skema Pajak Daerah & Tarif Penjualan' : 'Regional Tax Scheme & Billing'}
-        subtitle={
-          isId
-            ? 'Tersinkron langsung dengan modul Laporan Keuangan (PB1/PBJT) dan tampilan struk kasir.'
-            : 'Synced directly with Financial Reports (PB1/PBJT) and cashier receipt lines.'
-        }
+        title={isId ? 'Pajak Penjualan' : 'Sales Tax'}
         rightAction={
           <button
             type="button"
             onClick={onNavigateReports}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 py-1.5 text-xs font-bold text-[var(--app-text-secondary)] hover:bg-[var(--app-card-bg)]"
+            className="btn-press inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 py-1.5 text-xs font-bold text-[var(--app-text-secondary)] hover:bg-[var(--app-card-bg)]"
           >
-            <span>{isId ? 'Buka Laporan Pajak' : 'Open Tax Reports'}</span>
+            <span>{isId ? 'Laporan Pajak' : 'Tax Reports'}</span>
             <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         }
       >
         <div className="space-y-5">
-          {/* Live Tax Impact Strip */}
-          <div className="rounded-2xl border border-[var(--app-primary-border)] bg-[var(--app-primary-subtle)] p-4 dark:border-[var(--app-border)] dark:bg-[var(--app-surface-secondary)]">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-primary-accent)]">
-                  {isId ? 'Simulasi Dampak Pajak Bulan Berjalan' : 'Live Current-Month Tax Projection'}
-                </p>
-                <p className="mt-1 text-xs text-[var(--app-text-secondary)]">
-                  {isId
-                    ? `Dasar Pengenaan (DPP): ${formatRupiah(baseDpp, true)} x Tarif ${liveRate}% (${taxConfig.shortCode || 'PB1'})`
-                    : `Tax Base: ${formatRupiah(baseDpp, true)} x ${liveRate}% Rate (${taxConfig.shortCode || 'PB1'})`}
-                </p>
-              </div>
-              <div className="text-left sm:text-right">
-                <p className="text-[11px] font-semibold text-[var(--app-text-muted)]">
-                  {isId ? 'Estimasi Kewajiban' : 'Estimated Obligation'}
-                </p>
-                <p className="text-lg font-extrabold text-[var(--app-text-primary)] tabular-nums">
-                  {formatRupiah(simulatedTaxLiability, true)}
-                </p>
-              </div>
+          {/* Compact Live Tax Impact Strip */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--app-primary-border)] bg-[var(--app-primary-subtle)] px-4 py-3">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-primary-accent)]">
+                {isId ? 'Estimasi Pajak Bulan Ini' : 'Est. Monthly Tax'}
+              </p>
+              <p className="mt-0.5 text-xs text-[var(--app-text-secondary)] tabular-nums">
+                {formatRupiah(baseDpp, true)} × {liveRate}% ({taxConfig.shortCode || 'PB1'})
+              </p>
             </div>
+            <p className="text-lg font-extrabold text-[var(--app-text-primary)] tabular-nums">
+              {formatRupiah(simulatedTaxLiability, true)}
+            </p>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -120,7 +110,7 @@ export default function TaxBookkeepingSection({
                 htmlFor="settings-tax-scheme"
                 className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
               >
-                {isId ? 'Pilih Skema Pajak Gerai' : 'Select Outlet Tax Scheme'}
+                {isId ? 'Skema Pajak' : 'Tax Scheme'}
               </label>
               <select
                 id="settings-tax-scheme"
@@ -138,88 +128,23 @@ export default function TaxBookkeepingSection({
 
             <div>
               <label
-                htmlFor="settings-tax-name"
+                htmlFor="settings-tax-rate"
                 className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
               >
-                {isId ? 'Nama Jenis Pajak' : 'Tax Label'} <span className="text-[var(--app-danger-text)]">*</span>
+                {isId ? 'Tarif Pajak (%)' : 'Tax Rate (%)'}
               </label>
               <input
-                id="settings-tax-name"
-                type="text"
-                value={taxConfig.taxNameId}
-                onChange={(e) =>
-                  onChangeTaxConfig({
-                    taxNameId: e.target.value,
-                    taxNameEn: e.target.value,
-                  })
-                }
+                id="settings-tax-rate"
+                type="number"
+                step="0.1"
+                min="0"
+                max="50"
+                value={taxConfig.ratePct}
+                onChange={(e) => onChangeTaxConfig({ ratePct: e.target.value })}
                 onBlur={onBlurValidate}
-                className={inputClass(Boolean(errors.taxNameId))}
+                className={`${inputClass(Boolean(errors.ratePct))} tabular-nums`}
               />
-              <FieldError id="err-tax-name" message={errors.taxNameId} />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label
-                  htmlFor="settings-tax-shortcode"
-                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
-                >
-                  {isId ? 'Kode Singkat' : 'Short Code'}
-                </label>
-                <input
-                  id="settings-tax-shortcode"
-                  type="text"
-                  maxLength={10}
-                  value={taxConfig.shortCode}
-                  onChange={(e) =>
-                    onChangeTaxConfig({ shortCode: e.target.value.toUpperCase() })
-                  }
-                  className={`${inputClass(false)} uppercase`}
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="settings-tax-rate"
-                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
-                >
-                  {isId ? 'Tarif (%)' : 'Rate (%)'}
-                </label>
-                <input
-                  id="settings-tax-rate"
-                  type="number"
-                  step="0.1"
-                  min="0"
-                  max="50"
-                  value={taxConfig.ratePct}
-                  onChange={(e) => onChangeTaxConfig({ ratePct: e.target.value })}
-                  onBlur={onBlurValidate}
-                  className={`${inputClass(Boolean(errors.ratePct))} tabular-nums`}
-                />
-                <FieldError id="err-tax-rate" message={errors.ratePct} />
-              </div>
-            </div>
-
-            <div>
-              <label
-                htmlFor="settings-tax-base"
-                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
-              >
-                {isId ? 'Dasar Pengenaan Pajak (DPP)' : 'Taxable Base'}
-              </label>
-              <select
-                id="settings-tax-base"
-                value={taxConfig.taxBaseMode}
-                onChange={(e) => onChangeTaxConfig({ taxBaseMode: e.target.value })}
-                className={inputClass(false)}
-              >
-                <option value="gross_sales">
-                  {isId ? 'Omzet Penjualan Bersih' : 'Net Sales Turnover'}
-                </option>
-                <option value="operating_profit">
-                  {isId ? 'Laba Operasional Sebelum Pajak' : 'Operating Profit Before Tax'}
-                </option>
-              </select>
+              <FieldError id="err-tax-rate" message={errors.ratePct} />
             </div>
 
             <div>
@@ -227,7 +152,7 @@ export default function TaxBookkeepingSection({
                 htmlFor="settings-tax-due-day"
                 className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
               >
-                {isId ? 'Tanggal Jatuh Tempo Bulanan (1-28)' : 'Monthly Due Day (1-28)'}
+                {isId ? 'Tanggal Jatuh Tempo (1–28)' : 'Due Day (1–28)'}
               </label>
               <input
                 id="settings-tax-due-day"
@@ -241,79 +166,149 @@ export default function TaxBookkeepingSection({
               />
               <FieldError id="err-tax-due" message={errors.dueDayOfMonth} />
             </div>
+          </div>
 
-            <div>
-              <label
-                htmlFor="settings-tax-authority"
-                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
-              >
-                {isId ? 'Instansi Pemungut Pajak' : 'Tax Authority'}
-              </label>
-              <input
-                id="settings-tax-authority"
-                type="text"
-                value={taxConfig.authorityId}
-                onChange={(e) =>
-                  onChangeTaxConfig({
-                    authorityId: e.target.value,
-                    authorityEn: e.target.value,
-                  })
-                }
-                className={inputClass(false)}
-              />
-            </div>
+          <SettingsAccordion
+            id="accordion-tax-advanced"
+            title={
+              isId
+                ? 'NPWPD, Mode Harga & Service Charge'
+                : 'Tax ID, Price Mode & Service Charge'
+            }
+            hasError={Boolean(errors.taxNameId || errors.serviceChargePct)}
+          >
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="settings-tax-name"
+                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
+                >
+                  {isId ? 'Nama Pajak' : 'Tax Label'}{' '}
+                  <span className="text-[var(--app-danger-text)]">*</span>
+                </label>
+                <input
+                  id="settings-tax-name"
+                  type="text"
+                  value={taxConfig.taxNameId}
+                  onChange={(e) =>
+                    onChangeTaxConfig({
+                      taxNameId: e.target.value,
+                      taxNameEn: e.target.value,
+                    })
+                  }
+                  onBlur={onBlurValidate}
+                  className={inputClass(Boolean(errors.taxNameId))}
+                />
+                <FieldError id="err-tax-name" message={errors.taxNameId} />
+              </div>
 
-            <div>
-              <label
-                htmlFor="settings-tax-npwpd"
-                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
-              >
-                {isId ? 'NPWPD / NPWP Gerai' : 'Outlet Tax ID (NPWPD)'}
-              </label>
-              <input
-                id="settings-tax-npwpd"
-                type="text"
-                value={taxConfig.npwpd}
-                onChange={(e) => onChangeTaxConfig({ npwpd: e.target.value })}
-                placeholder="P.2.0041928.11.04"
-                className={`${inputClass(false)} tabular-nums`}
-              />
-            </div>
+              <div>
+                <label
+                  htmlFor="settings-tax-shortcode"
+                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
+                >
+                  {isId ? 'Kode di Struk' : 'Short Code'}
+                </label>
+                <input
+                  id="settings-tax-shortcode"
+                  type="text"
+                  maxLength={10}
+                  value={taxConfig.shortCode}
+                  onChange={(e) =>
+                    onChangeTaxConfig({ shortCode: e.target.value.toUpperCase() })
+                  }
+                  className={`${inputClass(false)} uppercase`}
+                />
+              </div>
 
-            {/* Pricing & Rounding */}
-            <div>
-              <label
-                htmlFor="settings-tax-mode"
-                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
-              >
-                {isId ? 'Perhitungan Pajak di Menu POS' : 'Menu Price Tax Mode'}
-              </label>
-              <select
-                id="settings-tax-mode"
-                value={taxExtras.taxMode}
-                onChange={(e) => onChangeTaxExtras({ taxMode: e.target.value })}
-                className={inputClass(false)}
-              >
-                <option value="exclusive">
-                  {isId
-                    ? 'Eksklusif (Pajak ditambahkan di luar harga menu)'
-                    : 'Exclusive (Tax added on top of menu price)'}
-                </option>
-                <option value="inclusive">
-                  {isId
-                    ? 'Inklusif (Harga menu sudah termasuk pajak)'
-                    : 'Inclusive (Tax included in menu price)'}
-                </option>
-              </select>
-            </div>
+              <div>
+                <label
+                  htmlFor="settings-tax-base"
+                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
+                >
+                  {isId ? 'Dasar Hitung (DPP)' : 'Taxable Base'}
+                </label>
+                <select
+                  id="settings-tax-base"
+                  value={taxConfig.taxBaseMode}
+                  onChange={(e) => onChangeTaxConfig({ taxBaseMode: e.target.value })}
+                  className={inputClass(false)}
+                >
+                  <option value="gross_sales">
+                    {isId ? 'Omzet Penjualan Bersih' : 'Net Sales Turnover'}
+                  </option>
+                  <option value="operating_profit">
+                    {isId ? 'Laba Operasional' : 'Operating Profit'}
+                  </option>
+                </select>
+              </div>
 
-            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="settings-tax-mode"
+                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
+                >
+                  {isId ? 'Mode Harga Menu' : 'Menu Price Mode'}
+                </label>
+                <select
+                  id="settings-tax-mode"
+                  value={taxExtras.taxMode}
+                  onChange={(e) => onChangeTaxExtras({ taxMode: e.target.value })}
+                  className={inputClass(false)}
+                >
+                  <option value="exclusive">
+                    {isId ? 'Eksklusif (Tambah di luar harga)' : 'Exclusive'}
+                  </option>
+                  <option value="inclusive">
+                    {isId ? 'Inklusif (Termasuk harga menu)' : 'Inclusive'}
+                  </option>
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="settings-tax-authority"
+                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
+                >
+                  {isId ? 'Instansi Pemungut' : 'Tax Authority'}
+                </label>
+                <input
+                  id="settings-tax-authority"
+                  type="text"
+                  value={taxConfig.authorityId}
+                  onChange={(e) =>
+                    onChangeTaxConfig({
+                      authorityId: e.target.value,
+                      authorityEn: e.target.value,
+                    })
+                  }
+                  className={inputClass(false)}
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="settings-tax-npwpd"
+                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
+                >
+                  {isId ? 'NPWPD / NPWP' : 'Tax ID (NPWPD)'}
+                </label>
+                <input
+                  id="settings-tax-npwpd"
+                  type="text"
+                  value={taxConfig.npwpd}
+                  onChange={(e) => onChangeTaxConfig({ npwpd: e.target.value })}
+                  placeholder="P.2.0041928.11.04"
+                  className={`${inputClass(false)} tabular-nums`}
+                />
+              </div>
+
               <div>
                 <label
                   htmlFor="settings-tax-service-charge"
                   className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
                 >
-                  {isId ? 'Service Charge (%)' : 'Service Charge (%)'}
+                  Service Charge (%)
                 </label>
                 <input
                   id="settings-tax-service-charge"
@@ -357,7 +352,7 @@ export default function TaxBookkeepingSection({
                 </select>
               </div>
             </div>
-          </div>
+          </SettingsAccordion>
         </div>
       </SettingsSectionCard>
 
@@ -365,12 +360,7 @@ export default function TaxBookkeepingSection({
       <SettingsSectionCard
         id="settings-card-bookkeeping"
         icon={Landmark}
-        title={isId ? 'Target Pembukuan & Alokasi SHU' : 'Bookkeeping Targets & SHU Split'}
-        subtitle={
-          isId
-            ? 'Menentukan target performa harian gerai, ambang peringatan stok inventaris, dan pembagian laba bersih pasca-pajak.'
-            : 'Configure daily revenue & margin targets, default stock alert threshold, and post-tax SHU reserve split.'
-        }
+        title={isId ? 'Target & Pembukuan' : 'Targets & Bookkeeping'}
       >
         <div className="space-y-5">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -379,7 +369,7 @@ export default function TaxBookkeepingSection({
                 htmlFor="settings-book-daily-target"
                 className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
               >
-                {isId ? 'Target Omzet Penjualan Harian (IDR)' : 'Daily Sales Revenue Target (IDR)'}
+                {isId ? 'Target Omzet Harian (IDR)' : 'Daily Sales Target (IDR)'}
               </label>
               <div
                 className={`flex h-11 items-center gap-2 rounded-xl border bg-[var(--app-input-bg)] px-3.5 ${
@@ -411,7 +401,7 @@ export default function TaxBookkeepingSection({
                 htmlFor="settings-book-margin-target"
                 className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
               >
-                {isId ? 'Target Margin Laba Bersih (%)' : 'Net Profit Margin Target (%)'}
+                {isId ? 'Target Margin Bersih (%)' : 'Net Margin Target (%)'}
               </label>
               <input
                 id="settings-book-margin-target"
@@ -428,139 +418,143 @@ export default function TaxBookkeepingSection({
               />
               <FieldError id="err-margin-target" message={errors.netMarginTargetPct} />
             </div>
-
-            <div>
-              <label
-                htmlFor="settings-book-low-stock"
-                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
-              >
-                {isId
-                  ? 'Ambang Peringatan Stok Menipis (%)'
-                  : 'Default Low Stock Alert Threshold (%)'}
-              </label>
-              <input
-                id="settings-book-low-stock"
-                type="number"
-                min="5"
-                max="80"
-                value={bookkeeping.lowStockThresholdPct}
-                onChange={(e) =>
-                  onChangeBookkeeping({ lowStockThresholdPct: e.target.value })
-                }
-                onBlur={onBlurValidate}
-                className={`${inputClass(Boolean(errors.lowStockThresholdPct))} tabular-nums`}
-              />
-              <FieldError id="err-low-stock" message={errors.lowStockThresholdPct} />
-            </div>
-
-            <div>
-              <label
-                htmlFor="settings-book-closing-day"
-                className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
-              >
-                {isId ? 'Tanggal Tutup Buku Bulanan (1-28)' : 'Monthly Book Closing Day (1-28)'}
-              </label>
-              <input
-                id="settings-book-closing-day"
-                type="number"
-                min="1"
-                max="28"
-                value={bookkeeping.closingDayOfMonth}
-                onChange={(e) =>
-                  onChangeBookkeeping({ closingDayOfMonth: e.target.value })
-                }
-                onBlur={onBlurValidate}
-                className={`${inputClass(Boolean(errors.closingDayOfMonth))} tabular-nums`}
-              />
-              <FieldError id="err-closing-day" message={errors.closingDayOfMonth} />
-            </div>
           </div>
 
-          {/* SHU Split Editor */}
-          <div className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-extrabold text-[var(--app-text-primary)]">
-                {isId
-                  ? 'Pembagian Laba Bersih Pasca-Pajak (Alokasi SHU)'
-                  : 'Post-Tax Net Profit Allocation (SHU Split)'}
-              </p>
-              <span className="text-[11px] font-bold text-[var(--app-text-muted)] tabular-nums">
-                {Number(bookkeeping.shuReservePct || 0) +
-                  Number(bookkeeping.shuDistributionPct || 0)}
-                % / 100%
-              </span>
-            </div>
+          <SettingsAccordion
+            id="accordion-bookkeeping-advanced"
+            title={
+              isId
+                ? 'Tutup Buku, Ambang Stok & Pembagian SHU'
+                : 'Closing Day, Stock Alert & SHU Split'
+            }
+            hasError={Boolean(
+              errors.lowStockThresholdPct ||
+                errors.closingDayOfMonth ||
+                errors.shuSplit,
+            )}
+          >
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="settings-book-low-stock"
+                    className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
+                  >
+                    {isId ? 'Batas Stok Menipis (%)' : 'Low Stock Threshold (%)'}
+                  </label>
+                  <input
+                    id="settings-book-low-stock"
+                    type="number"
+                    min="5"
+                    max="80"
+                    value={bookkeeping.lowStockThresholdPct}
+                    onChange={(e) =>
+                      onChangeBookkeeping({ lowStockThresholdPct: e.target.value })
+                    }
+                    onBlur={onBlurValidate}
+                    className={`${inputClass(Boolean(errors.lowStockThresholdPct))} tabular-nums`}
+                  />
+                  <FieldError id="err-low-stock" message={errors.lowStockThresholdPct} />
+                </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="settings-book-shu-reserve"
-                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
-                >
-                  {isId ? 'Cadangan Kas & Reinvestasi (%)' : 'Expansion Reserve (%)'}
-                </label>
-                <input
-                  id="settings-book-shu-reserve"
-                  type="number"
-                  min="0"
-                  max="100"
-                  value={bookkeeping.shuReservePct}
-                  onChange={(e) => handleChangeShuReserve(e.target.value)}
-                  className={`${inputClass(Boolean(errors.shuSplit))} tabular-nums`}
-                />
+                <div>
+                  <label
+                    htmlFor="settings-book-closing-day"
+                    className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
+                  >
+                    {isId ? 'Tanggal Tutup Buku (1–28)' : 'Closing Day (1–28)'}
+                  </label>
+                  <input
+                    id="settings-book-closing-day"
+                    type="number"
+                    min="1"
+                    max="28"
+                    value={bookkeeping.closingDayOfMonth}
+                    onChange={(e) =>
+                      onChangeBookkeeping({ closingDayOfMonth: e.target.value })
+                    }
+                    onBlur={onBlurValidate}
+                    className={`${inputClass(Boolean(errors.closingDayOfMonth))} tabular-nums`}
+                  />
+                  <FieldError id="err-closing-day" message={errors.closingDayOfMonth} />
+                </div>
               </div>
 
-              <div>
-                <label
-                  htmlFor="settings-book-shu-dist"
-                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
+              <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-bold text-[var(--app-text-primary)]">
+                    {isId ? 'Alokasi Laba Bersih (SHU)' : 'Net Profit Split (SHU)'}
+                  </p>
+                  <span className="text-[11px] font-bold text-[var(--app-text-muted)] tabular-nums">
+                    {Number(bookkeeping.shuReservePct || 0) +
+                      Number(bookkeeping.shuDistributionPct || 0)}
+                    % / 100%
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="settings-book-shu-reserve"
+                      className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
+                    >
+                      {isId ? 'Cadangan Kas (%)' : 'Cash Reserve (%)'}
+                    </label>
+                    <input
+                      id="settings-book-shu-reserve"
+                      type="number"
+                      min="0"
+                      max="100"
+                      value={bookkeeping.shuReservePct}
+                      onChange={(e) => handleChangeShuReserve(e.target.value)}
+                      className={`${inputClass(Boolean(errors.shuSplit))} tabular-nums`}
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="settings-book-shu-dist"
+                      className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
+                    >
+                      {isId ? 'Bagi Hasil Owner (%)' : 'Owner Share (%)'}
+                    </label>
+                    <input
+                      id="settings-book-shu-dist"
+                      type="number"
+                      min="0"
+                      max="100"
+                      value={bookkeeping.shuDistributionPct}
+                      onChange={(e) => {
+                        const num = Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0)));
+                        onChangeBookkeeping({
+                          shuDistributionPct: num,
+                          shuReservePct: 100 - num,
+                        });
+                      }}
+                      className={`${inputClass(Boolean(errors.shuSplit))} tabular-nums`}
+                    />
+                  </div>
+                </div>
+
+                <div
+                  aria-hidden="true"
+                  className="mt-3 flex h-2 w-full overflow-hidden rounded-full bg-[var(--app-divider)]"
                 >
-                  {isId ? 'Bagi Hasil Owner & Mitra (%)' : 'Owner & Partner Split (%)'}
-                </label>
-                <input
-                  id="settings-book-shu-dist"
-                  type="number"
-                  min="0"
-                  max="100"
-                  value={bookkeeping.shuDistributionPct}
-                  onChange={(e) => {
-                    const num = Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0)));
-                    onChangeBookkeeping({
-                      shuDistributionPct: num,
-                      shuReservePct: 100 - num,
-                    });
-                  }}
-                  className={`${inputClass(Boolean(errors.shuSplit))} tabular-nums`}
-                />
+                  <div
+                    className="bg-[var(--app-text-secondary)] transition-[width]"
+                    style={{ width: `${Math.min(100, Math.max(0, bookkeeping.shuReservePct))}%` }}
+                  />
+                  <div
+                    className="bg-[var(--app-primary)] transition-[width]"
+                    style={{
+                      width: `${Math.min(100, Math.max(0, bookkeeping.shuDistributionPct))}%`,
+                    }}
+                  />
+                </div>
+                <FieldError id="err-shu-split" message={errors.shuSplit} />
               </div>
             </div>
-
-            <div
-              aria-hidden="true"
-              className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full bg-[var(--app-divider)]"
-            >
-              <div
-                className="bg-[var(--app-text-secondary)] transition-[width]"
-                style={{ width: `${Math.min(100, Math.max(0, bookkeeping.shuReservePct))}%` }}
-              />
-              <div
-                className="bg-[var(--app-primary)] transition-[width]"
-                style={{
-                  width: `${Math.min(100, Math.max(0, bookkeeping.shuDistributionPct))}%`,
-                }}
-              />
-            </div>
-
-            <div className="mt-2 flex flex-wrap justify-between gap-2 text-[11px] font-semibold text-[var(--app-text-secondary)]">
-              <span>
-                {isId ? 'Cadangan Ekspansi:' : 'Reserve:'} {bookkeeping.shuReservePct}%
-              </span>
-              <span>
-                {isId ? 'Distribusi Owner:' : 'Owner Share:'} {bookkeeping.shuDistributionPct}%
-              </span>
-            </div>
-            <FieldError id="err-shu-split" message={errors.shuSplit} />
-          </div>
+          </SettingsAccordion>
         </div>
       </SettingsSectionCard>
     </div>

@@ -103,6 +103,7 @@ export default function Sidebar({
   );
   const [prevActiveCategoryId, setPrevActiveCategoryId] =
     useState(activeCategoryId);
+  const [hoveredTooltip, setHoveredTooltip] = useState(null);
 
   if (activeCategoryId && activeCategoryId !== prevActiveCategoryId) {
     setPrevActiveCategoryId(activeCategoryId);
@@ -134,6 +135,7 @@ export default function Sidebar({
   };
 
   const handleItemClick = (event, item) => {
+    setHoveredTooltip(null);
     if (item.id === 'logout') {
       onCloseMobile();
       onLogout();
@@ -147,6 +149,20 @@ export default function Sidebar({
     onCloseMobile();
   };
 
+  const showCollapsedTooltip = (event, label) => {
+    if (!collapsed) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    setHoveredTooltip({
+      label,
+      top: rect.top + rect.height / 2,
+      left: rect.right + 10,
+    });
+  };
+
+  const hideCollapsedTooltip = () => {
+    if (hoveredTooltip) setHoveredTooltip(null);
+  };
+
   const renderNavItem = (item, isCollapsedView) => {
     if (!item) return null;
     const IconComponent = ICON_MAP[item.icon] || LayoutGrid;
@@ -154,7 +170,7 @@ export default function Sidebar({
     const isActive = resolvedActiveMenu === item.id;
     const isLogout = item.id === 'logout';
 
-    const sharedClasses = `btn-press group flex w-full min-h-[44px] lg:min-h-[40px] items-center rounded-xl px-3 py-2.5 text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] ${
+    const sharedClasses = `btn-press group relative flex w-full min-h-[44px] lg:min-h-[40px] items-center rounded-xl px-3 py-2 text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] ${
       isCollapsedView ? 'justify-center px-0' : 'justify-between gap-2.5'
     } ${
       isActive
@@ -164,9 +180,15 @@ export default function Sidebar({
 
     const content = (
       <>
+        {isActive && (
+          <span
+            aria-hidden="true"
+            className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-[var(--sidebar-accent-indicator)]"
+          />
+        )}
         <span
           className={`flex items-center ${
-            isCollapsedView ? 'justify-center' : 'gap-3 min-w-0 flex-1'
+            isCollapsedView ? 'justify-center' : 'gap-3 min-w-0 flex-1 pl-0.5'
           }`}
         >
           <IconComponent
@@ -181,12 +203,6 @@ export default function Sidebar({
             <span className="text-left leading-snug break-words">{label}</span>
           )}
         </span>
-        {!isCollapsedView && isActive && (
-          <span
-            aria-hidden="true"
-            className="h-2 w-2 shrink-0 rounded-full bg-[var(--sidebar-accent-indicator)]"
-          />
-        )}
       </>
     );
 
@@ -196,7 +212,10 @@ export default function Sidebar({
           <button
             type="button"
             onClick={(event) => handleItemClick(event, item)}
-            title={isCollapsedView ? label : undefined}
+            onMouseEnter={(event) => showCollapsedTooltip(event, label)}
+            onMouseLeave={hideCollapsedTooltip}
+            onFocus={(event) => showCollapsedTooltip(event, label)}
+            onBlur={hideCollapsedTooltip}
             aria-label={isCollapsedView ? label : undefined}
             className={sharedClasses}
           >
@@ -211,8 +230,11 @@ export default function Sidebar({
         <Link
           to={item.route}
           onClick={(event) => handleItemClick(event, item)}
+          onMouseEnter={(event) => showCollapsedTooltip(event, label)}
+          onMouseLeave={hideCollapsedTooltip}
+          onFocus={(event) => showCollapsedTooltip(event, label)}
+          onBlur={hideCollapsedTooltip}
           aria-current={isActive ? 'page' : undefined}
-          title={isCollapsedView ? label : undefined}
           aria-label={isCollapsedView ? label : undefined}
           className={sharedClasses}
         >
@@ -223,20 +245,21 @@ export default function Sidebar({
   };
 
   const renderSidebarBody = (isCollapsedView, showMobileClose, idPrefix) => (
-    <div className="flex h-full flex-col bg-[var(--sidebar-bg)] text-[var(--sidebar-text)] transition-colors">
+    <div className="flex h-full flex-col bg-[var(--sidebar-bg)] text-[var(--sidebar-text)]">
       {/* Brand header */}
       <div
-        className={`flex items-center border-b border-[var(--sidebar-divider)] px-4 py-4 ${
+        className={`flex min-h-[70px] items-center border-b border-[var(--sidebar-divider)] px-4 ${
           isCollapsedView ? 'justify-center' : 'justify-between gap-2'
         }`}
       >
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex min-w-0 items-center gap-3">
           <img
             src="/logo-pumpkinut.png"
             alt="Logo Pumpkinut"
-            width={40}
-            height={40}
-            className="h-10 w-10 shrink-0 rounded-xl object-contain"
+            width={38}
+            height={38}
+            fetchPriority="high"
+            className="h-[38px] w-[38px] shrink-0 rounded-xl object-contain"
           />
 
           {!isCollapsedView && (
@@ -270,7 +293,8 @@ export default function Sidebar({
 
       <nav
         aria-label={lang === 'ID' ? 'Navigasi Utama' : 'Primary Navigation'}
-        className="flex-1 overflow-y-auto overflow-x-hidden px-3.5 py-4 space-y-4"
+        onScroll={hideCollapsedTooltip}
+        className="flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-3 py-4"
       >
         {visibleCategories.map((category, index) => {
           const categoryLabel =
@@ -346,8 +370,8 @@ export default function Sidebar({
       </nav>
 
       {/* Footer logout & desktop collapse trigger */}
-      <div className="border-t border-[var(--sidebar-divider)] px-3 py-3 space-y-1.5">
-        <ul className="list-none p-0 m-0">
+      <div className="space-y-1.5 border-t border-[var(--sidebar-divider)] px-3 py-3">
+        <ul className="m-0 list-none p-0">
           {SIDEBAR_FOOTER_ITEMS.map((item) =>
             renderNavItem(item, isCollapsedView),
           )}
@@ -357,10 +381,17 @@ export default function Sidebar({
           <button
             type="button"
             onClick={onToggleCollapse}
+            onMouseEnter={(event) =>
+              showCollapsedTooltip(
+                event,
+                isCollapsedView ? copy.expandSidebar : copy.collapseSidebar,
+              )
+            }
+            onMouseLeave={hideCollapsedTooltip}
             aria-label={
               isCollapsedView ? copy.expandSidebar : copy.collapseSidebar
             }
-            className="hidden lg:flex w-full min-h-[40px] items-center justify-center gap-2 rounded-xl border border-[var(--sidebar-divider)] bg-[var(--sidebar-collapse-bg)] px-3 py-2 text-xs font-medium text-[var(--sidebar-text-secondary)] transition-colors hover:bg-[var(--sidebar-collapse-hover)] hover:text-[var(--sidebar-hover-text)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+            className="btn-press hidden min-h-[40px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--sidebar-divider)] bg-[var(--sidebar-collapse-bg)] px-3 py-2 text-xs font-medium text-[var(--sidebar-text-secondary)] transition-colors hover:bg-[var(--sidebar-collapse-hover)] hover:text-[var(--sidebar-hover-text)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] lg:flex"
           >
             {isCollapsedView ? (
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -380,14 +411,28 @@ export default function Sidebar({
     <>
       {/* Desktop persistent sidebar */}
       <aside
-        className={`hidden h-full lg:block shrink-0 border-r border-[var(--sidebar-divider)] transition-[width] duration-200 ${
-          collapsed ? 'w-[78px]' : 'w-[268px]'
+        className={`hidden h-full shrink-0 border-r border-[var(--sidebar-divider)] transition-[width] duration-200 ease-out lg:block ${
+          collapsed ? 'w-[76px]' : 'w-[260px]'
         }`}
       >
         <div className="h-full">
           {renderSidebarBody(collapsed, false, 'desktop')}
         </div>
       </aside>
+
+      {/* Collapsed sidebar floating tooltip */}
+      {collapsed && hoveredTooltip && (
+        <div
+          role="tooltip"
+          style={{
+            top: `${hoveredTooltip.top}px`,
+            left: `${hoveredTooltip.left}px`,
+          }}
+          className="anim-pop-in pointer-events-none fixed z-50 hidden -translate-y-1/2 whitespace-nowrap rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-elevated)] px-2.5 py-1.5 text-xs font-semibold text-[var(--app-text-primary)] shadow-lg lg:block"
+        >
+          {hoveredTooltip.label}
+        </div>
+      )}
 
       {mobileOpen && (
         <div
@@ -397,7 +442,7 @@ export default function Sidebar({
           aria-label={lang === 'ID' ? 'Menu Navigasi' : 'Navigation Drawer'}
         >
           <div
-            className="anim-backdrop-in fixed inset-0 bg-slate-950/60 backdrop-blur-[2px]"
+            className="anim-backdrop-in fixed inset-0 bg-[var(--app-overlay-bg)] backdrop-blur-[2px]"
             onClick={onCloseMobile}
             aria-hidden="true"
           />

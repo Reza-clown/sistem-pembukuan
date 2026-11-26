@@ -292,7 +292,7 @@ function buildPdfBlob({ title, subtitle, metaLines = [], rows = [] }) {
       commands.push(`(${sanitizePdfAscii(line.text)}) Tj`);
       y -= line.size >= 13 ? 19 : 15;
     }
-    commands.push(`1 0 0 1 42 32 Tm /F1 8 Tf (PumpkinItuFood Finance - Page ${p + 1} of ${pageLines.length}) Tj`);
+    commands.push(`1 0 0 1 42 32 Tm /F1 8 Tf (PumpkinutFood Finance - Page ${p + 1} of ${pageLines.length}) Tj`);
     commands.push('ET');
     const streamStr = commands.join('\n');
     const streamLen = encoder.encode(streamStr).length;
@@ -357,7 +357,7 @@ function buildSectionRows({
 }) {
   const isId = lang === 'ID';
   const metaHeader = [
-    [isId ? 'LAPORAN KEUANGAN PUMPKINITUFOOD FINANCE' : 'PUMPKINITUFOOD FINANCE FINANCIAL REPORT'],
+    [isId ? 'LAPORAN KEUANGAN PUMPKINUTFOOD FINANCE' : 'PUMPKINUTFOOD FINANCE FINANCIAL REPORT'],
     [isId ? 'Nama Gerai' : 'Outlet Name', outletName],
     [isId ? 'Periode Laporan' : 'Report Period', periodLabel],
     [isId ? 'Tanggal Dibuat' : 'Generated At', generatedAtLabel],
@@ -522,7 +522,7 @@ function buildSectionRows({
 export async function exportFinancialReport({
   reportType = 'full_recap', // 'profit_loss' | 'cash_flow' | 'cogs' | 'opex' | 'tax' | 'full_recap'
   format = 'xlsx', // 'xlsx' | 'csv' | 'pdf'
-  outletName = 'PumpkinItuFood Khas Cepu',
+  outletName = 'PumpkinutFood Khas Cepu',
   periodCode = getCurrentMonthPeriodKey(),
   periodLabel = 'Bulan Ini',
   accounts = [],
@@ -581,7 +581,7 @@ export async function exportFinancialReport({
     tax: 'Laporan_Pajak',
   };
   const safePeriod = String(periodCode || getCurrentMonthPeriodKey()).replace(/[^A-Za-z0-9_-]/g, '-');
-  const baseFilename = `PumpkinItuFood_${typeSuffixMap[reportType] || 'Laporan_Keuangan'}_${safePeriod}`;
+  const baseFilename = `PumpkinutFood_${typeSuffixMap[reportType] || 'Laporan_Keuangan'}_${safePeriod}`;
 
   if (format === 'xlsx') {
     const blob = buildXlsxBlob(sheets);
@@ -615,7 +615,7 @@ export async function exportFinancialReport({
     }
 
     const blob = buildPdfBlob({
-      title: 'PumpkinItuFood Finance - Laporan Keuangan',
+      title: 'PumpkinutFood Finance - Laporan Keuangan',
       subtitle: `${outletName} (${periodLabel})`,
       metaLines: [`Tanggal Pembuatan: ${generatedAtLabel}`, `Jenis Laporan: ${typeSuffixMap[reportType] || reportType}`],
       rows: pdfRows,
@@ -659,7 +659,7 @@ export async function exportFinancialReport({
 export function exportAccountDetailCsv(account, sourceData, periodLabel, lang = 'ID') {
   const isId = lang === 'ID';
   const rows = [
-    [isId ? 'DETAIL POS KEUANGAN PUMPKINITUFOOD' : 'PUMPKINITUFOOD ACCOUNT DETAIL'],
+    [isId ? 'DETAIL POS KEUANGAN PUMPKINUTFOOD' : 'PUMPKINUTFOOD ACCOUNT DETAIL'],
     [isId ? 'Kode & Nama Akun' : 'Account', `${account.displayCode} (${account.code}) - ${isId ? account.nameId : account.nameEn}`],
     [isId ? 'Kategori' : 'Category', isId ? account.categoryLabelId : account.categoryLabelEn],
     [isId ? 'Periode' : 'Period', periodLabel],
@@ -688,7 +688,7 @@ export function exportAccountDetailCsv(account, sourceData, periodLabel, lang = 
   const blob = new Blob([`\uFEFF${csvContent}`], {
     type: 'text/csv;charset=utf-8;',
   });
-  const filename = `PumpkinItuFood_${account.displayCode}_${account.code}.csv`;
+  const filename = `PumpkinutFood_${account.displayCode}_${account.code}.csv`;
   triggerDownload(blob, filename);
   return { filename };
 }

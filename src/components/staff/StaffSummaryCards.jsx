@@ -39,156 +39,141 @@ export default function StaffSummaryCards({
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {/* 1. Total Anggota Tim */}
-        <article className="flex flex-col justify-between rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors">
+        <article className="surface-card-interactive flex flex-col justify-between rounded-2xl p-5">
           <div className="flex items-start justify-between gap-3">
-            <h2 className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
+            <h2 className="text-xs font-bold text-[var(--app-text-secondary)]">
               {copy.kpiTotalTeam}
             </h2>
             <div
               aria-hidden="true"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
             >
               <Users className="h-4 w-4" />
             </div>
           </div>
 
-          <div className="mt-2.5">
+          <div className="mt-3">
             <p className="flex items-baseline gap-1.5">
               <span className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] tabular-nums">
                 {kpis.totalMembers}
               </span>
-              <span className="text-sm font-semibold text-[var(--app-text-secondary)]">
-                {isId ? 'Orang' : 'Staff'}
+              <span className="text-xs font-semibold text-[var(--app-text-secondary)]">
+                {isId ? 'Aktif' : 'Active'}
               </span>
             </p>
-            <p className="mt-1 text-xs font-medium text-[var(--app-text-secondary)] tabular-nums">
-              {isId
-                ? `${kpis.activeOnDutyCount} Aktif Bertugas • ${kpis.offOrLeaveCount} Libur/Off`
-                : `${kpis.activeOnDutyCount} On Duty • ${kpis.offOrLeaveCount} Off/Leave`}
-            </p>
-
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--app-success-border)] bg-[var(--app-success-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--app-success-text)]">
-                <TrendingUp className="h-3 w-3" aria-hidden="true" />
-                <span>
-                  +{kpis.newThisMonthCount} {isId ? 'Baru' : 'New'}
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-medium text-[var(--app-text-secondary)] tabular-nums">
+                {isId
+                  ? `${kpis.activeOnDutyCount} bertugas hari ini`
+                  : `${kpis.activeOnDutyCount} on duty today`}
+              </span>
+              {kpis.newThisMonthCount > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--app-success-bg)] px-2 py-0.5 text-[11px] font-bold text-[var(--app-success-text)] tabular-nums">
+                  <TrendingUp className="h-3 w-3" aria-hidden="true" />
+                  <span>+{kpis.newThisMonthCount} {isId ? 'baru' : 'new'}</span>
                 </span>
-              </span>
-              <span className="text-[11px] font-medium text-[var(--app-text-muted)]">
-                {isId ? 'Bulan Ini' : 'This Month'}
-              </span>
+              )}
             </div>
           </div>
         </article>
 
-        {/* 2. Shift Aktif Hari Ini */}
-        <article className="flex flex-col justify-between rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors">
+        {/* 2. Shift Hari Ini */}
+        <article className="surface-card-interactive flex flex-col justify-between rounded-2xl p-5">
           <div className="flex items-start justify-between gap-3">
-            <h2 className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
+            <h2 className="text-xs font-bold text-[var(--app-text-secondary)]">
               {copy.kpiActiveShift}
             </h2>
             <div
               aria-hidden="true"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
             >
               <Clock className="h-4 w-4" />
             </div>
           </div>
 
-          <div className="mt-2.5">
+          <div className="mt-3">
             <p className="flex items-baseline gap-1.5">
               <span className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] tabular-nums">
                 {kpis.activeShiftCount}
               </span>
-              <span className="text-sm font-semibold text-[var(--app-text-secondary)]">
-                {isId ? 'Staf Siaga' : 'On Standby'}
+              <span className="text-xs font-semibold text-[var(--app-text-secondary)]">
+                {isId ? 'Siaga' : 'Standby'}
               </span>
             </p>
-            <p className="mt-1 text-xs font-medium text-[var(--app-text-secondary)] tabular-nums">
-              {kpis.activeShiftWindowLabel}
-            </p>
 
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-medium text-[var(--app-text-secondary)] tabular-nums">
+                {kpis.activeShiftWindowLabel}
+              </span>
               <button
                 type="button"
                 onClick={onClickActiveShift}
                 className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
                   kpis.isPosOpen
-                    ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)] hover:opacity-90'
+                    ? 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)] hover:opacity-90'
                     : 'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)] hover:opacity-90'
                 }`}
               >
                 <span
                   aria-hidden="true"
                   className={`h-1.5 w-1.5 rounded-full ${
-                    kpis.isPosOpen ? 'bg-[var(--app-primary-accent)]' : 'bg-[var(--app-warning)]'
+                    kpis.isPosOpen ? 'bg-[var(--app-success)]' : 'bg-[var(--app-warning)]'
                   }`}
                 />
                 <span>
                   {kpis.isPosOpen
                     ? isId
-                      ? 'Laci POS 1 Open'
-                      : 'POS Drawer 1 Open'
+                      ? 'Kasir Buka'
+                      : 'POS Open'
                     : isId
-                      ? 'Shift Belum Dibuka'
-                      : 'Shift Unopened'}
+                      ? 'Belum Buka'
+                      : 'Unopened'}
                 </span>
               </button>
-              <span className="text-[11px] font-medium text-[var(--app-text-muted)]">
-                {isId ? 'Shift Berjalan' : 'Active Shift'}
-              </span>
             </div>
           </div>
         </article>
 
-        {/* 3. Total Insentif Bulan Ini */}
-        <article className="flex flex-col justify-between rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors">
+        {/* 3. Insentif Bulan Ini */}
+        <article className="surface-card-interactive flex flex-col justify-between rounded-2xl p-5">
           <div className="flex items-start justify-between gap-3">
-            <h2 className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
+            <h2 className="text-xs font-bold text-[var(--app-text-secondary)]">
               {copy.kpiIncentive}
             </h2>
             <div
               aria-hidden="true"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--app-success-bg)] text-[var(--app-success-text)]"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--app-success-bg)] text-[var(--app-success-text)]"
             >
               <Wallet className="h-4 w-4" />
             </div>
           </div>
 
-          <div className="mt-2.5">
+          <div className="mt-3">
             <button
               type="button"
               onClick={onClickIncentive}
               className="text-left focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
             >
-              <p className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] tabular-nums hover:text-[var(--app-primary-accent)]">
+              <p className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] tabular-nums transition-colors hover:text-[var(--app-primary-accent)]">
                 {formatRupiah(kpis.totalIncentiveAmount, true)}
               </p>
             </button>
-            <p className="mt-1 text-xs font-medium text-[var(--app-text-secondary)]">
-              {isId
-                ? `Target Omzet ${kpis.targetOmzetAchievedPct}% Tercapai (Disetujui)`
-                : `${kpis.targetOmzetAchievedPct}% Revenue Target (Approved)`}
-            </p>
 
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--app-success-border)] bg-[var(--app-success-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--app-success-text)] tabular-nums">
-                <TrendingUp className="h-3 w-3" aria-hidden="true" />
-                <span>
-                  +{isId ? '8,2%' : '8.2%'} {isId ? 'vs bln lalu' : 'vs last mo'}
-                </span>
+            <div className="mt-2.5 flex items-center justify-between gap-2 text-xs text-[var(--app-text-secondary)] tabular-nums">
+              <span className="font-medium">
+                {kpis.incentiveRecipientsCount} {isId ? 'penerima' : 'recipients'}
               </span>
-              <span className="text-[11px] font-medium text-[var(--app-text-muted)] tabular-nums">
-                {kpis.incentiveRecipientsCount} {isId ? 'Penerima' : 'Recipients'}
+              <span className="text-[11px] font-semibold text-[var(--app-text-muted)]">
+                {kpis.targetOmzetAchievedPct}% {isId ? 'target' : 'target'}
               </span>
             </div>
           </div>
         </article>
 
         {/* 4. Rata-rata Performa */}
-        <article className="flex flex-col justify-between rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors">
+        <article className="surface-card-interactive flex flex-col justify-between rounded-2xl p-5">
           <div className="flex items-start justify-between gap-3">
-            <h2 className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
+            <h2 className="text-xs font-bold text-[var(--app-text-secondary)]">
               {copy.kpiPerformance}
             </h2>
             <button
@@ -202,31 +187,26 @@ export default function StaffSummaryCards({
               }
               title={
                 isId
-                  ? 'Lihat formula perhitungan performa'
-                  : 'View scoring formula'
+                  ? 'Lihat cara hitung performa'
+                  : 'View performance formula'
               }
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--app-info-bg)] text-[var(--app-info-text)] transition-colors hover:opacity-90 focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--app-info-bg)] text-[var(--app-info-text)] transition-colors hover:opacity-90 focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
             >
               <Award className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
 
-          <div className="mt-2.5">
+          <div className="mt-3">
             <p className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] tabular-nums">
               {perfDisplay}%
             </p>
-            <p className="mt-1 text-xs font-medium text-[var(--app-text-secondary)]">
-              {isId
-                ? 'Kecepatan POS & Akurasi Kas'
-                : 'POS Speed & Cash Accuracy'}
-            </p>
 
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--app-success-border)] bg-[var(--app-success-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--app-success-text)]">
-                <span>{ratingLabel}</span>
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center rounded-full bg-[var(--app-success-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--app-success-text)]">
+                {ratingLabel}
               </span>
               <span className="text-[11px] font-medium text-[var(--app-text-muted)] tabular-nums">
-                SLA {slaDisplay} {isId ? 'mnt/nota' : 'min/trx'}
+                {slaDisplay} {isId ? 'mnt/nota' : 'min/trx'}
               </span>
             </div>
           </div>

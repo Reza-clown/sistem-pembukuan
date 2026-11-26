@@ -68,7 +68,7 @@ function FinancePageSkeleton({ label }) {
         {Array.from({ length: 4 }).map((_, idx) => (
           <div
             key={idx}
-            className="h-36 animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5"
+            className="surface-card h-36 animate-pulse rounded-2xl p-5"
           >
             <div className="h-3 w-28 rounded bg-[var(--app-surface-secondary)]" />
             <div className="mt-4 h-7 w-40 rounded bg-[var(--app-surface-secondary)]" />
@@ -77,14 +77,14 @@ function FinancePageSkeleton({ label }) {
         ))}
       </div>
 
-      <div className="h-12 animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-3" />
-      <div className="h-16 animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-4" />
+      <div className="surface-card h-12 animate-pulse rounded-2xl p-3" />
+      <div className="surface-card h-16 animate-pulse rounded-2xl p-4" />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="h-[520px] animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 lg:col-span-8" />
+        <div className="surface-card h-[520px] animate-pulse rounded-2xl p-5 lg:col-span-8" />
         <div className="space-y-5 lg:col-span-4">
-          <div className="h-[250px] animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5" />
-          <div className="h-[220px] animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5" />
+          <div className="surface-card h-[250px] animate-pulse rounded-2xl p-5" />
+          <div className="surface-card h-[220px] animate-pulse rounded-2xl p-5" />
         </div>
       </div>
     </div>
@@ -108,7 +108,7 @@ function FooterInfoDialog({ title, body, closeLabel, onClose }) {
       aria-labelledby="finance-footer-info-title"
     >
       <div
-        className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px]"
+        className="fixed inset-0 bg-[var(--app-overlay-bg)] backdrop-blur-[2px]"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -428,7 +428,7 @@ export default function LaporanKeuanganPage({
       const res = await exportFinancialReport({
         reportType: 'full_recap',
         format: 'xlsx',
-        outletName: `PumpkinItuFood ${activeOutlet?.shortName || 'Khas Cepu'}`,
+        outletName: `PumpkinutFood ${activeOutlet?.shortName || 'Khas Cepu'}`,
         periodCode: activePeriodMeta.periodCode,
         periodLabel: activePeriodMeta.label,
         accounts: sortedAccounts,
@@ -456,7 +456,7 @@ export default function LaporanKeuanganPage({
     const res = await exportFinancialReport({
       reportType,
       format,
-      outletName: `PumpkinItuFood ${activeOutlet?.shortName || 'Khas Cepu'}`,
+      outletName: `PumpkinutFood ${activeOutlet?.shortName || 'Khas Cepu'}`,
       periodCode: activePeriodMeta.periodCode,
       periodLabel: activePeriodMeta.label,
       accounts: sortedAccounts,
@@ -708,7 +708,7 @@ export default function LaporanKeuanganPage({
             type="button"
             onClick={() => setToastState(null)}
             aria-label={isId ? 'Tutup notifikasi' : 'Dismiss notification'}
-            className="rounded-lg p-1 hover:bg-black/5 dark:hover:bg-white/10"
+            className="rounded-lg p-1 transition-colors hover:bg-[var(--app-surface-secondary)]"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -827,13 +827,15 @@ export default function LaporanKeuanganPage({
             </div>
           )}
 
-          {/* 4 Financial KPI Cards */}
+          {/* 4 Financial KPI Cards + Cash Flow Summary */}
           <FinancialSummaryCards
             summary={plReport.summary}
             taxSummary={taxSummary}
+            cashFlowStatement={cashFlowReport.statement}
             periodShortLabel={activePeriodMeta.shortLabel}
             comparisonLabel={activePeriodMeta.comparisonLabel}
             onOpenTaxModal={() => setTaxModalOpen(true)}
+            onOpenCashFlow={() => setActiveViewMode('cash_flow')}
             lang={lang}
             copy={copy}
           />
@@ -1131,7 +1133,7 @@ export default function LaporanKeuanganPage({
         <FinancialExportModal
           periodLabel={activePeriodMeta.label}
           periodCode={activePeriodMeta.periodCode}
-          outletName={`PumpkinItuFood ${activeOutlet?.shortName || 'Khas Cepu'}`}
+          outletName={`PumpkinutFood ${activeOutlet?.shortName || 'Khas Cepu'}`}
           canExport={canExport}
           onRunExport={handleRunModalExport}
           onClose={() => setExportModalOpen(false)}

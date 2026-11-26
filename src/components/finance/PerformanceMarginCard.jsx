@@ -25,7 +25,7 @@ export default function PerformanceMarginCard({
   return (
     <section
       aria-labelledby="performance-margin-heading"
-      className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors"
+      className="surface-card rounded-2xl p-5 transition-colors"
     >
       {/* Header */}
       <div className="mb-4 flex items-center justify-between gap-2">
@@ -38,13 +38,13 @@ export default function PerformanceMarginCard({
           </div>
           <h2
             id="performance-margin-heading"
-            className="truncate text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]"
+            className="truncate text-sm font-bold text-[var(--app-text-primary)]"
           >
             {copy.performanceTitle}
           </h2>
         </div>
 
-        <span className="shrink-0 text-[11px] font-semibold text-[var(--app-text-secondary)]">
+        <span className="shrink-0 text-[11px] font-medium text-[var(--app-text-secondary)]">
           {periodShortLabel}
         </span>
       </div>
@@ -55,22 +55,22 @@ export default function PerformanceMarginCard({
           <button
             type="button"
             onClick={onInspectProfitLoss}
-            className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3 text-left transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+            className="flex w-full items-center justify-between gap-3 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3 text-left transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             <div className="flex items-center gap-2.5 min-w-0">
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--app-primary-light)] text-[11px] font-extrabold text-[var(--app-primary-accent)] tabular-nums">
                 #1
               </span>
               <div className="min-w-0">
-                <p className="truncate text-xs font-extrabold text-[var(--app-text-primary)]">
-                  {isId ? 'Laba Kotor Gerai' : 'Outlet Gross Profit'}
+                <p className="truncate text-xs font-bold text-[var(--app-text-primary)]">
+                  {isId ? 'Laba Kotor' : 'Gross Profit'}
                 </p>
                 <p className="truncate text-[11px] text-[var(--app-text-secondary)] tabular-nums">
-                  Gross Margin {fmtPct(grossMargin, 1)}%
+                  Margin {fmtPct(grossMargin, 1)}%
                 </p>
               </div>
             </div>
-            <span className="shrink-0 text-xs font-extrabold text-[var(--app-success-text)] tabular-nums">
+            <span className="shrink-0 text-xs font-bold text-[var(--app-success-text)] tabular-nums">
               +{formatRupiah(grossProfit, true)}
             </span>
           </button>
@@ -80,22 +80,22 @@ export default function PerformanceMarginCard({
           <button
             type="button"
             onClick={onInspectProfitLoss}
-            className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3 text-left transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+            className="flex w-full items-center justify-between gap-3 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3 text-left transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             <div className="flex items-center gap-2.5 min-w-0">
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--app-border)] bg-[var(--app-card-bg)] text-[11px] font-extrabold text-[var(--app-text-secondary)] tabular-nums">
                 #2
               </span>
               <div className="min-w-0">
-                <p className="truncate text-xs font-extrabold text-[var(--app-text-primary)]">
-                  {isId ? 'Laba Bersih Akhir' : 'Final Net Profit'}
+                <p className="truncate text-xs font-bold text-[var(--app-text-primary)]">
+                  {isId ? 'Laba Bersih' : 'Net Profit'}
                 </p>
                 <p className="truncate text-[11px] text-[var(--app-text-secondary)] tabular-nums">
-                  Net Margin {fmtPct(netMargin, 2)}%
+                  Margin {fmtPct(netMargin, 2)}%
                 </p>
               </div>
             </div>
-            <span className="shrink-0 text-xs font-extrabold text-[var(--app-success-text)] tabular-nums">
+            <span className="shrink-0 text-xs font-bold text-[var(--app-success-text)] tabular-nums">
               +{formatRupiah(netProfit, true)}
             </span>
           </button>
@@ -105,8 +105,8 @@ export default function PerformanceMarginCard({
       {/* Weekly Target Progress */}
       <div className="mt-4 border-t border-[var(--app-divider)] pt-3">
         <div className="mb-1.5 flex items-center justify-between text-xs">
-          <span className="font-semibold text-[var(--app-text-secondary)]">
-            {isId ? 'Target Omzet Tim Mingguan' : 'Weekly Team Revenue Target'}
+          <span className="font-medium text-[var(--app-text-secondary)]">
+            {isId ? 'Target Omzet Mingguan' : 'Weekly Revenue Target'}
           </span>
           <span className="font-extrabold text-[var(--app-text-primary)] tabular-nums">
             {weeklyTargetPct}%
@@ -127,11 +127,6 @@ export default function PerformanceMarginCard({
             style={{ width: `${Math.min(100, Math.max(0, weeklyTargetPct))}%` }}
           />
         </div>
-        <p className="mt-2 text-[11px] text-[var(--app-text-secondary)] tabular-nums">
-          {isId
-            ? `Operating Margin: ${fmtPct(summary?.operatingMarginPct ?? 32.65, 2)}% • Perbandingan vs periode sebelumnya`
-            : `Operating Margin: ${fmtPct(summary?.operatingMarginPct ?? 32.65, 2)}% • Compared to prior period`}
-        </p>
       </div>
     </section>
   );

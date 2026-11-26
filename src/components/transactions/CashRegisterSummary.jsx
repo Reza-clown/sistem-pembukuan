@@ -1,15 +1,23 @@
 import React, { useState } from 'react';
+import { AlertTriangle, ArrowRight } from 'lucide-react';
 import {
-  AlertTriangle,
-  ArrowDown,
-  ArrowUp,
-  CheckCircle2,
-  Landmark,
-  SlidersHorizontal,
-  Wallet,
-} from 'lucide-react';
-import { formatRupiah, formatSignedRupiah } from '../../utils/currency';
-import { formatThousandDots, parseRupiahInput } from '../../utils/currency';
+  formatRupiah,
+  formatThousandDots,
+  parseRupiahInput,
+} from '../../utils/currency';
+
+function formatCompactAmount(value, lang = 'ID') {
+  const abs = Math.abs(Number(value) || 0);
+  if (abs >= 1000000) {
+    const val = (abs / 1000000).toFixed(2).replace(/\.?0+$/, '');
+    const formatted = lang === 'ID' ? val.replace('.', ',') : val;
+    return `${formatted} ${lang === 'ID' ? 'jt' : 'M'}`;
+  }
+  if (abs >= 1000) {
+    return `${Math.round(abs / 1000)} ${lang === 'ID' ? 'rb' : 'k'}`;
+  }
+  return String(abs);
+}
 
 export default function CashRegisterSummary({
   summary,
@@ -18,6 +26,7 @@ export default function CashRegisterSummary({
   lang,
   copy,
 }) {
+  const isId = lang === 'ID';
   const [editingOpening, setEditingOpening] = useState(false);
   const [openingInput, setOpeningInput] = useState(
     summary.openingCashBalance ?? 500000,
@@ -47,47 +56,34 @@ export default function CashRegisterSummary({
   return (
     <section
       aria-labelledby="cash-register-heading"
-      className="rounded-3xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)] p-5 shadow-2xs transition-colors"
+      className="surface-card rounded-2xl p-5 transition-colors"
     >
       {/* Header */}
-      <div className="mb-4 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--tx-primary-light)] text-[var(--tx-primary-accent)]">
-            <Wallet className="h-4 w-4" aria-hidden="true" />
-          </div>
-          <h2
-            id="cash-register-heading"
-            className="truncate text-sm font-extrabold text-[var(--tx-text-primary)]"
-          >
-            {copy.cashRegisterTitle}
-          </h2>
-        </div>
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h2
+          id="cash-register-heading"
+          className="text-sm font-bold text-[var(--tx-text-primary)]"
+        >
+          {copy.cashRegisterTitle}
+        </h2>
 
         <span
-          className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-bold tracking-wider ${badgeConfig.cls}`}
+          className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${badgeConfig.cls}`}
         >
           {badgeConfig.label}
         </span>
       </div>
 
-      {/* Physical Cash Balance */}
-      <div className="mb-4">
-        <p className="text-[11px] font-medium text-[var(--tx-text-secondary)]">
-          {copy.verifiedCashLabel}
-        </p>
-
+      {/* Hero Balance */}
+      <div>
         {summary.isShiftOpened ? (
           <>
-            <p className="mt-1 text-2xl font-extrabold tracking-tight text-[var(--tx-text-primary)] tabular-nums sm:text-[28px]">
+            <p className="text-2xl font-extrabold tracking-tight text-[var(--tx-text-primary)] tabular-nums sm:text-[28px]">
               {formatRupiah(summary.physicalCashBalance, true)}
             </p>
-            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
-              <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--tx-success-text)]">
-                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>
-                  {copy.openingCashPrefix}{' '}
-                  {formatRupiah(summary.openingCashBalance, true)}
-                </span>
+            <div className="mt-1 flex items-center justify-between gap-2">
+              <p className="text-xs font-medium text-[var(--tx-text-secondary)] tabular-nums">
+                {copy.openingCashPrefix} ({formatRupiah(summary.openingCashBalance, true)})
               </p>
               <button
                 type="button"
@@ -96,15 +92,14 @@ export default function CashRegisterSummary({
                   setEditingOpening((prev) => !prev);
                 }}
                 aria-label={copy.setOpeningCashBtn}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--tx-text-secondary)] transition-colors hover:text-[var(--tx-primary-accent)]"
+                className="text-[11px] font-bold text-[var(--tx-primary-accent)] hover:underline"
               >
-                <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
-                <span>{lang === 'ID' ? 'Ubah' : 'Edit'}</span>
+                {isId ? 'Ubah' : 'Edit'}
               </button>
             </div>
           </>
         ) : (
-          <div className="mt-2 rounded-2xl border border-[var(--tx-warning-border)] bg-[var(--tx-warning-bg)] p-3">
+          <div className="mt-2 rounded-xl border border-[var(--tx-warning-border)] bg-[var(--tx-warning-bg)] p-3">
             <p className="flex items-center gap-1.5 text-xs font-bold text-[var(--tx-warning-text)]">
               <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{copy.openingCashUnset}</span>
@@ -125,15 +120,13 @@ export default function CashRegisterSummary({
         {editingOpening && (
           <form
             onSubmit={handleSaveOpeningCash}
-            className="mt-3 rounded-2xl border border-[var(--tx-border)] bg-[var(--tx-surface-secondary)] p-3"
+            className="mt-3 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-surface-secondary)] p-3"
           >
             <label
               htmlFor="opening-cash-input"
               className="mb-1.5 block text-[11px] font-bold text-[var(--tx-text-primary)]"
             >
-              {lang === 'ID'
-                ? 'Nominal Saldo Awal Kas Laci (IDR)'
-                : 'Opening Drawer Cash Float (IDR)'}
+              {isId ? 'Saldo Awal Kas (IDR)' : 'Opening Cash (IDR)'}
             </label>
             <div className="flex items-center gap-2">
               <div className="flex h-9 flex-1 items-center gap-1.5 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] px-2.5 focus-within:border-[var(--tx-primary-accent)]">
@@ -153,7 +146,7 @@ export default function CashRegisterSummary({
                 type="submit"
                 className="h-9 rounded-xl bg-[var(--tx-primary)] px-3 text-xs font-bold text-white transition-colors hover:bg-[var(--tx-primary-hover)]"
               >
-                {lang === 'ID' ? 'Simpan' : 'Save'}
+                {isId ? 'Simpan' : 'Save'}
               </button>
             </div>
             <div className="mt-2 flex items-center justify-between gap-2">
@@ -165,109 +158,70 @@ export default function CashRegisterSummary({
                 }}
                 className="text-[11px] font-semibold text-[var(--tx-warning-text)] hover:underline"
               >
-                {lang === 'ID' ? 'Tandai Shift Belum Dibuka' : 'Mark Shift Unopened'}
+                {isId ? 'Tandai Belum Buka' : 'Mark Unopened'}
               </button>
               <button
                 type="button"
                 onClick={() => setEditingOpening(false)}
                 className="text-[11px] font-semibold text-[var(--tx-text-secondary)] hover:underline"
               >
-                {lang === 'ID' ? 'Tutup' : 'Close'}
+                {isId ? 'Tutup' : 'Close'}
               </button>
             </div>
           </form>
         )}
       </div>
 
-      {/* Physical Cash Inflow & Outflow Split */}
-      <div className="grid grid-cols-2 gap-2.5">
-        <div className="rounded-2xl border border-[var(--tx-border)] bg-[var(--tx-surface-secondary)] p-3">
-          <p className="flex items-center gap-1 text-[10px] font-bold tracking-wider text-[var(--tx-text-secondary)]">
-            <ArrowDown className="h-3 w-3 text-[var(--tx-success-text)]" aria-hidden="true" />
-            <span>{copy.incomeLabel}</span>
+      {/* 3-Column Compact Split: Masuk | Keluar | Transfer */}
+      <div className="mt-4 grid grid-cols-3 divide-x divide-[var(--tx-divider)] border-y border-[var(--tx-divider)] py-3">
+        <div className="pr-2">
+          <p className="text-[11px] font-medium text-[var(--tx-text-secondary)]">
+            {copy.incomeLabel}
           </p>
-          <p className="mt-1.5 text-sm font-extrabold text-[var(--tx-success-text)] tabular-nums">
-            {formatSignedRupiah(summary.cashIncomeTotal, 'income', true)}
-          </p>
-          <p className="mt-0.5 text-[11px] text-[var(--tx-text-secondary)] tabular-nums">
-            {summary.cashIncomeCount}{' '}
-            {lang === 'ID' ? 'transaksi tunai' : 'cash entries'}
+          <p className="mt-0.5 text-sm font-extrabold text-[var(--tx-success-text)] tabular-nums">
+            +{formatCompactAmount(summary.cashIncomeTotal, lang)}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-[var(--tx-border)] bg-[var(--tx-surface-secondary)] p-3">
-          <p className="flex items-center gap-1 text-[10px] font-bold tracking-wider text-[var(--tx-text-secondary)]">
-            <ArrowUp className="h-3 w-3 text-[var(--tx-danger-text)]" aria-hidden="true" />
-            <span>{copy.expenseLabel}</span>
+        <div className="px-3">
+          <p className="text-[11px] font-medium text-[var(--tx-text-secondary)]">
+            {copy.expenseLabel}
           </p>
-          <p className="mt-1.5 text-sm font-extrabold text-[var(--tx-danger-text)] tabular-nums">
-            {formatSignedRupiah(summary.cashExpenseTotal, 'expense', true)}
+          <p className="mt-0.5 text-sm font-extrabold text-[var(--tx-danger-text)] tabular-nums">
+            -{formatCompactAmount(summary.cashExpenseTotal, lang)}
           </p>
-          <p className="mt-0.5 text-[11px] text-[var(--tx-text-secondary)] tabular-nums">
-            {summary.cashExpenseCount}{' '}
-            {lang === 'ID' ? 'transaksi tunai' : 'cash entries'}
+        </div>
+
+        <div className="pl-3">
+          <p className="text-[11px] font-medium text-[var(--tx-text-secondary)]">
+            {copy.nonCashSummaryLabel}
+          </p>
+          <p className="mt-0.5 text-sm font-extrabold text-[var(--tx-info-text)] tabular-nums">
+            +{formatCompactAmount(summary.nonCashIncomeTotal, lang)}
           </p>
         </div>
       </div>
 
-      <div className="mt-3 rounded-2xl border border-[var(--tx-info-border)] bg-[var(--tx-info-bg)] p-3">
-        <div className="flex items-center justify-between gap-2">
-          <span className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--tx-info-text)]">
-            <Landmark className="h-3.5 w-3.5 text-[var(--tx-info-text)]" aria-hidden="true" />
-            <span>{copy.nonCashSummaryLabel}</span>
-          </span>
-          <span className="text-xs font-extrabold text-[var(--tx-info-text)] tabular-nums">
-            +{formatRupiah(summary.nonCashIncomeTotal, true)}
-          </span>
-        </div>
-        <p className="mt-1 text-[11px] text-[var(--tx-text-secondary)]">
-          {lang === 'ID'
-            ? `${summary.nonCashIncomeCount} masuk & ${summary.nonCashExpenseCount} keluar terpisah dari kas fisik.`
-            : `${summary.nonCashIncomeCount} in & ${summary.nonCashExpenseCount} out separated from physical drawer.`}
-        </p>
-      </div>
-
-      {/* Latest Opname Audit Tag */}
-      {summary.latestOpname && (
-        <div className="mt-3 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-surface-secondary)] px-3 py-2 text-[11px]">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-semibold text-[var(--tx-text-secondary)]">
-              {lang === 'ID' ? 'Audit Opname Terakhir:' : 'Last Opname Audit:'}
-            </span>
-            <span
-              className={`font-bold tabular-nums ${
-                summary.latestOpname.difference === 0
-                  ? 'text-[var(--tx-success-text)]'
-                  : summary.latestOpname.difference > 0
-                    ? 'text-[var(--tx-info-text)]'
-                    : 'text-[var(--tx-danger-text)]'
-              }`}
-            >
-              {summary.latestOpname.difference === 0
-                ? lang === 'ID'
-                  ? 'Sesuai (Rp 0)'
-                  : 'Matched (Rp 0)'
-                : summary.latestOpname.difference > 0
-                  ? `+${formatRupiah(summary.latestOpname.difference, true)}`
-                  : `-${formatRupiah(Math.abs(summary.latestOpname.difference), true)}`}
-            </span>
-          </div>
-        </div>
-      )}
-
-      {/* Footer: Shift Close Time + Cash Opname Trigger */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--tx-divider)] pt-3.5">
-        <span className="text-xs text-[var(--tx-text-secondary)]">
-          {copy.closeShiftPrefix} {summary.shiftCloseTime}
+      {/* Footer Opname Link */}
+      <div className="mt-3 flex items-center justify-between gap-2">
+        <span className="text-[11px] text-[var(--tx-text-muted)]">
+          {summary.latestOpname
+            ? isId
+              ? summary.latestOpname.difference === 0
+                ? 'Opname: Rp 0'
+                : `Opname: ${formatRupiah(summary.latestOpname.difference, true)}`
+              : `Opname: ${formatRupiah(summary.latestOpname.difference, true)}`
+            : `${copy.closeShiftPrefix} ${summary.shiftCloseTime}`}
         </span>
 
         <button
           type="button"
           onClick={onOpenOpname}
           disabled={!summary.isShiftOpened}
-          className="text-xs font-bold text-[var(--tx-primary-accent)] transition-colors hover:text-[var(--tx-primary-hover)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] disabled:cursor-not-allowed disabled:opacity-50 dark:hover:text-[var(--app-text-primary)]"
+          className="inline-flex items-center gap-1 text-xs font-bold text-[var(--tx-text-primary)] transition-colors hover:text-[var(--tx-primary-accent)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {copy.cashOpnameBtn}
+          <span>{copy.cashOpnameBtn}</span>
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       </div>
     </section>

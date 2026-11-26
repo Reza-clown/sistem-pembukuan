@@ -20,7 +20,7 @@ export default function ReviewChannelTabs({
   const tabs = [
     {
       id: 'all',
-      label: isId ? 'Semua Ulasan' : 'All Reviews',
+      label: isId ? 'Semua' : 'All',
       count: tabCounts.all ?? 0,
     },
     ...primaryPlatforms.map((p) => ({

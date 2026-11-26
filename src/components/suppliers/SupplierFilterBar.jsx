@@ -40,7 +40,7 @@ export default function SupplierFilterBar({
   return (
     <section
       aria-label={isId ? 'Toolbar Pencarian & Filter Supplier' : 'Supplier Search & Filter Toolbar'}
-      className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-3.5 shadow-xs transition-colors sm:p-4"
+      className="surface-card rounded-2xl p-3.5 transition-colors sm:p-4"
     >
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         {/* Search */}

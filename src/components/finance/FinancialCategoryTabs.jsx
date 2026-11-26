@@ -65,7 +65,7 @@ export default function FinancialCategoryTabs({
           }`}
         >
           <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{isId ? 'Struktur Laba Rugi' : 'P&L Statement'}</span>
+          <span>{isId ? 'Laba Rugi' : 'P&L Statement'}</span>
         </button>
 
         <button
@@ -81,7 +81,7 @@ export default function FinancialCategoryTabs({
           }`}
         >
           <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{isId ? 'Laporan Arus Kas' : 'Cash Flow Report'}</span>
+          <span>{isId ? 'Arus Kas' : 'Cash Flow'}</span>
         </button>
 
         {canAdjust && (
@@ -91,7 +91,7 @@ export default function FinancialCategoryTabs({
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 py-2 text-xs font-bold text-[var(--app-text-primary)] transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-subtle)] hover:text-[var(--app-primary-accent)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             <BookOpenCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{isId ? '+ Jurnal Koreksi' : '+ Adjusting Entry'}</span>
+            <span>{isId ? '+ Koreksi' : '+ Adjust'}</span>
           </button>
         )}
       </div>

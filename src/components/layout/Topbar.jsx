@@ -185,7 +185,7 @@ export default function Topbar({
   }, []);
 
   return (
-    <header className="relative z-30 shrink-0 border-b border-[var(--app-border)] bg-[var(--app-card-bg)] transition-colors">
+    <header className="relative z-30 shrink-0 border-b border-[var(--app-border)] bg-[var(--app-topbar-bg)] transition-colors">
       <div className="flex min-h-[70px] items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6 lg:px-8">
         {/* Left: Mobile drawer trigger + search input */}
         <div className="flex flex-1 items-center gap-2 sm:gap-3 min-w-0">
@@ -381,6 +381,15 @@ export default function Topbar({
           <button
             type="button"
             onClick={() => setDarkMode(!darkMode)}
+            title={
+              darkMode
+                ? lang === 'ID'
+                  ? 'Mode Gelap aktif — Klik untuk Mode Terang'
+                  : 'Dark Mode active — Click for Light Mode'
+                : lang === 'ID'
+                  ? 'Mode Terang aktif — Klik untuk Mode Gelap'
+                  : 'Light Mode active — Click for Dark Mode'
+            }
             aria-label={
               darkMode
                 ? lang === 'ID'
@@ -391,7 +400,7 @@ export default function Topbar({
                   : 'Switch to dark mode'
             }
             aria-pressed={darkMode}
-            className={`flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] transition-colors hover:bg-[var(--app-surface-elevated)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
+            className={`btn-press flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] transition-colors hover:bg-[var(--app-surface-elevated)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
               darkMode ? 'text-[var(--app-warning)]' : 'text-[var(--app-text-secondary)] hover:text-[var(--app-text-primary)]'
             }`}
           >

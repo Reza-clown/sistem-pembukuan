@@ -683,7 +683,7 @@ export default function PengaturanGeraiPage({
             type="button"
             onClick={() => setToastState(null)}
             aria-label={isId ? 'Tutup notifikasi' : 'Dismiss notification'}
-            className="rounded-lg p-1 hover:bg-black/5 dark:hover:bg-white/10"
+            className="rounded-lg p-1 transition-colors hover:bg-[var(--app-surface-secondary)]"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -817,62 +817,56 @@ export default function PengaturanGeraiPage({
             <nav
               aria-label={isId ? 'Kategori Pengaturan Gerai' : 'Outlet Settings Categories'}
               role="tablist"
-              className="flex gap-2 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible lg:pb-0"
+              className="surface-card flex gap-1.5 overflow-x-auto rounded-2xl p-2 lg:flex-col lg:overflow-visible"
             >
-              {OUTLET_SETTINGS_TABS.map((tab) => {
+              {OUTLET_SETTINGS_TABS.map((tab, idx) => {
                 const IconComp = TAB_ICON_MAP[tab.icon] || Store;
                 const isActive = activeTab === tab.id;
                 const isTabDirty = Boolean(dirtyTabsMap[tab.id]);
 
                 return (
-                  <button
-                    key={tab.id}
-                    id={`settings-tab-${tab.id}`}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    aria-controls={`settings-panel-${tab.id}`}
-                    onClick={() => handleRequestTabSwitch(tab.id)}
-                    className={`flex min-h-[48px] shrink-0 items-start gap-3 rounded-2xl border px-3.5 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] lg:w-full ${
-                      isActive
-                        ? 'border-[var(--app-primary-border)] bg-[var(--app-card-bg)] shadow-xs'
-                        : 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] hover:bg-[var(--app-card-bg)]'
-                    }`}
-                  >
-                    <div
-                      aria-hidden="true"
-                      className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                  <React.Fragment key={tab.id}>
+                    {idx === 3 && (
+                      <div
+                        aria-hidden="true"
+                        className="my-1 hidden border-t border-[var(--app-divider)] lg:block"
+                      />
+                    )}
+                    <button
+                      id={`settings-tab-${tab.id}`}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      aria-controls={`settings-panel-${tab.id}`}
+                      onClick={() => handleRequestTabSwitch(tab.id)}
+                      className={`btn-press flex min-h-[42px] shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] lg:w-full ${
                         isActive
-                          ? 'bg-[var(--app-primary)] text-white'
-                          : 'bg-[var(--app-card-bg)] text-[var(--app-text-secondary)]'
+                          ? 'bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]'
+                          : 'text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)]'
                       }`}
                     >
-                      <IconComp className="h-4 w-4" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span
-                          className={`truncate text-xs font-extrabold ${
-                            isActive
-                              ? 'text-[var(--app-primary-accent)]'
-                              : 'text-[var(--app-text-primary)]'
-                          }`}
-                        >
-                          {isId ? tab.labelId : tab.labelEn}
-                        </span>
-                        {isTabDirty && (
-                          <span
-                            title={isId ? 'Ada perubahan belum disimpan' : 'Unsaved changes'}
-                            aria-label={isId ? 'Belum disimpan' : 'Unsaved'}
-                            className="h-2 w-2 shrink-0 rounded-full bg-[var(--app-warning)]"
-                          />
-                        )}
+                      <div
+                        aria-hidden="true"
+                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+                          isActive
+                            ? 'bg-[var(--app-primary)] text-white'
+                            : 'bg-[var(--app-surface-secondary)] text-[var(--app-text-muted)]'
+                        }`}
+                      >
+                        <IconComp className="h-3.5 w-3.5" />
                       </div>
-                      <p className="mt-0.5 hidden text-[11px] leading-snug text-[var(--app-text-muted)] lg:line-clamp-2">
-                        {isId ? tab.descId : tab.descEn}
-                      </p>
-                    </div>
-                  </button>
+                      <span className="flex-1 truncate text-xs font-bold">
+                        {isId ? tab.labelId : tab.labelEn}
+                      </span>
+                      {isTabDirty && (
+                        <span
+                          title={isId ? 'Ada perubahan belum disimpan' : 'Unsaved changes'}
+                          aria-label={isId ? 'Belum disimpan' : 'Unsaved'}
+                          className="h-2 w-2 shrink-0 rounded-full bg-[var(--app-warning)]"
+                        />
+                      )}
+                    </button>
+                  </React.Fragment>
                 );
               })}
             </nav>

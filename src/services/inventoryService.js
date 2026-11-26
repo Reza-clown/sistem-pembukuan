@@ -525,7 +525,7 @@ export function exportInventoryCsv({
   const link = document.createElement('a');
   const todayWib = getWibDateKey(new Date());
   const tabSlug = String(activeTab || 'semua').replace(/[^a-z0-9_-]/gi, '-');
-  const filename = `PumpkinItuFood_Inventaris_${todayWib}_${tabSlug}.csv`;
+  const filename = `PumpkinutFood_Inventaris_${todayWib}_${tabSlug}.csv`;
 
   link.href = url;
   link.setAttribute('download', filename);

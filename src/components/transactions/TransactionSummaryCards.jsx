@@ -79,14 +79,14 @@ export default function TransactionSummaryCards({
       className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
     >
       {/* 1. Total Transactions */}
-      <article className="flex flex-col justify-between rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors">
+      <article className="surface-card-interactive flex flex-col justify-between rounded-2xl p-5">
         <div className="flex items-start justify-between gap-3">
-          <h2 className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
+          <h2 className="text-xs font-bold text-[var(--app-text-secondary)]">
             {copy.kpiTotalTitle}
           </h2>
           <div
             aria-hidden="true"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
           >
             <BookOpen className="h-4 w-4" />
           </div>
@@ -115,36 +115,27 @@ export default function TransactionSummaryCards({
                   {formatPctDisplay(countDelta, lang)}
                 </span>
                 <span className="font-medium text-[var(--app-text-secondary)]">
-                  {isId ? `dibanding ${comparisonLabel}` : `vs ${comparisonLabel}`}
+                  vs {comparisonLabel}
                 </span>
               </span>
             ) : (
               <span className="font-medium text-[var(--app-text-muted)]">
-                {isId
-                  ? `Belum ada data pembanding ${comparisonLabel}`
-                  : `No prior data for ${comparisonLabel}`}
+                {isId ? 'Periode baru' : 'New period'}
               </span>
             )}
           </div>
-          {kpis.cancelledCount > 0 && (
-            <p className="mt-1 text-[11px] font-medium text-[var(--app-text-muted)]">
-              {isId
-                ? `${kpis.cancelledCount} transaksi dibatalkan tidak dihitung`
-                : `${kpis.cancelledCount} voided excluded`}
-            </p>
-          )}
         </div>
       </article>
 
       {/* 2. Cash Inflow */}
-      <article className="flex flex-col justify-between rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors">
+      <article className="surface-card-interactive flex flex-col justify-between rounded-2xl p-5">
         <div className="flex items-start justify-between gap-3">
-          <h2 className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
-            {copy.kpiIncomeTitle} ({periodShortLabel})
+          <h2 className="text-xs font-bold text-[var(--app-text-secondary)]">
+            {copy.kpiIncomeTitle}
           </h2>
           <div
             aria-hidden="true"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--app-success-bg)] text-[var(--app-success-text)]"
           >
             <ArrowDown className="h-4 w-4" />
           </div>
@@ -180,29 +171,27 @@ export default function TransactionSummaryCards({
                   {formatPctDisplay(incomeDelta, lang)}
                 </span>
                 <span className="font-medium text-[var(--app-text-secondary)]">
-                  {isId ? `omzet vs ${comparisonLabel}` : `revenue vs ${comparisonLabel}`}
+                  vs {comparisonLabel}
                 </span>
               </>
             ) : (
               <span className="font-medium text-[var(--app-text-muted)]">
-                {isId
-                  ? `Belum ada pemasukan di ${comparisonLabel}`
-                  : `No inflow recorded in ${comparisonLabel}`}
+                {periodShortLabel}
               </span>
             )}
           </p>
         </div>
       </article>
 
-      {/* 3. Cash Outflow (Rising expense is treated as cost pressure, never positive) */}
-      <article className="flex flex-col justify-between rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors">
+      {/* 3. Cash Outflow */}
+      <article className="surface-card-interactive flex flex-col justify-between rounded-2xl p-5">
         <div className="flex items-start justify-between gap-3">
-          <h2 className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
-            {copy.kpiExpenseTitle} ({periodShortLabel})
+          <h2 className="text-xs font-bold text-[var(--app-text-secondary)]">
+            {copy.kpiExpenseTitle}
           </h2>
           <div
             aria-hidden="true"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]"
           >
             <ArrowUp className="h-4 w-4" />
           </div>
@@ -238,20 +227,12 @@ export default function TransactionSummaryCards({
                   {formatPctDisplay(expenseDelta, lang)}
                 </span>
                 <span className="font-medium text-[var(--app-text-secondary)]">
-                  {isId
-                    ? expenseDelta > 0
-                      ? 'beban bahan baku & operasional'
-                      : 'hemat beban operasional'
-                    : expenseDelta > 0
-                      ? 'materials & operating cost up'
-                      : 'operating cost reduced'}
+                  vs {comparisonLabel}
                 </span>
               </>
             ) : (
               <span className="font-medium text-[var(--app-text-muted)]">
-                {isId
-                  ? `Belum ada beban di ${comparisonLabel}`
-                  : `No outflow recorded in ${comparisonLabel}`}
+                {periodShortLabel}
               </span>
             )}
           </p>
@@ -259,14 +240,14 @@ export default function TransactionSummaryCards({
       </article>
 
       {/* 4. Net Cash Surplus */}
-      <article className="flex flex-col justify-between rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors">
+      <article className="surface-card-interactive flex flex-col justify-between rounded-2xl p-5">
         <div className="flex items-start justify-between gap-3">
-          <h2 className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
+          <h2 className="text-xs font-bold text-[var(--app-text-secondary)]">
             {copy.kpiSurplusTitle}
           </h2>
           <div
             aria-hidden="true"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
           >
             <Lock className="h-4 w-4" />
           </div>
@@ -295,9 +276,7 @@ export default function TransactionSummaryCards({
               •
             </span>
             <span className="font-medium text-[var(--app-text-secondary)] tabular-nums">
-              {isId
-                ? `margin profit ${formattedMargin}%`
-                : `profit margin ${formattedMargin}%`}
+              margin {formattedMargin}%
             </span>
           </p>
         </div>

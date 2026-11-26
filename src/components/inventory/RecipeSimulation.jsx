@@ -75,19 +75,19 @@ export default function RecipeSimulation({
   return (
     <section
       aria-labelledby="recipe-sim-heading"
-      className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors"
+      className="surface-card rounded-2xl p-5 transition-colors"
     >
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <div
             aria-hidden="true"
-            className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
+            className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
           >
             <Calculator className="h-4 w-4" />
           </div>
           <h2
             id="recipe-sim-heading"
-            className="text-sm font-extrabold text-[var(--app-text-primary)]"
+            className="text-sm font-bold text-[var(--app-text-primary)]"
           >
             {copy.simTitle}
           </h2>

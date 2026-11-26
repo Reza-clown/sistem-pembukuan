@@ -5,8 +5,8 @@ import {
   ArrowLeft,
   BookOpen,
   CheckCircle2,
+  HelpCircle,
   History,
-  Lightbulb,
   RefreshCw,
   RotateCcw,
   X,
@@ -95,10 +95,10 @@ function TransactionPageSkeleton() {
       aria-label="Memuat halaman catat transaksi"
       className="grid grid-cols-1 gap-6 lg:grid-cols-12"
     >
-      <div className="h-[680px] animate-pulse rounded-3xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)] p-6 lg:col-span-8" />
+      <div className="surface-card h-[540px] animate-pulse rounded-2xl p-6 lg:col-span-8" />
       <div className="space-y-5 lg:col-span-4">
-        <div className="h-[290px] animate-pulse rounded-3xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)] p-6" />
-        <div className="h-[260px] animate-pulse rounded-3xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)] p-6" />
+        <div className="surface-card h-[240px] animate-pulse rounded-2xl p-6" />
+        <div className="surface-card h-[240px] animate-pulse rounded-2xl p-6" />
       </div>
     </div>
   );
@@ -121,7 +121,7 @@ function SimpleDialog({ titleId, title, onClose, children }) {
       aria-labelledby={titleId}
     >
       <div
-        className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px]"
+        className="fixed inset-0 bg-[var(--app-overlay-bg)] backdrop-blur-[2px]"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -329,7 +329,10 @@ export default function CatatTransaksiPage({
     setSubmitError('');
 
     try {
-      const result = await createTransaction(formData);
+      const result = await createTransaction({
+        ...formData,
+        transactionDate: getCurrentWibDateTimeLocal(),
+      });
       setTransactions(result.transactions);
       setNotifications(getSharedNotifications());
       if (uiState === 'empty') {
@@ -464,6 +467,7 @@ export default function CatatTransaksiPage({
         : '-',
       data: {
         ...formData,
+        transactionDate: getCurrentWibDateTimeLocal(),
         paymentLabel,
         cashierName: liveSettings?.owner?.name || OUTLET_CASHIER_SESSION.cashierName,
       },
@@ -602,7 +606,7 @@ export default function CatatTransaksiPage({
               type="button"
               onClick={() => setToastState(null)}
               aria-label={lang === 'ID' ? 'Tutup notifikasi' : 'Dismiss notification'}
-              className="rounded-lg p-1 transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+              className="rounded-lg p-1 transition-colors hover:bg-[var(--tx-surface-secondary)]"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -611,53 +615,45 @@ export default function CatatTransaksiPage({
       )}
 
       {/* Page Header */}
-      <header className="mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-        <div className="min-w-0">
-          <div className="mb-2 flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--tx-primary-border)] bg-[var(--tx-primary-light)] px-2.5 py-0.5 text-[11px] font-bold tracking-wider text-[var(--tx-primary-accent)]">
-              <span
-                aria-hidden="true"
-                className="h-1.5 w-1.5 rounded-full bg-[var(--tx-primary-accent)]"
-              />
-              <span>
-                {lang === 'ID'
-                  ? liveSettings?.pos?.stationBadgeId || OUTLET_CASHIER_SESSION.cashierStationBadgeId
-                  : liveSettings?.pos?.stationBadgeEn || OUTLET_CASHIER_SESSION.cashierStationBadgeEn}
-              </span>
-            </span>
-            <span aria-hidden="true" className="text-[var(--tx-text-muted)]">
-              •
-            </span>
-            <span className="text-xs font-semibold text-[var(--tx-text-secondary)]">
-              {liveSettings?.profile?.displayName || OUTLET_CASHIER_SESSION.outletName}
-            </span>
-          </div>
-
-          <h1 className="text-2xl font-extrabold tracking-tight text-[var(--tx-text-primary)] sm:text-[28px]">
+      <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+          <h1 className="text-xl font-extrabold tracking-tight text-[var(--tx-text-primary)] sm:text-2xl">
             {copy.pageTitle}
           </h1>
-          <p className="mt-1 text-sm text-[var(--tx-text-secondary)]">
-            {copy.pageSubtitle}
-          </p>
+          <span className="inline-flex items-center rounded-full border border-[var(--tx-success-border)] bg-[var(--tx-success-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--tx-success-text)]">
+            {lang === 'ID'
+              ? liveSettings?.pos?.stationBadgeId || OUTLET_CASHIER_SESSION.cashierStationBadgeId
+              : liveSettings?.pos?.stationBadgeEn || OUTLET_CASHIER_SESSION.cashierStationBadgeEn}
+          </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={handleCancelPage}
-            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)] px-4 py-2 text-xs font-bold text-[var(--tx-text-primary)] transition-colors hover:bg-[var(--tx-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)]"
+            onClick={() => navigate('/riwayat-transaksi')}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)] px-3.5 py-1.5 text-xs font-bold text-[var(--tx-text-primary)] transition-colors hover:bg-[var(--tx-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)]"
           >
-            <ArrowLeft className="h-3.5 w-3.5 text-[var(--tx-text-secondary)]" aria-hidden="true" />
-            <span>{copy.cancelBtn}</span>
+            <History className="h-3.5 w-3.5 text-[var(--tx-text-secondary)]" aria-hidden="true" />
+            <span>{copy.viewHistoryBtn}</span>
           </button>
 
           <button
             type="button"
-            onClick={() => navigate('/riwayat-transaksi')}
-            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[var(--tx-primary-border)] bg-[var(--tx-primary-light)] px-4 py-2 text-xs font-bold text-[var(--tx-primary-accent)] transition-colors hover:bg-[var(--tx-primary-light-hover)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)]"
+            onClick={() => setSopModalOpen(true)}
+            aria-label={copy.openSopBtn}
+            title={copy.openSopBtn}
+            className="flex h-[38px] w-[38px] items-center justify-center rounded-xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)] text-[var(--tx-text-secondary)] transition-colors hover:bg-[var(--tx-surface-secondary)] hover:text-[var(--tx-primary-accent)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)]"
           >
-            <History className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{copy.viewHistoryBtn}</span>
+            <HelpCircle className="h-4 w-4" aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCancelPage}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)] px-3.5 py-1.5 text-xs font-bold text-[var(--tx-text-primary)] transition-colors hover:bg-[var(--tx-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5 text-[var(--tx-text-secondary)]" aria-hidden="true" />
+            <span>{copy.cancelBtn}</span>
           </button>
         </div>
       </header>
@@ -732,13 +728,9 @@ export default function CatatTransaksiPage({
                 lang={lang}
                 copy={copy}
               />
-
-              <p className="mt-3 px-1 text-[11px] text-[var(--tx-text-muted)]">
-                {copy.localDemoNotice}
-              </p>
             </div>
 
-            {/* Right Column (~33%): Cash Register, Recent Transactions, Cashier Tips */}
+            {/* Right Column (~33%): Cash Register & Recent Transactions */}
             <aside
               aria-label={
                 lang === 'ID'
@@ -757,42 +749,10 @@ export default function CatatTransaksiPage({
 
               <RecentTransactions
                 transactions={effectiveTransactions}
-                totalSessionCount={cashSummary.totalTransactionCount}
                 onViewAll={() => navigate('/riwayat-transaksi')}
                 onSelectTransaction={handleOpenSavedReceipt}
-                lang={lang}
                 copy={copy}
               />
-
-              {/* Cashier Tips UMKM Card */}
-              <section
-                aria-labelledby="cashier-tips-heading"
-                className="rounded-3xl border border-[var(--tx-primary-border)] bg-[var(--tx-primary-subtle)] p-5 shadow-2xs transition-colors dark:border-[var(--tx-border)] dark:bg-[var(--tx-surface-secondary)]"
-              >
-                <div className="flex items-start gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--tx-primary-light)] text-[var(--tx-primary-accent)]">
-                    <Lightbulb className="h-4 w-4" aria-hidden="true" />
-                  </div>
-                  <div className="min-w-0">
-                    <h2
-                      id="cashier-tips-heading"
-                      className="text-sm font-extrabold text-[var(--tx-text-primary)]"
-                    >
-                      {copy.tipsTitle}
-                    </h2>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[var(--tx-text-secondary)]">
-                      {copy.tipsBody}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setSopModalOpen(true)}
-                      className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[var(--tx-primary-accent)] transition-colors hover:text-[var(--tx-primary-hover)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] dark:hover:text-[var(--app-text-primary)]"
-                    >
-                      <span>{copy.openSopBtn} &rarr;</span>
-                    </button>
-                  </div>
-                </div>
-              </section>
             </aside>
           </div>
         </>
@@ -930,8 +890,8 @@ export default function CatatTransaksiPage({
           titleId="cashier-sop-title"
           title={
             lang === 'ID'
-              ? 'SOP Kasir UMKM PumpkinItuFood'
-              : 'PumpkinItuFood SME Cashier SOP'
+              ? 'SOP Kasir UMKM PumpkinutFood'
+              : 'PumpkinutFood SME Cashier SOP'
           }
           onClose={() => setSopModalOpen(false)}
         >

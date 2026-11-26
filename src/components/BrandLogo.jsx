@@ -23,7 +23,7 @@ export default function BrandLogo({ variant = 'light', showBadge = true }) {
         <span
           className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
             isWhite
-              ? 'bg-white/20 text-white'
+              ? 'bg-white/20 text-white dark:border dark:border-[#2C2C35] dark:bg-[#1A1A20] dark:text-[#B6B6C2]'
               : 'border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]'
           }`}
         >

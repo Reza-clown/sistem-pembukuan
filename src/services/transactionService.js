@@ -37,6 +37,12 @@ const LEDGER_SEED_VERSION_KEY = 'pumpkinut_pos_ledger_seed_v3';
 const CUSTOM_CATEGORIES_STORAGE_KEY = 'pumpkinut_pos_custom_categories_v1';
 const SHARED_NOTIFICATIONS_KEY = 'pumpkinut_shared_notifications_v2';
 
+let recentTransactionsCache = {
+  raw: null,
+  seedVersion: null,
+  sorted: null,
+};
+
 function readJsonStorage(key, fallback) {
   try {
     const raw = window.localStorage.getItem(key);
@@ -50,7 +56,11 @@ function readJsonStorage(key, fallback) {
 
 function writeJsonStorage(key, value) {
   try {
-    window.localStorage.setItem(key, JSON.stringify(value));
+    const raw = JSON.stringify(value);
+    window.localStorage.setItem(key, raw);
+    if (key === TRANSACTIONS_STORAGE_KEY) {
+      recentTransactionsCache = { raw: null, seedVersion: null, sorted: null };
+    }
   } catch {
     // Ignore storage quota errors in private browsing mode.
   }
@@ -124,13 +134,27 @@ export function addCustomCategory(type, labelId, labelEn = labelId) {
 }
 
 export function getRecentTransactions() {
-  const stored = readJsonStorage(TRANSACTIONS_STORAGE_KEY, null);
+  let raw = null;
   let seedVersion = null;
   try {
+    raw = window.localStorage.getItem(TRANSACTIONS_STORAGE_KEY);
     seedVersion = window.localStorage.getItem(LEDGER_SEED_VERSION_KEY);
   } catch {
+    raw = null;
     seedVersion = null;
   }
+
+  if (
+    raw &&
+    seedVersion === 'v3' &&
+    recentTransactionsCache.raw === raw &&
+    recentTransactionsCache.seedVersion === 'v3' &&
+    Array.isArray(recentTransactionsCache.sorted)
+  ) {
+    return recentTransactionsCache.sorted.slice();
+  }
+
+  const stored = readJsonStorage(TRANSACTIONS_STORAGE_KEY, null);
 
   if (!Array.isArray(stored) || stored.length === 0) {
     writeJsonStorage(TRANSACTIONS_STORAGE_KEY, INITIAL_RECENT_POS_TRANSACTIONS);
@@ -139,19 +163,41 @@ export function getRecentTransactions() {
     } catch {
       // Ignore storage errors in private browsing.
     }
-    return sortByNewest(INITIAL_RECENT_POS_TRANSACTIONS);
+    const seededSorted = sortByNewest(INITIAL_RECENT_POS_TRANSACTIONS);
+    try {
+      recentTransactionsCache = {
+        raw: window.localStorage.getItem(TRANSACTIONS_STORAGE_KEY),
+        seedVersion: 'v3',
+        sorted: seededSorted,
+      };
+    } catch {
+      // Ignore storage read errors.
+    }
+    return seededSorted.slice();
   }
 
   const normalizeOutlet = (list) =>
-    list.map((item) =>
-      item.outletName === 'PumpkinItuFood Gerai Pusat' || item.outletId !== 'OUTLET-001'
-        ? {
-            ...item,
-            outletId: 'OUTLET-001',
-            outletName: OUTLET_CASHIER_SESSION.outletName,
-          }
-        : item,
-    );
+    list.map((item) => {
+      const normalizedDesc =
+        typeof item.description === 'string'
+          ? item.description.replace(/PumpkinItuFood/gi, 'PumpkinutFood')
+          : item.description;
+      if (
+        item.outletName === 'PumpkinItuFood Gerai Pusat' ||
+        item.outletName === 'PumpkinItuFood Khas Cepu' ||
+        item.outletId !== 'OUTLET-001'
+      ) {
+        return {
+          ...item,
+          description: normalizedDesc,
+          outletId: 'OUTLET-001',
+          outletName: OUTLET_CASHIER_SESSION.outletName,
+        };
+      }
+      return normalizedDesc !== item.description
+        ? { ...item, description: normalizedDesc }
+        : item;
+    });
 
   if (seedVersion !== 'v3') {
     const existingIds = new Set(stored.map((item) => item.id));
@@ -162,13 +208,24 @@ export function getRecentTransactions() {
     writeJsonStorage(TRANSACTIONS_STORAGE_KEY, merged);
     try {
       window.localStorage.setItem(LEDGER_SEED_VERSION_KEY, 'v3');
+      recentTransactionsCache = {
+        raw: window.localStorage.getItem(TRANSACTIONS_STORAGE_KEY),
+        seedVersion: 'v3',
+        sorted: merged,
+      };
     } catch {
       // Ignore storage errors in private browsing.
     }
-    return merged;
+    return merged.slice();
   }
 
-  return sortByNewest(normalizeOutlet(stored));
+  const sorted = sortByNewest(normalizeOutlet(stored));
+  recentTransactionsCache = {
+    raw,
+    seedVersion: 'v3',
+    sorted,
+  };
+  return sorted.slice();
 }
 
 function generateTransactionId(existingList, isoDate) {
@@ -720,8 +777,8 @@ export function exportTransactionsCsv({
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
   const filename = periodSlug
-    ? `PumpkinItuFood_Riwayat_Transaksi_${todayWib}_${periodSlug}.csv`
-    : `PumpkinItuFood_Riwayat_Transaksi_${todayWib}.csv`;
+    ? `PumpkinutFood_Riwayat_Transaksi_${todayWib}_${periodSlug}.csv`
+    : `PumpkinutFood_Riwayat_Transaksi_${todayWib}.csv`;
 
   link.href = url;
   link.setAttribute('download', filename);

@@ -12,7 +12,6 @@ import {
   MoreVertical,
   Pencil,
   Printer,
-  RefreshCw,
   SearchX,
 } from 'lucide-react';
 import { formatRupiah } from '../../utils/currency';
@@ -67,7 +66,6 @@ export default function TransactionTable({
   onChangePageSize,
   categoriesMap,
   permissions,
-  lastSyncedTimeWib,
   onViewDetail,
   onPrintReceipt,
   onEditTransaction,
@@ -145,34 +143,25 @@ export default function TransactionTable({
   return (
     <section
       aria-labelledby="ledger-table-heading"
-      className="overflow-hidden rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] shadow-xs transition-colors"
+      className="surface-card overflow-hidden rounded-2xl transition-colors"
     >
       {/* Card Header */}
-      <div className="flex flex-col gap-2.5 border-b border-[var(--app-divider)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-divider)] px-5 py-3.5">
+        <div className="flex items-center gap-2.5">
           <h2
             id="ledger-table-heading"
-            className="text-base font-extrabold text-[var(--app-text-primary)]"
+            className="text-sm font-bold text-[var(--app-text-primary)]"
           >
             {copy.tableTitle}
           </h2>
-          <span className="rounded-full border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-2.5 py-0.5 text-xs font-bold text-[var(--app-text-primary)] tabular-nums">
+          <span className="rounded-full bg-[var(--app-surface-secondary)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--app-text-secondary)] tabular-nums">
             {totalEntries} {copy.entriesSuffix}
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--app-text-secondary)]">
-          <span className="rounded-md border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-2 py-0.5 text-[11px] font-bold text-[var(--app-warning-text)]">
-            {copy.demoLedgerBadge}
-          </span>
-          <span className="inline-flex items-center gap-1.5 font-medium tabular-nums">
-            <RefreshCw className="h-3.5 w-3.5 text-[var(--app-text-muted)]" aria-hidden="true" />
-            <span>
-              {copy.syncLabelPrefix}{' '}
-              {isId ? `Hari ini, ${lastSyncedTimeWib}` : `Today, ${lastSyncedTimeWib}`}
-            </span>
-          </span>
-        </div>
+        <span className="text-[11px] text-[var(--app-text-muted)]">
+          {isId ? 'Klik baris untuk detail' : 'Click row for details'}
+        </span>
       </div>
 
       {/* Empty States */}
@@ -284,15 +273,16 @@ export default function TransactionTable({
                         </p>
                       </td>
 
-                      {/* 2. Description & Receipt */}
-                      <td className="max-w-[280px] px-3 py-3.5 align-middle">
+                      {/* 2. Description & Status */}
+                      <td className="max-w-[280px] px-3 py-3 align-middle">
                         <button
                           type="button"
                           onClick={() => onViewDetail(trx)}
-                          className="w-full rounded-lg text-left focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+                          title={`${trx.description} (#${trx.receiptNumber || trx.id})`}
+                          className="flex w-full items-center gap-1.5 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                         >
                           <span
-                            className={`block truncate text-xs font-bold transition-colors group-hover:text-[var(--app-primary-accent)] ${
+                            className={`truncate text-xs font-bold transition-colors group-hover:text-[var(--app-primary-accent)] ${
                               isCancelled
                                 ? 'line-through text-[var(--app-text-muted)]'
                                 : 'text-[var(--app-text-primary)]'
@@ -300,16 +290,11 @@ export default function TransactionTable({
                           >
                             {trx.description}
                           </span>
-                          <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[var(--app-text-muted)] tabular-nums">
-                            <span>
-                              #{trx.receiptNumber || trx.id}
+                          {isCancelled && (
+                            <span className="shrink-0 rounded border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--app-danger-text)]">
+                              {copy.statusCancelled}
                             </span>
-                            {isCancelled && (
-                              <span className="rounded border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--app-danger-text)]">
-                                {copy.statusCancelled}
-                              </span>
-                            )}
-                          </span>
+                          )}
                         </button>
                       </td>
 

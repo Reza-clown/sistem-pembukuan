@@ -20,11 +20,30 @@ export const OUTLET_SETTINGS_STORAGE_KEY = 'pumpkinut_outlet_settings_v1';
 export const OUTLET_SETTINGS_AUDIT_KEY = 'pumpkinut_outlet_settings_audit_v1';
 export const OUTLET_SETTINGS_UPDATED_EVENT = 'pumpkinut:outlet-settings-updated';
 
+const THEME_PREF_KEY = 'pumpkinut_theme_v1';
+const jsonReadCache = new Map();
+
+function syncThemeStorageKey(isDark) {
+  try {
+    window.localStorage.setItem(THEME_PREF_KEY, isDark ? 'dark' : 'light');
+  } catch {
+    // Ignore storage quota errors in restricted browser contexts.
+  }
+}
+
 function readJsonStorage(key, fallback) {
   try {
     const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
+    if (!raw) {
+      jsonReadCache.delete(key);
+      return fallback;
+    }
+    const cached = jsonReadCache.get(key);
+    if (cached && cached.raw === raw) {
+      return cached.parsed ?? fallback;
+    }
     const parsed = JSON.parse(raw);
+    jsonReadCache.set(key, { raw, parsed });
     return parsed ?? fallback;
   } catch {
     return fallback;
@@ -33,7 +52,9 @@ function readJsonStorage(key, fallback) {
 
 function writeJsonStorage(key, value) {
   try {
-    window.localStorage.setItem(key, JSON.stringify(value));
+    const raw = JSON.stringify(value);
+    window.localStorage.setItem(key, raw);
+    jsonReadCache.set(key, { raw, parsed: value });
   } catch {
     // Ignore storage quota errors in restricted browser contexts.
   }
@@ -42,10 +63,14 @@ function writeJsonStorage(key, value) {
 function mergeWithDefaults(stored) {
   const base = INITIAL_OUTLET_SETTINGS;
   const src = stored && typeof stored === 'object' ? stored : {};
+  const mergedProfile = { ...base.profile, ...(src.profile || {}) };
+  if (typeof mergedProfile.displayName === 'string' && /pumpkinitufood/i.test(mergedProfile.displayName)) {
+    mergedProfile.displayName = mergedProfile.displayName.replace(/pumpkinitufood/gi, 'PumpkinutFood');
+  }
   return {
     ...base,
     ...src,
-    profile: { ...base.profile, ...(src.profile || {}) },
+    profile: mergedProfile,
     operatingHours: { ...base.operatingHours, ...(src.operatingHours || {}) },
     pos: {
       ...base.pos,
@@ -87,6 +112,14 @@ export function getOutletSettings() {
   const merged = mergeWithDefaults(stored);
 
   if (!stored || typeof stored !== 'object') {
+    try {
+      const explicitTheme = window.localStorage.getItem(THEME_PREF_KEY);
+      if (explicitTheme === 'dark' || explicitTheme === 'light') {
+        merged.system.darkMode = explicitTheme === 'dark';
+      }
+    } catch {
+      // Ignore storage access errors.
+    }
     writeJsonStorage(OUTLET_SETTINGS_STORAGE_KEY, merged);
   }
 
@@ -454,6 +487,7 @@ export async function saveOwnerAndSystemSettings(
     updatedBy: actor,
   };
 
+  syncThemeStorageKey(nextSettings.system.darkMode);
   writeJsonStorage(OUTLET_SETTINGS_STORAGE_KEY, nextSettings);
 
   const auditLogs = appendSettingsAudit({
@@ -481,6 +515,16 @@ export function updateAppearancePreference(patch = {}) {
       ...(patch.darkMode !== undefined ? { darkMode: Boolean(patch.darkMode) } : {}),
     },
   };
+  if (patch.darkMode !== undefined) {
+    try {
+      window.localStorage.setItem(
+        'pumpkinut_theme_v1',
+        patch.darkMode ? 'dark' : 'light',
+      );
+    } catch {
+      // Ignore storage quota errors in restricted browser contexts.
+    }
+  }
   writeJsonStorage(OUTLET_SETTINGS_STORAGE_KEY, nextSettings);
   dispatchSettingsUpdated(nextSettings);
   return nextSettings;
@@ -584,7 +628,9 @@ export async function restoreLocalBackupSnapshot(parsedJson, actorName, lang = '
     }
   }
 
+  jsonReadCache.clear();
   const restoredSettings = getOutletSettings();
+  syncThemeStorageKey(Boolean(restoredSettings?.system?.darkMode));
   const actor = actorName || restoredSettings.owner.name || 'Arif Yuridul Firdaus';
 
   syncPrimaryOutletFromSettings({
@@ -634,6 +680,7 @@ export async function resetOutletSettingsToDefault(actorName) {
     updatedBy: actor,
   };
 
+  syncThemeStorageKey(Boolean(resetSettings.system.darkMode));
   writeJsonStorage(OUTLET_SETTINGS_STORAGE_KEY, resetSettings);
 
   syncPrimaryOutletFromSettings({

@@ -49,19 +49,19 @@ export default function RestockPanel({
   return (
     <section
       aria-labelledby="restock-panel-heading"
-      className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors"
+      className="surface-card rounded-2xl p-5 transition-colors"
     >
       <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span
             aria-hidden="true"
-            className={`h-2.5 w-2.5 rounded-full ${
+            className={`h-2 w-2 rounded-full ${
               lowItems.length > 0 ? 'bg-[var(--app-danger-text)]' : 'bg-[var(--app-success-text)]'
             }`}
           />
           <h2
             id="restock-panel-heading"
-            className="text-sm font-extrabold text-[var(--app-text-primary)]"
+            className="text-sm font-bold text-[var(--app-text-primary)]"
           >
             {copy.restockTitle}
           </h2>
@@ -69,7 +69,7 @@ export default function RestockPanel({
 
         <div className="flex items-center gap-1.5">
           <span
-            className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold tabular-nums ${
+            className={`rounded-full border px-2 py-0.5 text-[11px] font-bold tabular-nums ${
               awaitingPoItems.length > 0
                 ? 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
                 : 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
@@ -93,13 +93,11 @@ export default function RestockPanel({
       {lowItems.length === 0 ? (
         <div className="rounded-xl border border-[var(--app-success-border)] bg-[var(--app-success-bg)] p-4 text-center">
           <CheckCircle2
-            className="mx-auto mb-1.5 h-6 w-6 text-[var(--app-success-text)]"
+            className="mx-auto mb-1.5 h-5 w-5 text-[var(--app-success-text)]"
             aria-hidden="true"
           />
           <p className="text-xs font-bold text-[var(--app-success-text)]">
-            {isId
-              ? 'Semua bahan baku & kemasan berada di batas aman.'
-              : 'All raw materials and packaging are above minimum thresholds.'}
+            {isId ? 'Semua stok berada di batas aman.' : 'All stock levels are safe.'}
           </p>
           <button
             type="button"
@@ -107,7 +105,7 @@ export default function RestockPanel({
             className="mt-3 inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[var(--app-success-border)] bg-[var(--app-card-bg)] px-3 py-1.5 text-xs font-bold text-[var(--app-success-text)] hover:bg-[var(--app-surface-secondary)]"
           >
             <ClipboardList className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{isId ? 'Kelola Purchase Order' : 'Manage Purchase Orders'}</span>
+            <span>{copy.poListBtn}</span>
           </button>
         </div>
       ) : (
@@ -128,7 +126,7 @@ export default function RestockPanel({
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="truncate text-xs font-extrabold text-[var(--app-text-primary)]">
+                        <p className="truncate text-xs font-bold text-[var(--app-text-primary)]">
                           {item.name}
                         </p>
                         <p className="mt-0.5 text-xs tabular-nums">
@@ -139,10 +137,10 @@ export default function RestockPanel({
                                 : 'text-[var(--app-primary-accent)]'
                             }`}
                           >
-                            {isId ? 'Tersisa' : 'Left'} {item.quantity} {item.unit}
+                            {item.quantity} {item.unit}
                           </span>{' '}
                           <span className="text-[var(--app-text-secondary)]">
-                            ({isId ? 'Batas aman' : 'Min'}: {item.minStock} {item.unit})
+                            • {isId ? 'min' : 'min'} {item.minStock} {item.unit}
                           </span>
                         </p>
                       </div>
@@ -169,10 +167,7 @@ export default function RestockPanel({
 
                     <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
                       <span className="truncate text-[11px] font-medium text-[var(--app-text-secondary)]">
-                        Vendor:{' '}
-                        <span className="font-semibold text-[var(--app-text-primary)]">
-                          {item.supplierName}
-                        </span>
+                        {item.supplierName}
                       </span>
 
                       <button

@@ -98,7 +98,7 @@ export default function CashOpnameModal({
       aria-labelledby="cash-opname-title"
     >
       <div
-        className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px]"
+        className="anim-backdrop-in fixed inset-0 bg-[var(--app-overlay-bg)] backdrop-blur-[2px]"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -167,7 +167,7 @@ export default function CashOpnameModal({
                 ? 'Hasil Hitung Uang Fisik di Laci (IDR)'
                 : 'Physical Cash Counted in Drawer (IDR)'}
             </label>
-            <div className="flex min-h-[48px] items-center gap-2 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] px-3.5 transition-colors focus-within:border-[var(--tx-primary-accent)] focus-within:ring-2 focus-within:ring-[var(--app-primary)]/15 dark:focus-within:ring-[var(--app-primary-accent)]/15">
+            <div className="flex min-h-[48px] items-center gap-2 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] px-3.5 transition-colors focus-within:border-[var(--tx-primary-accent)] focus-within:ring-2 focus-within:ring-[var(--app-primary-accent)]/15">
               <span className="text-sm font-bold text-[var(--tx-text-secondary)]">
                 Rp
               </span>
@@ -211,7 +211,7 @@ export default function CashOpnameModal({
                   ? 'Contoh: Uang koin receh sudah dihitung lengkap sesuai laci kasir.'
                   : 'e.g. Small coins counted and verified against register drawer.'
               }
-              className="w-full rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] p-3 text-xs text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] transition-colors focus:border-[var(--tx-primary-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--app-primary)]/15 dark:focus:ring-[var(--app-primary-accent)]/15"
+              className="w-full rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] p-3 text-xs text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] transition-colors focus:border-[var(--tx-primary-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--app-primary-accent)]/15"
             />
           </div>
 

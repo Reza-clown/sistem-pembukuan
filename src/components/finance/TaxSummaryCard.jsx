@@ -550,7 +550,7 @@ export default function TaxSummaryCard({
   return (
     <section
       aria-labelledby="tax-summary-heading"
-      className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors"
+      className="surface-card rounded-2xl p-5 transition-colors"
     >
       <div className="mb-3 flex items-start justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
@@ -562,7 +562,7 @@ export default function TaxSummaryCard({
           </div>
           <h2
             id="tax-summary-heading"
-            className="text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]"
+            className="text-sm font-bold text-[var(--app-text-primary)]"
           >
             {copy.taxCardTitle} ({taxSummary.ratePct}%)
           </h2>
@@ -585,44 +585,21 @@ export default function TaxSummaryCard({
         </span>
       </div>
 
-      <p className="text-xs leading-relaxed text-[var(--app-text-secondary)]">
-        {isId ? (
-          <>
-            Kewajiban kas daerah periode berjalan sebesar{' '}
-            <strong className="font-extrabold text-[var(--app-text-primary)] tabular-nums">
-              {formatRupiah(taxSummary.estimatedTax, true)}
-            </strong>{' '}
-            jatuh tempo{' '}
-            <span className="font-semibold text-[var(--app-text-primary)]">
-              {taxSummary.dueDateLabelId}
-            </span>
-            .{' '}
-            {isCompliant
-              ? 'Bukti setor terarsip.'
-              : `Sisa setor ${formatRupiah(taxSummary.remainingObligation, true)}.`}
-          </>
-        ) : (
-          <>
-            Local tax obligation of{' '}
-            <strong className="font-extrabold text-[var(--app-text-primary)] tabular-nums">
-              {formatRupiah(taxSummary.estimatedTax, true)}
-            </strong>{' '}
-            is due{' '}
-            <span className="font-semibold text-[var(--app-text-primary)]">
-              {taxSummary.dueDateLabelEn}
-            </span>
-            .
-          </>
-        )}
-      </p>
-
       {/* Key Tax Details */}
-      <dl className="mt-3 space-y-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3 text-[11px]">
+      <dl className="space-y-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3 text-xs">
         <div className="flex items-center justify-between gap-2">
           <dt className="text-[var(--app-text-secondary)]">
-            {isId ? 'Dasar Pengenaan (DPP)' : 'Tax Base'}
+            {isId ? 'Estimasi Pajak' : 'Estimated Tax'}
           </dt>
-          <dd className="font-bold text-[var(--app-text-primary)] tabular-nums">
+          <dd className="font-extrabold text-[var(--app-text-primary)] tabular-nums">
+            {formatRupiah(taxSummary.estimatedTax, true)}
+          </dd>
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <dt className="text-[var(--app-text-secondary)]">
+            {isId ? 'Dasar Pengenaan' : 'Tax Base'}
+          </dt>
+          <dd className="font-semibold text-[var(--app-text-primary)] tabular-nums">
             {formatRupiah(taxSummary.taxableBase, true)}
           </dd>
         </div>
@@ -636,28 +613,28 @@ export default function TaxSummaryCard({
         </div>
         <div className="flex items-center justify-between gap-2">
           <dt className="text-[var(--app-text-secondary)]">
-            {isId ? 'No. Bukti Setor' : 'Receipt Ref'}
+            {isId ? 'Jatuh Tempo' : 'Due Date'}
           </dt>
-          <dd className="font-semibold text-[var(--app-text-primary)] tabular-nums">
-            {taxSummary.latestReceiptRef}
+          <dd className="font-semibold text-[var(--app-text-primary)]">
+            {isId ? taxSummary.dueDateLabelId : taxSummary.dueDateLabelEn}
           </dd>
         </div>
       </dl>
 
-      <div className="mt-3.5 flex items-center justify-between gap-2 pt-1">
+      <div className="mt-3 flex items-center justify-between gap-2 pt-1">
         <button
           type="button"
           onClick={onOpenTaxModal}
-          className="inline-flex min-h-[36px] items-center gap-1 text-xs font-extrabold text-[var(--app-primary-accent)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+          className="inline-flex min-h-[36px] items-center gap-1 text-xs font-bold text-[var(--app-primary-accent)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
         >
           <span>
             {isId
-              ? `Lihat Rekap Faktur ${cfg.shortCode || 'PB1'} ->`
-              : `View ${cfg.shortCode || 'PB1'} Tax Recap ->`}
+              ? `Kelola Faktur ${cfg.shortCode || 'PB1'}`
+              : `Manage ${cfg.shortCode || 'PB1'} Tax`}
           </span>
         </button>
-        <span className="text-[10px] font-semibold text-[var(--app-text-muted)]">
-          {cfg.shortCode || 'PB1'} {taxSummary.ratePct}%
+        <span className="text-[11px] font-medium text-[var(--app-text-muted)] tabular-nums">
+          {taxSummary.latestReceiptRef}
         </span>
       </div>
     </section>

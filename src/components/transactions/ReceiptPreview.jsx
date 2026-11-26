@@ -54,7 +54,7 @@ export default function ReceiptPreview({
       aria-labelledby="receipt-preview-title"
     >
       <div
-        className="no-print fixed inset-0 bg-slate-950/60 backdrop-blur-[2px]"
+        className="no-print anim-backdrop-in fixed inset-0 bg-[var(--app-overlay-bg)] backdrop-blur-[2px]"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -140,7 +140,7 @@ export default function ReceiptPreview({
               </>
             )}
             <p className="mt-0.5 text-[11px] text-[var(--app-text-secondary)]">
-              PumpkinItuFood Finance (
+              PumpkinutFood Finance (
               {lang === 'ID'
                 ? posCfg.stationBadgeId || OUTLET_CASHIER_SESSION.cashierStationBadgeId
                 : posCfg.stationBadgeEn || OUTLET_CASHIER_SESSION.cashierStationBadgeEn}
@@ -281,8 +281,8 @@ export default function ReceiptPreview({
             <p className="mt-4 text-center text-[10px] text-[var(--app-text-muted)]">
               {receiptCfg.footerNote ||
                 (lang === 'ID'
-                  ? 'Terima kasih. Dicatat melalui PumpkinItuFood Finance.'
-                  : 'Thank you. Recorded via PumpkinItuFood Finance.')}
+                  ? 'Terima kasih. Dicatat melalui PumpkinutFood Finance.'
+                  : 'Thank you. Recorded via PumpkinutFood Finance.')}
             </p>
           )}
           {receiptCfg.showSocialHandle && profileCfg.instagram && (

@@ -40,18 +40,13 @@ export default function HelpFaqSection({
     <SettingsSectionCard
       id="help-faq-section"
       icon={HelpCircle}
-      title={isId ? 'Pertanyaan Umum Operasional (FAQ)' : 'Operational Frequently Asked Questions'}
-      subtitle={
-        isId
-          ? 'Jawaban terverifikasi atas kendala harian kasir, stok resep, pajak PB1, dan pencatatan transfer bank Gerai Khas Cepu.'
-          : 'Verified answers for cashier workflows, recipe stock, PB1 tax, and bank transfer bookkeeping at Khas Cepu.'
-      }
+      title={isId ? 'Tanya Jawab (FAQ)' : 'Frequently Asked Questions'}
       rightAction={
         faqs.length > 0 && (
           <button
             type="button"
             onClick={allExpanded ? onCollapseAll : onExpandAll}
-            className="min-h-[40px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3.5 py-1.5 text-xs font-bold text-[var(--app-text-secondary)] transition-colors hover:bg-[var(--app-card-bg)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+            className="btn-press min-h-[36px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 py-1 text-xs font-bold text-[var(--app-text-secondary)] transition-colors hover:bg-[var(--app-card-bg)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             {allExpanded
               ? isId
@@ -64,7 +59,7 @@ export default function HelpFaqSection({
         )
       }
     >
-      <div className="mb-5 flex flex-wrap gap-2">
+      <div className="mb-4 flex flex-wrap gap-1.5">
         {HELP_MODULE_FILTERS.map((mod) => {
           const active = moduleFilter === mod.id;
           return (

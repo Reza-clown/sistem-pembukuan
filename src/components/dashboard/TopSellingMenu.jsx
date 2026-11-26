@@ -1,190 +1,278 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, MoreHorizontal } from 'lucide-react';
+import React, { useMemo } from 'react';
+import {
+  Activity,
+  AlertTriangle,
+  ArrowUpRight,
+  Award,
+  TrendingDown,
+} from 'lucide-react';
 import { ProductThumbnail } from './CulinaryIcons';
 import { formatRupiah } from '../../services/dashboardService';
+import { getProducts } from '../../services/productService';
+import { getInventoryItems } from '../../services/inventoryService';
 
 export default function TopSellingMenu({
   lang,
-  copy,
   menus,
+  transactions = [],
   onOpenRecipeModal,
+  onNavigateInventory,
+  onNavigateHistory,
 }) {
-  const [sortMode, setSortMode] = useState('default');
-  const [menuOpen, setMenuOpen] = useState(false);
-  const dropdownRef = useRef(null);
+  const isId = lang === 'ID';
 
-  useEffect(() => {
-    if (!menuOpen) return undefined;
-    const handleOutside = (event) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-        setMenuOpen(false);
-      }
-    };
-    const handleEscape = (event) => {
-      if (event.key === 'Escape') {
-        setMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleOutside);
-    window.addEventListener('keydown', handleEscape);
-    return () => {
-      document.removeEventListener('mousedown', handleOutside);
-      window.removeEventListener('keydown', handleEscape);
-    };
-  }, [menuOpen]);
+  const insights = useMemo(() => {
+    const catalog = getProducts().filter((p) => p.isActive !== false);
+    const inventory = getInventoryItems().filter((i) => i.isActive !== false);
 
-  const sortedMenus = useMemo(() => {
-    const list = [...menus];
-    if (sortMode === 'sold') {
-      return list.sort((a, b) => b.soldCount - a.soldCount);
-    }
-    if (sortMode === 'margin') {
-      return list.sort((a, b) => b.price - b.hpp - (a.price - a.hpp));
-    }
-    return list.sort((a, b) => a.rank - b.rank);
-  }, [menus, sortMode]);
+    // 1. Best-selling menu
+    const sortedByHigh = [...(catalog.length > 0 ? catalog : menus)].sort(
+      (a, b) =>
+        (Number(b.monthlySold ?? b.soldCount) || 0) -
+        (Number(a.monthlySold ?? a.soldCount) || 0),
+    );
+    const topMenu = sortedByHigh[0] || menus[0] || null;
+
+    // 2. Lowest-selling active menu
+    const sortedByLow = [...(catalog.length > 0 ? catalog : menus)].sort(
+      (a, b) =>
+        (Number(a.monthlySold ?? a.soldCount) || 0) -
+        (Number(b.monthlySold ?? b.soldCount) || 0),
+    );
+    const lowestMenu = sortedByLow[0] || menus[menus.length - 1] || null;
+
+    // 3. Low stock ingredients / products
+    const lowStockItems = inventory.filter(
+      (item) => Number(item.quantity) <= Number(item.minStock),
+    );
+    const criticalItem = lowStockItems[0] || null;
+
+    // 4. Transaction activity summary
+    const completedCount = transactions.filter(
+      (t) => t.type !== 'expense' && t.status === 'completed',
+    ).length;
+    const pendingCount = transactions.filter(
+      (t) => t.type !== 'expense' && t.status === 'pending',
+    ).length;
+    const expenseCount = transactions.filter((t) => t.type === 'expense').length;
+
+    return {
+      topMenu,
+      lowestMenu,
+      lowStockCount: lowStockItems.length,
+      criticalItem,
+      completedCount,
+      pendingCount,
+      expenseCount,
+      totalActiveMenus: catalog.length || menus.length,
+    };
+  }, [menus, transactions]);
+
+  const topSoldQty =
+    insights.topMenu?.monthlySold ?? insights.topMenu?.soldCount ?? 0;
+  const topPrice =
+    insights.topMenu?.sellingPrice ?? insights.topMenu?.price ?? 0;
+
+  const lowSoldQty =
+    insights.lowestMenu?.monthlySold ?? insights.lowestMenu?.soldCount ?? 0;
+  const lowPrice =
+    insights.lowestMenu?.sellingPrice ?? insights.lowestMenu?.price ?? 0;
 
   return (
     <section
-      aria-labelledby="top-selling-heading"
-      className="flex h-full flex-col justify-between rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-6 shadow-2xs transition-colors"
+      aria-labelledby="business-insights-heading"
+      className="space-y-3.5"
     >
-      <div>
-        <div className="mb-5 flex items-center justify-between gap-2">
-          <h2
-            id="top-selling-heading"
-            className="text-base font-bold text-[var(--app-text-primary)] sm:text-lg"
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2
+          id="business-insights-heading"
+          className="text-base font-bold text-[var(--app-text-primary)] sm:text-lg"
+        >
+          {isId ? 'Sorotan Gerai' : 'Store Insights'}
+        </h2>
+
+        {onNavigateInventory && (
+          <button
+            type="button"
+            onClick={onNavigateInventory}
+            className="btn-press inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
-            {copy.topSellingTitle}
-          </h2>
-
-          <div ref={dropdownRef} className="relative">
-            <button
-              type="button"
-              onClick={() => setMenuOpen((prev) => !prev)}
-              aria-expanded={menuOpen}
-              aria-haspopup="menu"
-              aria-label={
-                lang === 'ID' ? 'Opsi urutan menu' : 'Menu sorting options'
-              }
-              className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--app-text-muted)] transition-colors hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
-            >
-              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-            </button>
-
-            {menuOpen && (
-              <div
-                role="menu"
-                className="anim-pop-in absolute right-0 top-[calc(100%+4px)] z-30 w-52 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-elevated)] p-1.5 shadow-xl"
-              >
-                {[
-                  {
-                    id: 'default',
-                    label:
-                      lang === 'ID' ? 'Urutan Bawaan (#1 - #3)' : 'Default Rank',
-                  },
-                  { id: 'sold', label: copy.sortByPopular },
-                  { id: 'margin', label: copy.sortByMargin },
-                ].map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setSortMode(opt.id);
-                      setMenuOpen(false);
-                    }}
-                    className={`flex w-full min-h-[36px] items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                      sortMode === opt.id
-                        ? 'bg-[var(--app-primary-light)] font-semibold text-[var(--app-primary-accent)]'
-                        : 'text-[var(--app-text-primary)] hover:bg-[var(--app-surface-secondary)]'
-                    }`}
-                  >
-                    <span>{opt.label}</span>
-                    {sortMode === opt.id && (
-                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                    )}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        <ul className="space-y-3.5">
-          {sortedMenus.map((item) => {
-            const unitLabel = lang === 'ID' ? item.unitId : item.unitEn;
-            return (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  onClick={() => onOpenRecipeModal(item)}
-                  className="interactive-lift group flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3 text-left hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-subtle)] hover:shadow-xs focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div className="relative">
-                      <ProductThumbnail
-                        iconKey={item.iconKey}
-                        product={item.catalogProduct || item}
-                        size="md"
-                      />
-                      <span
-                        aria-label={`Rank ${item.rank}`}
-                        className="absolute -left-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-[var(--app-card-bg)] bg-[var(--app-primary)] text-[10px] font-bold text-white shadow-2xs"
-                      >
-                        {item.rank}
-                      </span>
-                    </div>
-
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-[var(--app-text-primary)] transition-colors group-hover:text-[var(--app-primary-accent)]">
-                        {item.name}
-                      </p>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--app-text-secondary)]">
-                        <span className="font-medium tabular-nums">
-                          {formatRupiah(item.price)} / {lang === 'ID' ? 'porsi' : 'item'}
-                        </span>
-                        {item.isLowStock && (
-                          <span className="rounded-md border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--app-warning-text)]">
-                            {lang === 'ID' ? 'Stok menipis' : 'Low stock'}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div
-                    className={`shrink-0 rounded-xl px-3 py-1.5 text-right tabular-nums ${
-                      item.highlightOrange
-                        ? 'bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]'
-                        : 'bg-[var(--app-card-bg)] text-[var(--app-text-primary)]'
-                    }`}
-                  >
-                    <p className="text-xs font-extrabold leading-tight">
-                      {item.soldDisplay}
-                    </p>
-                    <p className="text-[11px] font-semibold opacity-85">
-                      {unitLabel}
-                    </p>
-                  </div>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+            <span>{isId ? 'Kelola Menu & Stok' : 'Manage Menu & Stock'}</span>
+            <ArrowUpRight className="h-3.5 w-3.5 text-[var(--app-text-muted)]" aria-hidden="true" />
+          </button>
+        )}
       </div>
 
-      <div className="mt-5 flex items-center justify-between border-t border-[var(--app-divider)] pt-4">
-        <span className="text-xs font-medium text-[var(--app-text-secondary)]">
-          {copy.topSellingTotalLabel}
-        </span>
-
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {/* 1. Menu Terlaris */}
         <button
           type="button"
-          onClick={() => onOpenRecipeModal(sortedMenus[0] || null)}
-          className="btn-press inline-flex min-h-[36px] items-center rounded-lg px-2.5 py-1 text-xs font-bold text-[var(--app-primary-accent)] transition-colors hover:bg-[var(--app-primary-light)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+          onClick={() => onOpenRecipeModal(menus[0] || null)}
+          className="surface-card-interactive flex flex-col justify-between rounded-2xl p-4 text-left focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
         >
-          {copy.manageRecipesBtn}
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[var(--app-text-secondary)]">
+              {isId ? 'Menu Terlaris' : 'Top Menu'}
+            </span>
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]">
+              <Award className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
+          </div>
+
+          <div className="my-3 flex items-center gap-3 min-w-0">
+            <ProductThumbnail
+              iconKey={insights.topMenu?.iconKey || 'pie'}
+              product={insights.topMenu}
+              size="sm"
+            />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold text-[var(--app-text-primary)]">
+                {insights.topMenu?.name || '-'}
+              </p>
+              <p className="text-xs text-[var(--app-text-secondary)] tabular-nums">
+                {formatRupiah(topPrice)}
+              </p>
+            </div>
+          </div>
+
+          <div className="border-t border-[var(--app-divider)] pt-2.5 text-xs">
+            <span className="font-bold text-[var(--app-primary-accent)] tabular-nums">
+              {topSoldQty.toLocaleString('id-ID')} {isId ? 'terjual' : 'sold'}
+            </span>
+          </div>
+        </button>
+
+        {/* 2. Penjualan Terendah */}
+        <button
+          type="button"
+          onClick={() =>
+            onNavigateInventory
+              ? onNavigateInventory()
+              : onOpenRecipeModal(menus[menus.length - 1] || null)
+          }
+          className="surface-card-interactive flex flex-col justify-between rounded-2xl p-4 text-left focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[var(--app-text-secondary)]">
+              {isId ? 'Penjualan Terendah' : 'Lowest Sales'}
+            </span>
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]">
+              <TrendingDown className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
+          </div>
+
+          <div className="my-3 flex items-center gap-3 min-w-0">
+            <ProductThumbnail
+              iconKey={insights.lowestMenu?.iconKey || 'box'}
+              product={insights.lowestMenu}
+              size="sm"
+            />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold text-[var(--app-text-primary)]">
+                {insights.lowestMenu?.name || '-'}
+              </p>
+              <p className="text-xs text-[var(--app-text-secondary)] tabular-nums">
+                {formatRupiah(lowPrice)}
+              </p>
+            </div>
+          </div>
+
+          <div className="border-t border-[var(--app-divider)] pt-2.5 text-xs">
+            <span className="font-bold text-[var(--app-text-primary)] tabular-nums">
+              {lowSoldQty.toLocaleString('id-ID')} {isId ? 'terjual' : 'sold'}
+            </span>
+          </div>
+        </button>
+
+        {/* 3. Stok Menipis */}
+        <button
+          type="button"
+          onClick={onNavigateInventory}
+          className="surface-card-interactive flex flex-col justify-between rounded-2xl p-4 text-left focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[var(--app-text-secondary)]">
+              {isId ? 'Stok Menipis' : 'Low Stock'}
+            </span>
+            <span
+              className={`flex h-7 w-7 items-center justify-center rounded-lg ${
+                insights.lowStockCount > 0
+                  ? 'bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]'
+                  : 'bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
+              }`}
+            >
+              <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
+          </div>
+
+          <div className="my-3">
+            <p className="text-lg font-extrabold text-[var(--app-text-primary)] tabular-nums">
+              {insights.lowStockCount}{' '}
+              <span className="text-xs font-semibold text-[var(--app-text-secondary)]">
+                {isId ? 'item' : 'items'}
+              </span>
+            </p>
+            <p className="mt-0.5 truncate text-xs text-[var(--app-text-secondary)]">
+              {insights.criticalItem
+                ? `${insights.criticalItem.name} (${insights.criticalItem.quantity} ${insights.criticalItem.unit})`
+                : isId
+                  ? 'Semua bahan aman'
+                  : 'All stock safe'}
+            </p>
+          </div>
+
+          <div className="border-t border-[var(--app-divider)] pt-2.5 text-xs">
+            <span
+              className={`font-bold ${
+                insights.lowStockCount > 0
+                  ? 'text-[var(--app-warning-text)]'
+                  : 'text-[var(--app-success-text)]'
+              }`}
+            >
+              {insights.lowStockCount > 0
+                ? isId
+                  ? 'Perlu restock'
+                  : 'Restock needed'
+                : isId
+                  ? 'Stok aman'
+                  : 'Stock healthy'}
+            </span>
+          </div>
+        </button>
+
+        {/* 4. Aktivitas Kasir */}
+        <button
+          type="button"
+          onClick={onNavigateHistory}
+          className="surface-card-interactive flex flex-col justify-between rounded-2xl p-4 text-left focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[var(--app-text-secondary)]">
+              {isId ? 'Aktivitas Kasir' : 'Register Activity'}
+            </span>
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--app-info-bg)] text-[var(--app-info-text)]">
+              <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
+          </div>
+
+          <div className="my-3">
+            <p className="text-lg font-extrabold text-[var(--app-text-primary)] tabular-nums">
+              {insights.completedCount}{' '}
+              <span className="text-xs font-semibold text-[var(--app-text-secondary)]">
+                {isId ? 'pesanan' : 'orders'}
+              </span>
+            </p>
+            <p className="mt-0.5 text-xs text-[var(--app-text-secondary)] tabular-nums">
+              {insights.pendingCount} pending • {insights.expenseCount}{' '}
+              {isId ? 'pengeluaran' : 'expenses'}
+            </p>
+          </div>
+
+          <div className="border-t border-[var(--app-divider)] pt-2.5 text-xs">
+            <span className="font-bold text-[var(--app-text-primary)] tabular-nums">
+              {insights.totalActiveMenus} {isId ? 'menu aktif' : 'active menus'}
+            </span>
+          </div>
         </button>
       </div>
     </section>

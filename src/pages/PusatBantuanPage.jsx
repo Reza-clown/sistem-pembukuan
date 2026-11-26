@@ -580,7 +580,7 @@ export default function PusatBantuanPage({
             type="button"
             onClick={() => setToastState(null)}
             aria-label={isId ? 'Tutup notifikasi' : 'Dismiss notification'}
-            className="rounded-lg p-1 hover:bg-black/5 dark:hover:bg-white/10"
+            className="rounded-lg p-1 transition-colors hover:bg-[var(--app-surface-secondary)]"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -628,19 +628,19 @@ export default function PusatBantuanPage({
               setActiveTab('diagnostics');
               handleRerunDiagnostics();
             }}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+            className="btn-press inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             <Activity className="h-4 w-4 text-[var(--app-primary-accent)]" aria-hidden="true" />
-            <span>{isId ? 'Jalankan Diagnostik' : 'Run Diagnostics'}</span>
+            <span>{isId ? 'Cek Diagnostik' : 'Diagnostics'}</span>
           </button>
 
           <button
             type="button"
             onClick={() => handleOpenCreateTicketWithTopic({ attachDiagnostics: true })}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)]"
+            className="btn-press inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             <Ticket className="h-4 w-4" aria-hidden="true" />
-            <span>{isId ? 'Buat Tiket Bantuan' : 'Create Support Ticket'}</span>
+            <span>{isId ? 'Buat Tiket' : 'New Ticket'}</span>
           </button>
         </div>
       </header>
@@ -741,96 +741,89 @@ export default function PusatBantuanPage({
             }
           />
 
-          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-            {/* Left Rail Vertical Help Navigation (Mobile: Horizontal Scrollable Tabs) */}
-            <aside className="lg:col-span-3 lg:sticky lg:top-6">
-              <div
-                aria-label={isId ? 'Kategori Pusat Bantuan' : 'Help Center Categories'}
-                role="tablist"
-                aria-orientation="vertical"
-                className="flex gap-2 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible lg:pb-0"
-              >
-                {HELP_CENTER_TABS.map((tab, index) => {
-                  const IconComp = TAB_ICON_MAP[tab.icon] || BookOpen;
-                  const isActive = activeTab === tab.id;
-                  const openTicketsCount =
-                    tab.id === 'tickets'
-                      ? tickets.filter((t) => t.status !== 'resolved').length
-                      : 0;
-                  const diagWarnCount =
-                    tab.id === 'diagnostics'
-                      ? (diagnostics?.summary?.warnCount || 0) +
-                        (diagnostics?.summary?.errorCount || 0)
-                      : 0;
+          {/* Simplified Horizontal Category Navigation (Visually Distinguishes Guides, Diagnostics & Tickets) */}
+          <div className="mb-5 rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-2 shadow-xs">
+            <div
+              aria-label={isId ? 'Kategori Pusat Bantuan' : 'Help Center Categories'}
+              role="tablist"
+              aria-orientation="horizontal"
+              className="flex gap-1.5 overflow-x-auto"
+            >
+              {HELP_CENTER_TABS.map((tab, index) => {
+                const IconComp = TAB_ICON_MAP[tab.icon] || BookOpen;
+                const isActive = activeTab === tab.id;
+                const openTicketsCount =
+                  tab.id === 'tickets'
+                    ? tickets.filter((t) => t.status !== 'resolved').length
+                    : 0;
+                const diagWarnCount =
+                  tab.id === 'diagnostics'
+                    ? (diagnostics?.summary?.warnCount || 0) +
+                      (diagnostics?.summary?.errorCount || 0)
+                    : 0;
 
-                  return (
-                    <button
-                      key={tab.id}
-                      ref={(el) => {
-                        tabButtonRefs.current[tab.id] = el;
-                      }}
-                      id={`help-tab-${tab.id}`}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      aria-controls={`help-panel-${tab.id}`}
-                      onClick={() => setActiveTab(tab.id)}
-                      onKeyDown={(e) => handleTabKeyDown(e, index)}
-                      className={`flex min-h-[48px] shrink-0 items-start gap-3 rounded-2xl border px-3.5 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] lg:w-full ${
-                        isActive
-                          ? 'border-[var(--app-primary-border)] bg-[var(--app-card-bg)] shadow-xs'
-                          : 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] hover:bg-[var(--app-card-bg)]'
-                      }`}
-                    >
-                      <div
-                        aria-hidden="true"
-                        className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                const activeToneCls =
+                  tab.id === 'diagnostics'
+                    ? 'border-[var(--app-info-border)] bg-[var(--app-info-bg)] text-[var(--app-info-text)]'
+                    : tab.id === 'tickets'
+                      ? 'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]'
+                      : 'border-[var(--app-primary)] bg-[var(--app-primary)] text-white';
+
+                return (
+                  <button
+                    key={tab.id}
+                    ref={(el) => {
+                      tabButtonRefs.current[tab.id] = el;
+                    }}
+                    id={`help-tab-${tab.id}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-controls={`help-panel-${tab.id}`}
+                    onClick={() => setActiveTab(tab.id)}
+                    onKeyDown={(e) => handleTabKeyDown(e, index)}
+                    className={`btn-press inline-flex min-h-[42px] shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] ${
+                      isActive
+                        ? `${activeToneCls} shadow-2xs`
+                        : 'border-transparent bg-transparent text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)]'
+                    }`}
+                  >
+                    <IconComp className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{isId ? tab.labelId : tab.labelEn}</span>
+                    {openTicketsCount > 0 && (
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums ${
                           isActive
-                            ? 'bg-[var(--app-primary)] text-white'
-                            : 'bg-[var(--app-card-bg)] text-[var(--app-text-secondary)]'
+                            ? 'bg-[var(--app-card-bg)] text-[var(--app-warning-text)]'
+                            : 'bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]'
                         }`}
                       >
-                        <IconComp className="h-4 w-4" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span
-                            className={`truncate text-xs font-extrabold ${
-                              isActive
-                                ? 'text-[var(--app-primary-accent)]'
-                                : 'text-[var(--app-text-primary)]'
-                            }`}
-                          >
-                            {isId ? tab.labelId : tab.labelEn}
-                          </span>
-                          {openTicketsCount > 0 && (
-                            <span className="rounded-md bg-[var(--app-primary-light)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--app-primary-accent)] tabular-nums">
-                              {openTicketsCount}
-                            </span>
-                          )}
-                          {diagWarnCount > 0 && (
-                            <span className="rounded-md bg-[var(--app-warning-bg)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--app-warning-text)] tabular-nums">
-                              {diagWarnCount}
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-0.5 hidden text-[11px] leading-snug text-[var(--app-text-muted)] lg:line-clamp-2">
-                          {isId ? tab.descId : tab.descEn}
-                        </p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </aside>
+                        {openTicketsCount}
+                      </span>
+                    )}
+                    {diagWarnCount > 0 && (
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums ${
+                          isActive
+                            ? 'bg-[var(--app-card-bg)] text-[var(--app-info-text)]'
+                            : 'bg-[var(--app-info-bg)] text-[var(--app-info-text)]'
+                        }`}
+                      >
+                        {diagWarnCount}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-            {/* Right Tab Panel Canvas */}
-            <div
-              id={`help-panel-${activeTab}`}
-              role="tabpanel"
-              aria-labelledby={`help-tab-${activeTab}`}
-              className="min-w-0 lg:col-span-9"
-            >
+          <div
+            id={`help-panel-${activeTab}`}
+            role="tabpanel"
+            aria-labelledby={`help-tab-${activeTab}`}
+            className="min-w-0"
+          >
               {activeTab === 'guides' && (
                 <HelpGuidesSection
                   lang={lang}
@@ -1014,7 +1007,6 @@ export default function PusatBantuanPage({
                 />
               )}
             </div>
-          </div>
         </>
       )}
 

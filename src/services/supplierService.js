@@ -465,7 +465,7 @@ export function exportSuppliersCsv({ rows = [], lang = 'ID' }) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   const todayWib = getWibDateKey(new Date());
-  const filename = `PumpkinItuFood_Master_Supplier_${todayWib}.csv`;
+  const filename = `PumpkinutFood_Master_Supplier_${todayWib}.csv`;
 
   link.href = url;
   link.setAttribute('download', filename);

@@ -63,37 +63,33 @@ export default function HelpDiagnosticsSection({
       <SettingsSectionCard
         id="help-diagnostics-summary"
         icon={Activity}
-        title={isId ? 'Pemeriksaan Langsung Status Gerai' : 'Live Outlet Health Diagnostics'}
-        subtitle={
-          isId
-            ? `Membaca kondisi langsung dari konfigurasi Gerai Khas Cepu, laci kasir, pajak, stok gudang, dan penyimpanan lokal. Terakhir diperiksa: ${diagnostics?.checkedAt || '-'}.`
-            : `Reads live configuration across Khas Cepu registers, tax setup, inventory, and local storage. Last checked: ${diagnostics?.checkedAt || '-'}.`
-        }
+        title={isId ? 'Diagnostik Gerai' : 'Outlet Diagnostics'}
+        subtitle={`${isId ? 'Terakhir diperiksa:' : 'Last checked:'} ${diagnostics?.checkedAt || '-'}`}
         rightAction={
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={onRerunDiagnostics}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)]"
+              className="btn-press inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[var(--app-primary-hover)]"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{isId ? 'Periksa Ulang' : 'Re-run Checks'}</span>
+              <span>{isId ? 'Cek Ulang' : 'Re-run'}</span>
             </button>
             <button
               type="button"
               onClick={onCopyDiagnostics}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3.5 py-2 text-xs font-bold text-[var(--app-text-secondary)] transition-colors hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+              className="btn-press inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 py-1.5 text-xs font-bold text-[var(--app-text-secondary)] transition-colors hover:bg-[var(--app-surface-secondary)]"
             >
               <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{isId ? 'Salin Ringkasan' : 'Copy Summary'}</span>
+              <span>{isId ? 'Salin' : 'Copy'}</span>
             </button>
             <button
               type="button"
               onClick={onAttachDiagnosticsToTicket}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3.5 py-2 text-xs font-bold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-card-bg)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+              className="btn-press inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 py-1.5 text-xs font-bold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-card-bg)]"
             >
               <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{isId ? 'Lampirkan ke Tiket' : 'Attach to Ticket'}</span>
+              <span>{isId ? 'Buat Tiket' : 'Attach Ticket'}</span>
             </button>
           </div>
         }

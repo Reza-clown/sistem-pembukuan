@@ -15,7 +15,6 @@ import {
   Users,
 } from 'lucide-react';
 import StaffActionMenu from './StaffActionMenu';
-import { formatRupiah } from '../../utils/currency';
 
 const AVATAR_STYLES = {
   amber:
@@ -134,59 +133,25 @@ function ActivityMetricCell({ member, lang }) {
   const m = member.metrics || {};
 
   if (member.department === 'kitchen') {
-    const isZeroWaste = Number(m.wasteRatePct ?? 1) === 0;
     return (
-      <div className="text-right">
-        <p className="text-xs font-extrabold text-[var(--app-text-primary)] tabular-nums">
-          {m.batchesCompleted || 0} {isId ? 'Batch Produksi' : 'Prod. Batches'}
-        </p>
-        <p
-          className={`mt-0.5 text-[11px] font-semibold tabular-nums ${
-            isZeroWaste
-              ? 'text-[var(--app-success-text)]'
-              : 'text-[var(--app-text-secondary)]'
-          }`}
-        >
-          {isZeroWaste
-            ? isId
-              ? 'Zero Waste Bahan'
-              : 'Zero Material Waste'
-            : `Target: ${m.batchTargetPct ?? 100}%`}
-        </p>
-      </div>
+      <span className="text-xs font-bold text-[var(--app-text-primary)] tabular-nums">
+        {m.batchesCompleted || 0} {isId ? 'batch' : 'batches'}
+      </span>
     );
   }
 
   if (member.department === 'logistics') {
     return (
-      <div className="text-right">
-        <p className="text-xs font-extrabold text-[var(--app-text-primary)] tabular-nums">
-          {m.deliveriesCompleted || 0} {isId ? 'Antaran' : 'Deliveries'}
-        </p>
-        <p className="mt-0.5 text-[11px] font-semibold text-[var(--app-text-secondary)] tabular-nums">
-          {isId ? 'Ketepatan' : 'On-Time'} {m.onTimeRatePct ?? 98}% • Rating{' '}
-          {m.serviceRating ?? 4.8}/5
-        </p>
-      </div>
+      <span className="text-xs font-bold text-[var(--app-text-primary)] tabular-nums">
+        {m.deliveriesCompleted || 0} {isId ? 'antaran' : 'deliveries'}
+      </span>
     );
   }
 
-  const showAccuracyHighlight = member.id === 'STF-014' || member.role === 'backup';
   return (
-    <div className="text-right">
-      <p className="text-xs font-extrabold text-[var(--app-text-primary)] tabular-nums">
-        {m.transactionsCount || 0} {isId ? 'Transaksi' : 'Transactions'}
-      </p>
-      {showAccuracyHighlight ? (
-        <p className="mt-0.5 text-[11px] font-semibold text-[var(--app-success-text)] tabular-nums">
-          {isId ? `Akurasi ${m.cashAccuracyPct ?? 100}%` : `${m.cashAccuracyPct ?? 100}% Accuracy`}
-        </p>
-      ) : (
-        <p className="mt-0.5 text-[11px] font-medium text-[var(--app-text-secondary)] tabular-nums">
-          {formatRupiah(m.revenueHandled || 0, true)}
-        </p>
-      )}
-    </div>
+    <span className="text-xs font-bold text-[var(--app-text-primary)] tabular-nums">
+      {m.transactionsCount || 0} {isId ? 'transaksi' : 'transactions'}
+    </span>
   );
 }
 
@@ -208,7 +173,6 @@ export default function StaffTable({
   onClearFilters,
   onOpenAddStaff,
   permissions,
-  hasContactPermission,
   lang,
   copy,
 }) {
@@ -238,11 +202,11 @@ export default function StaffTable({
   return (
     <section
       aria-labelledby="staff-directory-heading"
-      className="overflow-hidden rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] shadow-xs transition-colors"
+      className="surface-card overflow-hidden rounded-2xl transition-colors"
     >
       {/* Card Header */}
-      <div className="flex flex-col gap-2.5 border-b border-[var(--app-divider)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-divider)] px-5 py-3.5">
+        <div className="flex items-center gap-2.5">
           <div
             aria-hidden="true"
             className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
@@ -251,22 +215,18 @@ export default function StaffTable({
           </div>
           <h2
             id="staff-directory-heading"
-            className="text-sm font-extrabold uppercase tracking-wide text-[var(--app-text-primary)]"
+            className="text-sm font-bold text-[var(--app-text-primary)]"
           >
             {copy.directoryTitle}
           </h2>
-          <span className="rounded-full border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-2.5 py-0.5 text-xs font-bold text-[var(--app-text-primary)] tabular-nums">
+          <span className="rounded-full bg-[var(--app-surface-secondary)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--app-text-secondary)] tabular-nums">
             {totalEntries} {copy.totalDataSuffix}
           </span>
         </div>
 
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-2.5 py-1 text-[11px] font-bold text-[var(--app-warning-text)]">
-          <span
-            aria-hidden="true"
-            className="h-1.5 w-1.5 rounded-full bg-[var(--app-warning)]"
-          />
-          <span>{copy.attendanceSyncBadge}</span>
-        </div>
+        <span className="text-[11px] text-[var(--app-text-muted)]">
+          {isId ? 'Klik nama untuk detail' : 'Click name for details'}
+        </span>
       </div>
 
       {/* Empty States */}
@@ -320,23 +280,23 @@ export default function StaffTable({
         <>
           {/* Desktop & Tablet Table */}
           <div className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[680px] border-collapse text-left">
+            <table className="w-full min-w-[600px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-[var(--app-divider)] bg-[var(--app-surface-secondary)] text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
-                  <th scope="col" className="whitespace-nowrap py-3.5 pl-5 pr-3">
-                    {isId ? 'STAF & ID' : 'STAFF & ID'}
+                  <th scope="col" className="whitespace-nowrap py-3 pl-5 pr-3">
+                    {isId ? 'Anggota' : 'Staff'}
                   </th>
-                  <th scope="col" className="whitespace-nowrap px-3 py-3.5">
-                    {isId ? 'PERAN / POSISI' : 'ROLE / POSITION'}
+                  <th scope="col" className="whitespace-nowrap px-3 py-3">
+                    {isId ? 'Posisi' : 'Role'}
                   </th>
-                  <th scope="col" className="whitespace-nowrap px-3 py-3.5">
-                    {isId ? 'JADWAL SHIFT' : 'SHIFT SCHEDULE'}
+                  <th scope="col" className="whitespace-nowrap px-3 py-3">
+                    {isId ? 'Shift' : 'Shift'}
                   </th>
-                  <th scope="col" className="whitespace-nowrap px-3 py-3.5 text-right">
-                    {isId ? 'TOTAL AKTIVITAS / PERFORMA' : 'ACTIVITY / PERFORMANCE'}
+                  <th scope="col" className="whitespace-nowrap px-3 py-3 text-right">
+                    {isId ? 'Aktivitas' : 'Activity'}
                   </th>
-                  <th scope="col" className="whitespace-nowrap py-3.5 pl-3 pr-5 text-right">
-                    {isId ? 'AKSI' : 'ACTION'}
+                  <th scope="col" className="whitespace-nowrap py-3 pl-3 pr-5 text-right">
+                    {isId ? 'Aksi' : 'Actions'}
                   </th>
                 </tr>
               </thead>
@@ -346,11 +306,7 @@ export default function StaffTable({
                   const avatarCls =
                     AVATAR_STYLES[member.avatarTone] || AVATAR_STYLES.slate;
                   const statusBadgeCls = getOperationalBadgeClasses(member);
-                  const contactText = hasContactPermission
-                    ? member.phone || '-'
-                    : isId
-                      ? 'Kontak Terbatas'
-                      : 'Restricted';
+                  const canAdjustShift = Boolean(permissions?.shift_management);
 
                   return (
                     <tr
@@ -361,8 +317,8 @@ export default function StaffTable({
                           : 'hover:bg-[var(--app-primary-subtle)]'
                       }`}
                     >
-                      {/* Staf & ID */}
-                      <td className="py-3.5 pl-5 pr-3 align-middle">
+                      {/* Anggota Tim */}
+                      <td className="py-3 pl-5 pr-3 align-middle">
                         <button
                           type="button"
                           onClick={() => onViewProfile(member)}
@@ -370,41 +326,48 @@ export default function StaffTable({
                         >
                           <div
                             aria-hidden="true"
-                            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-extrabold ${avatarCls}`}
+                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-extrabold ${avatarCls}`}
                           >
                             {member.initials}
                           </div>
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-xs font-extrabold text-[var(--app-text-primary)] transition-colors group-hover:text-[var(--app-primary-accent)]">
-                                {member.name}
-                              </span>
-                              <span
-                                className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-bold ${statusBadgeCls}`}
-                              >
-                                {isId ? member.statusBadgeId : member.statusBadgeEn}
-                              </span>
-                            </div>
-                            <p className="mt-0.5 text-[11px] font-medium text-[var(--app-text-secondary)] tabular-nums">
-                              ID #{member.id} • {contactText}
-                            </p>
+                          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                            <span className="text-xs font-bold text-[var(--app-text-primary)] transition-colors group-hover:text-[var(--app-primary-accent)]">
+                              {member.name}
+                            </span>
+                            <span
+                              className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusBadgeCls}`}
+                            >
+                              {isId ? member.statusBadgeId : member.statusBadgeEn}
+                            </span>
                           </div>
                         </button>
                       </td>
 
-                      {/* Peran / Posisi */}
-                      <td className="px-3 py-3.5 align-middle">
-                        <p className="text-xs font-bold text-[var(--app-text-primary)]">
+                      {/* Posisi */}
+                      <td className="px-3 py-3 align-middle">
+                        <span className="text-xs font-semibold text-[var(--app-text-secondary)]">
                           {member.position}
-                        </p>
-                        <p className="mt-0.5 text-[11px] text-[var(--app-text-secondary)]">
-                          {isId ? member.responsibilityId : member.responsibilityEn}
-                        </p>
+                        </span>
                       </td>
 
-                      {/* Jadwal Shift */}
+                      {/* Jadwal Shift (1-click editable when permitted) */}
                       <td className="whitespace-nowrap px-3 py-3.5 align-middle">
-                        <ShiftScheduleBadge member={member} lang={lang} />
+                        {canAdjustShift ? (
+                          <button
+                            type="button"
+                            onClick={() => onChangeShift(member)}
+                            title={
+                              isId
+                                ? `Ubah jadwal shift ${member.name}`
+                                : `Adjust shift for ${member.name}`
+                            }
+                            className="rounded-xl transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+                          >
+                            <ShiftScheduleBadge member={member} lang={lang} />
+                          </button>
+                        ) : (
+                          <ShiftScheduleBadge member={member} lang={lang} />
+                        )}
                       </td>
 
                       {/* Total Aktivitas / Performa */}
@@ -412,19 +375,28 @@ export default function StaffTable({
                         <ActivityMetricCell member={member} lang={lang} />
                       </td>
 
-                      {/* Aksi */}
+                      {/* Detail & Menu Aksi */}
                       <td className="whitespace-nowrap py-3.5 pl-3 pr-5 text-right align-middle">
-                        <button
-                          type="button"
-                          data-staff-action-trigger="true"
-                          onClick={(e) => handleToggleMenu(member, e)}
-                          aria-expanded={menuState?.staff.id === member.id}
-                          aria-haspopup="menu"
-                          aria-label={`${isId ? 'Menu aksi staf' : 'Staff actions'}: ${member.name}`}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-[var(--app-text-secondary)] transition-colors hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
-                        >
-                          <MoreVertical className="h-4 w-4" aria-hidden="true" />
-                        </button>
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => onViewProfile(member)}
+                            className="btn-press rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--app-text-secondary)] transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-card-bg)] hover:text-[var(--app-primary-accent)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+                          >
+                            {isId ? 'Detail' : 'Detail'}
+                          </button>
+                          <button
+                            type="button"
+                            data-staff-action-trigger="true"
+                            onClick={(e) => handleToggleMenu(member, e)}
+                            aria-expanded={menuState?.staff.id === member.id}
+                            aria-haspopup="menu"
+                            aria-label={`${isId ? 'Menu aksi staf' : 'Staff actions'}: ${member.name}`}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-xl text-[var(--app-text-secondary)] transition-colors hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+                          >
+                            <MoreVertical className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );

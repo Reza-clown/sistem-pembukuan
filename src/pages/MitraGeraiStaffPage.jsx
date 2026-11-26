@@ -125,7 +125,7 @@ function FooterInfoDialog({ title, body, closeLabel, onClose }) {
       aria-labelledby="staff-footer-info-title"
     >
       <div
-        className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px]"
+        className="fixed inset-0 bg-[var(--app-overlay-bg)] backdrop-blur-[2px]"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -839,7 +839,7 @@ export default function MitraGeraiStaffPage({
             type="button"
             onClick={() => setToastState(null)}
             aria-label={isId ? 'Tutup notifikasi' : 'Dismiss notification'}
-            className="rounded-lg p-1 hover:bg-black/5 dark:hover:bg-white/10"
+            className="rounded-lg p-1 transition-colors hover:bg-[var(--app-surface-secondary)]"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -1053,7 +1053,6 @@ export default function MitraGeraiStaffPage({
                 onClearFilters={handleResetFilters}
                 onOpenAddStaff={() => setStaffModalState({ editing: null })}
                 permissions={actorPermissions}
-                hasContactPermission={Boolean(actorPermissions.view)}
                 lang={lang}
                 copy={copy}
               />
@@ -1094,7 +1093,6 @@ export default function MitraGeraiStaffPage({
 
               <SopSecurityCard
                 onOpenPermissions={() => navigate('/kelola-hak-akses')}
-                lang={lang}
                 copy={copy}
               />
             </aside>

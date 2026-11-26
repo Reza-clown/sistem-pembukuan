@@ -30,7 +30,7 @@ export default function InventoryModalShell({
       aria-labelledby={titleId}
     >
       <div
-        className="anim-backdrop-in fixed inset-0 bg-slate-950/60 backdrop-blur-[2px]"
+        className="anim-backdrop-in fixed inset-0 bg-[var(--app-overlay-bg)] backdrop-blur-[2px]"
         onClick={onClose}
         aria-hidden="true"
       />

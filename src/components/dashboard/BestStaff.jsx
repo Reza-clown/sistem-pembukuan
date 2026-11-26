@@ -1,6 +1,8 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, MoreHorizontal } from 'lucide-react';
-import { formatRupiah } from '../../services/dashboardService';
+import React, { useMemo } from 'react';
+import { ArrowRight, Clock, ShieldCheck, Users } from 'lucide-react';
+import { getStaffMembers } from '../../services/staffService';
+import { getActiveCashierShiftState } from '../../services/shiftService';
+import { getRecentTransactions } from '../../services/transactionService';
 
 const AVATAR_TONES = {
   sky: 'border-[var(--app-info-border)] bg-[var(--app-info-bg)] text-[var(--app-info-text)]',
@@ -16,147 +18,143 @@ export default function BestStaff({
   staff,
   incentive,
   onInspectStaff,
+  onNavigateStaffPage,
 }) {
-  const [sortBy, setSortBy] = useState('default');
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef(null);
+  const isId = lang === 'ID';
 
-  useEffect(() => {
-    if (!menuOpen) return undefined;
-    const handleOutside = (event) => {
-      if (menuRef.current && !menuRef.current.contains(event.target)) {
-        setMenuOpen(false);
-      }
-    };
-    const handleEscape = (event) => {
-      if (event.key === 'Escape') {
-        setMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleOutside);
-    window.addEventListener('keydown', handleEscape);
-    return () => {
-      document.removeEventListener('mousedown', handleOutside);
-      window.removeEventListener('keydown', handleEscape);
-    };
-  }, [menuOpen]);
+  const summary = useMemo(() => {
+    const members = getStaffMembers();
+    const activeMembers = members.filter((m) => m.status !== 'inactive');
+    const onDutyCount = activeMembers.filter(
+      (m) => m.operationalStatus === 'on_duty' || m.operationalStatus === 'active_pos',
+    ).length;
+    const shiftState = getActiveCashierShiftState(getRecentTransactions());
+    const shiftTransactions = staff.reduce(
+      (sum, item) => sum + (Number(item.transactions) || 0),
+      0,
+    );
 
-  const displayedStaff = useMemo(() => {
-    const list = [...staff];
-    if (sortBy === 'transactions') {
-      return list.sort((a, b) => b.transactions - a.transactions);
-    }
-    return list.sort((a, b) => a.rank - b.rank);
-  }, [staff, sortBy]);
-
-  const targetPercent = incentive?.targetPercent ?? 92;
-  const bonusAmount = incentive?.bonusAmount ?? 450000;
+    return {
+      totalActive: activeMembers.length,
+      onDutyCount: onDutyCount || staff.length,
+      drawerCode: shiftState?.drawerCode || 'Laci #01',
+      cashierName: shiftState?.cashierName || staff[0]?.name || 'Siti Aminah',
+      isShiftOpened: shiftState?.isShiftOpened !== false,
+      totalTransactions:
+        (shiftState?.totalTransactionCount || 0) > 0
+          ? shiftState.totalTransactionCount
+          : shiftTransactions,
+      targetPercent: incentive?.targetPercent ?? 92,
+    };
+  }, [staff, incentive]);
 
   return (
     <section
       aria-labelledby="best-staff-heading"
-      className="flex h-full flex-col justify-between rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-6 shadow-2xs transition-colors"
+      className="surface-card flex h-full flex-col justify-between rounded-2xl p-5 sm:p-6"
     >
       <div>
-        <div className="mb-5 flex items-center justify-between gap-2">
+        <div className="mb-4 flex items-center justify-between gap-2">
           <h2
             id="best-staff-heading"
             className="text-base font-bold text-[var(--app-text-primary)] sm:text-lg"
           >
-            {copy.bestStaffTitle}
+            {isId ? 'Performa Staf' : 'Staff Performance'}
           </h2>
 
-          <div ref={menuRef} className="relative">
+          {onNavigateStaffPage && (
             <button
               type="button"
-              onClick={() => setMenuOpen((prev) => !prev)}
-              aria-expanded={menuOpen}
-              aria-haspopup="menu"
-              aria-label={
-                lang === 'ID' ? 'Opsi daftar staf' : 'Staff list options'
-              }
-              className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--app-text-muted)] transition-colors hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+              onClick={onNavigateStaffPage}
+              className="btn-press inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 py-1 text-xs font-semibold text-[var(--app-text-primary)] hover:bg-[var(--app-card-bg)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
             >
-              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+              <span>{isId ? 'Staf & Shift' : 'Team'}</span>
+              <ArrowRight className="h-3.5 w-3.5 text-[var(--app-text-muted)]" aria-hidden="true" />
             </button>
-
-            {menuOpen && (
-              <div
-                role="menu"
-                className="anim-pop-in absolute right-0 top-[calc(100%+4px)] z-30 w-48 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-elevated)] p-1.5 shadow-xl"
-              >
-                {[
-                  {
-                    id: 'default',
-                    label: lang === 'ID' ? 'Urutan Peringkat' : 'Rank Order',
-                  },
-                  {
-                    id: 'transactions',
-                    label:
-                      lang === 'ID'
-                        ? 'Transaksi Terbanyak'
-                        : 'Most Transactions',
-                  },
-                ].map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setSortBy(opt.id);
-                      setMenuOpen(false);
-                    }}
-                    className={`flex w-full min-h-[36px] items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                      sortBy === opt.id
-                        ? 'bg-[var(--app-primary-light)] font-semibold text-[var(--app-primary-accent)]'
-                        : 'text-[var(--app-text-primary)] hover:bg-[var(--app-surface-secondary)]'
-                    }`}
-                  >
-                    <span>{opt.label}</span>
-                    {sortBy === opt.id && (
-                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                    )}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+          )}
         </div>
 
-        {/* Staff List */}
-        <ul className="space-y-3.5">
-          {displayedStaff.map((person) => {
-            const roleLabel = lang === 'ID' ? person.roleId : person.roleEn;
-            const trxUnit = lang === 'ID' ? 'Transaksi' : 'Orders';
+        {/* 4 Concise Staff Metrics */}
+        <dl className="mb-4 grid grid-cols-2 gap-2.5">
+          <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3">
+            <dt className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--app-text-secondary)]">
+              <Users className="h-3.5 w-3.5 text-[var(--app-primary-accent)]" aria-hidden="true" />
+              <span>{isId ? 'Staf Aktif' : 'Active Staff'}</span>
+            </dt>
+            <dd className="mt-1 text-sm font-extrabold text-[var(--app-text-primary)] tabular-nums">
+              {summary.onDutyCount} / {summary.totalActive}{' '}
+              <span className="text-[11px] font-medium text-[var(--app-text-secondary)]">
+                {isId ? 'siaga' : 'on duty'}
+              </span>
+            </dd>
+          </div>
+
+          <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3">
+            <dt className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--app-text-secondary)]">
+              <Clock className="h-3.5 w-3.5 text-[var(--app-success-text)]" aria-hidden="true" />
+              <span>{isId ? 'Shift Berjalan' : 'Active Shift'}</span>
+            </dt>
+            <dd className="mt-1 truncate text-sm font-extrabold text-[var(--app-text-primary)]">
+              {summary.isShiftOpened
+                ? summary.drawerCode
+                : isId
+                  ? 'Belum Buka'
+                  : 'Closed'}
+            </dd>
+          </div>
+
+          <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3">
+            <dt className="text-[11px] font-medium text-[var(--app-text-secondary)]">
+              {isId ? 'Total Transaksi' : 'Transactions'}
+            </dt>
+            <dd className="mt-1 text-sm font-extrabold text-[var(--app-text-primary)] tabular-nums">
+              {summary.totalTransactions}{' '}
+              <span className="text-[11px] font-medium text-[var(--app-text-secondary)]">
+                {isId ? 'nota' : 'orders'}
+              </span>
+            </dd>
+          </div>
+
+          <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3">
+            <dt className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--app-text-secondary)]">
+              <ShieldCheck className="h-3.5 w-3.5 text-[var(--app-info-text)]" aria-hidden="true" />
+              <span>{isId ? 'Target Tim' : 'Team Target'}</span>
+            </dt>
+            <dd className="mt-1 text-sm font-extrabold text-[var(--app-success-text)] tabular-nums">
+              {summary.targetPercent}%{' '}
+              <span className="text-[11px] font-medium text-[var(--app-text-secondary)]">
+                {isId ? 'tercapai' : 'met'}
+              </span>
+            </dd>
+          </div>
+        </dl>
+
+        {/* Compact Top Shift Staff List */}
+        <ul className="space-y-2.5">
+          {staff.slice(0, 3).map((person) => {
+            const roleLabel = isId ? person.roleId : person.roleEn;
+            const trxUnit = isId ? 'Transaksi' : 'Orders';
             const avatarTone = AVATAR_TONES[person.tone] || AVATAR_TONES.sky;
 
             return (
               <li
                 key={person.id}
-                className="flex items-center justify-between gap-3"
+                className="flex items-center justify-between gap-3 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 py-2.5"
               >
-                <div className="flex min-w-0 items-center gap-3">
-                  <div className="relative shrink-0">
-                    <div
-                      aria-hidden="true"
-                      className={`flex h-11 w-11 items-center justify-center rounded-full border text-xs font-bold ${avatarTone}`}
-                    >
-                      {person.initials}
-                    </div>
-                    <span
-                      aria-label={`Rank ${person.rank}`}
-                      className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border border-[var(--app-card-bg)] bg-[var(--app-primary)] text-[10px] font-bold text-white"
-                    >
-                      {person.rank}
-                    </span>
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <div
+                    aria-hidden="true"
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-xs font-bold ${avatarTone}`}
+                  >
+                    {person.initials}
                   </div>
 
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-bold text-[var(--app-text-primary)]">
+                    <p className="truncate text-xs font-bold text-[var(--app-text-primary)] sm:text-sm">
                       {person.name}
                     </p>
-                    <p className="truncate text-xs text-[var(--app-text-secondary)]">
-                      {person.transactions} {trxUnit} • {roleLabel}
+                    <p className="truncate text-[11px] text-[var(--app-text-secondary)] tabular-nums">
+                      {roleLabel} • {person.transactions} {trxUnit}
                     </p>
                   </div>
                 </div>
@@ -165,7 +163,7 @@ export default function BestStaff({
                   type="button"
                   onClick={() => onInspectStaff(person)}
                   aria-label={`${copy.viewStaffBtn} ${person.name}`}
-                  className="min-h-[34px] shrink-0 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 py-1 text-xs font-bold text-[var(--app-text-secondary)] transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-light)] hover:text-[var(--app-primary-accent)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+                  className="btn-press min-h-[32px] shrink-0 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-2.5 py-1 text-xs font-semibold text-[var(--app-text-secondary)] transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-light)] hover:text-[var(--app-primary-accent)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                 >
                   {copy.viewStaffBtn}
                 </button>
@@ -173,37 +171,6 @@ export default function BestStaff({
             );
           })}
         </ul>
-      </div>
-
-      {/* Incentive Bonus Card */}
-      <div className="mt-5 rounded-2xl border border-[var(--app-primary-border)] bg-[var(--app-primary-subtle)] p-4 dark:border-[var(--app-border)] dark:bg-[var(--app-surface-secondary)]">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-xs font-bold text-[var(--app-text-primary)]">
-              {copy.incentiveTitle}
-            </p>
-            <p className="mt-0.5 text-[11px] font-medium text-[var(--app-text-secondary)]">
-              {copy.incentiveTargetPrefix} {targetPercent}%
-            </p>
-          </div>
-          <p className="shrink-0 text-sm font-extrabold text-[var(--app-primary-accent)] tabular-nums">
-            {formatRupiah(bonusAmount)}
-          </p>
-        </div>
-
-        <div
-          role="progressbar"
-          aria-valuenow={targetPercent}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-label={copy.incentiveTitle}
-          className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[var(--app-surface-secondary)]"
-        >
-          <div
-            style={{ width: `${Math.min(100, targetPercent)}%` }}
-            className="h-full rounded-full bg-[var(--app-primary)] transition-[width] duration-500 ease-out"
-          />
-        </div>
       </div>
     </section>
   );

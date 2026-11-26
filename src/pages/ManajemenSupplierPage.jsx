@@ -69,13 +69,15 @@ export default function ManajemenSupplierPage({
   const copy = SUPPLIER_COPY[lang] || SUPPLIER_COPY.ID;
   const shellCopy = DASHBOARD_COPY[lang] || DASHBOARD_COPY.ID;
 
-  const [uiState, setUiState] = useState('loading');
+  const [uiState, setUiState] = useState('ready');
   const [loadError, setLoadError] = useState('');
-  const [suppliers, setSuppliers] = useState([]);
-  const [purchaseOrders, setPurchaseOrders] = useState([]);
-  const [goodsReceipts, setGoodsReceipts] = useState([]);
-  const [inventoryItems, setInventoryItems] = useState([]);
-  const [topbarTransactions, setTopbarTransactions] = useState([]);
+  const [suppliers, setSuppliers] = useState(() => getSuppliers());
+  const [purchaseOrders, setPurchaseOrders] = useState(() => getPurchaseOrders());
+  const [goodsReceipts, setGoodsReceipts] = useState(() => getGoodsReceipts());
+  const [inventoryItems, setInventoryItems] = useState(() => getInventoryItems());
+  const [topbarTransactions, setTopbarTransactions] = useState(() =>
+    getRecentTransactions(),
+  );
   const [notifications, setNotifications] = useState(() =>
     getSharedNotifications(),
   );
@@ -152,34 +154,6 @@ export default function ManajemenSupplierPage({
       setUiState('error');
     }
   }, [isId, runOverviewFetch]);
-
-  useEffect(() => {
-    let active = true;
-    fetchSuppliersOverview()
-      .then((res) => {
-        if (!active) return;
-        setSuppliers(res.suppliers || []);
-        setPurchaseOrders(getPurchaseOrders());
-        setGoodsReceipts(getGoodsReceipts());
-        setInventoryItems(getInventoryItems());
-        setTopbarTransactions(getRecentTransactions());
-        setNotifications(getSharedNotifications());
-        setUiState('ready');
-      })
-      .catch((err) => {
-        if (!active) return;
-        setLoadError(
-          err?.message ||
-            (isId
-              ? 'Gagal memuat data Master Supplier.'
-              : 'Failed to load Master Supplier data.'),
-        );
-        setUiState('error');
-      });
-    return () => {
-      active = false;
-    };
-  }, [isId]);
 
   useEffect(() => {
     const handleSync = () => {
@@ -611,7 +585,7 @@ export default function ManajemenSupplierPage({
           <button
             type="button"
             onClick={() => setToastState(null)}
-            className="rounded-lg px-2 py-1 text-[11px] font-bold hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] dark:hover:bg-white/10"
+            className="rounded-lg px-2 py-1 text-[11px] font-bold transition-colors hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             {copy.closeBtn}
           </button>
@@ -676,11 +650,11 @@ export default function ManajemenSupplierPage({
           aria-label={isId ? 'Memuat data supplier' : 'Loading supplier data'}
           className="space-y-5"
         >
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-            {Array.from({ length: 5 }).map((_, idx) => (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, idx) => (
               <div
                 key={idx}
-                className="h-32 animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5"
+                className="surface-card h-32 animate-pulse rounded-2xl p-5"
               >
                 <div className="h-3 w-24 rounded bg-[var(--app-surface-secondary)]" />
                 <div className="mt-4 h-7 w-20 rounded bg-[var(--app-surface-secondary)]" />
@@ -688,8 +662,8 @@ export default function ManajemenSupplierPage({
               </div>
             ))}
           </div>
-          <div className="h-20 animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)]" />
-          <div className="h-96 animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)]" />
+          <div className="surface-card h-16 animate-pulse rounded-2xl" />
+          <div className="surface-card h-96 animate-pulse rounded-2xl" />
         </div>
       ) : uiState === 'error' ? (
         <section

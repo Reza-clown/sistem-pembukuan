@@ -12,7 +12,6 @@ import {
   PackageMinus,
   PackagePlus,
   Pencil,
-  RefreshCw,
   RotateCcw,
   SearchX,
   ShoppingCart,
@@ -59,7 +58,7 @@ function StatusBadge({ row, lang }) {
     }
     return (
       <span className="inline-flex items-center rounded-full border border-[var(--app-success-border)] bg-[var(--app-success-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--app-success-text)]">
-        {isId ? 'Aktif • Siap Saji' : 'Active • Ready'}
+        {isId ? 'Siap Saji' : 'Ready'}
       </span>
     );
   }
@@ -95,7 +94,6 @@ export default function InventoryTable({
   totalPages,
   onChangePage,
   onChangePageSize,
-  lastSyncedTimeWib,
   permissions,
   onViewDetail,
   onEditItem,
@@ -169,40 +167,31 @@ export default function InventoryTable({
   return (
     <section
       aria-labelledby="catalog-table-heading"
-      className="overflow-hidden rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] shadow-xs transition-colors"
+      className="surface-card overflow-hidden rounded-2xl transition-colors"
     >
       {/* Card Header */}
-      <div className="flex flex-col gap-2.5 border-b border-[var(--app-divider)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-divider)] px-5 py-3.5">
+        <div className="flex items-center gap-2.5">
           <div
             aria-hidden="true"
-            className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
+            className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
           >
             <UtensilsCrossed className="h-4 w-4" />
           </div>
           <h2
             id="catalog-table-heading"
-            className="text-base font-extrabold text-[var(--app-text-primary)]"
+            className="text-sm font-bold text-[var(--app-text-primary)]"
           >
             {copy.catalogTitle}
           </h2>
-          <span className="rounded-full border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-2.5 py-0.5 text-xs font-bold text-[var(--app-text-primary)] tabular-nums">
+          <span className="rounded-full bg-[var(--app-surface-secondary)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--app-text-secondary)] tabular-nums">
             {totalEntries} {copy.totalDataSuffix}
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--app-text-secondary)]">
-          <span className="rounded-md border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-2 py-0.5 text-[11px] font-bold text-[var(--app-warning-text)]">
-            {copy.demoDataBadge}
-          </span>
-          <span className="inline-flex items-center gap-1.5 font-medium tabular-nums">
-            <RefreshCw className="h-3.5 w-3.5 text-[var(--app-text-muted)]" aria-hidden="true" />
-            <span>
-              {copy.lastUpdatedPrefix}{' '}
-              {isId ? `Hari ini, ${lastSyncedTimeWib}` : `Today, ${lastSyncedTimeWib}`}
-            </span>
-          </span>
-        </div>
+        <span className="text-[11px] text-[var(--app-text-muted)]">
+          {isId ? 'Klik item untuk detail' : 'Click item for details'}
+        </span>
       </div>
 
       {/* Empty States */}
@@ -255,58 +244,54 @@ export default function InventoryTable({
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[640px] lg:min-w-0 border-collapse text-left">
               <thead>
-                <tr className="border-b border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
-                  <th scope="col" className="whitespace-nowrap py-3.5 pl-4 pr-2.5">
-                    {isId ? 'ITEM & SKU' : 'ITEM & SKU'}
+                <tr className="border-b border-[var(--app-divider)] bg-[var(--app-surface-secondary)] text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
+                  <th scope="col" className="whitespace-nowrap py-3 pl-4 pr-2.5">
+                    {isId ? 'Item' : 'Item'}
                   </th>
-                  <th scope="col" className="whitespace-nowrap px-2.5 py-3.5">
-                    {isId ? 'KATEGORI' : 'CATEGORY'}
+                  <th scope="col" className="whitespace-nowrap px-2.5 py-3">
+                    {isId ? 'Kategori' : 'Category'}
                   </th>
 
                   {isInventoryOnlyTab ? (
                     <>
-                      <th scope="col" className="whitespace-nowrap px-2.5 py-3.5">
-                        {isId ? 'STOK & SATUAN' : 'STOCK & UNIT'}
+                      <th scope="col" className="whitespace-nowrap px-2.5 py-3">
+                        {isId ? 'Stok' : 'Stock'}
                       </th>
-                      <th scope="col" className="whitespace-nowrap px-2.5 py-3.5 text-right">
-                        {isId ? 'BIAYA / SATUAN' : 'UNIT COST'}
+                      <th scope="col" className="whitespace-nowrap px-2.5 py-3 text-right">
+                        {isId ? 'Biaya' : 'Cost'}
                       </th>
-                      <th scope="col" className="whitespace-nowrap px-2.5 py-3.5 text-right">
-                        {isId ? 'NILAI STOK' : 'STOCK VALUE'}
+                      <th scope="col" className="whitespace-nowrap px-2.5 py-3 text-right">
+                        {isId ? 'Nilai' : 'Value'}
                       </th>
                     </>
                   ) : isMenuOnlyTab ? (
                     <>
-                      <th scope="col" className="whitespace-nowrap px-2.5 py-3.5 text-right">
-                        {isId ? 'HPP PER PORSI' : 'COGS / PORTION'}
+                      <th scope="col" className="whitespace-nowrap px-2.5 py-3 text-right">
+                        {isId ? 'HPP' : 'COGS'}
                       </th>
-                      <th scope="col" className="whitespace-nowrap px-2.5 py-3.5 text-right">
-                        {isId ? 'HARGA JUAL' : 'SELLING PRICE'}
+                      <th scope="col" className="whitespace-nowrap px-2.5 py-3 text-right">
+                        {isId ? 'Harga' : 'Price'}
                       </th>
                     </>
                   ) : (
                     <>
-                      <th scope="col" className="whitespace-nowrap px-2.5 py-3.5 text-right">
-                        {isId ? 'HPP / BIAYA' : 'COGS / COST'}
+                      <th scope="col" className="whitespace-nowrap px-2.5 py-3 text-right">
+                        {isId ? 'HPP / Biaya' : 'COGS / Cost'}
                       </th>
-                      <th scope="col" className="whitespace-nowrap px-2.5 py-3.5 text-right">
-                        {isId ? 'HARGA JUAL' : 'SELLING PRICE'}
+                      <th scope="col" className="whitespace-nowrap px-2.5 py-3 text-right">
+                        {isId ? 'Harga' : 'Price'}
                       </th>
-                      <th scope="col" className="whitespace-nowrap px-2.5 py-3.5">
-                        {isId ? 'STOK' : 'STOCK'}
+                      <th scope="col" className="whitespace-nowrap px-2.5 py-3">
+                        {isId ? 'Stok / Margin' : 'Stock / Margin'}
                       </th>
                     </>
                   )}
 
-                  <th scope="col" className="whitespace-nowrap px-2.5 py-3.5">
-                    {isInventoryOnlyTab
-                      ? isId
-                        ? 'STATUS STOK'
-                        : 'STOCK STATUS'
-                      : 'STATUS'}
+                  <th scope="col" className="whitespace-nowrap px-2.5 py-3">
+                    {isId ? 'Status' : 'Status'}
                   </th>
-                  <th scope="col" className="whitespace-nowrap py-3.5 pl-2.5 pr-4 text-right">
-                    {isId ? 'AKSI' : 'ACTIONS'}
+                  <th scope="col" className="whitespace-nowrap py-3 pl-2.5 pr-4 text-right">
+                    {isId ? 'Aksi' : 'Actions'}
                   </th>
                 </tr>
               </thead>
@@ -323,22 +308,18 @@ export default function InventoryTable({
                           : 'hover:bg-[var(--app-primary-subtle)]'
                       }`}
                     >
-                      {/* Item & SKU */}
-                      <td className="max-w-[210px] py-3.5 pl-4 pr-2.5 align-middle">
+                      {/* Item */}
+                      <td className="max-w-[230px] py-3 pl-4 pr-2.5 align-middle">
                         <button
                           type="button"
                           onClick={() => onViewDetail(row)}
+                          title={`${row.name} (#${row.sku})`}
                           className="flex w-full items-center gap-2.5 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                         >
                           <ProductThumbnail iconKey={row.iconKey} product={isMenu ? row.raw : null} size="sm" />
-                          <div className="min-w-0">
-                            <p className="truncate text-xs font-extrabold text-[var(--app-text-primary)] transition-colors group-hover:text-[var(--app-primary-accent)]">
-                              {row.name}
-                            </p>
-                            <p className="mt-0.5 text-[11px] font-medium text-[var(--app-text-secondary)] tabular-nums">
-                              #{row.sku}
-                            </p>
-                          </div>
+                          <span className="truncate text-xs font-bold text-[var(--app-text-primary)] transition-colors group-hover:text-[var(--app-primary-accent)]">
+                            {row.name}
+                          </span>
                         </button>
                       </td>
 

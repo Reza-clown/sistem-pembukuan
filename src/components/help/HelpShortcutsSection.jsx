@@ -29,12 +29,7 @@ export default function HelpShortcutsSection({
       <SettingsSectionCard
         id="help-module-directory"
         icon={Compass}
-        title={isId ? 'Direktori 9 Modul Pumpkinut Finance' : 'Pumpkinut Finance 9-Module Directory'}
-        subtitle={
-          isId
-            ? 'Akses cepat ke seluruh halaman operasional pembukuan yang aktif di sistem ini.'
-            : 'Direct shortcuts to every active bookkeeping and outlet management page.'
-        }
+        title={isId ? 'Direktori Modul' : 'Module Directory'}
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {HELP_MODULE_DIRECTORY.map((mod) => (
@@ -67,12 +62,7 @@ export default function HelpShortcutsSection({
           <SettingsSectionCard
             id="help-keyboard-shortcuts"
             icon={Keyboard}
-            title={isId ? 'Pintasan Keyboard Aktif' : 'Active Keyboard Shortcuts'}
-            subtitle={
-              isId
-                ? 'Navigasi cepat tanpa mouse di Pusat Bantuan dan modal dialog.'
-                : 'Keyboard navigation supported across the Help Center and modals.'
-            }
+            title={isId ? 'Pintasan Keyboard' : 'Keyboard Shortcuts'}
           >
             <ul className="space-y-2.5">
               {HELP_KEYBOARD_SHORTCUTS.map((sc) => (
@@ -97,12 +87,7 @@ export default function HelpShortcutsSection({
           <SettingsSectionCard
             id="help-local-environment"
             icon={HardDrive}
-            title={isId ? 'Informasi Lingkungan & Penyimpanan Lokal' : 'Local Environment & Storage Summary'}
-            subtitle={
-              isId
-                ? 'Ringkasan data terukur dari sesi browser perangkat kasir saat ini.'
-                : 'Measured local session metrics from the current cashier browser.'
-            }
+            title={isId ? 'Info Penyimpanan Lokal' : 'Local Environment'}
             rightAction={
               <button
                 type="button"
@@ -164,12 +149,7 @@ export default function HelpShortcutsSection({
       <SettingsSectionCard
         id="help-glossary"
         icon={BookMarked}
-        title={isId ? 'Kamus Istilah Pembukuan Kuliner' : 'Culinary Bookkeeping Glossary'}
-        subtitle={
-          isId
-            ? 'Penjelasan istilah pajak, akuntansi kasir, dan pembayaran digital yang muncul di laporan Pumpkinut.'
-            : 'Definitions of tax, cashier accounting, and digital payment terms used across Pumpkinut reports.'
-        }
+        title={isId ? 'Kamus Istilah' : 'Glossary'}
       >
         <dl className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {HELP_GLOSSARY.map((item) => (

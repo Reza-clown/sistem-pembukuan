@@ -513,11 +513,11 @@ export default function ProfitLossTable({
   return (
     <section
       aria-labelledby="financial-table-heading"
-      className="overflow-hidden rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] shadow-xs transition-colors"
+      className="surface-card overflow-hidden rounded-2xl transition-colors"
     >
       {/* Card Header */}
-      <div className="flex flex-col gap-2.5 border-b border-[var(--app-divider)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-divider)] px-5 py-3.5">
+        <div className="flex items-center gap-2.5">
           <div
             aria-hidden="true"
             className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
@@ -526,19 +526,18 @@ export default function ProfitLossTable({
           </div>
           <h2
             id="financial-table-heading"
-            className="text-sm font-extrabold uppercase tracking-wide text-[var(--app-text-primary)]"
+            className="text-sm font-bold text-[var(--app-text-primary)]"
           >
             {copy.tableTitle}
           </h2>
-          <span className="rounded-full border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-2.5 py-0.5 text-xs font-bold text-[var(--app-text-primary)] tabular-nums">
-            {totalEntries} {isId ? 'Total Akun' : 'Total Accounts'}
+          <span className="rounded-full bg-[var(--app-surface-secondary)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--app-text-secondary)] tabular-nums">
+            {totalEntries} {isId ? 'pos' : 'items'}
           </span>
         </div>
 
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-2.5 py-1 text-[11px] font-bold text-[var(--app-warning-text)]">
-          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[var(--app-warning)]" />
-          <span>{copy.tableSyncBadge}</span>
-        </div>
+        <span className="text-[11px] text-[var(--app-text-muted)]">
+          {isId ? 'Klik baris untuk detail' : 'Click row for details'}
+        </span>
       </div>
 
       {/* Switchable P&L Statement or Cash Flow Statement Views */}
@@ -653,7 +652,7 @@ export default function ProfitLossTable({
                           </div>
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-xs font-extrabold text-[var(--app-text-primary)] transition-colors group-hover:text-[var(--app-primary-accent)]">
+                              <span className="text-xs font-bold text-[var(--app-text-primary)] transition-colors group-hover:text-[var(--app-primary-accent)]">
                                 {isId ? acc.nameId : acc.nameEn}
                               </span>
                               <span
@@ -662,8 +661,7 @@ export default function ProfitLossTable({
                                 {isId ? acc.tagId : acc.tagEn}
                               </span>
                             </div>
-                            <p className="mt-0.5 text-[11px] font-medium text-[var(--app-text-secondary)] tabular-nums">
-                              ID #{acc.displayCode} ({acc.code}) •{' '}
+                            <p className="mt-0.5 text-[11px] text-[var(--app-text-muted)]">
                               {isId ? acc.sourceChannelId : acc.sourceChannelEn}
                             </p>
                           </div>
@@ -671,20 +669,17 @@ export default function ProfitLossTable({
                       </td>
 
                       {/* Kategori / Akun */}
-                      <td className="px-3 py-3.5 align-middle">
-                        <p className="text-xs font-bold text-[var(--app-text-primary)]">
+                      <td className="px-3 py-3 align-middle">
+                        <span className="text-xs font-semibold text-[var(--app-text-secondary)]">
                           {isId ? acc.categoryLabelId : acc.categoryLabelEn}
-                        </p>
-                        <p className="mt-0.5 text-[11px] text-[var(--app-text-secondary)]">
-                          {isId ? acc.subCategoryLabelId : acc.subCategoryLabelEn}
-                        </p>
+                        </span>
                       </td>
 
                       {/* Rasio / Frekuensi */}
-                      <td className="px-3 py-3.5 text-center align-middle">
-                        <span className="inline-flex flex-col items-center rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-2.5 py-1 text-[11px] font-semibold text-[var(--app-text-primary)] tabular-nums">
-                          <span>{isId ? acc.frequencyLabelId : acc.frequencyLabelEn}</span>
-                          <span className="text-[10px] text-[var(--app-text-secondary)]">
+                      <td className="px-3 py-3 text-center align-middle">
+                        <span className="text-xs font-semibold text-[var(--app-text-secondary)] tabular-nums">
+                          {isId ? acc.frequencyLabelId : acc.frequencyLabelEn}{' '}
+                          <span className="text-[11px] text-[var(--app-text-muted)]">
                             ({isId ? acc.ratioSuffixId : acc.ratioSuffixEn})
                           </span>
                         </span>

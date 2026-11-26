@@ -13,7 +13,7 @@ import {
   SearchX,
   ShieldAlert,
 } from 'lucide-react';
-import { formatWibDate, formatWibTime } from '../../utils/dateFormatter';
+import { formatWibDate } from '../../utils/dateFormatter';
 import { deriveReviewerInitials } from '../../utils/sentimentFormatter';
 import { useHorizontalScroll } from '../../utils/useHorizontalScroll';
 import ReviewPagination from './ReviewPagination';
@@ -228,7 +228,6 @@ export default function ReviewTable({
   totalPages,
   onChangePage,
   onChangePageSize,
-  integrationStats,
   onViewDetail,
   onOpenReply,
   onMarkResolved,
@@ -271,15 +270,13 @@ export default function ReviewTable({
     });
   };
 
-  const isDemoIngest = integrationStats?.isDemoMode !== false;
-
   return (
     <section
       aria-labelledby="review-table-heading"
-      className="overflow-hidden rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] shadow-xs transition-colors"
+      className="surface-card overflow-hidden rounded-2xl"
     >
       {/* Card Header */}
-      <div className="flex flex-col gap-2.5 border-b border-[var(--app-divider)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--app-divider)] px-5 py-3.5">
         <div className="flex flex-wrap items-center gap-2.5">
           <div
             aria-hidden="true"
@@ -289,36 +286,12 @@ export default function ReviewTable({
           </div>
           <h2
             id="review-table-heading"
-            className="text-sm font-extrabold uppercase tracking-wide text-[var(--app-text-primary)]"
+            className="text-sm font-extrabold tracking-tight text-[var(--app-text-primary)]"
           >
             {copy.tableTitle}
           </h2>
           <span className="rounded-full border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-2.5 py-0.5 text-xs font-bold text-[var(--app-text-secondary)] tabular-nums">
             {fmtNum(totalEntries)} {copy.totalDataSuffix}
-          </span>
-        </div>
-
-        <div
-          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold ${
-            isDemoIngest
-              ? 'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]'
-              : 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
-          }`}
-        >
-          <span
-            aria-hidden="true"
-            className={`h-1.5 w-1.5 rounded-full ${
-              isDemoIngest ? 'bg-[var(--app-warning)]' : 'bg-[var(--app-success)]'
-            }`}
-          />
-          <span>
-            {isDemoIngest
-              ? isId
-                ? 'Webhook Ingest: Simulasi Integrasi'
-                : 'Webhook Ingest: Simulated'
-              : isId
-                ? 'Webhook Ingest: Terhubung'
-                : 'Webhook Ingest: Connected'}
           </span>
         </div>
       </div>
@@ -407,32 +380,23 @@ export default function ReviewTable({
                   : ''
               }`}
             >
-              <table className="w-full min-w-[820px] border-collapse text-left">
+              <table className="w-full min-w-[620px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-[var(--app-divider)] bg-[var(--app-surface-secondary)] text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-muted)]">
                   <th scope="col" className="whitespace-nowrap py-3.5 pl-5 pr-3">
-                    {isId ? 'PENGULAS & ID' : 'REVIEWER & ID'}
+                    {isId ? 'PELANGGAN & WAKTU' : 'CUSTOMER & DATE'}
                   </th>
                   <th scope="col" className="whitespace-nowrap px-3 py-3.5">
-                    {isId ? 'SALURAN & MENU' : 'CHANNEL & MENU'}
+                    {isId ? 'MENU & KANAL' : 'MENU & CHANNEL'}
                   </th>
                   <th scope="col" className="min-w-[200px] px-3 py-3.5">
-                    {isId ? 'ISI ULASAN PELANGGAN' : 'CUSTOMER REVIEW'}
+                    {isId ? 'ULASAN PELANGGAN' : 'REVIEW'}
                   </th>
                   <th scope="col" className="whitespace-nowrap px-3 py-3.5">
-                    {isId ? 'WAKTU & NOTA' : 'TIME & RECEIPT'}
-                  </th>
-                  <th scope="col" className="whitespace-nowrap px-3 py-3.5">
-                    {isId ? 'RATING' : 'RATING'}
-                  </th>
-                  <th scope="col" className="whitespace-nowrap px-3 py-3.5">
-                    {isId ? 'SENTIMEN' : 'SENTIMENT'}
-                  </th>
-                  <th scope="col" className="whitespace-nowrap px-3 py-3.5">
-                    {isId ? 'STATUS RESPONS' : 'RESPONSE'}
+                    {isId ? 'RATING & SENTIMEN' : 'RATING & SENTIMENT'}
                   </th>
                   <th scope="col" className="whitespace-nowrap py-3.5 pl-3 pr-5 text-right">
-                    {isId ? 'AKSI' : 'ACTION'}
+                    {isId ? 'STATUS & AKSI' : 'STATUS & ACTION'}
                   </th>
                 </tr>
               </thead>
@@ -452,7 +416,7 @@ export default function ReviewTable({
                           : 'hover:bg-[var(--app-surface-secondary)]'
                       }`}
                     >
-                      {/* 1. Pengulas & ID */}
+                      {/* 1. Pelanggan & Waktu */}
                       <td className="py-3.5 pl-5 pr-3 align-middle">
                         <button
                           type="button"
@@ -466,35 +430,24 @@ export default function ReviewTable({
                             {initials}
                           </div>
                           <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="truncate text-xs font-extrabold text-[var(--app-text-primary)] transition-colors group-hover:text-[var(--app-primary-accent)]">
-                                {rev.reviewerName}
-                              </span>
-                              {rev.reviewerType && (
-                                <span
-                                  className={`rounded-md border px-1.5 py-0.5 text-[10px] font-bold ${
-                                    isSpam || rev.reviewerType === 'Perlu Respons'
-                                      ? 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
-                                      : 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]'
-                                  }`}
-                                >
-                                  {rev.reviewerType}
-                                </span>
-                              )}
-                            </div>
-                            <p className="mt-0.5 text-[11px] font-medium text-[var(--app-text-muted)] tabular-nums">
-                              ID #{rev.id}
+                            <span className="block truncate text-xs font-extrabold text-[var(--app-text-primary)] transition-colors group-hover:text-[var(--app-primary-accent)]">
+                              {rev.reviewerName}
+                            </span>
+                            <p className="mt-0.5 whitespace-nowrap text-[11px] font-medium text-[var(--app-text-muted)] tabular-nums">
+                              {formatWibDate(rev.sourceCreatedAt || rev.createdAt, lang)}
                             </p>
                           </div>
                         </button>
                       </td>
 
-                      {/* 2. Saluran & Menu */}
+                      {/* 2. Menu & Kanal */}
                       <td className="px-3 py-3.5 align-middle">
-                        <PlatformChip platformId={rev.platform} />
-                        <p className="mt-1 max-w-[165px] truncate text-[11px] font-semibold text-[var(--app-text-secondary)]">
+                        <p className="max-w-[160px] truncate text-xs font-bold text-[var(--app-text-primary)]">
                           {rev.productName || '-'}
                         </p>
+                        <div className="mt-1">
+                          <PlatformChip platformId={rev.platform} />
+                        </div>
                       </td>
 
                       {/* 3. Isi Ulasan */}
@@ -502,64 +455,50 @@ export default function ReviewTable({
                         <button
                           type="button"
                           onClick={() => onViewDetail(rev)}
-                          className="block max-w-[240px] rounded-lg text-left focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+                          className="block max-w-[260px] rounded-lg text-left focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                         >
                           <p className="line-clamp-2 text-xs leading-relaxed text-[var(--app-text-secondary)] transition-colors group-hover:text-[var(--app-text-primary)]">
                             &ldquo;{rev.reviewText}&rdquo;
                           </p>
-                          {rev.sentiment?.keywords?.length > 0 && (
-                            <p className="mt-1 truncate text-[10px] font-semibold text-[var(--app-text-muted)]">
-                              {rev.sentiment.keywords.slice(0, 2).join(' • ')}
-                            </p>
-                          )}
                         </button>
                       </td>
 
-                      {/* 4. Waktu & Nota */}
-                      <td className="whitespace-nowrap px-3 py-3.5 align-middle">
-                        <p className="text-xs font-bold text-[var(--app-text-primary)] tabular-nums">
-                          {formatWibDate(rev.sourceCreatedAt || rev.createdAt, lang)}
-                        </p>
-                        <p className="mt-0.5 text-[11px] font-medium text-[var(--app-text-muted)] tabular-nums">
-                          {rev.receiptNumber
-                            ? `#${rev.receiptNumber}`
-                            : rev.transactionId
-                              ? `#${rev.transactionId}`
-                              : formatWibTime(rev.sourceCreatedAt || rev.createdAt)}
-                        </p>
-                      </td>
-
-                      {/* 5. Rating */}
+                      {/* 4. Rating & Sentimen */}
                       <td className="whitespace-nowrap px-3 py-3.5 align-middle">
                         <RatingStars rating={rev.rating} />
+                        <div className="mt-1">
+                          <SentimentBadge sentiment={rev.sentiment} lang={lang} />
+                        </div>
                       </td>
 
-                      {/* 6. Sentimen */}
-                      <td className="whitespace-nowrap px-3 py-3.5 align-middle">
-                        <SentimentBadge sentiment={rev.sentiment} lang={lang} />
-                      </td>
-
-                      {/* 7. Status Respons */}
-                      <td className="whitespace-nowrap px-3 py-3.5 align-middle">
-                        <ResponseStatusBadge
-                          status={rev.response?.status}
-                          lang={lang}
-                        />
-                      </td>
-
-                      {/* 8. Aksi */}
+                      {/* 5. Status & Aksi */}
                       <td className="whitespace-nowrap py-3.5 pl-3 pr-5 text-right align-middle">
-                        <button
-                          type="button"
-                          data-review-action-trigger="true"
-                          onClick={(e) => handleToggleMenu(rev, e)}
-                          aria-expanded={menuState?.review.id === rev.id}
-                          aria-haspopup="menu"
-                          aria-label={`${isId ? 'Menu aksi ulasan' : 'Review actions'}: ${rev.reviewerName}`}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-[var(--app-text-muted)] transition-colors hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
-                        >
-                          <MoreVertical className="h-4 w-4" aria-hidden="true" />
-                        </button>
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <ResponseStatusBadge
+                            status={rev.response?.status}
+                            lang={lang}
+                          />
+                          {canUpdate && rev.response?.status !== 'replied' && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenReply(rev)}
+                              className="btn-press rounded-lg border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] px-2.5 py-1 text-[11px] font-bold text-[var(--app-primary-accent)] transition-colors hover:opacity-90 focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+                            >
+                              {isId ? 'Balas' : 'Reply'}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            data-review-action-trigger="true"
+                            onClick={(e) => handleToggleMenu(rev, e)}
+                            aria-expanded={menuState?.review.id === rev.id}
+                            aria-haspopup="menu"
+                            aria-label={`${isId ? 'Menu aksi ulasan' : 'Review actions'}: ${rev.reviewerName}`}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-xl text-[var(--app-text-muted)] transition-colors hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+                          >
+                            <MoreVertical className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );

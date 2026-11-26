@@ -622,7 +622,7 @@ export async function exportReviewsReport({
       ];
 
   const reviewRows = [
-    [isId ? 'REKAP ULASAN & KEPUASAN PELANGGAN PUMPKINITUFOOD' : 'PUMPKINITUFOOD CUSTOMER REVIEWS RECAP'],
+    [isId ? 'REKAP ULASAN & KEPUASAN PELANGGAN PUMPKINUTFOOD' : 'PUMPKINUTFOOD CUSTOMER REVIEWS RECAP'],
     [isId ? 'Outlet' : 'Outlet', outletName],
     [isId ? 'Periode Filter' : 'Filter Period', periodLabel],
     [isId ? 'Tanggal Ekspor' : 'Exported At', generatedAt],
@@ -644,7 +644,7 @@ export async function exportReviewsReport({
   ];
 
   const todayKey = getTodayWibKey();
-  const baseName = `PumpkinItuFood_Rekap_Ulasan_${todayKey}`;
+  const baseName = `PumpkinutFood_Rekap_Ulasan_${todayKey}`;
 
   if (format === 'xlsx') {
     const sheets = [{ name: 'Rekap Ulasan', rows: reviewRows }];

@@ -128,7 +128,7 @@ export default function DashboardHeader({
         <button
           type="button"
           onClick={onOpenRecordSale}
-          className="btn-press flex h-11 items-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)]"
+          className="btn-press flex h-11 items-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 text-sm font-semibold text-white shadow-[0_4px_14px_-3px_rgba(242,92,16,0.32)] transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] dark:shadow-[0_6px_20px_-4px_rgba(242,92,16,0.44)]"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           <span>{copy.recordSaleBtn}</span>

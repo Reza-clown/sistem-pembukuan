@@ -485,7 +485,7 @@ export default function IncentiveLeaderboard({
   return (
     <section
       aria-labelledby="incentive-leaderboard-heading"
-      className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors"
+      className="surface-card rounded-2xl p-5 transition-colors"
     >
       {/* Header */}
       <div className="mb-4 flex items-center justify-between gap-2">
@@ -498,21 +498,21 @@ export default function IncentiveLeaderboard({
           </div>
           <h2
             id="incentive-leaderboard-heading"
-            className="truncate text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]"
+            className="truncate text-sm font-bold text-[var(--app-text-primary)]"
           >
             {copy.leaderboardTitle}
           </h2>
         </div>
 
-        <span className="shrink-0 text-[11px] font-semibold text-[var(--app-text-secondary)]">
-          {isId ? 'Pekan 2, Mei' : 'Week 2, May'}
+        <span className="shrink-0 text-[11px] font-medium text-[var(--app-text-secondary)]">
+          {isId ? 'Minggu Ini' : 'This Week'}
         </span>
       </div>
 
       {/* Top Performers */}
       {topTwo.length === 0 ? (
         <p className="rounded-xl border border-dashed border-[var(--app-border)] py-6 text-center text-xs text-[var(--app-text-secondary)]">
-          {isId ? 'Belum ada data performa tim.' : 'No team performance records yet.'}
+          {isId ? 'Belum ada data performa.' : 'No performance data yet.'}
         </p>
       ) : (
         <ul className="space-y-2.5">
@@ -524,7 +524,7 @@ export default function IncentiveLeaderboard({
                 <button
                   type="button"
                   onClick={() => onSelectStaff(entry.staff)}
-                  className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3 text-left transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+                  className="flex w-full items-center justify-between gap-3 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3 text-left transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span
@@ -537,7 +537,7 @@ export default function IncentiveLeaderboard({
                       #{rank}
                     </span>
                     <div className="min-w-0">
-                      <p className="truncate text-xs font-extrabold text-[var(--app-text-primary)]">
+                      <p className="truncate text-xs font-bold text-[var(--app-text-primary)]">
                         {entry.staff.name}
                       </p>
                       <p className="truncate text-[11px] text-[var(--app-text-secondary)]">
@@ -546,7 +546,7 @@ export default function IncentiveLeaderboard({
                     </div>
                   </div>
 
-                  <span className="shrink-0 text-xs font-extrabold text-[var(--app-success-text)] tabular-nums">
+                  <span className="shrink-0 text-xs font-bold text-[var(--app-success-text)] tabular-nums">
                     +{formatRupiah(entry.displayBonus, true)}
                   </span>
                 </button>
@@ -557,10 +557,10 @@ export default function IncentiveLeaderboard({
       )}
 
       {/* Weekly Team Revenue Target Bar */}
-      <div className="mt-4 pt-3 border-t border-[var(--app-divider)]">
+      <div className="mt-4 border-t border-[var(--app-divider)] pt-3">
         <div className="mb-1.5 flex items-center justify-between text-xs">
-          <span className="font-semibold text-[var(--app-text-secondary)]">
-            {isId ? 'Target Omzet Tim Mingguan' : 'Weekly Team Revenue Target'}
+          <span className="font-medium text-[var(--app-text-secondary)]">
+            {isId ? 'Target Omzet Mingguan' : 'Weekly Revenue Target'}
           </span>
           <span className="font-extrabold text-[var(--app-text-primary)] tabular-nums">
             {weeklyTargetPercent}%
@@ -588,7 +588,7 @@ export default function IncentiveLeaderboard({
       >
         <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
         <span>
-          {isId ? 'Kelola Skema & Persetujuan Insentif' : 'Manage Schemes & Approvals'}
+          {isId ? 'Kelola Insentif' : 'Manage Incentives'}
         </span>
       </button>
     </section>

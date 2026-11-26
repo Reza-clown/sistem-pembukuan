@@ -1,7 +1,17 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
+
+const SIDEBAR_COLLAPSED_STORAGE_KEY = 'pumpkinut_sidebar_collapsed_v1';
+
+function readInitialCollapsed() {
+  try {
+    return window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
 
 export default function DashboardLayout({
   lang,
@@ -30,58 +40,78 @@ export default function DashboardLayout({
   children,
 }) {
   const location = useLocation();
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const scrollAreaRef = useRef(null);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(readInitialCollapsed);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  useLayoutEffect(() => {
+    if (scrollAreaRef.current) {
+      scrollAreaRef.current.scrollTop = 0;
+    }
+  }, [location.pathname]);
+
+  const handleToggleSidebar = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(next));
+      } catch {
+        // Ignore storage restrictions.
+      }
+      return next;
+    });
+  };
+
   return (
-    <div className={darkMode ? 'dark' : ''}>
-      <div className="relative flex h-dvh w-full overflow-hidden bg-[var(--app-page-bg)] text-[var(--app-text-primary)] transition-colors">
-        <Sidebar
+    <div className="relative flex h-dvh w-full overflow-hidden bg-[var(--app-page-bg)] text-[var(--app-text-primary)]">
+      <Sidebar
+        lang={lang}
+        copy={copy}
+        activeMenu={activeMenu}
+        onSelectMenu={onSelectMenu}
+        onLogout={onLogout}
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={handleToggleSidebar}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
+        userPermissions={userPermissions}
+      />
+
+      <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
+        <Topbar
           lang={lang}
+          setLang={setLang}
+          darkMode={darkMode}
+          setDarkMode={setDarkMode}
           copy={copy}
-          activeMenu={activeMenu}
+          searchQuery={searchQuery}
+          setSearchQuery={setSearchQuery}
+          transactions={transactions}
+          menus={menus}
+          staff={staff}
+          notifications={notifications}
+          onMarkAllNotificationsRead={onMarkAllNotificationsRead}
+          onMarkNotificationRead={onMarkNotificationRead}
+          onOpenMobileSidebar={() => setMobileMenuOpen(true)}
           onSelectMenu={onSelectMenu}
+          onInspectTransaction={onInspectTransaction}
+          onOpenRecipeModal={onOpenRecipeModal}
+          onInspectStaff={onInspectStaff}
           onLogout={onLogout}
-          collapsed={sidebarCollapsed}
-          onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
-          mobileOpen={mobileMenuOpen}
-          onCloseMobile={() => setMobileMenuOpen(false)}
-          userPermissions={userPermissions}
+          uiState={uiState}
+          onChangeUiState={onChangeUiState}
         />
 
-        <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
-          <Topbar
-            lang={lang}
-            setLang={setLang}
-            darkMode={darkMode}
-            setDarkMode={setDarkMode}
-            copy={copy}
-            searchQuery={searchQuery}
-            setSearchQuery={setSearchQuery}
-            transactions={transactions}
-            menus={menus}
-            staff={staff}
-            notifications={notifications}
-            onMarkAllNotificationsRead={onMarkAllNotificationsRead}
-            onMarkNotificationRead={onMarkNotificationRead}
-            onOpenMobileSidebar={() => setMobileMenuOpen(true)}
-            onSelectMenu={onSelectMenu}
-            onInspectTransaction={onInspectTransaction}
-            onOpenRecipeModal={onOpenRecipeModal}
-            onInspectStaff={onInspectStaff}
-            onLogout={onLogout}
-            uiState={uiState}
-            onChangeUiState={onChangeUiState}
-          />
-
-          <div className={`relative flex-1 overflow-y-auto overflow-x-hidden ${scrollAreaClassName}`}>
-            <main
-              key={location.pathname}
-              className="anim-page-enter mx-auto w-full max-w-[1380px] px-4 py-6 sm:px-7 sm:py-8 lg:px-10 lg:py-9"
-            >
-              {children}
-            </main>
-          </div>
+        <div
+          ref={scrollAreaRef}
+          className={`relative flex-1 overflow-y-auto overflow-x-hidden ${scrollAreaClassName}`}
+        >
+          <main
+            key={location.pathname}
+            className="anim-page-enter mx-auto w-full max-w-[1380px] px-4 py-6 sm:px-7 sm:py-7 lg:px-9 lg:py-8"
+          >
+            {children}
+          </main>
         </div>
       </div>
     </div>

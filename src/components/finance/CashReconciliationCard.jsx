@@ -36,7 +36,7 @@ export default function CashReconciliationCard({
   return (
     <section
       aria-labelledby="cash-reconciliation-heading"
-      className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs transition-colors"
+      className="surface-card rounded-2xl p-5 transition-colors"
     >
       {/* Header */}
       <div className="mb-4 flex items-center justify-between gap-2">
@@ -49,7 +49,7 @@ export default function CashReconciliationCard({
           </div>
           <h2
             id="cash-reconciliation-heading"
-            className="truncate text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]"
+            className="truncate text-sm font-bold text-[var(--app-text-primary)]"
           >
             {copy.cashReconciliationTitle}
           </h2>
@@ -78,16 +78,16 @@ export default function CashReconciliationCard({
           <dt className="text-[var(--app-text-secondary)]">
             {isId ? 'Kasir Bertugas' : 'Active Cashier'}
           </dt>
-          <dd className="font-extrabold text-[var(--app-text-primary)]">
+          <dd className="font-bold text-[var(--app-text-primary)]">
             {cashierShift?.cashierName || 'Siti Aminah'}
           </dd>
         </div>
 
         <div className="flex items-center justify-between gap-2">
           <dt className="text-[var(--app-text-secondary)]">
-            {isId ? 'Saldo Awal Laci' : 'Opening Balance'}
+            {isId ? 'Saldo Awal' : 'Opening Cash'}
           </dt>
-          <dd className="font-bold text-[var(--app-text-primary)] tabular-nums">
+          <dd className="font-semibold text-[var(--app-text-primary)] tabular-nums">
             {isOpened
               ? formatRupiah(cashierShift?.openingCashBalance || 0, true)
               : '-'}
@@ -96,16 +96,16 @@ export default function CashReconciliationCard({
 
         <div className="flex items-center justify-between gap-2">
           <dt className="text-[var(--app-text-secondary)]">
-            {isId ? 'Kas Masuk Berjalan' : 'Cash Inflow'}
+            {isId ? 'Kas Masuk' : 'Cash Inflow'}
           </dt>
-          <dd className="font-extrabold text-[var(--app-success-text)] tabular-nums">
+          <dd className="font-bold text-[var(--app-success-text)] tabular-nums">
             +{formatRupiah(cashierShift?.cashIncomeTotal || 0, true)}
           </dd>
         </div>
 
         <div className="flex items-center justify-between gap-2">
           <dt className="text-[var(--app-text-secondary)]">
-            {isId ? 'Kas Keluar (Tunai)' : 'Cash Outflow'}
+            {isId ? 'Kas Keluar' : 'Cash Outflow'}
           </dt>
           <dd className="font-bold text-[var(--app-danger-text)] tabular-nums">
             -{formatRupiah(cashierShift?.cashExpenseTotal || 0, true)}
@@ -114,7 +114,7 @@ export default function CashReconciliationCard({
 
         <div className="flex items-center justify-between gap-2 border-t border-[var(--app-divider)] pt-2">
           <dt className="font-semibold text-[var(--app-text-primary)]">
-            {isId ? 'Saldo Sistem Laci' : 'System Drawer Cash'}
+            {isId ? 'Saldo Sistem' : 'System Cash'}
           </dt>
           <dd className="font-extrabold text-[var(--app-text-primary)] tabular-nums">
             {isOpened
@@ -125,34 +125,33 @@ export default function CashReconciliationCard({
 
         <div className="flex items-center justify-between gap-2">
           <dt className="text-[var(--app-text-secondary)]">
-            {isId ? 'Jumlah Transaksi' : 'Total Transactions'}
+            {isId ? 'Transaksi' : 'Transactions'}
           </dt>
-          <dd className="font-bold text-[var(--app-text-primary)] tabular-nums">
+          <dd className="font-semibold text-[var(--app-text-primary)] tabular-nums">
             {cashierShift?.totalTransactionCount || 0}{' '}
-            {isId ? 'Nota Terbit' : 'Receipts'}
+            {isId ? 'nota' : 'receipts'}
           </dd>
         </div>
       </dl>
 
       <p className="mt-2.5 text-[11px] text-[var(--app-text-secondary)] tabular-nums">
-        {isId ? 'Non-tunai (Transfer Bank):' : 'Non-cash (Bank Transfer):'}{' '}
+        {isId ? 'Transfer Bank:' : 'Bank Transfer:'}{' '}
         <span className="font-semibold text-[var(--app-text-primary)]">
           {formatRupiah(cashierShift?.nonCashIncomeTotal || 0, true)}
-        </span>{' '}
-        ({isId ? 'terpisah dari laci fisik' : 'excluded from physical cash'})
+        </span>
       </p>
 
       {/* Reconciliation Status Box */}
       <div
-        className={`mt-3.5 flex items-center justify-between gap-2 rounded-2xl border p-3 ${
+        className={`mt-3.5 flex items-center justify-between gap-2 rounded-xl border p-3 ${
           isBalanced && isOpened
             ? 'border-[var(--app-success-border)] bg-[var(--app-success-bg)]'
             : 'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)]'
         }`}
       >
         <div>
-          <p className="text-[11px] font-semibold text-[var(--app-text-secondary)]">
-            {isId ? 'Status Rekonsiliasi Kas' : 'Cash Reconciliation Status'}
+          <p className="text-[11px] font-medium text-[var(--app-text-secondary)]">
+            {isId ? 'Rekonsiliasi Kas' : 'Cash Reconciliation'}
           </p>
           <p
             className={`mt-0.5 text-xs font-extrabold tabular-nums ${
@@ -165,19 +164,19 @@ export default function CashReconciliationCard({
           </p>
           {latestOpname?.recordedAt && (
             <p className="mt-0.5 text-[10px] text-[var(--app-text-muted)]">
-              {isId ? 'Audit terakhir:' : 'Last audit:'}{' '}
+              {isId ? 'Audit:' : 'Audit:'}{' '}
               {formatWibTime(latestOpname.recordedAt)}
             </p>
           )}
         </div>
         {isBalanced && isOpened ? (
           <CheckCircle2
-            className="h-5 w-5 shrink-0 text-[var(--app-success-text)]"
+            className="h-4 w-4 shrink-0 text-[var(--app-success-text)]"
             aria-hidden="true"
           />
         ) : (
           <AlertTriangle
-            className="h-5 w-5 shrink-0 text-[var(--app-warning-text)]"
+            className="h-4 w-4 shrink-0 text-[var(--app-warning-text)]"
             aria-hidden="true"
           />
         )}
@@ -192,9 +191,7 @@ export default function CashReconciliationCard({
       >
         <ClipboardCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span>
-          {isId
-            ? 'Buka Audit Tutup Buku (Z-Report)'
-            : 'Open Closing Audit (Z-Report)'}
+          {isId ? 'Audit Kas (Z-Report)' : 'Closing Audit (Z-Report)'}
         </span>
       </button>
     </section>

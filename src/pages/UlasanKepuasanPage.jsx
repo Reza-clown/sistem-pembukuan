@@ -125,7 +125,7 @@ function FooterInfoDialog({ title, body, closeLabel, onClose }) {
       aria-labelledby="reviews-footer-info-title"
     >
       <div
-        className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px]"
+        className="fixed inset-0 bg-[var(--app-overlay-bg)] backdrop-blur-[2px]"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -835,7 +835,7 @@ export default function UlasanKepuasanPage({
             type="button"
             onClick={() => setToastState(null)}
             aria-label={isId ? 'Tutup notifikasi' : 'Dismiss notification'}
-            className="rounded-lg p-1 hover:bg-black/5 dark:hover:bg-white/10"
+            className="rounded-lg p-1 transition-colors hover:bg-[var(--app-surface-secondary)]"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -1026,68 +1026,56 @@ export default function UlasanKepuasanPage({
             copy={copy}
           />
 
-          {/* Two-Column Main Area: 8 Cols Table + 4 Cols Right Sidebar */}
-          <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
-            <div className="lg:col-span-8">
-              <ReviewTable
-                rows={paginatedReviews}
-                allReviewsCount={effectiveReviews.filter((r) => !r.isArchived).length}
-                totalEntries={sortedReviews.length}
-                page={safePage}
-                pageSize={pageSize}
-                totalPages={totalPages}
-                onChangePage={(nextPage) =>
-                  setPage(Math.max(1, Math.min(totalPages, nextPage)))
-                }
-                onChangePageSize={(nextSize) => {
-                  setPageSize(nextSize);
-                  setPage(1);
-                }}
-                integrationStats={kpis.integrationStats}
-                onViewDetail={(rev) => setDetailReviewId(rev.id)}
-                onOpenReply={(rev) => setReplyReview(rev)}
-                onMarkResolved={(rev) => handleReviewAction(rev.id, 'resolve')}
-                onOpenLinkTransaction={(rev) => setDetailReviewId(rev.id)}
-                onOpenComplaintForReview={(rev) =>
-                  setComplaintModalState({ tab: 'tickets', review: rev })
-                }
-                onFlagInspection={(rev) =>
-                  handleReviewAction(rev.id, 'flag_inspection')
-                }
-                onToggleArchive={(rev) =>
-                  handleReviewAction(
-                    rev.id,
-                    rev.isArchived ? 'unarchive' : 'archive',
-                  )
-                }
-                onClearFilters={handleResetFilters}
-                onOpenAddIntegration={() => setIntegrationModalTab('integration')}
-                canUpdate={canUpdate}
-                canArchive={canArchive}
-                lang={lang}
-                copy={copy}
-              />
-            </div>
+          {/* Full-Width Review Table (Prevents column clipping) */}
+          <ReviewTable
+            rows={paginatedReviews}
+            allReviewsCount={effectiveReviews.filter((r) => !r.isArchived).length}
+            totalEntries={sortedReviews.length}
+            page={safePage}
+            pageSize={pageSize}
+            totalPages={totalPages}
+            onChangePage={(nextPage) =>
+              setPage(Math.max(1, Math.min(totalPages, nextPage)))
+            }
+            onChangePageSize={(nextSize) => {
+              setPageSize(nextSize);
+              setPage(1);
+            }}
+            integrationStats={kpis.integrationStats}
+            onViewDetail={(rev) => setDetailReviewId(rev.id)}
+            onOpenReply={(rev) => setReplyReview(rev)}
+            onMarkResolved={(rev) => handleReviewAction(rev.id, 'resolve')}
+            onOpenLinkTransaction={(rev) => setDetailReviewId(rev.id)}
+            onOpenComplaintForReview={(rev) =>
+              setComplaintModalState({ tab: 'tickets', review: rev })
+            }
+            onFlagInspection={(rev) =>
+              handleReviewAction(rev.id, 'flag_inspection')
+            }
+            onToggleArchive={(rev) =>
+              handleReviewAction(
+                rev.id,
+                rev.isArchived ? 'unarchive' : 'archive',
+              )
+            }
+            onClearFilters={handleResetFilters}
+            onOpenAddIntegration={() => setIntegrationModalTab('integration')}
+            canUpdate={canUpdate}
+            canArchive={canArchive}
+            lang={lang}
+            copy={copy}
+          />
 
-            {/* Right Sidebar */}
-            <aside
-              aria-label={
-                isId
-                  ? 'Webhook, Sorotan Produk & SOP Komplain'
-                  : 'Webhook, Product Highlights & Complaint SOP'
-              }
-              className="space-y-5 lg:col-span-4"
-            >
-              <WebhookStatusCard
-                integrations={effectiveIntegrations}
-                integrationStats={kpis.integrationStats}
-                onRunHealthCheck={handleRunHealthCheck}
-                onOpenWebhookLogs={() => setWebhookLogOpen(true)}
-                onToggleIntegration={handleToggleIntegration}
-                lang={lang}
-                copy={copy}
-              />
-
+          {/* Bottom 2-Column Insights & Operations Row */}
+          <aside
+            aria-label={
+              isId
+                ? 'Menu Disukai, Komplain & Integrasi'
+                : 'Menu Highlights, Complaints & Integrations'
+            }
+            className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12"
+          >
+            <div className="lg:col-span-6">
               <TopReviewedProducts
                 productHighlights={productHighlights}
                 kpis={kpis}
@@ -1095,7 +1083,9 @@ export default function UlasanKepuasanPage({
                 lang={lang}
                 copy={copy}
               />
+            </div>
 
+            <div className="space-y-4 lg:col-span-6">
               <ComplaintSopCard
                 openComplaintsCount={openComplaintsCount}
                 onOpenComplaints={() =>
@@ -1104,8 +1094,35 @@ export default function UlasanKepuasanPage({
                 lang={lang}
                 copy={copy}
               />
-            </aside>
-          </div>
+
+              <details className="surface-card group overflow-hidden rounded-2xl">
+                <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 text-left transition-colors hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--app-primary-accent)]">
+                  <div className="min-w-0">
+                    <p className="text-xs font-extrabold text-[var(--app-text-primary)]">
+                      {isId ? 'Integrasi Kanal & Webhook' : 'Channel Integrations & Webhook'}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[var(--app-text-muted)]">
+                      {isId ? 'Google Maps, GoFood, GrabFood' : 'Google Maps, GoFood, GrabFood'}
+                    </p>
+                  </div>
+                  <span className="shrink-0 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-2.5 py-1 text-[10px] font-bold text-[var(--app-text-secondary)]">
+                    {isId ? 'Pengaturan' : 'Settings'}
+                  </span>
+                </summary>
+                <div className="border-t border-[var(--app-divider)] p-3">
+                  <WebhookStatusCard
+                    integrations={effectiveIntegrations}
+                    integrationStats={kpis.integrationStats}
+                    onRunHealthCheck={handleRunHealthCheck}
+                    onOpenWebhookLogs={() => setWebhookLogOpen(true)}
+                    onToggleIntegration={handleToggleIntegration}
+                    lang={lang}
+                    copy={copy}
+                  />
+                </div>
+              </details>
+            </div>
+          </aside>
         </div>
       )}
 
