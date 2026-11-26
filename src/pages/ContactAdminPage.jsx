@@ -375,9 +375,9 @@ export default function ContactAdminPage({
                   }`}
                 >
                   <span className="login-submit-hover-layer" aria-hidden="true" />
-                  <span className="login-submit-label inline-flex items-center justify-center gap-2">
-                    <Send className="h-4 w-4" aria-hidden="true" />
-                    <span>
+                  <span className="login-submit-label inline-flex items-center justify-center gap-2 font-semibold tracking-normal leading-none">
+                    <Send className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="whitespace-nowrap">
                       {isId ? 'Kirim pesan ke admin' : 'Send message to admin'}
                     </span>
                   </span>

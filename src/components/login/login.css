@@ -1027,13 +1027,18 @@
 /* Submit Button with Periodic Shine + Spinner -> Checkmark */
 .login-submit {
   position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
   border: 0;
   border-radius: 12px;
-  padding: 15px 16px;
-  min-height: 50px;
-  font-weight: 700;
+  padding: 12px 20px;
+  min-height: 48px;
+  font-weight: 600;
   font-size: 14px;
+  letter-spacing: 0;
+  line-height: 1;
   color: #ffffff;
   cursor: pointer;
   overflow: hidden;
@@ -1109,12 +1114,16 @@
   animation: none;
 }
 
-.login-submit-label,
-.login-submit-spinner,
-.login-submit-check {
+.login-submit-label {
   position: relative;
   z-index: 1;
-  display: block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1;
   transition:
     opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1),
     transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
@@ -1125,10 +1134,15 @@
 .login-submit-check {
   position: absolute;
   inset: 0;
+  z-index: 1;
   display: grid;
   place-items: center;
   opacity: 0;
   transform: translate3d(0, 100%, 0);
+  transition:
+    opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
 }
 
 .login-submit.is-loading .login-submit-label,
