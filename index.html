@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id">
+<html lang="id" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="darkreader-lock" />
@@ -20,33 +20,25 @@
     />
     <script>
       (function () {
+        var isDark = false;
         try {
           var savedTheme = window.localStorage.getItem('pumpkinut_theme_v1');
-          var isDark = false;
-          if (savedTheme === 'dark') {
-            isDark = true;
-          } else if (savedTheme === 'light') {
-            isDark = false;
-          } else {
-            var rawSettings = window.localStorage.getItem('pumpkinut_outlet_settings_v1');
-            if (rawSettings) {
-              var parsed = JSON.parse(rawSettings);
-              if (parsed && parsed.system && typeof parsed.system.darkMode === 'boolean') {
-                isDark = parsed.system.darkMode;
-              }
-            }
-            window.localStorage.setItem('pumpkinut_theme_v1', isDark ? 'dark' : 'light');
+          isDark = savedTheme === 'dark';
+          if (savedTheme !== 'dark' && savedTheme !== 'light') {
+            window.localStorage.setItem('pumpkinut_theme_v1', 'light');
           }
-          var scheme = isDark ? 'dark' : 'only light';
-          var root = document.documentElement;
-          root.classList.toggle('dark', isDark);
-          root.dataset.theme = isDark ? 'dark' : 'light';
-          root.style.colorScheme = scheme;
-          var metaScheme = document.getElementById('app-color-scheme');
-          if (metaScheme) {
-            metaScheme.setAttribute('content', scheme);
-          }
-        } catch (e) {}
+        } catch (e) {
+          isDark = false;
+        }
+        var scheme = isDark ? 'dark' : 'only light';
+        var root = document.documentElement;
+        root.classList.toggle('dark', isDark);
+        root.dataset.theme = isDark ? 'dark' : 'light';
+        root.style.colorScheme = scheme;
+        var metaScheme = document.getElementById('app-color-scheme');
+        if (metaScheme) {
+          metaScheme.setAttribute('content', scheme);
+        }
       })();
     </script>
   </head>

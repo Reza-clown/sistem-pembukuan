@@ -1,5 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/authStore';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
 
@@ -41,9 +42,20 @@ export default function DashboardLayout({
   children,
 }) {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { logout } = useAuth();
   const scrollAreaRef = useRef(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readInitialCollapsed);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const handleLogout = () => {
+    logout();
+    if (onLogout) {
+      onLogout();
+    } else {
+      navigate('/login', { replace: true });
+    }
+  };
 
   useLayoutEffect(() => {
     if (scrollAreaRef.current) {
@@ -70,7 +82,7 @@ export default function DashboardLayout({
         copy={copy}
         activeMenu={activeMenu}
         onSelectMenu={onSelectMenu}
-        onLogout={onLogout}
+        onLogout={handleLogout}
         collapsed={sidebarCollapsed}
         onToggleCollapse={handleToggleSidebar}
         mobileOpen={mobileMenuOpen}
@@ -98,7 +110,7 @@ export default function DashboardLayout({
           onInspectTransaction={onInspectTransaction}
           onOpenRecipeModal={onOpenRecipeModal}
           onInspectStaff={onInspectStaff}
-          onLogout={onLogout}
+          onLogout={handleLogout}
           uiState={uiState}
           onChangeUiState={onChangeUiState}
         />

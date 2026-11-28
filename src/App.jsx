@@ -1,5 +1,7 @@
 import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext';
+import { useAuth } from './context/authStore';
 import { ThemeProvider } from './context/ThemeContext';
 import { useTheme } from './context/themeStore';
 import DashboardPage from './pages/DashboardPage';
@@ -47,6 +49,27 @@ function RouteLoadingFallback() {
   );
 }
 
+function ProtectedRoute({ children }) {
+  const { isAuthenticated } = useAuth();
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+  return children;
+}
+
+function PublicAuthRoute({ children }) {
+  const { isAuthenticated } = useAuth();
+  if (isAuthenticated) {
+    return <Navigate to="/dashboard" replace />;
+  }
+  return children;
+}
+
+function RootRedirect() {
+  const { isAuthenticated } = useAuth();
+  return <Navigate to={isAuthenticated ? '/dashboard' : '/login'} replace />;
+}
+
 function AppRoutes() {
   const { lang, setLang, darkMode, setDarkMode } = useTheme();
   const sharedProps = { lang, setLang, darkMode, setDarkMode };
@@ -72,56 +95,111 @@ function AppRoutes() {
     <BrowserRouter>
       <Suspense fallback={<RouteLoadingFallback />}>
         <Routes>
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/" element={<RootRedirect />} />
           <Route
             path="/dashboard"
-            element={<DashboardPage {...sharedProps} />}
+            element={
+              <ProtectedRoute>
+                <DashboardPage {...sharedProps} />
+              </ProtectedRoute>
+            }
           />
           <Route
             path="/catat-transaksi"
-            element={<CatatTransaksiPage {...sharedProps} />}
+            element={
+              <ProtectedRoute>
+                <CatatTransaksiPage {...sharedProps} />
+              </ProtectedRoute>
+            }
           />
           <Route
             path="/riwayat-transaksi"
-            element={<RiwayatTransaksiPage {...sharedProps} />}
+            element={
+              <ProtectedRoute>
+                <RiwayatTransaksiPage {...sharedProps} />
+              </ProtectedRoute>
+            }
           />
           <Route
             path="/menu-inventaris"
-            element={<MenuInventarisPage {...sharedProps} />}
+            element={
+              <ProtectedRoute>
+                <MenuInventarisPage {...sharedProps} />
+              </ProtectedRoute>
+            }
           />
           <Route
             path="/manajemen-supplier"
-            element={<ManajemenSupplierPage {...sharedProps} />}
+            element={
+              <ProtectedRoute>
+                <ManajemenSupplierPage {...sharedProps} />
+              </ProtectedRoute>
+            }
           />
           <Route
             path="/mitra-gerai-staf"
-            element={<MitraGeraiStaffPage {...sharedProps} />}
+            element={
+              <ProtectedRoute>
+                <MitraGeraiStaffPage {...sharedProps} />
+              </ProtectedRoute>
+            }
           />
           <Route
             path="/laporan-keuangan"
-            element={<LaporanKeuanganPage {...sharedProps} />}
+            element={
+              <ProtectedRoute>
+                <LaporanKeuanganPage {...sharedProps} />
+              </ProtectedRoute>
+            }
           />
           <Route
             path="/ulasan-kepuasan"
-            element={<UlasanKepuasanPage {...sharedProps} />}
+            element={
+              <ProtectedRoute>
+                <UlasanKepuasanPage {...sharedProps} />
+              </ProtectedRoute>
+            }
           />
           <Route
             path="/integrasi-qris-bank"
-            element={<Navigate to="/dashboard" replace />}
+            element={
+              <ProtectedRoute>
+                <Navigate to="/dashboard" replace />
+              </ProtectedRoute>
+            }
           />
           <Route
             path="/pengaturan-gerai"
-            element={<PengaturanGeraiPage {...sharedProps} />}
+            element={
+              <ProtectedRoute>
+                <PengaturanGeraiPage {...sharedProps} />
+              </ProtectedRoute>
+            }
           />
           <Route
             path="/kelola-hak-akses"
-            element={<KelolaHakAksesPage {...sharedProps} />}
+            element={
+              <ProtectedRoute>
+                <KelolaHakAksesPage {...sharedProps} />
+              </ProtectedRoute>
+            }
           />
           <Route
             path="/pusat-bantuan"
-            element={<PusatBantuanPage {...sharedProps} />}
+            element={
+              <ProtectedRoute>
+                <PusatBantuanPage {...sharedProps} />
+              </ProtectedRoute>
+            }
           />
-          <Route path="/login" element={<LoginPage {...sharedProps} />} />
+          <Route
+            path="/login"
+            element={
+              <PublicAuthRoute>
+                <LoginPage {...sharedProps} />
+              </PublicAuthRoute>
+            }
+          />
           <Route
             path="/forgot-password"
             element={<ForgotPasswordPage {...sharedProps} />}
@@ -130,6 +208,7 @@ function AppRoutes() {
             path="/contact-admin"
             element={<ContactAdminPage {...sharedProps} />}
           />
+          <Route path="*" element={<RootRedirect />} />
         </Routes>
       </Suspense>
     </BrowserRouter>
@@ -139,7 +218,9 @@ function AppRoutes() {
 export default function App() {
   return (
     <ThemeProvider>
-      <AppRoutes />
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
     </ThemeProvider>
   );
 }

@@ -10,16 +10,7 @@ import { THEME_STORAGE_KEY, ThemeContext } from './themeStore';
 function resolveInitialDarkMode() {
   if (typeof window === 'undefined') return false;
   try {
-    const explicitTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
-    if (explicitTheme === 'dark') return true;
-    if (explicitTheme === 'light') return false;
-
-    const settings = getOutletSettings();
-    if (typeof settings?.system?.darkMode === 'boolean') {
-      return settings.system.darkMode;
-    }
-
-    return false;
+    return window.localStorage.getItem(THEME_STORAGE_KEY) === 'dark';
   } catch {
     return false;
   }
