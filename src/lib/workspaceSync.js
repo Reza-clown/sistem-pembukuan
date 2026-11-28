@@ -85,6 +85,19 @@ function createInitialDbState() {
 export const dbState = createInitialDbState();
 
 let inFlightHydration = null;
+let inFlightHydrationKey = null;
+
+function withSyncTimeout(promise, ms, label) {
+  let timerId = null;
+  const timeoutPromise = new Promise((_, reject) => {
+    timerId = setTimeout(() => {
+      reject(new Error(`Timeout saat ${label} (${Math.round(ms / 1000)} detik). Periksa koneksi ke server Supabase.`));
+    }, ms);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => {
+    if (timerId !== null) clearTimeout(timerId);
+  });
+}
 
 export function emitDataSync(scope = 'all') {
   if (typeof window === 'undefined') return;
@@ -200,21 +213,25 @@ export async function hydrateWorkspaceData({
   if (!supabase) {
     return dbState;
   }
+
+  const targetUserId = userId || dbState.activeUserId;
+  const targetOutletId = outletId || dbState.activeOutletId || 'OUTLET-001';
+  const requestKey = `${targetUserId || 'anon'}::${targetOutletId}`;
+
   if (!force && dbState.hydrated && !inFlightHydration) {
     return dbState;
   }
-  if (inFlightHydration && !force) {
+  if (inFlightHydration && (!force || inFlightHydrationKey === requestKey)) {
     return inFlightHydration;
   }
 
   const client = requireSupabaseClient();
   dbState.hydrating = true;
   dbState.lastError = null;
+  inFlightHydrationKey = requestKey;
 
   inFlightHydration = (async () => {
     try {
-      const targetUserId = userId || dbState.activeUserId;
-      const targetOutletId = outletId || dbState.activeOutletId || 'OUTLET-001';
       const todayIso = new Date().toISOString().slice(0, 10);
 
       const [
@@ -253,50 +270,54 @@ export async function hydrateWorkspaceData({
         checklistRes,
         notifRes,
         auditRes,
-      ] = await Promise.all([
-        client.from('outlets').select('*').order('created_at', { ascending: true }),
-        client.from('outlet_settings').select('*').eq('outlet_id', targetOutletId).maybeSingle(),
-        client.from('roles').select('*').order('id', { ascending: true }),
-        client.from('staff_members').select('*').order('created_at', { ascending: true }),
-        client.from('staff_permissions').select('*'),
-        client.from('suppliers').select('*').order('created_at', { ascending: true }),
-        client.from('menu_items').select('*').order('catalog_order', { ascending: true }),
-        client.from('inventory_items').select('*').order('catalog_order', { ascending: true }),
-        client.from('inventory_custom_categories').select('*').order('created_at', { ascending: true }),
-        client.from('recipes').select('*').order('created_at', { ascending: true }),
-        client.from('stock_movements').select('*').order('created_at', { ascending: false }).limit(500),
-        client.from('purchase_orders').select('*').order('created_at', { ascending: false }).limit(250),
-        client.from('goods_receipts').select('*').order('received_at', { ascending: false }).limit(250),
-        client.from('transaction_categories').select('*').order('created_at', { ascending: true }),
-        client.from('transactions').select('*').order('transaction_date', { ascending: false }).limit(500),
-        client.from('cash_register_shifts').select('*').eq('outlet_id', targetOutletId).maybeSingle(),
-        client.from('cash_opname_records').select('*').order('recorded_at', { ascending: false }).limit(100),
-        client.from('financial_adjustments').select('*').order('created_at', { ascending: false }),
-        client.from('financial_account_overrides').select('*'),
-        client.from('tax_configs').select('*').eq('outlet_id', targetOutletId).maybeSingle(),
-        client.from('tax_payments').select('*').order('payment_date', { ascending: false }),
-        client.from('shift_templates').select('*').order('start_time', { ascending: true }),
-        client.from('shift_assignments').select('*').order('work_date', { ascending: false }).limit(300),
-        client.from('attendance_logs').select('*').order('work_date', { ascending: false }).limit(300),
-        client.from('incentive_schemes').select('*').order('id', { ascending: true }),
-        client.from('incentive_records').select('*').order('created_at', { ascending: false }).limit(250),
-        client.from('reviews').select('*').order('source_created_at', { ascending: false }).limit(300),
-        client.from('review_integrations').select('*').order('id', { ascending: true }),
-        client.from('webhook_logs').select('*').order('received_at', { ascending: false }).limit(200),
-        client.from('complaints').select('*').order('created_at', { ascending: false }).limit(200),
-        client.from('support_tickets').select('*').order('updated_at', { ascending: false }).limit(200),
-        targetUserId
-          ? client.from('help_preferences').select('*').eq('user_id', targetUserId).maybeSingle()
-          : Promise.resolve({ data: null, error: null }),
-        client
-          .from('daily_checklists')
-          .select('*')
-          .eq('outlet_id', targetOutletId)
-          .eq('work_date', todayIso)
-          .maybeSingle(),
-        client.from('notifications').select('*').order('created_at', { ascending: false }).limit(40),
-        client.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(250),
-      ]);
+      ] = await withSyncTimeout(
+        Promise.all([
+          client.from('outlets').select('*').order('created_at', { ascending: true }),
+          client.from('outlet_settings').select('*').eq('outlet_id', targetOutletId).maybeSingle(),
+          client.from('roles').select('*').order('id', { ascending: true }),
+          client.from('staff_members').select('*').order('created_at', { ascending: true }),
+          client.from('staff_permissions').select('*'),
+          client.from('suppliers').select('*').order('created_at', { ascending: true }),
+          client.from('menu_items').select('*').order('catalog_order', { ascending: true }),
+          client.from('inventory_items').select('*').order('catalog_order', { ascending: true }),
+          client.from('inventory_custom_categories').select('*').order('created_at', { ascending: true }),
+          client.from('recipes').select('*').order('created_at', { ascending: true }),
+          client.from('stock_movements').select('*').order('created_at', { ascending: false }).limit(500),
+          client.from('purchase_orders').select('*').order('created_at', { ascending: false }).limit(250),
+          client.from('goods_receipts').select('*').order('received_at', { ascending: false }).limit(250),
+          client.from('transaction_categories').select('*').order('created_at', { ascending: true }),
+          client.from('transactions').select('*').order('transaction_date', { ascending: false }).limit(500),
+          client.from('cash_register_shifts').select('*').eq('outlet_id', targetOutletId).maybeSingle(),
+          client.from('cash_opname_records').select('*').order('recorded_at', { ascending: false }).limit(100),
+          client.from('financial_adjustments').select('*').order('created_at', { ascending: false }),
+          client.from('financial_account_overrides').select('*'),
+          client.from('tax_configs').select('*').eq('outlet_id', targetOutletId).maybeSingle(),
+          client.from('tax_payments').select('*').order('payment_date', { ascending: false }),
+          client.from('shift_templates').select('*').order('start_time', { ascending: true }),
+          client.from('shift_assignments').select('*').order('work_date', { ascending: false }).limit(300),
+          client.from('attendance_logs').select('*').order('work_date', { ascending: false }).limit(300),
+          client.from('incentive_schemes').select('*').order('id', { ascending: true }),
+          client.from('incentive_records').select('*').order('created_at', { ascending: false }).limit(250),
+          client.from('reviews').select('*').order('source_created_at', { ascending: false }).limit(300),
+          client.from('review_integrations').select('*').order('id', { ascending: true }),
+          client.from('webhook_logs').select('*').order('received_at', { ascending: false }).limit(200),
+          client.from('complaints').select('*').order('created_at', { ascending: false }).limit(200),
+          client.from('support_tickets').select('*').order('updated_at', { ascending: false }).limit(200),
+          targetUserId
+            ? client.from('help_preferences').select('*').eq('user_id', targetUserId).maybeSingle()
+            : Promise.resolve({ data: null, error: null }),
+          client
+            .from('daily_checklists')
+            .select('*')
+            .eq('outlet_id', targetOutletId)
+            .eq('work_date', todayIso)
+            .maybeSingle(),
+          client.from('notifications').select('*').order('created_at', { ascending: false }).limit(40),
+          client.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(250),
+        ]),
+        15000,
+        'memuat data workspace',
+      );
 
       const firstError = [
         outletsRes,
@@ -478,6 +499,7 @@ export async function hydrateWorkspaceData({
     } finally {
       dbState.hydrating = false;
       inFlightHydration = null;
+      inFlightHydrationKey = null;
     }
   })();
 
