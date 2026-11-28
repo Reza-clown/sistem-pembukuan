@@ -45,6 +45,7 @@ create table if not exists public.outlets (
   updated_at timestamptz not null default now()
 );
 
+drop trigger if exists trg_outlets_updated_at on public.outlets;
 create trigger trg_outlets_updated_at
   before update on public.outlets
   for each row execute function public.set_updated_at();
@@ -66,6 +67,7 @@ create table if not exists public.outlet_settings (
   updated_at timestamptz not null default now()
 );
 
+drop trigger if exists trg_outlet_settings_updated_at on public.outlet_settings;
 create trigger trg_outlet_settings_updated_at
   before update on public.outlet_settings
   for each row execute function public.set_updated_at();
@@ -86,6 +88,7 @@ create table if not exists public.roles (
   updated_at timestamptz not null default now()
 );
 
+drop trigger if exists trg_roles_updated_at on public.roles;
 create trigger trg_roles_updated_at
   before update on public.roles
   for each row execute function public.set_updated_at();
@@ -135,6 +138,7 @@ create index if not exists idx_staff_members_email on public.staff_members(lower
 create index if not exists idx_staff_members_status on public.staff_members(status);
 create index if not exists idx_staff_members_auth_user_id on public.staff_members(auth_user_id);
 
+drop trigger if exists trg_staff_members_updated_at on public.staff_members;
 create trigger trg_staff_members_updated_at
   before update on public.staff_members
   for each row execute function public.set_updated_at();
@@ -156,6 +160,7 @@ create table if not exists public.profiles (
 create index if not exists idx_profiles_outlet_id on public.profiles(outlet_id);
 create index if not exists idx_profiles_role_id on public.profiles(role_id);
 
+drop trigger if exists trg_profiles_updated_at on public.profiles;
 create trigger trg_profiles_updated_at
   before update on public.profiles
   for each row execute function public.set_updated_at();
@@ -169,6 +174,7 @@ create table if not exists public.staff_permissions (
   updated_at timestamptz not null default now()
 );
 
+drop trigger if exists trg_staff_permissions_updated_at on public.staff_permissions;
 create trigger trg_staff_permissions_updated_at
   before update on public.staff_permissions
   for each row execute function public.set_updated_at();
@@ -262,6 +268,7 @@ create table if not exists public.suppliers (
 
 create index if not exists idx_suppliers_outlet_status on public.suppliers(outlet_id, status);
 
+drop trigger if exists trg_suppliers_updated_at on public.suppliers;
 create trigger trg_suppliers_updated_at
   before update on public.suppliers
   for each row execute function public.set_updated_at();
@@ -299,6 +306,7 @@ create table if not exists public.menu_items (
 create index if not exists idx_menu_items_outlet_active on public.menu_items(outlet_id, is_active);
 create index if not exists idx_menu_items_sku on public.menu_items(sku);
 
+drop trigger if exists trg_menu_items_updated_at on public.menu_items;
 create trigger trg_menu_items_updated_at
   before update on public.menu_items
   for each row execute function public.set_updated_at();
@@ -333,6 +341,7 @@ create table if not exists public.inventory_items (
 create index if not exists idx_inventory_items_outlet_type on public.inventory_items(outlet_id, type);
 create index if not exists idx_inventory_items_supplier_id on public.inventory_items(supplier_id);
 
+drop trigger if exists trg_inventory_items_updated_at on public.inventory_items;
 create trigger trg_inventory_items_updated_at
   before update on public.inventory_items
   for each row execute function public.set_updated_at();
@@ -363,6 +372,7 @@ create table if not exists public.recipes (
 
 create index if not exists idx_recipes_product_id on public.recipes(product_id);
 
+drop trigger if exists trg_recipes_updated_at on public.recipes;
 create trigger trg_recipes_updated_at
   before update on public.recipes
   for each row execute function public.set_updated_at();
@@ -414,6 +424,7 @@ create table if not exists public.purchase_orders (
 create index if not exists idx_purchase_orders_outlet_status on public.purchase_orders(outlet_id, status);
 create index if not exists idx_purchase_orders_supplier_id on public.purchase_orders(supplier_id);
 
+drop trigger if exists trg_purchase_orders_updated_at on public.purchase_orders;
 create trigger trg_purchase_orders_updated_at
   before update on public.purchase_orders
   for each row execute function public.set_updated_at();
@@ -502,6 +513,7 @@ create index if not exists idx_transactions_user_id on public.transactions(user_
 create index if not exists idx_transactions_type_status on public.transactions(type, status);
 create index if not exists idx_transactions_receipt_number on public.transactions(receipt_number);
 
+drop trigger if exists trg_transactions_updated_at on public.transactions;
 create trigger trg_transactions_updated_at
   before update on public.transactions
   for each row execute function public.set_updated_at();
@@ -522,6 +534,7 @@ create table if not exists public.cash_register_shifts (
   updated_at timestamptz not null default now()
 );
 
+drop trigger if exists trg_cash_register_shifts_updated_at on public.cash_register_shifts;
 create trigger trg_cash_register_shifts_updated_at
   before update on public.cash_register_shifts
   for each row execute function public.set_updated_at();
@@ -572,6 +585,7 @@ create table if not exists public.financial_account_overrides (
   updated_at timestamptz not null default now()
 );
 
+drop trigger if exists trg_financial_account_overrides_updated_at on public.financial_account_overrides;
 create trigger trg_financial_account_overrides_updated_at
   before update on public.financial_account_overrides
   for each row execute function public.set_updated_at();
@@ -595,6 +609,7 @@ create table if not exists public.tax_configs (
   updated_at timestamptz not null default now()
 );
 
+drop trigger if exists trg_tax_configs_updated_at on public.tax_configs;
 create trigger trg_tax_configs_updated_at
   before update on public.tax_configs
   for each row execute function public.set_updated_at();
@@ -643,6 +658,7 @@ create table if not exists public.shift_templates (
   updated_at timestamptz not null default now()
 );
 
+drop trigger if exists trg_shift_templates_updated_at on public.shift_templates;
 create trigger trg_shift_templates_updated_at
   before update on public.shift_templates
   for each row execute function public.set_updated_at();
@@ -667,6 +683,7 @@ create table if not exists public.shift_assignments (
 create index if not exists idx_shift_assignments_outlet_date on public.shift_assignments(outlet_id, work_date);
 create index if not exists idx_shift_assignments_staff_date on public.shift_assignments(staff_id, work_date);
 
+drop trigger if exists trg_shift_assignments_updated_at on public.shift_assignments;
 create trigger trg_shift_assignments_updated_at
   before update on public.shift_assignments
   for each row execute function public.set_updated_at();
@@ -692,6 +709,7 @@ create table if not exists public.attendance_logs (
 create index if not exists idx_attendance_logs_staff_date on public.attendance_logs(staff_id, work_date);
 create index if not exists idx_attendance_logs_outlet_date on public.attendance_logs(outlet_id, work_date);
 
+drop trigger if exists trg_attendance_logs_updated_at on public.attendance_logs;
 create trigger trg_attendance_logs_updated_at
   before update on public.attendance_logs
   for each row execute function public.set_updated_at();
@@ -713,6 +731,7 @@ create table if not exists public.incentive_schemes (
   updated_at timestamptz not null default now()
 );
 
+drop trigger if exists trg_incentive_schemes_updated_at on public.incentive_schemes;
 create trigger trg_incentive_schemes_updated_at
   before update on public.incentive_schemes
   for each row execute function public.set_updated_at();
@@ -748,6 +767,7 @@ create table if not exists public.incentive_records (
 create index if not exists idx_incentive_records_staff_period on public.incentive_records(staff_id, period);
 create index if not exists idx_incentive_records_status on public.incentive_records(status);
 
+drop trigger if exists trg_incentive_records_updated_at on public.incentive_records;
 create trigger trg_incentive_records_updated_at
   before update on public.incentive_records
   for each row execute function public.set_updated_at();
@@ -787,6 +807,7 @@ create table if not exists public.reviews (
 create index if not exists idx_reviews_outlet_platform on public.reviews(outlet_id, platform);
 create index if not exists idx_reviews_source_date on public.reviews(source_created_at desc);
 
+drop trigger if exists trg_reviews_updated_at on public.reviews;
 create trigger trg_reviews_updated_at
   before update on public.reviews
   for each row execute function public.set_updated_at();
@@ -812,6 +833,7 @@ create table if not exists public.review_integrations (
   updated_at timestamptz not null default now()
 );
 
+drop trigger if exists trg_review_integrations_updated_at on public.review_integrations;
 create trigger trg_review_integrations_updated_at
   before update on public.review_integrations
   for each row execute function public.set_updated_at();
@@ -854,6 +876,7 @@ create table if not exists public.complaints (
 
 create index if not exists idx_complaints_outlet_status on public.complaints(outlet_id, status);
 
+drop trigger if exists trg_complaints_updated_at on public.complaints;
 create trigger trg_complaints_updated_at
   before update on public.complaints
   for each row execute function public.set_updated_at();
@@ -885,6 +908,7 @@ create table if not exists public.support_tickets (
 create index if not exists idx_support_tickets_outlet_status on public.support_tickets(outlet_id, status);
 create index if not exists idx_support_tickets_user_id on public.support_tickets(user_id);
 
+drop trigger if exists trg_support_tickets_updated_at on public.support_tickets;
 create trigger trg_support_tickets_updated_at
   before update on public.support_tickets
   for each row execute function public.set_updated_at();
@@ -896,6 +920,7 @@ create table if not exists public.help_preferences (
   updated_at timestamptz not null default now()
 );
 
+drop trigger if exists trg_help_preferences_updated_at on public.help_preferences;
 create trigger trg_help_preferences_updated_at
   before update on public.help_preferences
   for each row execute function public.set_updated_at();
@@ -910,6 +935,7 @@ create table if not exists public.daily_checklists (
 
 create index if not exists idx_daily_checklists_outlet_date on public.daily_checklists(outlet_id, work_date);
 
+drop trigger if exists trg_daily_checklists_updated_at on public.daily_checklists;
 create trigger trg_daily_checklists_updated_at
   before update on public.daily_checklists
   for each row execute function public.set_updated_at();
@@ -1037,38 +1063,46 @@ revoke all on all tables in schema public from anon;
 grant insert on public.support_tickets to anon;
 
 -- Policies: profiles (kepemilikan user_id + manajemen oleh pengguna gerai aktif)
+drop policy if exists "profiles_select_authenticated" on public.profiles;
 create policy "profiles_select_authenticated" on public.profiles
   for select to authenticated
   using ((select private.is_active_outlet_member(outlet_id)));
 
+drop policy if exists "profiles_insert_own" on public.profiles;
 create policy "profiles_insert_own" on public.profiles
   for insert to authenticated
   with check ((select auth.uid()) = id);
 
+drop policy if exists "profiles_update_authenticated" on public.profiles;
 create policy "profiles_update_authenticated" on public.profiles
   for update to authenticated
   using ((select auth.uid()) = id or (select private.is_active_outlet_member(outlet_id)))
   with check ((select auth.uid()) = id or (select private.is_active_outlet_member(outlet_id)));
 
 -- Policies: help_preferences (per user auth.uid())
+drop policy if exists "help_prefs_select_own" on public.help_preferences;
 create policy "help_prefs_select_own" on public.help_preferences
   for select to authenticated
   using ((select auth.uid()) = user_id);
 
+drop policy if exists "help_prefs_insert_own" on public.help_preferences;
 create policy "help_prefs_insert_own" on public.help_preferences
   for insert to authenticated
   with check ((select auth.uid()) = user_id);
 
+drop policy if exists "help_prefs_update_own" on public.help_preferences;
 create policy "help_prefs_update_own" on public.help_preferences
   for update to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
 
+drop policy if exists "help_prefs_delete_own" on public.help_preferences;
 create policy "help_prefs_delete_own" on public.help_preferences
   for delete to authenticated
   using ((select auth.uid()) = user_id);
 
 -- Policies: support_tickets (publik anon hanya boleh INSERT contact_admin terbatas, authenticated full outlet)
+drop policy if exists "support_tickets_anon_contact_insert" on public.support_tickets;
 create policy "support_tickets_anon_contact_insert" on public.support_tickets
   for insert to anon
   with check (
@@ -1080,45 +1114,55 @@ create policy "support_tickets_anon_contact_insert" on public.support_tickets
     and length(trim(description)) >= 10
   );
 
+drop policy if exists "support_tickets_select_auth" on public.support_tickets;
 create policy "support_tickets_select_auth" on public.support_tickets
   for select to authenticated
   using ((select private.is_active_outlet_member(outlet_id)));
 
+drop policy if exists "support_tickets_insert_auth" on public.support_tickets;
 create policy "support_tickets_insert_auth" on public.support_tickets
   for insert to authenticated
   with check ((select private.is_active_outlet_member(outlet_id)));
 
+drop policy if exists "support_tickets_update_auth" on public.support_tickets;
 create policy "support_tickets_update_auth" on public.support_tickets
   for update to authenticated
   using ((select private.is_active_outlet_member(outlet_id)))
   with check ((select private.is_active_outlet_member(outlet_id)));
 
+drop policy if exists "support_tickets_delete_auth" on public.support_tickets;
 create policy "support_tickets_delete_auth" on public.support_tickets
   for delete to authenticated
   using ((select private.is_active_outlet_member(outlet_id)));
 
 -- Policies: outlets & roles (tabel master gerai dan peran)
+drop policy if exists "outlets_select_auth" on public.outlets;
 create policy "outlets_select_auth" on public.outlets
   for select to authenticated
   using ((select private.is_active_outlet_member(id)));
 
+drop policy if exists "outlets_insert_auth" on public.outlets;
 create policy "outlets_insert_auth" on public.outlets
   for insert to authenticated
   with check ((select private.is_active_outlet_member(null)));
 
+drop policy if exists "outlets_update_auth" on public.outlets;
 create policy "outlets_update_auth" on public.outlets
   for update to authenticated
   using ((select private.is_active_outlet_member(id)))
   with check ((select private.is_active_outlet_member(id)));
 
+drop policy if exists "roles_select_auth" on public.roles;
 create policy "roles_select_auth" on public.roles
   for select to authenticated
   using ((select private.is_active_outlet_member(null)));
 
+drop policy if exists "roles_insert_auth" on public.roles;
 create policy "roles_insert_auth" on public.roles
   for insert to authenticated
   with check ((select private.is_active_outlet_member(null)));
 
+drop policy if exists "roles_update_auth" on public.roles;
 create policy "roles_update_auth" on public.roles
   for update to authenticated
   using ((select private.is_active_outlet_member(null)))
@@ -1163,6 +1207,10 @@ declare
   ];
 begin
   foreach tbl in array outlet_tables loop
+    execute format('drop policy if exists %I on public.%I', tbl || '_select_auth', tbl);
+    execute format('drop policy if exists %I on public.%I', tbl || '_insert_auth', tbl);
+    execute format('drop policy if exists %I on public.%I', tbl || '_update_auth', tbl);
+    execute format('drop policy if exists %I on public.%I', tbl || '_delete_auth', tbl);
     execute format(
       'create policy %I on public.%I for select to authenticated using ((select private.is_active_outlet_member(outlet_id)))',
       tbl || '_select_auth', tbl
