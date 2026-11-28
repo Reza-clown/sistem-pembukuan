@@ -143,18 +143,18 @@ function buildSyncedDashboardTransactions(catalogProducts = getProducts()) {
         menuLabel: trx.description,
       });
       return {
-        id: `#${trx.id}`,
+        id: trx.receiptNumber || `#${trx.id}`,
         type: trx.type,
-        menu: trx.description,
-        customer: trx.customerName || trx.paymentLabel,
+        menu: trx.description || 'Transaksi Gerai',
+        customer: trx.customerName || trx.paymentLabel || 'Pelanggan Gerai',
         time: formatWibTimeOnly(trx.transactionDate || trx.createdAt),
         status: trx.status || 'completed',
         amount: trx.amount,
-        paymentMethod: trx.paymentLabel,
+        paymentMethod: trx.paymentLabel || trx.paymentMethod || 'Tunai Kasir',
         cashier: trx.cashierName || 'Arif Yuridul Firdaus',
         channel:
           trx.type === 'expense'
-            ? `Beban Toko (${trx.categoryBadgeId})`
+            ? `Beban Toko (${trx.categoryBadgeId || 'Operasional'})`
             : 'Kasir POS',
         iconKey: linkedProduct?.iconKey || 'box',
         product: linkedProduct,
@@ -248,7 +248,8 @@ export default function DashboardPage({
     };
     const syncWorkspace = () => {
       const nextCatalog = getProducts();
-      setMenus((prev) => buildSyncedTopMenus(prev, nextCatalog));
+      const latestTopMenus = getDashboardSnapshot({ period: 'year', chartRange: '7d' }).topMenus;
+      setMenus(buildSyncedTopMenus(latestTopMenus || INITIAL_TOP_MENUS, nextCatalog));
       setTransactions(buildSyncedDashboardTransactions(nextCatalog));
       setLiveSettings(getOutletSettings());
       setNotifications(getSharedNotifications());
@@ -316,10 +317,10 @@ export default function DashboardPage({
 
     return transactions.filter(
       (trx) =>
-        trx.id.toLowerCase().includes(combinedQuery) ||
-        trx.menu.toLowerCase().includes(combinedQuery) ||
-        trx.customer.toLowerCase().includes(combinedQuery) ||
-        trx.cashier.toLowerCase().includes(combinedQuery),
+        String(trx.id || '').toLowerCase().includes(combinedQuery) ||
+        String(trx.menu || '').toLowerCase().includes(combinedQuery) ||
+        String(trx.customer || '').toLowerCase().includes(combinedQuery) ||
+        String(trx.cashier || '').toLowerCase().includes(combinedQuery),
     );
   }, [transactions, searchQuery]);
 

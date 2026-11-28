@@ -156,66 +156,142 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
         ];
 
   const dbProducts = Array.isArray(dbState.products) ? dbState.products : [];
+  const dbRecipes = Array.isArray(dbState.recipes) ? dbState.recipes : [];
+  const dbInventory = Array.isArray(dbState.inventoryItems) ? dbState.inventoryItems : [];
   const topMenus =
     dbProducts.length > 0
       ? [...dbProducts]
           .filter((p) => p.isActive !== false)
           .sort((a, b) => (Number(b.monthlySold) || 0) - (Number(a.monthlySold) || 0))
           .slice(0, 6)
-          .map((p, idx) => ({
-            id: p.id,
-            rank: idx + 1,
-            name: p.name,
-            sku: p.sku,
-            soldDisplay: String(p.monthlySold || 0),
-            unitId: 'Terjual',
-            unitEn: 'Sold',
-            price: Number(p.sellingPrice) || 0,
-            hpp: Number(p.hpp) || 0,
-          }))
+          .map((p, idx) => {
+            const fallbackMenu = INITIAL_TOP_MENUS[idx % INITIAL_TOP_MENUS.length] || INITIAL_TOP_MENUS[0];
+            const linkedRecipe = dbRecipes.find(
+              (r) => r.id === p.recipeId || r.productId === p.id,
+            );
+            const recipeIngredients =
+              linkedRecipe && Array.isArray(linkedRecipe.ingredients) && linkedRecipe.ingredients.length > 0
+                ? linkedRecipe.ingredients.map((ing) => {
+                    const invMatch = dbInventory.find((inv) => inv.id === ing.inventoryItemId);
+                    const label = ing.name || invMatch?.name || 'Bahan Baku';
+                    const qtyText = ing.quantity ? ` ${ing.quantity}${ing.unit || invMatch?.unit || ''}` : '';
+                    return `${label}${qtyText}`;
+                  })
+                : fallbackMenu?.ingredients || ['Bahan baku sesuai standar resep gerai'];
+
+            const hasLowIngredient =
+              linkedRecipe && Array.isArray(linkedRecipe.ingredients)
+                ? linkedRecipe.ingredients.some((ing) => {
+                    const invMatch = dbInventory.find((inv) => inv.id === ing.inventoryItemId);
+                    return invMatch ? Number(invMatch.quantity) <= Number(invMatch.minStock) : false;
+                  })
+                : false;
+
+            const soldQty = Number(p.monthlySold) || 0;
+            return {
+              id: p.id,
+              rank: idx + 1,
+              name: p.name || fallbackMenu.name,
+              sku: p.sku || fallbackMenu.sku,
+              soldDisplay: String(soldQty),
+              soldCount: soldQty,
+              unitId: 'Terjual',
+              unitEn: 'Sold',
+              price: Number(p.sellingPrice) || 0,
+              hpp: Number(p.hpp) || 0,
+              stockStatusId: hasLowIngredient ? 'Stok Menipis' : 'Tersedia',
+              stockStatusEn: hasLowIngredient ? 'Low Stock' : 'In Stock',
+              isLowStock: hasLowIngredient,
+              highlightOrange: idx === 0,
+              iconKey: p.iconKey || fallbackMenu?.iconKey || 'pie',
+              ingredients: recipeIngredients,
+              catalogProduct: p,
+            };
+          })
       : INITIAL_TOP_MENUS;
 
   const recentDbTrx = getRecentTransactions();
   const dashboardTransactions =
     recentDbTrx.length > 0
       ? recentDbTrx.slice(0, 8).map((trx) => ({
-          id: trx.receiptNumber || trx.id,
+          id: trx.receiptNumber || `#${trx.id}`,
           rawId: trx.id,
-          menu: trx.description,
+          menu: trx.description || 'Transaksi Gerai',
           customer: trx.customerName || trx.cashierName || 'Pelanggan Gerai',
           time: `${formatWibTimeOnly(trx.transactionDate)} WIB`,
           amount: Number(trx.amount) || 0,
           type: trx.type,
           status: trx.status === 'cancelled' ? 'cancelled' : trx.status || 'completed',
-          paymentMethod: trx.paymentMethod,
+          paymentMethod: trx.paymentLabel || trx.paymentMethod || 'Tunai Kasir',
+          cashier: trx.cashierName || 'Kasir Gerai',
+          channel:
+            trx.type === 'expense'
+              ? `Beban Toko (${trx.categoryBadgeId || 'Operasional'})`
+              : 'Kasir POS',
+          iconKey: 'box',
         }))
       : INITIAL_TRANSACTIONS;
 
   const activeStaffList = Array.isArray(dbState.staffMembers)
-    ? dbState.staffMembers.filter((s) => s.status === 'active')
+    ? dbState.staffMembers.filter((s) => s.status !== 'inactive')
     : [];
-  const topStaff =
+  const staffTones = ['sky', 'emerald', 'indigo'];
+  const formattedStaff =
     activeStaffList.length > 0
       ? [...activeStaffList]
           .sort((a, b) => {
             const scoreA =
-              Number(a.metrics?.weeklyTargetPct || a.metrics?.cashAccuracyPct || a.metrics?.attendanceRate || 0);
+              Number(
+                a.metrics?.transactionsCount ||
+                  a.metrics?.weeklyTargetPct ||
+                  a.metrics?.cashAccuracyPct ||
+                  a.metrics?.attendanceRate ||
+                  0,
+              );
             const scoreB =
-              Number(b.metrics?.weeklyTargetPct || b.metrics?.cashAccuracyPct || b.metrics?.attendanceRate || 0);
+              Number(
+                b.metrics?.transactionsCount ||
+                  b.metrics?.weeklyTargetPct ||
+                  b.metrics?.cashAccuracyPct ||
+                  b.metrics?.attendanceRate ||
+                  0,
+              );
             return scoreB - scoreA;
-          })[0]
+          })
+          .slice(0, 6)
+          .map((member, idx) => {
+            const fallbackStaff = BEST_STAFF[idx % BEST_STAFF.length] || BEST_STAFF[0];
+            const accuracyNum = member.metrics?.cashAccuracyPct;
+            return {
+              id: member.id,
+              rank: idx + 1,
+              name: member.name || fallbackStaff.name,
+              initials:
+                member.initials ||
+                (member.name ? member.name.slice(0, 2).toUpperCase() : fallbackStaff.initials),
+              transactions: Number(
+                member.metrics?.transactionsCount ?? fallbackStaff?.transactions ?? 0,
+              ),
+              roleId:
+                member.roleId || member.position || member.role || fallbackStaff.roleId,
+              roleEn:
+                member.roleEn || member.position || member.role || fallbackStaff.roleEn,
+              shift:
+                member.shiftStartTime && member.shiftEndTime
+                  ? `${member.shiftStartTime} - ${member.shiftEndTime}`
+                  : fallbackStaff.shift,
+              salesHandled: Number(
+                member.metrics?.revenueHandled ?? fallbackStaff?.salesHandled ?? 0,
+              ),
+              rating: Number(member.metrics?.rating ?? fallbackStaff?.rating ?? 4.9),
+              tone: staffTones.includes(member.avatarTone)
+                ? member.avatarTone
+                : staffTones[idx % staffTones.length],
+              accuracy:
+                accuracyNum != null ? `${accuracyNum}%` : fallbackStaff.accuracy,
+            };
+          })
       : BEST_STAFF;
-
-  const formattedStaff = topStaff && topStaff.name
-    ? {
-        ...BEST_STAFF,
-        id: topStaff.id,
-        name: topStaff.name,
-        roleId: topStaff.roleId || topStaff.position || BEST_STAFF.roleId,
-        roleEn: topStaff.roleEn || topStaff.position || BEST_STAFF.roleEn,
-        avatarInitials: topStaff.initials || topStaff.name.slice(0, 2).toUpperCase(),
-      }
-    : BEST_STAFF;
 
   return {
     sourceMode: dbState.hydrated ? 'supabase' : 'fallback',

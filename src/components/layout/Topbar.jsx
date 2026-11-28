@@ -85,9 +85,23 @@ export default function Topbar({
   const notifWrapRef = useRef(null);
   const profileWrapRef = useRef(null);
 
-  const unreadCount = useMemo(
-    () => notifications.filter((item) => item.unread).length,
+  const safeNotifications = useMemo(
+    () => (Array.isArray(notifications) ? notifications : []),
     [notifications],
+  );
+  const safeMenus = useMemo(() => (Array.isArray(menus) ? menus : []), [menus]);
+  const safeTransactions = useMemo(
+    () => (Array.isArray(transactions) ? transactions : []),
+    [transactions],
+  );
+  const safeStaff = useMemo(
+    () => (Array.isArray(staff) ? staff : staff ? [staff] : []),
+    [staff],
+  );
+
+  const unreadCount = useMemo(
+    () => safeNotifications.filter((item) => item.unread).length,
+    [safeNotifications],
   );
 
   const enrichedMenus = useMemo(() => {
@@ -97,7 +111,7 @@ export default function Topbar({
       byId.set(prod.id, prod);
       bySku.set(String(prod.sku ?? '').trim().replace(/^#/, '').toUpperCase(), prod);
     }
-    return menus.map((item) => {
+    return safeMenus.map((item) => {
       if (item.rawProduct) return item;
       const matched =
         byId.get(item.id) ||
@@ -105,36 +119,36 @@ export default function Topbar({
         null;
       return matched ? { ...item, rawProduct: matched } : item;
     });
-  }, [menus, catalogProducts]);
+  }, [safeMenus, catalogProducts]);
 
   const searchResults = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = String(searchQuery || '').trim().toLowerCase();
     if (!q) return { trx: [], menu: [], people: [], total: 0 };
 
-    const trx = transactions
+    const trx = safeTransactions
       .filter(
         (item) =>
-          item.id.toLowerCase().includes(q) ||
-          item.menu.toLowerCase().includes(q) ||
-          item.customer.toLowerCase().includes(q) ||
-          item.cashier.toLowerCase().includes(q),
+          String(item.id || '').toLowerCase().includes(q) ||
+          String(item.menu || '').toLowerCase().includes(q) ||
+          String(item.customer || '').toLowerCase().includes(q) ||
+          String(item.cashier || '').toLowerCase().includes(q),
       )
       .slice(0, 3);
 
     const menu = enrichedMenus
       .filter(
         (item) =>
-          item.name.toLowerCase().includes(q) ||
-          item.sku.toLowerCase().includes(q),
+          String(item.name || '').toLowerCase().includes(q) ||
+          String(item.sku || '').toLowerCase().includes(q),
       )
       .slice(0, 3);
 
-    const people = staff
+    const people = safeStaff
       .filter(
         (item) =>
-          item.name.toLowerCase().includes(q) ||
-          item.roleId.toLowerCase().includes(q) ||
-          item.roleEn.toLowerCase().includes(q),
+          String(item.name || '').toLowerCase().includes(q) ||
+          String(item.roleId || '').toLowerCase().includes(q) ||
+          String(item.roleEn || '').toLowerCase().includes(q),
       )
       .slice(0, 2);
 
@@ -144,7 +158,7 @@ export default function Topbar({
       people,
       total: trx.length + menu.length + people.length,
     };
-  }, [searchQuery, transactions, enrichedMenus, staff]);
+  }, [searchQuery, safeTransactions, enrichedMenus, safeStaff]);
 
   useEffect(() => {
     const handleClickOutside = (event) => {

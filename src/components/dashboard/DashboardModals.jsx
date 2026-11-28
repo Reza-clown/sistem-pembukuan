@@ -73,12 +73,19 @@ export function RecipeModal({
   onToggleStockStatus,
   onClose,
 }) {
+  const safeMenus = Array.isArray(menus) ? menus : [];
   const activeMenu =
-    menus.find((item) => item.id === selectedMenuId) || menus[0];
+    safeMenus.find((item) => item.id === selectedMenuId) || safeMenus[0];
   if (!activeMenu) return null;
 
-  const unitProfit = activeMenu.price - activeMenu.hpp;
-  const marginPct = Math.round((unitProfit / activeMenu.price) * 100);
+  const unitProfit = (Number(activeMenu.price) || 0) - (Number(activeMenu.hpp) || 0);
+  const marginPct =
+    Number(activeMenu.price) > 0
+      ? Math.round((unitProfit / Number(activeMenu.price)) * 100)
+      : 0;
+  const ingredientsList = Array.isArray(activeMenu.ingredients)
+    ? activeMenu.ingredients
+    : [];
 
   return (
     <ModalShell
@@ -186,7 +193,7 @@ export function RecipeModal({
           </span>
         </h4>
         <ul className="space-y-1.5 rounded-xl border border-[var(--app-border)] p-3">
-          {activeMenu.ingredients.map((ingredient) => (
+          {ingredientsList.map((ingredient) => (
             <li
               key={ingredient}
               className="flex items-center gap-2 text-xs font-medium text-[var(--app-text-primary)]"
@@ -333,17 +340,19 @@ export function TransactionDetailModal({
 }
 
 export function RecordSaleModal({ lang, menus, staff, onAddSale, onClose }) {
-  const [menuId, setMenuId] = useState(menus[0]?.id || 'menu-1');
+  const safeMenus = Array.isArray(menus) ? menus : [];
+  const safeStaff = Array.isArray(staff) ? staff : [];
+  const [menuId, setMenuId] = useState(safeMenus[0]?.id || 'menu-1');
   const [quantity, setQuantity] = useState(1);
   const [customerName, setCustomerName] = useState('');
   const [channel, setChannel] = useState('Dine-in');
   const [paymentMethod, setPaymentMethod] = useState('Tunai Kasir');
   const [cashierName, setCashierName] = useState(
-    staff[0]?.name || 'Marks Hoverson',
+    safeStaff[0]?.name || 'Marks Hoverson',
   );
   const [errorMsg, setErrorMsg] = useState('');
 
-  const selectedMenu = menus.find((item) => item.id === menuId) || menus[0];
+  const selectedMenu = safeMenus.find((item) => item.id === menuId) || safeMenus[0];
   const estimatedTotal = (selectedMenu?.price || 35000) * Math.max(1, quantity);
 
   const handleSubmit = (event) => {
@@ -506,7 +515,7 @@ export function RecordSaleModal({ lang, menus, staff, onAddSale, onClose }) {
               onChange={(e) => setCashierName(e.target.value)}
               className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-medium text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             >
-              {staff.map((person) => (
+              {safeStaff.map((person) => (
                 <option key={person.id} value={person.name}>
                   {person.name}
                 </option>
@@ -551,15 +560,16 @@ export function RecordSaleModal({ lang, menus, staff, onAddSale, onClose }) {
   );
 }
 
-export function StaffDetailModal({ lang, person, onClose }) {
-  if (!person) return null;
-  const roleLabel = lang === 'ID' ? person.roleId : person.roleEn;
+export function StaffDetailModal({ lang, person, staffMember, onClose }) {
+  const target = person || staffMember;
+  if (!target) return null;
+  const roleLabel = lang === 'ID' ? target.roleId : target.roleEn;
 
   return (
     <ModalShell
       titleId="staff-modal-title"
-      title={person.name}
-      subtitle={`${roleLabel} • Peringkat #${person.rank}`}
+      title={target.name}
+      subtitle={`${roleLabel} • Peringkat #${target.rank || 1}`}
       onClose={onClose}
     >
       <div className="grid grid-cols-2 gap-3">
@@ -569,7 +579,7 @@ export function StaffDetailModal({ lang, person, onClose }) {
             <span>{lang === 'ID' ? 'Transaksi Diproses' : 'Orders Processed'}</span>
           </p>
           <p className="mt-1 text-base font-extrabold text-[var(--app-text-primary)] tabular-nums">
-            {person.transactions}
+            {target.transactions ?? 0}
           </p>
         </div>
 
@@ -579,7 +589,7 @@ export function StaffDetailModal({ lang, person, onClose }) {
             <span>{lang === 'ID' ? 'Total Omzet Shift' : 'Shift Revenue'}</span>
           </p>
           <p className="mt-1 text-base font-extrabold text-[var(--app-primary-accent)] tabular-nums">
-            {formatRupiah(person.salesHandled)}
+            {formatRupiah(target.salesHandled || 0)}
           </p>
         </div>
 
@@ -589,7 +599,7 @@ export function StaffDetailModal({ lang, person, onClose }) {
             <span>{lang === 'ID' ? 'Jadwal Shift' : 'Shift Hours'}</span>
           </p>
           <p className="mt-1 text-sm font-bold text-[var(--app-text-primary)] tabular-nums">
-            {person.shift}
+            {target.shift || '-'}
           </p>
         </div>
 
@@ -599,7 +609,7 @@ export function StaffDetailModal({ lang, person, onClose }) {
             <span>{lang === 'ID' ? 'Akurasi & Rating' : 'Accuracy & Rating'}</span>
           </p>
           <p className="mt-1 text-sm font-bold text-[var(--app-success-text)] tabular-nums">
-            {person.accuracy} • {person.rating}/5
+            {target.accuracy || '100%'} • {target.rating ?? 4.9}/5
           </p>
         </div>
       </div>

@@ -22,6 +22,11 @@ export default function BestStaff({
 }) {
   const isId = lang === 'ID';
 
+  const safeStaff = useMemo(
+    () => (Array.isArray(staff) ? staff : staff ? [staff] : []),
+    [staff],
+  );
+
   const summary = useMemo(() => {
     const members = getStaffMembers();
     const activeMembers = members.filter((m) => m.status !== 'inactive');
@@ -29,16 +34,16 @@ export default function BestStaff({
       (m) => m.operationalStatus === 'on_duty' || m.operationalStatus === 'active_pos',
     ).length;
     const shiftState = getActiveCashierShiftState(getRecentTransactions());
-    const shiftTransactions = staff.reduce(
+    const shiftTransactions = safeStaff.reduce(
       (sum, item) => sum + (Number(item.transactions) || 0),
       0,
     );
 
     return {
       totalActive: activeMembers.length,
-      onDutyCount: onDutyCount || staff.length,
+      onDutyCount: onDutyCount || safeStaff.length,
       drawerCode: shiftState?.drawerCode || 'Laci #01',
-      cashierName: shiftState?.cashierName || staff[0]?.name || 'Siti Aminah',
+      cashierName: shiftState?.cashierName || safeStaff[0]?.name || 'Siti Aminah',
       isShiftOpened: shiftState?.isShiftOpened !== false,
       totalTransactions:
         (shiftState?.totalTransactionCount || 0) > 0
@@ -46,7 +51,7 @@ export default function BestStaff({
           : shiftTransactions,
       targetPercent: incentive?.targetPercent ?? 92,
     };
-  }, [staff, incentive]);
+  }, [safeStaff, incentive]);
 
   return (
     <section
@@ -131,7 +136,7 @@ export default function BestStaff({
 
         {/* Compact Top Shift Staff List */}
         <ul className="space-y-2.5">
-          {staff.slice(0, 3).map((person) => {
+          {safeStaff.slice(0, 3).map((person) => {
             const roleLabel = isId ? person.roleId : person.roleEn;
             const trxUnit = isId ? 'Transaksi' : 'Orders';
             const avatarTone = AVATAR_TONES[person.tone] || AVATAR_TONES.sky;
