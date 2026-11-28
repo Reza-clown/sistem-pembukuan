@@ -34,6 +34,7 @@ import { getShiftConfig, updateShiftDefaults } from './cashRegisterService';
 import { getOutlets, syncPrimaryOutletFromSettings } from './staffService';
 import { getTaxConfig, updateTaxConfig } from './taxService';
 import { addSharedNotification } from './transactionService';
+import { deriveUserInitials, getActiveActorName } from '../utils/userIdentity';
 
 export const OUTLET_SETTINGS_STORAGE_KEY = 'pumpkinut_outlet_settings_v1';
 export const OUTLET_SETTINGS_AUDIT_KEY = 'pumpkinut_outlet_settings_audit_v1';
@@ -86,13 +87,7 @@ function mergeWithDefaults(stored) {
 }
 
 function deriveInitials(name) {
-  const parts = String(name ?? '')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (parts.length === 0) return 'AY';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  return deriveUserInitials(name);
 }
 
 function dispatchSettingsUpdated(settings) {
@@ -219,7 +214,7 @@ async function appendSettingsAudit({ section, actor, summaryId, summaryEn }) {
     module: 'outlet_settings',
     category: section,
     action: section,
-    actor: actor || dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+    actor: actor || getActiveActorName(),
     target: section,
     summaryId,
     summaryEn,
@@ -241,7 +236,7 @@ export async function saveOutletProfileAndHours(
   }
 
   const current = getOutletSettings();
-  const actor = actorName || current.owner.name || 'Arif Yuridul Firdaus';
+  const actor = actorName || getActiveActorName();
   const cleanCode = String(profile.code).trim().toUpperCase();
   const cleanName = String(profile.name).trim();
   const cleanDisplayName = String(profile.displayName).trim();
@@ -310,7 +305,7 @@ export async function savePosAndReceiptSettings(
   }
 
   const current = getOutletSettings();
-  const actor = actorName || current.owner.name || 'Arif Yuridul Firdaus';
+  const actor = actorName || getActiveActorName();
   const cleanDrawers = Array.from(
     new Set(
       (pos.drawers || [])
@@ -380,7 +375,7 @@ export async function saveTaxAndBookkeepingSettings(
   }
 
   const current = getOutletSettings();
-  const actor = actorName || current.owner.name || 'Arif Yuridul Firdaus';
+  const actor = actorName || getActiveActorName();
 
   const taxResult = await updateTaxConfig(
     {
@@ -446,7 +441,7 @@ export async function saveHardwareAndAlertsSettings(
   }
 
   const current = getOutletSettings();
-  const actor = actorName || current.owner.name || 'Arif Yuridul Firdaus';
+  const actor = actorName || getActiveActorName();
 
   const draft = {
     ...current,
@@ -573,7 +568,7 @@ export function updateAppearancePreference(patch = {}) {
 export function sendTestOutletNotification(actorName, lang = 'ID') {
   const current = getOutletSettings();
   const nowIso = getCurrentIsoNowWib();
-  const actor = actorName || current.owner.name || 'Arif Yuridul Firdaus';
+  const actor = actorName || getActiveActorName();
   const notifications = addSharedNotification({
     id: `notif-settings-test-${Date.now()}`,
     titleId: `Tes Notifikasi Gerai (${current.profile.code})`,
@@ -601,7 +596,7 @@ export function sendTestOutletNotification(actorName, lang = 'ID') {
 
 export function exportLocalBackupSnapshot(actorName) {
   const current = getOutletSettings();
-  const actor = actorName || current.owner.name || 'Arif Yuridul Firdaus';
+  const actor = actorName || getActiveActorName();
   const entries = {
     [OUTLET_SETTINGS_STORAGE_KEY]: JSON.stringify(current),
     taxConfig: JSON.stringify(getTaxConfig()),
@@ -664,7 +659,7 @@ export async function restoreLocalBackupSnapshot(parsedJson, actorName, lang = '
 
   const restoredSettings = await persistSettingsToDb(mergeWithDefaults(parsedSettings));
   syncThemeStorageKey(Boolean(restoredSettings?.system?.darkMode));
-  const actor = actorName || restoredSettings.owner.name || 'Arif Yuridul Firdaus';
+  const actor = actorName || getActiveActorName();
 
   syncPrimaryOutletFromSettings({
     code: restoredSettings.profile.code,

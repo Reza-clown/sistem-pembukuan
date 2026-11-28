@@ -47,8 +47,10 @@ import {
 } from '../services/outletSettingsService';
 import { getProfitLossReport } from '../services/profitLossService';
 import { getOutlets, getStaffMembers } from '../services/staffService';
-import { fetchTaxData, getTaxConfig } from '../services/taxService';
+import { getTaxConfig, fetchTaxData } from '../services/taxService';
 import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
+import { useAuth } from '../context/authStore';
+import { getActiveActorName } from '../utils/userIdentity';
 import {
   getRecentTransactions,
   getSharedNotifications,
@@ -155,6 +157,7 @@ export default function PengaturanGeraiPage({
 }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const { session, userIdentity } = useAuth();
   const isId = lang === 'ID';
   const shellCopy = DASHBOARD_COPY[lang] || DASHBOARD_COPY.ID;
   const copy = OUTLET_SETTINGS_COPY[lang] || OUTLET_SETTINGS_COPY.ID;
@@ -175,11 +178,13 @@ export default function PengaturanGeraiPage({
   const [auditLogs, setAuditLogs] = useState(() => getOutletSettingsAuditLogs());
   const [outlets, setOutlets] = useState(() => getOutlets());
 
+  const activeOutletId = session?.outletId || outlets[0]?.id || 'OUTLET-001';
+  const activeActorName = userIdentity?.name || getActiveActorName();
   const [staffList] = useState(() => getStaffMembers());
   const [posTransactions] = useState(() => getRecentTransactions());
   const plSummary = useMemo(
-    () => getProfitLossReport({ period: 'month', outletId: 'OUTLET-001' }).summary,
-    [],
+    () => getProfitLossReport({ period: 'month', outletId: activeOutletId }).summary,
+    [activeOutletId],
   );
 
   const [fieldErrors, setFieldErrors] = useState({});
@@ -330,7 +335,7 @@ export default function PengaturanGeraiPage({
     setFieldErrors({});
     setIsSaving(true);
     try {
-      const actor = savedSettings.owner.name;
+      const actor = activeActorName;
       let res;
       if (tabToSave === 'profile') {
         res = await saveOutletProfileAndHours(
@@ -480,7 +485,7 @@ export default function PengaturanGeraiPage({
   };
 
   const handleSendTestNotification = () => {
-    const res = sendTestOutletNotification(savedSettings.owner.name, lang);
+    const res = sendTestOutletNotification(activeActorName, lang);
     setNotifications(res.notifications);
     setAuditLogs(res.auditLogs);
     showToast(
@@ -491,7 +496,7 @@ export default function PengaturanGeraiPage({
   };
 
   const handleExportBackup = () => {
-    const res = exportLocalBackupSnapshot(savedSettings.owner.name);
+    const res = exportLocalBackupSnapshot(activeActorName);
     setAuditLogs(res.auditLogs);
     showToast(
       isId
@@ -503,7 +508,7 @@ export default function PengaturanGeraiPage({
   const handleRestoreBackup = async (parsedJson) => {
     const res = await restoreLocalBackupSnapshot(
       parsedJson,
-      savedSettings.owner.name,
+      activeActorName,
       lang,
     );
     const freshTax = buildTaxFormFromConfig(getTaxConfig());
@@ -524,7 +529,7 @@ export default function PengaturanGeraiPage({
   };
 
   const handleResetDefaults = async () => {
-    const res = await resetOutletSettingsToDefault(savedSettings.owner.name);
+    const res = await resetOutletSettingsToDefault(activeActorName);
     const freshTax = buildTaxFormFromConfig(res.taxConfig);
     setSavedSettings(res.settings);
     setDraftSettings(res.settings);

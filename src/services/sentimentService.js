@@ -4,14 +4,14 @@ import {
   requireSupabaseClient,
 } from '../lib/supabaseClient';
 import { mapReviewFromDb } from '../lib/supabaseMappers';
-import { dbState } from '../lib/workspaceSync';
 import { getCurrentIsoNowWib } from '../utils/dateFormatter';
 import { classifyDemoHeuristicSentiment } from '../utils/sentimentFormatter';
 import { getReviews, saveReviewsList } from './reviewService';
+import { getActiveActorName } from '../utils/userIdentity';
 
 export async function analyzeReviewById(
   reviewId,
-  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+  actorName = getActiveActorName(),
 ) {
   const client = requireSupabaseClient();
   const current = getReviews();
@@ -66,7 +66,7 @@ export async function analyzeReviewById(
 }
 
 export async function analyzeAllUnanalyzedReviews(
-  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+  actorName = getActiveActorName(),
 ) {
   const client = requireSupabaseClient();
   const current = getReviews();

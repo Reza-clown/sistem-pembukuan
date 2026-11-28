@@ -11,6 +11,7 @@ import { dbState, emitDataSync } from '../lib/workspaceSync';
 import { getCurrentIsoNowWib } from '../utils/dateFormatter';
 import { sanitizeReviewText } from '../utils/sentimentFormatter';
 import { addSharedNotification } from './transactionService';
+import { getActiveActorName } from '../utils/userIdentity';
 
 export function getComplaints() {
   return Array.isArray(dbState.complaints) ? dbState.complaints : [];
@@ -50,7 +51,7 @@ function generateComplaintId(existing) {
 
 export async function createComplaint(
   payload,
-  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+  actorName = getActiveActorName(),
 ) {
   const client = requireSupabaseClient();
   const cleanSummary = sanitizeReviewText(payload.summary);
@@ -127,7 +128,7 @@ export async function createComplaint(
 export async function assignComplaintStaff(
   complaintId,
   staffMember,
-  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+  actorName = getActiveActorName(),
 ) {
   const client = requireSupabaseClient();
   const current = getComplaints();
@@ -187,7 +188,7 @@ export async function updateComplaintStatus(
   complaintId,
   nextStatus,
   noteText = '',
-  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+  actorName = getActiveActorName(),
 ) {
   const client = requireSupabaseClient();
   const current = getComplaints();
@@ -249,7 +250,7 @@ export async function updateComplaintStatus(
 export async function addComplaintInternalNote(
   complaintId,
   noteText,
-  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+  actorName = getActiveActorName(),
 ) {
   const client = requireSupabaseClient();
   const cleanNote = sanitizeReviewText(noteText);

@@ -255,12 +255,12 @@ export const INITIAL_OUTLET_SETTINGS = {
     summaryTarget: '0812-8899-2341',
   },
   owner: {
-    name: 'Arif Yuridul Firdaus',
-    initials: 'AY',
+    name: 'Owner Gerai',
+    initials: 'OG',
     roleId: 'Owner Gerai',
     roleEn: 'Outlet Owner',
-    email: 'arif.firdaus@pumpkinutfood.id',
-    phone: '0812-8899-2341',
+    email: '',
+    phone: '',
   },
   system: {
     lang: 'ID',
@@ -269,7 +269,7 @@ export const INITIAL_OUTLET_SETTINGS = {
     sessionIdleTimeoutMin: 30,
   },
   updatedAt: '2026-11-19T08:00:00+07:00',
-  updatedBy: 'Arif Yuridul Firdaus',
+  updatedBy: 'System',
 };
 
 export const OUTLET_SETTINGS_COPY = {

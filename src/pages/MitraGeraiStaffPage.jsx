@@ -77,6 +77,8 @@ import {
   calculateTeamKpis,
 } from '../utils/performanceCalculator';
 import { getCurrentMonthPeriodKey, getTodayWibKey } from '../utils/dateFormatter';
+import { useAuth } from '../context/authStore';
+import { getActiveActorName } from '../utils/userIdentity';
 
 function StaffPageSkeleton({ label }) {
   return (
@@ -181,9 +183,10 @@ export default function MitraGeraiStaffPage({
     getSharedNotifications(),
   );
 
+  const { session, userIdentity, permissions: authPermissions } = useAuth();
   // Domain State
   const [outlets] = useState(() => getOutlets());
-  const activeOutletId = 'OUTLET-001';
+  const activeOutletId = session?.outletId || outlets[0]?.id || 'OUTLET-001';
   const [staffList, setStaffList] = useState(() => getStaffMembers());
   const [shiftTemplates, setShiftTemplates] = useState(() => getShiftTemplates());
   const [shiftAssignments, setShiftAssignments] = useState(() =>
@@ -252,14 +255,23 @@ export default function MitraGeraiStaffPage({
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  // Current acting user (Owner Arif / STF-001)
+  // Current acting user resolved from Supabase Auth + staff directory
   const actorStaff = useMemo(
-    () => staffList.find((m) => m.role === 'owner') || staffList[0],
-    [staffList],
+    () =>
+      staffList.find(
+        (m) =>
+          (session?.userId && m.id === session.userId) ||
+          (session?.authUserId && m.authUserId === session.authUserId) ||
+          (session?.email && m.email?.toLowerCase() === session.email.toLowerCase()),
+      ) ||
+      staffList.find((m) => m.role === 'owner') ||
+      staffList[0],
+    [staffList, session],
   );
+  const actorName = userIdentity?.name || actorStaff?.name || getActiveActorName();
   const actorPermissions = useMemo(
-    () => getStaffEffectivePermissions(actorStaff),
-    [actorStaff],
+    () => authPermissions || getStaffEffectivePermissions(actorStaff),
+    [authPermissions, actorStaff],
   );
 
   const outletsMap = useMemo(
@@ -752,11 +764,11 @@ export default function MitraGeraiStaffPage({
         id: `#${trx.id}`,
         menu: trx.description,
         customer: trx.customerName || trx.paymentLabel,
-        cashier: trx.cashierName || actorStaff?.name || 'Arif Yuridul Firdaus',
+        cashier: trx.cashierName || actorName,
         amount: trx.amount,
         rawTransaction: trx,
       })),
-    [transactions, actorStaff],
+    [transactions, actorName],
   );
 
   const footerTopicContent = {

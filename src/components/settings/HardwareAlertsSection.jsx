@@ -291,7 +291,7 @@ export default function HardwareAlertsSection({
                     onBlur={onBlurValidate}
                     placeholder={
                       notifications.summaryChannel === 'email'
-                        ? 'arif.firdaus@pumpkinutfood.id'
+                        ? 'admin@pumpkinutfood.id'
                         : '0812-8899-2341'
                     }
                     className={inputClass(Boolean(errors.summaryTarget))}

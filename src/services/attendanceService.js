@@ -19,6 +19,7 @@ import {
   parseTimeToMinutes,
 } from '../utils/dateFormatter';
 import { assertPermission } from './permissionService';
+import { getActiveActorName } from '../utils/userIdentity';
 
 export const ATTENDANCE_API_ENDPOINTS = {
   CHECK_IN: '/api/v1/attendance/check-in',
@@ -79,7 +80,7 @@ export async function recordCheckIn({
   staffMember,
   shiftStartTime = '08:00',
   notes = '',
-  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+  actorName = getActiveActorName(),
 }) {
   const client = requireSupabaseClient();
   if (!staffMember) throw new Error('Anggota staf tidak ditemukan.');
@@ -161,7 +162,7 @@ export async function recordCheckIn({
 export async function recordBreakAction({
   staffMember,
   action = 'start',
-  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+  actorName = getActiveActorName(),
 }) {
   const client = requireSupabaseClient();
   const logs = getAttendanceLogs();
@@ -257,7 +258,7 @@ export async function recordBreakAction({
 export async function recordCheckOut({
   staffMember,
   notes = '',
-  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+  actorName = getActiveActorName(),
 }) {
   const client = requireSupabaseClient();
   const logs = getAttendanceLogs();
@@ -325,7 +326,7 @@ export async function updateAttendanceStatusManual({
   nextStatus,
   notes = '',
   actorStaff,
-  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+  actorName = getActiveActorName(),
 }) {
   const client = requireSupabaseClient();
   if (actorStaff) {

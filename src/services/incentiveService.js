@@ -17,6 +17,7 @@ import {
   getCurrentMonthPeriodKey,
 } from '../utils/dateFormatter';
 import { calculateStaffPerformance } from '../utils/performanceCalculator';
+import { getActiveActorName } from '../utils/userIdentity';
 
 export const INCENTIVE_API_ENDPOINTS = {
   LIST: '/api/v1/incentives',
@@ -127,7 +128,7 @@ export async function createIncentiveAward(
     status = 'pending',
     period = getCurrentMonthPeriodKey(),
   },
-  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+  actorName = getActiveActorName(),
 ) {
   const client = requireSupabaseClient();
   if (!staffMember) throw new Error('Pilih anggota staf penerima insentif.');
@@ -194,7 +195,7 @@ export async function createIncentiveAward(
 
 export async function approveIncentiveRecord(
   incentiveId,
-  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+  actorName = getActiveActorName(),
 ) {
   const client = requireSupabaseClient();
   const current = getIncentiveRecords();
@@ -252,7 +253,7 @@ export async function approveIncentiveRecord(
 
 export async function markIncentivePaid(
   incentiveId,
-  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+  actorName = getActiveActorName(),
 ) {
   const client = requireSupabaseClient();
   const current = getIncentiveRecords();
@@ -299,7 +300,7 @@ export async function markIncentivePaid(
 export async function rejectIncentiveRecord(
   incentiveId,
   reason = '',
-  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+  actorName = getActiveActorName(),
 ) {
   const client = requireSupabaseClient();
   const current = getIncentiveRecords();

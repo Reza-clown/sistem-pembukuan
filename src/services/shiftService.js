@@ -22,6 +22,7 @@ import {
 } from './cashRegisterService';
 import { addSharedNotification, getRecentTransactions } from './transactionService';
 import { formatRupiah } from '../utils/currency';
+import { getActiveActorName } from '../utils/userIdentity';
 import {
   addDaysToDateKey,
   formatWibTime,
@@ -90,7 +91,7 @@ export async function fetchShiftData() {
 export async function saveShiftTemplate(
   payload,
   editingId = null,
-  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+  actorName = getActiveActorName(),
 ) {
   const client = requireSupabaseClient();
   const cleanName = String(payload.nameId ?? '').trim();
@@ -192,7 +193,7 @@ export async function saveShiftTemplate(
 
 export async function deleteUnusedShiftTemplate(
   templateId,
-  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+  actorName = getActiveActorName(),
 ) {
   const client = requireSupabaseClient();
   const current = getShiftTemplates();
@@ -267,7 +268,7 @@ export async function assignOrMoveStaffShift(
     customStartTime = null,
     customEndTime = null,
   },
-  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+  actorName = getActiveActorName(),
 ) {
   const client = requireSupabaseClient();
   if (!staffId) throw new Error('Pilih anggota staf terlebih dahulu.');
@@ -377,7 +378,7 @@ export async function duplicateDaySchedule(
   sourceDateKey,
   targetDateKey = addDaysToDateKey(sourceDateKey, 1),
   outletId = dbState.activeOutletId || 'OUTLET-001',
-  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+  actorName = getActiveActorName(),
 ) {
   const client = requireSupabaseClient();
   if (!sourceDateKey || !targetDateKey || sourceDateKey === targetDateKey) {
@@ -492,7 +493,7 @@ export async function openCashierShiftSession(
     shiftScheduleLabel = 'Pagi (08:00 - 16:00)',
     openingNote = '',
   },
-  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+  actorName = getActiveActorName(),
 ) {
   const client = requireSupabaseClient();
   if (!cashierId || !cashierName) {
@@ -590,7 +591,7 @@ export async function reconcileAndCloseCashierShift(
     nextOpeningBalance = null,
     nextShiftLabel = 'Sore (15:30 - 22:00)',
   },
-  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+  actorName = getActiveActorName(),
 ) {
   const client = requireSupabaseClient();
   const opnameRes = await submitCashOpname({

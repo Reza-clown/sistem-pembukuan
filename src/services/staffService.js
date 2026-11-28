@@ -28,6 +28,7 @@ import {
   parseTimeToMinutes,
 } from '../utils/dateFormatter';
 import { calculateStaffPerformance } from '../utils/performanceCalculator';
+import { getActiveActorName } from '../utils/userIdentity';
 import {
   validateBasicUserInfo,
   validateNewUserAccount,
@@ -325,7 +326,7 @@ function buildDefaultMetricsForDepartment(department) {
 
 export async function createStaffMember(
   payload,
-  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+  actorName = getActiveActorName(),
 ) {
   const client = requireSupabaseClient();
   const currentList = getStaffMembers();
@@ -480,7 +481,7 @@ export async function createStaffMember(
 export async function updateStaffMember(
   staffId,
   payload,
-  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+  actorName = getActiveActorName(),
 ) {
   const client = requireSupabaseClient();
   const currentList = getStaffMembers();
@@ -662,7 +663,7 @@ export async function updateStaffMember(
 export async function toggleStaffMemberStatus(
   staffId,
   nextStatus,
-  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+  actorName = getActiveActorName(),
 ) {
   const client = requireSupabaseClient();
   const currentList = getStaffMembers();
@@ -960,7 +961,7 @@ const PERMISSION_ROLE_ACCOUNT_DEFAULTS = {
 
 export async function createSystemUserAccount(
   payload,
-  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+  actorName = getActiveActorName(),
   lang = 'ID',
 ) {
   const client = requireSupabaseClient();
@@ -1129,7 +1130,7 @@ export async function createSystemUserAccount(
 export async function updateUserBasicInfo(
   staffId,
   payload,
-  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+  actorName = getActiveActorName(),
   lang = 'ID',
 ) {
   const client = requireSupabaseClient();

@@ -44,7 +44,9 @@ import {
   toggleGuideBookmark,
   updateTicketStatus,
 } from '../services/helpCenterService';
-import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
+import { useAuth } from '../context/authStore';
+import { getActiveActorName } from '../utils/userIdentity';
+import { DATA_SYNC_EVENT, dbState } from '../lib/workspaceSync';
 import {
   exportLocalBackupSnapshot,
   getOutletSettings,
@@ -94,15 +96,17 @@ function HelpCenterSkeleton({ label }) {
   );
 }
 
-function buildInitialTicketForm(settings) {
+function buildInitialTicketForm(userIdentity = null, settings = null) {
   return {
     category: 'pos_cashier',
     priority: 'normal',
     subject: '',
     referenceLabel: '',
     description: '',
-    reporterName: settings?.owner?.name || 'Arif Yuridul Firdaus',
-    reporterEmail: settings?.owner?.email || 'arif.firdaus@pumpkinutfood.id',
+    reporterName:
+      userIdentity?.name || settings?.owner?.name || 'Pengguna Gerai',
+    reporterEmail:
+      userIdentity?.email || settings?.owner?.email || '',
     attachDiagnostics: true,
   };
 }
@@ -115,6 +119,7 @@ export default function PusatBantuanPage({
 }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const { userIdentity } = useAuth();
   const isId = lang === 'ID';
   const shellCopy = DASHBOARD_COPY[lang] || DASHBOARD_COPY.ID;
   const copy = HELP_CENTER_COPY[lang] || HELP_CENTER_COPY.ID;
@@ -159,7 +164,7 @@ export default function PusatBantuanPage({
   const [selectedTicket, setSelectedTicket] = useState(null);
 
   const [ticketForm, setTicketForm] = useState(() =>
-    buildInitialTicketForm(getOutletSettings()),
+    buildInitialTicketForm(userIdentity, getOutletSettings()),
   );
   const [ticketErrors, setTicketErrors] = useState({});
   const [isSubmittingTicket, setIsSubmittingTicket] = useState(false);
@@ -194,6 +199,19 @@ export default function PusatBantuanPage({
       setTickets(getSupportTickets());
       setNotifications(getSharedNotifications());
       setDiagRevision((r) => r + 1);
+      const actorName = getActiveActorName();
+      const actorEmail =
+        dbState.profile?.email || dbState.activeUserEmail || '';
+      if (actorName || actorEmail) {
+        setTicketForm((prev) => ({
+          ...prev,
+          reporterName:
+            !prev.reporterName || prev.reporterName === 'Pengguna Gerai'
+              ? actorName || prev.reporterName
+              : prev.reporterName,
+          reporterEmail: prev.reporterEmail || actorEmail,
+        }));
+      }
     };
     window.addEventListener(OUTLET_SETTINGS_UPDATED_EVENT, syncHelpWorkspace);
     window.addEventListener(DATA_SYNC_EVENT, syncHelpWorkspace);

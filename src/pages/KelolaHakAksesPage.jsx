@@ -20,7 +20,8 @@ import UserAccountEditorModal from '../components/access/UserAccountEditorModal'
 import CreateUserModal from '../components/access/CreateUserModal';
 import { DASHBOARD_COPY, INITIAL_TOP_MENUS } from '../constants/dashboardData';
 import { PERMISSION_ROLES } from '../constants/staffData';
-import { getOutletSettings } from '../services/outletSettingsService';
+import { useAuth } from '../context/authStore';
+import { getActiveActorName } from '../utils/userIdentity';
 import {
   fetchPermissionCatalog,
   getPermissionAuditLogs,
@@ -150,17 +151,17 @@ export default function KelolaHakAksesPage({
     };
   }, []);
 
-  const primaryOutlet = outlets[0] || {
+  const { userIdentity, activeOutlet } = useAuth();
+  const primaryOutlet = activeOutlet || outlets[0] || {
     id: 'OUTLET-001',
-    name: 'Gerai Produksi Khas Cepu',
+    name: 'Gerai Utama',
   };
 
   const actorName = useMemo(() => {
-    const ownerName = getOutletSettings()?.owner?.name;
-    if (ownerName) return ownerName;
+    if (userIdentity?.name) return userIdentity.name;
     const ownerStaff = staffList.find((m) => m.role === 'owner');
-    return ownerStaff?.name || 'Arif Yuridul Firdaus';
-  }, [staffList]);
+    return ownerStaff?.name || getActiveActorName();
+  }, [userIdentity, staffList]);
 
   const syncAll = useCallback(() => {
     setStaffList(getStaffMembers());

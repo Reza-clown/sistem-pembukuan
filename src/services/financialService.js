@@ -17,6 +17,7 @@ import { addSharedNotification } from './transactionService';
 import { formatRupiah } from '../utils/currency';
 import { formatWibTime, getCurrentIsoNowWib } from '../utils/dateFormatter';
 import { validateAdjustingJournalForm } from '../utils/financialValidation';
+import { getActiveActorName } from '../utils/userIdentity';
 
 export function getAdjustingJournals() {
   return Array.isArray(dbState.financialAdjustments)
@@ -62,7 +63,7 @@ export async function fetchFinancialOverview(params = {}) {
 
 export async function createAdjustingJournalEntry(
   payload,
-  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+  actorName = getActiveActorName(),
 ) {
   const client = requireSupabaseClient();
   const validation = validateAdjustingJournalForm(payload, payload.lang || 'ID');
@@ -167,7 +168,7 @@ export async function createAdjustingJournalEntry(
 export async function updateAccountCategoryMeta(
   accountId,
   patch,
-  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+  actorName = getActiveActorName(),
 ) {
   const client = requireSupabaseClient();
   const targetAcc = INITIAL_FINANCIAL_ACCOUNTS.find((a) => a.id === accountId);

@@ -16,6 +16,7 @@ import {
 import { dbState, emitDataSync } from '../lib/workspaceSync';
 import { addSharedNotification } from './transactionService';
 import { formatRupiah } from '../utils/currency';
+import { getActiveActorName } from '../utils/userIdentity';
 import {
   formatWibTime,
   getCurrentIsoNowWib,
@@ -153,7 +154,7 @@ export function getTaxSummary({
 
 export async function updateTaxConfig(
   payload,
-  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+  actorName = getActiveActorName(),
 ) {
   const client = requireSupabaseClient();
   const validation = validateTaxConfigForm(payload, payload.lang || 'ID');
@@ -211,7 +212,7 @@ export async function updateTaxConfig(
 
 export async function recordTaxPayment(
   payload,
-  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+  actorName = getActiveActorName(),
 ) {
   const client = requireSupabaseClient();
   const validation = validateTaxPaymentForm(payload, payload.lang || 'ID');

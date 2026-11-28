@@ -189,6 +189,7 @@ as $$
 declare
   v_staff record;
   v_default_outlet text;
+  v_role_id text;
   v_full_name text;
 begin
   select id into v_default_outlet from public.outlets order by created_at asc limit 1;
@@ -202,10 +203,37 @@ begin
   limit 1;
 
   v_full_name := coalesce(
-    v_staff.name,
+    nullif(trim(v_staff.name), ''),
     nullif(trim(new.raw_user_meta_data ->> 'full_name'), ''),
-    split_part(coalesce(new.email, 'Pengguna'), '@', 1)
+    nullif(trim(new.raw_user_meta_data ->> 'name'), ''),
+    nullif(
+      initcap(
+        trim(
+          regexp_replace(
+            split_part(coalesce(new.email, ''), '@', 1),
+            '[._-]+',
+            ' ',
+            'g'
+          )
+        )
+      ),
+      ''
+    ),
+    'Pengguna'
   );
+
+  select id into v_role_id
+  from public.roles
+  where id = coalesce(v_staff.permission_role, 'owner')
+  limit 1;
+
+  if v_role_id is null then
+    select id into v_role_id from public.roles order by created_at asc limit 1;
+  end if;
+
+  if v_role_id is null then
+    return new;
+  end if;
 
   insert into public.profiles (id, staff_id, outlet_id, full_name, email, role_id, is_active)
   values (
@@ -214,12 +242,16 @@ begin
     coalesce(v_staff.outlet_id, v_default_outlet),
     v_full_name,
     new.email,
-    coalesce(v_staff.permission_role, 'owner'),
+    v_role_id,
     coalesce(v_staff.status <> 'inactive', true)
   )
   on conflict (id) do update
-    set email = excluded.email,
-        staff_id = coalesce(public.profiles.staff_id, excluded.staff_id);
+    set email = coalesce(excluded.email, public.profiles.email),
+        staff_id = coalesce(public.profiles.staff_id, excluded.staff_id),
+        full_name = case
+          when nullif(trim(public.profiles.full_name), '') is null then excluded.full_name
+          else public.profiles.full_name
+        end;
 
   if v_staff.id is not null and v_staff.auth_user_id is null then
     update public.staff_members
@@ -1066,7 +1098,7 @@ grant insert on public.support_tickets to anon;
 drop policy if exists "profiles_select_authenticated" on public.profiles;
 create policy "profiles_select_authenticated" on public.profiles
   for select to authenticated
-  using ((select private.is_active_outlet_member(outlet_id)));
+  using ((select auth.uid()) = id or (select private.is_active_outlet_member(outlet_id)));
 
 drop policy if exists "profiles_insert_own" on public.profiles;
 create policy "profiles_insert_own" on public.profiles
@@ -1228,5 +1260,71 @@ begin
       tbl || '_delete_auth', tbl
     );
   end loop;
+end;
+$$;
+
+-- ============================================================================
+-- 10. SINKRONISASI IDEMPOTEN USER AUTH.USERS -> PROFILES & STAFF_MEMBERS
+-- ============================================================================
+do $$
+declare
+  v_default_outlet text;
+  v_default_role text;
+begin
+  select id into v_default_outlet from public.outlets order by created_at asc limit 1;
+  select id into v_default_role from public.roles where id = 'owner' limit 1;
+  if v_default_role is null then
+    select id into v_default_role from public.roles order by created_at asc limit 1;
+  end if;
+
+  if v_default_outlet is not null and v_default_role is not null then
+    insert into public.profiles (id, staff_id, outlet_id, full_name, email, role_id, is_active)
+    select
+      u.id,
+      sm.id,
+      coalesce(sm.outlet_id, v_default_outlet),
+      coalesce(
+        nullif(trim(sm.name), ''),
+        nullif(trim(u.raw_user_meta_data ->> 'full_name'), ''),
+        nullif(trim(u.raw_user_meta_data ->> 'name'), ''),
+        nullif(
+          initcap(
+            trim(
+              regexp_replace(
+                split_part(coalesce(u.email, ''), '@', 1),
+                '[._-]+',
+                ' ',
+                'g'
+              )
+            )
+          ),
+          ''
+        ),
+        'Pengguna'
+      ),
+      u.email,
+      coalesce(
+        (select r.id from public.roles r where r.id = sm.permission_role limit 1),
+        v_default_role
+      ),
+      coalesce(sm.status <> 'inactive', true)
+    from auth.users u
+    left join public.staff_members sm
+      on lower(sm.email) = lower(u.email)
+    on conflict (id) do update
+      set email = coalesce(excluded.email, public.profiles.email),
+          staff_id = coalesce(public.profiles.staff_id, excluded.staff_id),
+          full_name = case
+            when nullif(trim(public.profiles.full_name), '') is null then excluded.full_name
+            else public.profiles.full_name
+          end,
+          outlet_id = coalesce(public.profiles.outlet_id, excluded.outlet_id);
+
+    update public.staff_members sm
+    set auth_user_id = u.id
+    from auth.users u
+    where sm.auth_user_id is null
+      and lower(sm.email) = lower(u.email);
+  end if;
 end;
 $$;

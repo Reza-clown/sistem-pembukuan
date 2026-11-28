@@ -20,6 +20,7 @@ import {
   normalizeRating,
   sanitizeReviewText,
 } from '../utils/sentimentFormatter';
+import { getActiveActorName } from '../utils/userIdentity';
 
 function escapeCsvCell(value) {
   const str = String(value ?? '');
@@ -92,7 +93,7 @@ export async function fetchReviews(filters = {}) {
 
 export async function createManualReview(
   payload,
-  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+  actorName = getActiveActorName(),
 ) {
   const client = requireSupabaseClient();
   const current = getReviews();
@@ -249,7 +250,7 @@ function parseCsvLine(line) {
 export async function importReviewsFromCsv(
   csvText,
   defaultPlatform = 'manual_import',
-  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+  actorName = getActiveActorName(),
 ) {
   const client = requireSupabaseClient();
   const lines = String(csvText ?? '')
@@ -403,7 +404,7 @@ export async function saveReviewResponse(
   {
     content,
     mode = 'draft',
-    actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+    actorName = getActiveActorName(),
     integrations = [],
   },
 ) {
@@ -503,7 +504,7 @@ export async function updateReviewAction(
   reviewId,
   actionType,
   payload = {},
-  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+  actorName = getActiveActorName(),
 ) {
   const client = requireSupabaseClient();
   const current = getReviews();

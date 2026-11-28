@@ -4,13 +4,13 @@ import {
 } from './navigationData';
 
 export const USER_PROFILE = {
-  name: 'Arif Yuridul Firdaus',
+  name: 'Pengguna Gerai',
   roleId: 'Owner Gerai',
   roleEn: 'Outlet Owner',
-  initials: 'AY',
-  email: 'arif.firdaus@pumpkinutfood.id',
-  outletName: 'Pumpkinut Khas Cepu',
-  outletAddress: 'Jl. Giyanti 40, Kali Gagakan, Ngroto, Kec. Cepu, Kabupaten Blora, Jawa Tengah',
+  initials: 'PG',
+  email: '',
+  outletName: 'Gerai Aktif',
+  outletAddress: '',
 };
 
 export const SIDEBAR_NAVIGATION = {
@@ -61,7 +61,7 @@ export const DASHBOARD_COPY = {
     profileHelpCenter: 'Pusat Bantuan',
     profileStatePreview: 'Simulasi State UI',
     profileSignOut: 'Keluar Sistem',
-    greeting: 'Halo, Arif Yuridul Firdaus',
+    greeting: 'Halo, Pengguna',
     greetingSub: 'Ringkasan performa dan aktivitas gerai.',
     recordSaleBtn: 'Catat Transaksi',
     downloadReportBtn: 'Unduh Laporan',
@@ -126,7 +126,7 @@ export const DASHBOARD_COPY = {
     profileHelpCenter: 'Help Center',
     profileStatePreview: 'UI State Preview',
     profileSignOut: 'Sign Out',
-    greeting: 'Hello, Arif Yuridul Firdaus',
+    greeting: 'Hello, User',
     greetingSub: 'Store performance and activity overview.',
     recordSaleBtn: 'Record Sale',
     downloadReportBtn: 'Download Report',

@@ -521,7 +521,7 @@ export default function HelpTicketsSection({
                 type="button"
                 onClick={() =>
                   onCopyText(
-                    `${outletProfile?.displayName || 'Gerai Produksi Khas Cepu'} (${outletProfile?.code || 'CPU-01'}) - ${outletProfile?.email || 'arif.firdaus@pumpkinutfood.id'}`,
+                    `${outletProfile?.displayName || 'Gerai Aktif'} (${outletProfile?.code || 'CPU-01'}) - ${outletProfile?.email || 'admin@pumpkinutfood.id'}`,
                     isId
                       ? 'Identitas gerai berhasil disalin ke clipboard.'
                       : 'Outlet identity copied to clipboard.',

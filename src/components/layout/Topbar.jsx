@@ -13,7 +13,9 @@ import {
   Sun,
   X,
 } from 'lucide-react';
-import { USER_PROFILE } from '../../constants/dashboardData';
+import { useAuth } from '../../context/authStore';
+import { DATA_SYNC_EVENT } from '../../lib/workspaceSync';
+import { resolveActiveUserIdentity } from '../../utils/userIdentity';
 import { ProductThumbnail } from '../dashboard/CulinaryIcons';
 import { formatRupiah } from '../../services/dashboardService';
 import { getProducts, PRODUCTS_UPDATED_EVENT } from '../../services/productService';
@@ -45,6 +47,14 @@ export default function Topbar({
   uiState,
   onChangeUiState,
 }) {
+  const {
+    user,
+    profile,
+    staffMember,
+    activeOutlet,
+    roleInfo,
+    userIdentity,
+  } = useAuth();
   const [searchOpen, setSearchOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -60,26 +70,57 @@ export default function Topbar({
         Array.isArray(event?.detail) ? event.detail : getProducts(),
       );
     };
+    const syncAll = () => {
+      setOutletSettings(getOutletSettings());
+      setCatalogProducts(getProducts());
+    };
     window.addEventListener(OUTLET_SETTINGS_UPDATED_EVENT, syncSettings);
     window.addEventListener(PRODUCTS_UPDATED_EVENT, syncProducts);
+    window.addEventListener(DATA_SYNC_EVENT, syncAll);
     return () => {
       window.removeEventListener(OUTLET_SETTINGS_UPDATED_EVENT, syncSettings);
       window.removeEventListener(PRODUCTS_UPDATED_EVENT, syncProducts);
+      window.removeEventListener(DATA_SYNC_EVENT, syncAll);
     };
   }, []);
 
-  const profileMeta = useMemo(
-    () => ({
-      name: outletSettings?.owner?.name || USER_PROFILE.name,
-      roleId: outletSettings?.owner?.roleId || USER_PROFILE.roleId,
-      roleEn: outletSettings?.owner?.roleEn || USER_PROFILE.roleEn,
-      initials: outletSettings?.owner?.initials || USER_PROFILE.initials,
-      email: outletSettings?.owner?.email || USER_PROFILE.email,
-      outletName: outletSettings?.profile?.displayName || USER_PROFILE.outletName,
-      outletAddress: outletSettings?.profile?.address || USER_PROFILE.outletAddress,
-    }),
-    [outletSettings],
-  );
+  const profileMeta = useMemo(() => {
+    const resolved =
+      userIdentity ||
+      resolveActiveUserIdentity({
+        user,
+        profile,
+        staffMember,
+        activeOutlet,
+        outletSettings,
+        roleInfo,
+      });
+
+    return {
+      name: resolved.name,
+      roleId: resolved.roleLabelId,
+      roleEn: resolved.roleLabelEn,
+      initials: resolved.initials,
+      email: resolved.email || '-',
+      outletName:
+        outletSettings?.profile?.displayName ||
+        activeOutlet?.displayName ||
+        activeOutlet?.name ||
+        resolved.outletName,
+      outletAddress:
+        outletSettings?.profile?.address ||
+        activeOutlet?.address ||
+        resolved.outletAddress,
+    };
+  }, [
+    userIdentity,
+    user,
+    profile,
+    staffMember,
+    activeOutlet,
+    outletSettings,
+    roleInfo,
+  ]);
 
   const searchWrapRef = useRef(null);
   const notifWrapRef = useRef(null);

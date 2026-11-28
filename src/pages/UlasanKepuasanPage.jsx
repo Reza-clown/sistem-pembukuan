@@ -76,6 +76,8 @@ import {
   sortReviews,
 } from '../utils/reviewFilters';
 import { getTodayWibKey } from '../utils/dateFormatter';
+import { useAuth } from '../context/authStore';
+import { getActiveActorName } from '../utils/userIdentity';
 
 function ReviewsPageSkeleton({ label }) {
   return (
@@ -181,9 +183,10 @@ export default function UlasanKepuasanPage({
   );
   const [referenceDate] = useState(() => new Date());
 
+  const { session, userIdentity, permissions: authPermissions } = useAuth();
   // Core data & context
   const [outlets] = useState(() => getOutlets());
-  const activeOutletId = 'OUTLET-001';
+  const activeOutletId = session?.outletId || outlets[0]?.id || 'OUTLET-001';
   const [staffList] = useState(() => getStaffMembers());
   const [products, setProducts] = useState(() => getProducts());
   const [transactions] = useState(() => getRecentTransactions());
@@ -264,12 +267,21 @@ export default function UlasanKepuasanPage({
   }, [searchQuery]);
 
   const actorStaff = useMemo(
-    () => staffList.find((m) => m.role === 'owner') || staffList[0],
-    [staffList],
+    () =>
+      staffList.find(
+        (m) =>
+          (session?.userId && m.id === session.userId) ||
+          (session?.authUserId && m.authUserId === session.authUserId) ||
+          (session?.email && m.email?.toLowerCase() === session.email.toLowerCase()),
+      ) ||
+      staffList.find((m) => m.role === 'owner') ||
+      staffList[0],
+    [staffList, session],
   );
+  const actorName = userIdentity?.name || actorStaff?.name || getActiveActorName();
   const actorPermissions = useMemo(
-    () => getStaffEffectivePermissions(actorStaff),
-    [actorStaff],
+    () => authPermissions || getStaffEffectivePermissions(actorStaff),
+    [authPermissions, actorStaff],
   );
   const canExport = Boolean(actorPermissions.export);
   const canUpdate = Boolean(actorPermissions.update);
@@ -750,11 +762,11 @@ export default function UlasanKepuasanPage({
         id: `#${trx.id}`,
         menu: trx.description,
         customer: trx.customerName || trx.paymentLabel,
-        cashier: trx.cashierName || actorStaff?.name || 'Arif Yuridul Firdaus',
+        cashier: trx.cashierName || actorName,
         amount: trx.amount,
         rawTransaction: trx,
       })),
-    [transactions, actorStaff],
+    [transactions, actorName],
   );
 
   const footerTopicContent = {

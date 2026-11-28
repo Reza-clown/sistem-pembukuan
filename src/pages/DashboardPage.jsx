@@ -41,6 +41,8 @@ import {
   markSharedNotificationRead,
   voidTransaction,
 } from '../services/transactionService';
+import { useAuth } from '../context/authStore';
+import { getActiveActorName } from '../utils/userIdentity';
 import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
 import {
   getOutletSettings,
@@ -151,7 +153,7 @@ function buildSyncedDashboardTransactions(catalogProducts = getProducts()) {
         status: trx.status || 'completed',
         amount: trx.amount,
         paymentMethod: trx.paymentLabel || trx.paymentMethod || 'Tunai Kasir',
-        cashier: trx.cashierName || 'Arif Yuridul Firdaus',
+        cashier: trx.cashierName || getActiveActorName(),
         channel:
           trx.type === 'expense'
             ? `Beban Toko (${trx.categoryBadgeId || 'Operasional'})`
@@ -181,16 +183,20 @@ export default function DashboardPage({
 }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const { userIdentity, session } = useAuth();
   const baseCopy = DASHBOARD_COPY[lang] || DASHBOARD_COPY.ID;
-  const [liveSettings, setLiveSettings] = useState(() => getOutletSettings());
+  const [, setLiveSettings] = useState(() => getOutletSettings());
 
   const copy = useMemo(() => {
-    const ownerName = liveSettings?.owner?.name || 'Arif Yuridul Firdaus';
+    const activeName =
+      userIdentity?.name ||
+      session?.name ||
+      (lang === 'ID' ? 'Pengguna' : 'User');
     return {
       ...baseCopy,
-      greeting: lang === 'ID' ? `Halo, ${ownerName}` : `Hello, ${ownerName}`,
+      greeting: lang === 'ID' ? `Halo, ${activeName}` : `Hello, ${activeName}`,
     };
-  }, [baseCopy, lang, liveSettings]);
+  }, [baseCopy, lang, userIdentity, session]);
 
   const [activeMenu, setActiveMenu] = useState(
     () => location.state?.openSection || 'dashboard',

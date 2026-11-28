@@ -17,6 +17,7 @@ import {
 } from '../lib/workspaceSync';
 import { getCurrentIsoNowWib } from '../utils/dateFormatter';
 import { validatePasswordChange } from '../utils/userAccessValidation';
+import { getActiveActorName } from '../utils/userIdentity';
 
 export const PERMISSION_API_ENDPOINTS = {
   GET_PERMISSIONS: '/api/v1/permissions',
@@ -141,7 +142,7 @@ export function logUserAccessAudit({
     module: 'permission',
     category,
     action: category,
-    actor: actor || dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+    actor: actor || getActiveActorName(),
     target,
     summaryId,
     summaryEn,
@@ -186,7 +187,7 @@ export async function updateRolePermissionMatrix(roleId, capabilitiesPatch, acto
     entityId: roleId,
     category: 'role',
     action: 'role_updated',
-    actor: actorName || dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+    actor: actorName || getActiveActorName(),
     target: roleInfo?.labelId || roleId,
     summaryId: `Izin default role "${roleInfo?.labelId || roleId}" diperbarui.`,
     summaryEn: `Default permissions updated for role "${roleInfo?.labelEn || roleId}".`,
@@ -293,7 +294,7 @@ export async function updateStaffPermissions({
     entityId: staffId,
     category: 'permission',
     action: 'staff_permission_updated',
-    actor: actorName || dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+    actor: actorName || getActiveActorName(),
     target: `${staffName} (${staffId})`,
     summaryId: `Role (${roleInfo?.labelId || permissionRole}) & izin spesifik ${staffName} diperbarui.`,
     summaryEn: `Role (${roleInfo?.labelEn || permissionRole}) & permissions updated for ${staffName}.`,
@@ -360,7 +361,7 @@ export async function resetStaffPermissionsToRoleDefault(
     entityId: staffId,
     category: 'permission',
     action: 'permission_reset',
-    actor: actorName || dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+    actor: actorName || getActiveActorName(),
     target: `${staffName} (${staffId})`,
     summaryId: `Izin ${staffName} dikembalikan ke default role "${roleInfo?.labelId || resolvedRole}".`,
     summaryEn: `Permissions for ${staffName} reset to "${roleInfo?.labelEn || resolvedRole}" role defaults.`,
@@ -445,7 +446,7 @@ export async function updateUserPassword({
   }
 
   const nowIso = getCurrentIsoNowWib();
-  const actor = actorName || dbState.profile?.full_name || 'Arif Yuridul Firdaus';
+  const actor = actorName || getActiveActorName();
   const nextPasswordMeta = {
     passwordConfigured: true,
     passwordSet: true,

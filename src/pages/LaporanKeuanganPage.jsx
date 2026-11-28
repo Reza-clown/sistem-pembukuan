@@ -60,6 +60,8 @@ import {
 import { getFinancialPeriodOptions } from '../utils/profitLossCalculator';
 import { validateCustomDateRange } from '../utils/financialValidation';
 import { getCurrentMonthPeriodKey, getTodayWibKey } from '../utils/dateFormatter';
+import { useAuth } from '../context/authStore';
+import { getActiveActorName } from '../utils/userIdentity';
 
 function FinancePageSkeleton({ label }) {
   return (
@@ -164,9 +166,10 @@ export default function LaporanKeuanganPage({
   );
   const [referenceDate] = useState(() => new Date());
 
+  const { session, userIdentity, permissions: authPermissions } = useAuth();
   // Single active production outlet & Staff RBAC context
   const [outlets] = useState(() => getOutlets());
-  const activeOutletId = 'OUTLET-001';
+  const activeOutletId = session?.outletId || outlets[0]?.id || 'OUTLET-001';
   const [staffList] = useState(() => getStaffMembers());
   const [dataRevision, setDataRevision] = useState(0);
 
@@ -218,12 +221,21 @@ export default function LaporanKeuanganPage({
   }, [searchQuery]);
 
   const actorStaff = useMemo(
-    () => staffList.find((m) => m.role === 'owner') || staffList[0],
-    [staffList],
+    () =>
+      staffList.find(
+        (m) =>
+          (session?.userId && m.id === session.userId) ||
+          (session?.authUserId && m.authUserId === session.authUserId) ||
+          (session?.email && m.email?.toLowerCase() === session.email.toLowerCase()),
+      ) ||
+      staffList.find((m) => m.role === 'owner') ||
+      staffList[0],
+    [staffList, session],
   );
+  const actorName = userIdentity?.name || actorStaff?.name || getActiveActorName();
   const actorPermissions = useMemo(
-    () => getStaffEffectivePermissions(actorStaff),
-    [actorStaff],
+    () => authPermissions || getStaffEffectivePermissions(actorStaff),
+    [authPermissions, actorStaff],
   );
 
   const canExport = Boolean(actorPermissions.export);
@@ -496,7 +508,7 @@ export default function LaporanKeuanganPage({
   const handleCreateAdjustment = async (payload) => {
     const res = await createAdjustingJournalEntry(
       { ...payload, outletId: activeOutletId },
-      actorStaff?.name || 'Arif Yuridul Firdaus',
+      actorName,
     );
     setDataRevision((v) => v + 1);
     setNotifications(getSharedNotifications());
@@ -508,11 +520,7 @@ export default function LaporanKeuanganPage({
   };
 
   const handleUpdateAccountMeta = async (accountId, patch) => {
-    await updateAccountCategoryMeta(
-      accountId,
-      patch,
-      actorStaff?.name || 'Arif Yuridul Firdaus',
-    );
+    await updateAccountCategoryMeta(accountId, patch, actorName);
     setDataRevision((v) => v + 1);
     showToast(
       isId ? 'Data kategori pos berhasil diperbarui.' : 'Account metadata updated.',
@@ -522,7 +530,7 @@ export default function LaporanKeuanganPage({
   const handleSaveCashReconciliation = async (payload) => {
     const res = await reconcileAndCloseCashierShift(
       { mode: 'reconcile', ...payload },
-      actorStaff?.name || 'Arif Yuridul Firdaus',
+      actorName,
     );
     setDataRevision((v) => v + 1);
     showToast(
@@ -533,10 +541,7 @@ export default function LaporanKeuanganPage({
   };
 
   const handleCloseShiftZReport = async (payload) => {
-    await reconcileAndCloseCashierShift(
-      { mode: 'close', ...payload },
-      actorStaff?.name || 'Arif Yuridul Firdaus',
-    );
+    await reconcileAndCloseCashierShift({ mode: 'close', ...payload }, actorName);
     setDataRevision((v) => v + 1);
     showToast(
       isId
@@ -546,7 +551,7 @@ export default function LaporanKeuanganPage({
   };
 
   const handleSaveTaxConfig = async (payload) => {
-    await updateTaxConfig(payload, actorStaff?.name || 'Arif Yuridul Firdaus');
+    await updateTaxConfig(payload, actorName);
     setDataRevision((v) => v + 1);
     showToast(
       isId
@@ -556,10 +561,7 @@ export default function LaporanKeuanganPage({
   };
 
   const handleRecordTaxPayment = async (payload) => {
-    const res = await recordTaxPayment(
-      payload,
-      actorStaff?.name || 'Arif Yuridul Firdaus',
-    );
+    const res = await recordTaxPayment(payload, actorName);
     setDataRevision((v) => v + 1);
     setNotifications(getSharedNotifications());
     showToast(
@@ -623,11 +625,11 @@ export default function LaporanKeuanganPage({
         id: `#${trx.id}`,
         menu: trx.description,
         customer: trx.customerName || trx.paymentLabel,
-        cashier: trx.cashierName || actorStaff?.name || 'Arif Yuridul Firdaus',
+        cashier: trx.cashierName || actorName,
         amount: trx.amount,
         rawTransaction: trx,
       })),
-    [plReport.transactions, actorStaff],
+    [plReport.transactions, actorName],
   );
 
   const footerTopicContent = {
