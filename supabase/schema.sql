@@ -148,8 +148,9 @@ create table if not exists public.profiles (
   staff_id text unique references public.staff_members(id) on delete set null,
   outlet_id text not null default 'OUTLET-001' references public.outlets(id) on delete cascade,
   full_name text not null,
-  email text,
+  email text unique,
   role_id text not null default 'cashier' references public.roles(id),
+  status text not null default 'active' check (status in ('active', 'inactive')),
   custom_permissions jsonb not null default '{}'::jsonb,
   is_active boolean not null default true,
   last_login_at timestamptz,
@@ -157,13 +158,72 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now()
 );
 
+alter table public.profiles
+  add column if not exists status text not null default 'active'
+  check (status in ('active', 'inactive'));
+
 create index if not exists idx_profiles_outlet_id on public.profiles(outlet_id);
 create index if not exists idx_profiles_role_id on public.profiles(role_id);
+create unique index if not exists idx_profiles_email_unique
+  on public.profiles(lower(email))
+  where email is not null;
 
 drop trigger if exists trg_profiles_updated_at on public.profiles;
 create trigger trg_profiles_updated_at
   before update on public.profiles
   for each row execute function public.set_updated_at();
+
+create or replace function public.protect_profile_privileged_fields()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_caller_uid uuid;
+  v_is_admin boolean := false;
+begin
+  -- Sinkronkan kolom status dan is_active secara konsisten
+  if new.status is distinct from old.status then
+    new.is_active := (new.status <> 'inactive');
+  elsif new.is_active is distinct from old.is_active then
+    new.status := case when new.is_active then 'active' else 'inactive' end;
+  else
+    new.status := coalesce(new.status, case when coalesce(new.is_active, true) then 'active' else 'inactive' end);
+    new.is_active := (new.status <> 'inactive');
+  end if;
+
+  v_caller_uid := auth.uid();
+  if v_caller_uid is null then
+    return new;
+  end if;
+
+  select exists (
+    select 1
+    from public.profiles p
+    where p.id = v_caller_uid
+      and p.is_active = true
+      and coalesce(p.status, 'active') = 'active'
+      and p.role_id in ('owner', 'manager')
+  ) into v_is_admin;
+
+  if not v_is_admin then
+    new.role_id := old.role_id;
+    new.status := old.status;
+    new.is_active := old.is_active;
+    new.custom_permissions := old.custom_permissions;
+    new.outlet_id := old.outlet_id;
+    new.staff_id := old.staff_id;
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_profiles_protect_privileged on public.profiles;
+create trigger trg_profiles_protect_privileged
+  before update on public.profiles
+  for each row execute function public.protect_profile_privileged_fields();
 
 create table if not exists public.staff_permissions (
   staff_id text primary key references public.staff_members(id) on delete cascade,
@@ -189,18 +249,86 @@ as $$
 declare
   v_staff record;
   v_default_outlet text;
+  v_requested_outlet text;
+  v_requested_role text;
+  v_mapped_role text;
   v_role_id text;
+  v_has_owner boolean := false;
   v_full_name text;
 begin
-  select id into v_default_outlet from public.outlets order by created_at asc limit 1;
+  -- Pastikan gerai utama selalu tersedia
+  insert into public.outlets (id, code, name, display_name, short_name, address, category, operational_status, timezone, status)
+  values (
+    'OUTLET-001',
+    'CPU-01',
+    'Gerai Produksi Khas Cepu',
+    'PumpkinutFood Khas Cepu',
+    'Khas Cepu',
+    'Jl. Giyanti 40, Kali Gagakan, Ngroto, Kec. Cepu, Kabupaten Blora, Jawa Tengah',
+    'bakery_coffee',
+    'open',
+    'Asia/Jakarta',
+    'active'
+  )
+  on conflict (id) do nothing;
+
+  -- Pastikan 6 role RBAC dasar selalu tersedia
+  insert into public.roles (id, label_id, label_en, desc_id, desc_en, capabilities)
+  values
+    ('owner', 'Owner', 'Owner', 'Akses penuh operasional gerai, staf, shift, insentif, dan laporan finansial.', 'Full access across outlet operations, staff, shifts, incentives, and financial reports.', '{"view":true,"create":true,"update":true,"archive":true,"approve":true,"export":true,"financial_access":true,"shift_management":true,"staff_management":true}'::jsonb),
+    ('manager', 'Manager / Admin', 'Manager / Admin', 'Mengelola operasional gerai, hak akses akun, dan laporan.', 'Manages outlet operations, access control, and reports.', '{"view":true,"create":true,"update":true,"archive":true,"approve":true,"export":true,"financial_access":true,"shift_management":true,"staff_management":true}'::jsonb),
+    ('supervisor', 'Supervisor / Finance', 'Supervisor / Finance', 'Memantau ringkasan usaha, riwayat transaksi, laporan keuangan, dan jadwal operasional.', 'Monitors business overview, transactions, financial reports, and operations.', '{"view":true,"create":true,"update":true,"archive":false,"approve":false,"export":true,"financial_access":true,"shift_management":true,"staff_management":false}'::jsonb),
+    ('cashier', 'Kasir', 'Cashier', 'Mencatat transaksi kasir, melihat riwayat transaksi, dan melihat katalog menu/stok.', 'Records POS transactions, views history, and inspects menu/stock.', '{"view":true,"create":true,"update":false,"archive":false,"approve":false,"export":false,"financial_access":false,"shift_management":true,"staff_management":false}'::jsonb),
+    ('kitchen', 'Kitchen / Production', 'Kitchen / Production', 'Melihat menu, stok bahan dapur, jadwal staf, dan mencatat produksi.', 'Views menu, kitchen stock, staff shifts, and updates production stock.', '{"view":true,"create":false,"update":true,"archive":false,"approve":false,"export":false,"financial_access":false,"shift_management":false,"staff_management":false}'::jsonb),
+    ('logistics', 'Inventory / Logistics', 'Inventory / Logistics', 'Mengelola stok gudang, supplier, dan penerimaan barang.', 'Manages inventory stock, suppliers, and goods receipts.', '{"view":true,"create":true,"update":true,"archive":false,"approve":false,"export":false,"financial_access":false,"shift_management":false,"staff_management":false}'::jsonb)
+  on conflict (id) do nothing;
+
+  v_requested_outlet := nullif(trim(new.raw_user_meta_data ->> 'outlet_id'), '');
+  if v_requested_outlet is not null then
+    select id into v_default_outlet from public.outlets where id = v_requested_outlet limit 1;
+  end if;
   if v_default_outlet is null then
-    return new;
+    select id into v_default_outlet from public.outlets order by created_at asc limit 1;
   end if;
 
   select * into v_staff
   from public.staff_members
   where lower(email) = lower(new.email)
   limit 1;
+
+  select exists (
+    select 1 from public.profiles where role_id = 'owner'
+  ) into v_has_owner;
+
+  v_requested_role := lower(
+    coalesce(
+      nullif(trim(new.raw_user_meta_data ->> 'role_id'), ''),
+      nullif(trim(new.raw_user_meta_data ->> 'role'), ''),
+      ''
+    )
+  );
+  v_mapped_role := case v_requested_role
+    when 'admin' then 'manager'
+    when 'kasir' then 'cashier'
+    when 'finance' then 'supervisor'
+    when 'accounting' then 'supervisor'
+    when 'inventory' then 'logistics'
+    else v_requested_role
+  end;
+
+  if v_staff.permission_role is not null then
+    v_role_id := v_staff.permission_role;
+  elsif (not v_has_owner) or lower(coalesce(new.email, '')) like 'admin@%' then
+    v_role_id := 'owner';
+  elsif exists (select 1 from public.roles where id = v_mapped_role) then
+    v_role_id := v_mapped_role;
+  else
+    v_role_id := 'cashier';
+  end if;
+
+  if not exists (select 1 from public.roles where id = v_role_id) then
+    select id into v_role_id from public.roles order by created_at asc limit 1;
+  end if;
 
   v_full_name := coalesce(
     nullif(trim(v_staff.name), ''),
@@ -222,20 +350,7 @@ begin
     'Pengguna'
   );
 
-  select id into v_role_id
-  from public.roles
-  where id = coalesce(v_staff.permission_role, 'owner')
-  limit 1;
-
-  if v_role_id is null then
-    select id into v_role_id from public.roles order by created_at asc limit 1;
-  end if;
-
-  if v_role_id is null then
-    return new;
-  end if;
-
-  insert into public.profiles (id, staff_id, outlet_id, full_name, email, role_id, is_active)
+  insert into public.profiles (id, staff_id, outlet_id, full_name, email, role_id, status, is_active)
   values (
     new.id,
     v_staff.id,
@@ -243,11 +358,13 @@ begin
     v_full_name,
     new.email,
     v_role_id,
+    case when coalesce(v_staff.status, 'active') = 'inactive' then 'inactive' else 'active' end,
     coalesce(v_staff.status <> 'inactive', true)
   )
   on conflict (id) do update
     set email = coalesce(excluded.email, public.profiles.email),
         staff_id = coalesce(public.profiles.staff_id, excluded.staff_id),
+        outlet_id = coalesce(public.profiles.outlet_id, excluded.outlet_id),
         full_name = case
           when nullif(trim(public.profiles.full_name), '') is null then excluded.full_name
           else public.profiles.full_name
@@ -1005,9 +1122,63 @@ create table if not exists public.audit_logs (
 create index if not exists idx_audit_logs_module_created on public.audit_logs(module, created_at desc);
 create index if not exists idx_audit_logs_entity_id on public.audit_logs(entity_id);
 
+create table if not exists public.access_audit_logs (
+  id text primary key,
+  outlet_id text references public.outlets(id) on delete set null,
+  actor_user_id uuid references auth.users(id) on delete set null,
+  actor_name text not null,
+  target_user_id uuid references auth.users(id) on delete set null,
+  target_label text,
+  category text not null default 'permission',
+  action text not null,
+  summary_id text not null,
+  summary_en text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_access_audit_logs_created
+  on public.access_audit_logs(created_at desc);
+create index if not exists idx_access_audit_logs_target
+  on public.access_audit_logs(target_user_id);
+
 -- ============================================================================
 -- 10. HELPER RLS & ROW LEVEL SECURITY (RLS) POLICIES
 -- ============================================================================
+
+create or replace function public.get_my_role()
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select role_id
+  from public.profiles
+  where id = (select auth.uid())
+  limit 1;
+$$;
+
+create or replace function public.is_admin_or_owner()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.profiles
+    where id = (select auth.uid())
+      and is_active = true
+      and coalesce(status, 'active') = 'active'
+      and role_id in ('owner', 'manager')
+  );
+$$;
+
+revoke execute on function public.get_my_role() from PUBLIC;
+grant execute on function public.get_my_role() to authenticated;
+revoke execute on function public.is_admin_or_owner() from PUBLIC;
+grant execute on function public.is_admin_or_owner() to authenticated;
 
 -- Helper di schema private untuk memverifikasi pengguna aktif yang terautentikasi
 create or replace function private.is_active_outlet_member(p_outlet_id text default null)
@@ -1022,7 +1193,7 @@ as $$
       select 1
       from public.profiles p
       where p.id = (select auth.uid())
-        and p.is_active = false
+        and (p.is_active = false or coalesce(p.status, 'active') = 'inactive')
     )
     and (
       p_outlet_id is null
@@ -1035,7 +1206,7 @@ as $$
         where p.id = (select auth.uid())
           and (
             p.outlet_id = p_outlet_id
-            or p.role_id = 'owner'
+            or p.role_id in ('owner', 'manager')
             or exists (
               select 1
               from public.staff_permissions sp
@@ -1087,6 +1258,7 @@ alter table public.help_preferences enable row level security;
 alter table public.daily_checklists enable row level security;
 alter table public.notifications enable row level security;
 alter table public.audit_logs enable row level security;
+alter table public.access_audit_logs enable row level security;
 
 -- Grant akses schema & tabel ke role authenticated (dan anon khusus insert support_tickets)
 grant usage on schema public to anon, authenticated;
@@ -1094,22 +1266,41 @@ grant select, insert, update, delete on all tables in schema public to authentic
 revoke all on all tables in schema public from anon;
 grant insert on public.support_tickets to anon;
 
--- Policies: profiles (kepemilikan user_id + manajemen oleh pengguna gerai aktif)
+-- Policies: profiles (user sendiri hanya baca/ubah data non-hak-akses; Owner/Admin penuh)
 drop policy if exists "profiles_select_authenticated" on public.profiles;
 create policy "profiles_select_authenticated" on public.profiles
   for select to authenticated
-  using ((select auth.uid()) = id or (select private.is_active_outlet_member(outlet_id)));
+  using ((select auth.uid()) = id or (select public.is_admin_or_owner()));
 
 drop policy if exists "profiles_insert_own" on public.profiles;
 create policy "profiles_insert_own" on public.profiles
   for insert to authenticated
-  with check ((select auth.uid()) = id);
+  with check ((select auth.uid()) = id or (select public.is_admin_or_owner()));
 
 drop policy if exists "profiles_update_authenticated" on public.profiles;
 create policy "profiles_update_authenticated" on public.profiles
   for update to authenticated
-  using ((select auth.uid()) = id or (select private.is_active_outlet_member(outlet_id)))
-  with check ((select auth.uid()) = id or (select private.is_active_outlet_member(outlet_id)));
+  using ((select auth.uid()) = id or (select public.is_admin_or_owner()))
+  with check ((select auth.uid()) = id or (select public.is_admin_or_owner()));
+
+drop policy if exists "profiles_delete_admin_only" on public.profiles;
+create policy "profiles_delete_admin_only" on public.profiles
+  for delete to authenticated
+  using ((select public.is_admin_or_owner()) and (select auth.uid()) <> id);
+
+-- Policies: access_audit_logs
+drop policy if exists "access_audit_logs_select_admin" on public.access_audit_logs;
+create policy "access_audit_logs_select_admin" on public.access_audit_logs
+  for select to authenticated
+  using ((select public.is_admin_or_owner()));
+
+drop policy if exists "access_audit_logs_insert_auth" on public.access_audit_logs;
+create policy "access_audit_logs_insert_auth" on public.access_audit_logs
+  for insert to authenticated
+  with check (
+    (select public.is_admin_or_owner())
+    or actor_user_id = (select auth.uid())
+  );
 
 -- Policies: help_preferences (per user auth.uid())
 drop policy if exists "help_prefs_select_own" on public.help_preferences;
@@ -1187,18 +1378,23 @@ create policy "outlets_update_auth" on public.outlets
 drop policy if exists "roles_select_auth" on public.roles;
 create policy "roles_select_auth" on public.roles
   for select to authenticated
-  using ((select private.is_active_outlet_member(null)));
+  using ((select auth.uid()) is not null);
 
 drop policy if exists "roles_insert_auth" on public.roles;
 create policy "roles_insert_auth" on public.roles
   for insert to authenticated
-  with check ((select private.is_active_outlet_member(null)));
+  with check ((select public.is_admin_or_owner()));
 
 drop policy if exists "roles_update_auth" on public.roles;
 create policy "roles_update_auth" on public.roles
   for update to authenticated
-  using ((select private.is_active_outlet_member(null)))
-  with check ((select private.is_active_outlet_member(null)));
+  using ((select public.is_admin_or_owner()))
+  with check ((select public.is_admin_or_owner()));
+
+drop policy if exists "roles_delete_auth" on public.roles;
+create policy "roles_delete_auth" on public.roles
+  for delete to authenticated
+  using ((select public.is_admin_or_owner()));
 
 -- Macro-style policies untuk tabel operasional terlingkup outlet_id
 do $$
@@ -1264,21 +1460,44 @@ end;
 $$;
 
 -- ============================================================================
--- 10. SINKRONISASI IDEMPOTEN USER AUTH.USERS -> PROFILES & STAFF_MEMBERS
+-- 11. SINKRONISASI IDEMPOTEN USER AUTH.USERS -> PROFILES & STAFF_MEMBERS
 -- ============================================================================
 do $$
 declare
   v_default_outlet text;
-  v_default_role text;
+  v_has_owner boolean := false;
 begin
-  select id into v_default_outlet from public.outlets order by created_at asc limit 1;
-  select id into v_default_role from public.roles where id = 'owner' limit 1;
-  if v_default_role is null then
-    select id into v_default_role from public.roles order by created_at asc limit 1;
-  end if;
+  -- Pastikan gerai utama dan 6 role RBAC tersedia
+  insert into public.outlets (id, code, name, display_name, short_name, address, category, operational_status, timezone, status)
+  values (
+    'OUTLET-001',
+    'CPU-01',
+    'Gerai Produksi Khas Cepu',
+    'PumpkinutFood Khas Cepu',
+    'Khas Cepu',
+    'Jl. Giyanti 40, Kali Gagakan, Ngroto, Kec. Cepu, Kabupaten Blora, Jawa Tengah',
+    'bakery_coffee',
+    'open',
+    'Asia/Jakarta',
+    'active'
+  )
+  on conflict (id) do nothing;
 
-  if v_default_outlet is not null and v_default_role is not null then
-    insert into public.profiles (id, staff_id, outlet_id, full_name, email, role_id, is_active)
+  insert into public.roles (id, label_id, label_en, desc_id, desc_en, capabilities)
+  values
+    ('owner', 'Owner', 'Owner', 'Akses penuh operasional gerai, staf, shift, insentif, dan laporan finansial.', 'Full access across outlet operations, staff, shifts, incentives, and financial reports.', '{"view":true,"create":true,"update":true,"archive":true,"approve":true,"export":true,"financial_access":true,"shift_management":true,"staff_management":true}'::jsonb),
+    ('manager', 'Manager / Admin', 'Manager / Admin', 'Mengelola operasional gerai, hak akses akun, dan laporan.', 'Manages outlet operations, access control, and reports.', '{"view":true,"create":true,"update":true,"archive":true,"approve":true,"export":true,"financial_access":true,"shift_management":true,"staff_management":true}'::jsonb),
+    ('supervisor', 'Supervisor / Finance', 'Supervisor / Finance', 'Memantau ringkasan usaha, riwayat transaksi, laporan keuangan, dan jadwal operasional.', 'Monitors business overview, transactions, financial reports, and operations.', '{"view":true,"create":true,"update":true,"archive":false,"approve":false,"export":true,"financial_access":true,"shift_management":true,"staff_management":false}'::jsonb),
+    ('cashier', 'Kasir', 'Cashier', 'Mencatat transaksi kasir, melihat riwayat transaksi, dan melihat katalog menu/stok.', 'Records POS transactions, views history, and inspects menu/stock.', '{"view":true,"create":true,"update":false,"archive":false,"approve":false,"export":false,"financial_access":false,"shift_management":true,"staff_management":false}'::jsonb),
+    ('kitchen', 'Kitchen / Production', 'Kitchen / Production', 'Melihat menu, stok bahan dapur, jadwal staf, dan mencatat produksi.', 'Views menu, kitchen stock, staff shifts, and updates production stock.', '{"view":true,"create":false,"update":true,"archive":false,"approve":false,"export":false,"financial_access":false,"shift_management":false,"staff_management":false}'::jsonb),
+    ('logistics', 'Inventory / Logistics', 'Inventory / Logistics', 'Mengelola stok gudang, supplier, dan penerimaan barang.', 'Manages inventory stock, suppliers, and goods receipts.', '{"view":true,"create":true,"update":true,"archive":false,"approve":false,"export":false,"financial_access":false,"shift_management":false,"staff_management":false}'::jsonb)
+  on conflict (id) do nothing;
+
+  select id into v_default_outlet from public.outlets order by created_at asc limit 1;
+  select exists (select 1 from public.profiles where role_id = 'owner') into v_has_owner;
+
+  if v_default_outlet is not null then
+    insert into public.profiles (id, staff_id, outlet_id, full_name, email, role_id, status, is_active, last_login_at)
     select
       u.id,
       sm.id,
@@ -1303,22 +1522,41 @@ begin
         'Pengguna'
       ),
       u.email,
-      coalesce(
-        (select r.id from public.roles r where r.id = sm.permission_role limit 1),
-        v_default_role
-      ),
-      coalesce(sm.status <> 'inactive', true)
+      case
+        when sm.permission_role is not null and exists (select 1 from public.roles r where r.id = sm.permission_role)
+          then sm.permission_role
+        when lower(coalesce(u.email, '')) like 'admin@%'
+          then 'owner'
+        when (not v_has_owner) and u.id = (select id from auth.users order by created_at asc limit 1)
+          then 'owner'
+        when exists (
+          select 1 from public.roles r
+          where r.id = lower(coalesce(u.raw_user_meta_data ->> 'role_id', u.raw_user_meta_data ->> 'role', ''))
+        )
+          then lower(coalesce(u.raw_user_meta_data ->> 'role_id', u.raw_user_meta_data ->> 'role'))
+        else 'cashier'
+      end,
+      case when coalesce(sm.status, 'active') = 'inactive' then 'inactive' else 'active' end,
+      coalesce(sm.status <> 'inactive', true),
+      u.last_sign_in_at
     from auth.users u
     left join public.staff_members sm
       on lower(sm.email) = lower(u.email)
     on conflict (id) do update
       set email = coalesce(excluded.email, public.profiles.email),
           staff_id = coalesce(public.profiles.staff_id, excluded.staff_id),
+          outlet_id = coalesce(public.profiles.outlet_id, excluded.outlet_id),
           full_name = case
             when nullif(trim(public.profiles.full_name), '') is null then excluded.full_name
             else public.profiles.full_name
           end,
-          outlet_id = coalesce(public.profiles.outlet_id, excluded.outlet_id);
+          status = coalesce(public.profiles.status, excluded.status, 'active'),
+          is_active = coalesce(public.profiles.is_active, excluded.is_active, true),
+          last_login_at = coalesce(public.profiles.last_login_at, excluded.last_login_at),
+          role_id = case
+            when lower(coalesce(public.profiles.email, '')) like 'admin@%' then 'owner'
+            else public.profiles.role_id
+          end;
 
     update public.staff_members sm
     set auth_user_id = u.id

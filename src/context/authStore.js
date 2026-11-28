@@ -16,6 +16,7 @@ export const AuthContext = createContext({
   isHydrating: false,
   authError: '',
   signIn: async () => ({ ok: false }),
+  signUp: async () => ({ ok: false }),
   login: () => null,
   logout: async () => {},
   resetPassword: async () => ({ ok: false }),

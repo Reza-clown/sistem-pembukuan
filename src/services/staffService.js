@@ -1,3 +1,4 @@
+import { normalizeRoleKey } from '../constants/permissions';
 import {
   SHIFT_TEMPLATES,
   STAFF_ROLES,
@@ -34,9 +35,9 @@ import {
   validateNewUserAccount,
 } from '../utils/userAccessValidation';
 import {
-  logUserAccessAudit,
+  getAccessControlUsers,
+  recordAccessAuditLog,
   updateStaffPermissions,
-  updateUserPassword,
 } from './permissionService';
 
 export const STAFF_API_ENDPOINTS = {
@@ -965,8 +966,9 @@ export async function createSystemUserAccount(
   lang = 'ID',
 ) {
   const client = requireSupabaseClient();
-  const currentList = getStaffMembers();
-  const validation = validateNewUserAccount(payload, currentList, lang);
+  const currentStaffList = getStaffMembers();
+  const allAccessUsers = getAccessControlUsers();
+  const validation = validateNewUserAccount(payload, allAccessUsers, lang);
   if (!validation.isValid) {
     const firstErr = Object.values(validation.errors)[0];
     const err = new Error(firstErr || 'Data akun pengguna belum valid.');
@@ -974,17 +976,71 @@ export async function createSystemUserAccount(
     throw err;
   }
 
-  const permRole = payload.permissionRole || 'cashier';
+  const permRole = normalizeRoleKey(payload.permissionRole || 'cashier');
   const preset =
     PERMISSION_ROLE_ACCOUNT_DEFAULTS[permRole] ||
     PERMISSION_ROLE_ACCOUNT_DEFAULTS.cashier;
   const roleMeta = buildRoleMetadata(preset.role, preset.department);
-  const newId = generateNextStaffId(currentList);
+  const newId = generateNextStaffId(currentStaffList);
   const nowIso = getCurrentIsoNowWib();
   const cleanEmail = String(payload.email).trim().toLowerCase();
   const cleanName = String(payload.name).trim();
+  const cleanPhone = String(payload.phone ?? '').trim();
+  const cleanPosition = String(payload.position || roleMeta.roleId).trim();
   const status = payload.status === 'inactive' ? 'inactive' : 'active';
   const opStatus = status === 'inactive' ? 'inactive' : 'on_duty';
+  const outletId = payload.outletId || dbState.activeOutletId || 'OUTLET-001';
+
+  // Create Auth user + synced PostgreSQL profile securely via Supabase Edge Function
+  const { data: fnData, error: fnError } = await client.functions.invoke(
+    'admin-manage-users',
+    {
+      body: {
+        action: 'create_user',
+        email: cleanEmail,
+        password: payload.newPassword,
+        fullName: cleanName,
+        roleId: permRole,
+        outletId,
+        status,
+        position: cleanPosition,
+        phone: cleanPhone,
+        customPermissions:
+          payload.capabilities && typeof payload.capabilities === 'object'
+            ? payload.capabilities
+            : {},
+        mustChangeOnNextLogin: Boolean(payload.mustChangeOnNextLogin),
+      },
+    },
+  );
+
+  if (fnError || !fnData?.ok || !fnData?.user?.id) {
+    const rawMsg =
+      fnData?.error ||
+      fnError?.message ||
+      'Gagal membuat user melalui Edge Function admin-manage-users.';
+    const isDeployMissing =
+      /failed to send|not found|404|fetch|relay|edge function/i.test(String(rawMsg));
+    const err = new Error(
+      isDeployMissing
+        ? lang === 'EN'
+          ? 'Edge Function "admin-manage-users" is not deployed yet. Deploy the function to add confirmed users directly, or ask the user to register via /register.'
+          : 'Edge Function "admin-manage-users" belum di-deploy ke Supabase. Deploy Edge Function terlebih dahulu untuk membuat akun langsung oleh Owner/Admin, atau arahkan staf mendaftar via halaman /register.'
+        : rawMsg,
+    );
+    err.isEdgeFunctionMissing = isDeployMissing;
+    throw err;
+  }
+
+  const authUid = fnData.user.id;
+  if (fnData.profile) {
+    dbState.profiles = [
+      fnData.profile,
+      ...(Array.isArray(dbState.profiles) ? dbState.profiles : []).filter(
+        (p) => p.id !== authUid,
+      ),
+    ];
+  }
 
   const statusBadgeId =
     status === 'inactive'
@@ -1003,22 +1059,22 @@ export async function createSystemUserAccount(
           ? 'Logistics'
           : 'On Duty';
 
-  const outletId = dbState.activeOutletId || 'OUTLET-001';
   const draft = {
     id: newId,
     userId: `USER-${newId.replace(/\D/g, '') || Date.now()}`,
+    authUserId: authUid,
     outletId,
     assignedOutletIds: [outletId],
     name: cleanName,
     initials: deriveInitials(cleanName),
-    avatarTone: AVATAR_TONES[currentList.length % AVATAR_TONES.length],
-    phone: String(payload.phone ?? '').trim(),
+    avatarTone: AVATAR_TONES[currentStaffList.length % AVATAR_TONES.length],
+    phone: cleanPhone,
     email: cleanEmail,
     role: roleMeta.role,
     roleId: roleMeta.roleId,
     roleEn: roleMeta.roleEn,
     permissionRole: permRole,
-    position: String(payload.position).trim(),
+    position: cleanPosition,
     responsibilityId:
       preset.department === 'kitchen'
         ? 'Produksi & Kualitas Dapur'
@@ -1043,77 +1099,65 @@ export async function createSystemUserAccount(
     hasHistory: false,
     lastLoginAt: null,
     metrics: buildDefaultMetricsForDepartment(preset.department),
-    passwordMeta: {},
+    passwordMeta: {
+      passwordConfigured: true,
+      passwordSet: true,
+      updatedAt: nowIso,
+      mustChangeOnNextLogin: Boolean(payload.mustChangeOnNextLogin),
+      requireReset: Boolean(payload.mustChangeOnNextLogin),
+      updatedBy: actorName,
+    },
   };
 
-  const { data, error } = await client
+  let createdStaff = null;
+  const { data: staffData, error: staffErr } = await client
     .from('staff_members')
-    .insert(mapStaffToDb(draft))
+    .insert({ ...mapStaffToDb(draft), auth_user_id: authUid })
     .select('*')
     .single();
 
-  if (error) {
-    throw new Error(
-      formatSupabaseError(
-        error,
-        'Gagal membuat akun pengguna staf di database.',
-        'Failed to create user account in database.',
-      ),
-    );
+  if (!staffErr && staffData) {
+    createdStaff = mapStaffFromDb(staffData);
+    dbState.staffMembers = [createdStaff, ...currentStaffList];
+    await client
+      .from('profiles')
+      .update({ staff_id: createdStaff.id })
+      .eq('id', authUid);
+
+    if (payload.capabilities && typeof payload.capabilities === 'object') {
+      await updateStaffPermissions({
+        staffId: createdStaff.id,
+        profileId: authUid,
+        authUserId: authUid,
+        staffName: cleanName,
+        permissionRole: permRole,
+        capabilities: payload.capabilities,
+        authorizedOutlets: [outletId],
+        actorName,
+      }).catch(() => {});
+    }
   }
 
-  const created = mapStaffFromDb(data);
-  const nextList = [created, ...currentList];
-  dbState.staffMembers = nextList;
   emitDataSync('staff');
-
-  await updateUserPassword({
-    staffId: created.id,
-    staffName: created.name,
-    email: created.email,
-    newPassword: payload.newPassword,
-    confirmPassword: payload.confirmPassword,
-    mustChangeOnNextLogin: Boolean(payload.mustChangeOnNextLogin),
-    actorName,
-    lang,
-  });
-
-  if (payload.capabilities && typeof payload.capabilities === 'object') {
-    await updateStaffPermissions({
-      staffId: created.id,
-      staffName: created.name,
-      permissionRole: permRole,
-      capabilities: payload.capabilities,
-      authorizedOutlets: [outletId],
-      actorName,
-    });
-  }
+  emitDataSync('permissions');
 
   await appendAuditLog({
     outletId,
     module: 'staff',
-    entityId: created.id,
+    entityId: createdStaff?.id || authUid,
     action: 'created',
     actor: actorName,
-    target: created.email,
-    summaryId: `Akun pengguna ${created.name} (${created.email}) dibuat dengan role ${permRole}.`,
-    summaryEn: `User account ${created.name} (${created.email}) created with role ${permRole}.`,
+    target: cleanEmail,
+    summaryId: `Akun pengguna ${cleanName} (${cleanEmail}) dibuat dengan role ${permRole}.`,
+    summaryEn: `User account ${cleanName} (${cleanEmail}) created with role ${permRole}.`,
   }).catch(() => {});
 
-  logUserAccessAudit({
-    actor: actorName,
-    target: `${created.name} (${created.email})`,
-    category: 'user',
-    summaryId: `Akun pengguna baru ${created.name} (${created.email}) ditambahkan (Role: ${permRole}).`,
-    summaryEn: `New user account ${created.name} (${created.email}) added (Role: ${permRole}).`,
-  });
-
   addSharedNotification({
-    id: `notif-user-${created.id}-${Date.now()}`,
-    titleId: `Akun Pengguna Baru: ${created.name}`,
-    titleEn: `New User Account: ${created.name}`,
-    descId: `Akun email ${created.email} aktif untuk gerai Khas Cepu.`,
-    descEn: `Account ${created.email} created for Khas Cepu outlet.`,
+    id: `notif-user-${authUid.slice(0, 8)}-${Date.now()}`,
+    titleId: `Akun Pengguna Baru: ${cleanName}`,
+    titleEn: `New User Account: ${cleanName}`,
+    descId: `Akun email ${cleanEmail} aktif untuk login dan tercatat di database.`,
+    descEn: `Account ${cleanEmail} is active for login in database.`,
     timeId: `Baru saja (${formatWibTime(nowIso)})`,
     timeEn: `Just now (${formatWibTime(nowIso)})`,
     unread: true,
@@ -1121,7 +1165,7 @@ export async function createSystemUserAccount(
   });
 
   return {
-    staff: created,
+    staff: createdStaff || { id: authUid, profileId: authUid, authUserId: authUid, name: cleanName, email: cleanEmail, permissionRole: permRole, outletId, status },
     staffList: getStaffMembers(),
     endpoint: STAFF_API_ENDPOINTS.CREATE,
   };
@@ -1134,13 +1178,16 @@ export async function updateUserBasicInfo(
   lang = 'ID',
 ) {
   const client = requireSupabaseClient();
-  const currentList = getStaffMembers();
-  const target = currentList.find((m) => m.id === staffId);
+  const currentStaffList = getStaffMembers();
+  const allAccessUsers = getAccessControlUsers();
+  const target = allAccessUsers.find(
+    (u) => u.id === staffId || u.profileId === staffId || u.staffId === staffId,
+  );
   if (!target) {
     throw new Error('Akun pengguna tidak ditemukan.');
   }
 
-  const validation = validateBasicUserInfo(payload, currentList, staffId, lang);
+  const validation = validateBasicUserInfo(payload, allAccessUsers, target.id, lang);
   if (!validation.isValid) {
     const firstErr = Object.values(validation.errors)[0];
     const err = new Error(firstErr || 'Informasi dasar pengguna tidak valid.');
@@ -1149,109 +1196,150 @@ export async function updateUserBasicInfo(
   }
 
   const nextStatus = payload.status === 'inactive' ? 'inactive' : 'active';
-  if (nextStatus === 'inactive' && target.role === 'owner') {
+  if (
+    nextStatus === 'inactive' &&
+    (target.permissionRole === 'owner' || target.role === 'owner')
+  ) {
     throw new Error(
       'Akun Owner utama tidak dapat dinonaktifkan untuk menjaga otorisasi sistem.',
     );
   }
 
   const statusChanged = nextStatus !== target.status;
-  let nextOpStatus = target.operationalStatus;
-  let nextBadgeId = target.statusBadgeId;
-  let nextBadgeEn = target.statusBadgeEn;
-
-  if (nextStatus === 'inactive') {
-    nextOpStatus = 'inactive';
-    nextBadgeId = 'Nonaktif';
-    nextBadgeEn = 'Inactive';
-  } else if (target.status === 'inactive') {
-    nextOpStatus = 'on_duty';
-    nextBadgeId = 'Bertugas';
-    nextBadgeEn = 'On Duty';
-  }
-
   const cleanName = String(payload.name).trim();
   const cleanEmail = String(payload.email).trim().toLowerCase();
   const cleanPhone = String(payload.phone ?? '').trim();
-  const cleanPosition = String(payload.position).trim();
+  const cleanPosition = String(payload.position || target.position || '').trim();
+  const nextOutletId = payload.outletId || target.outletId || dbState.activeOutletId || 'OUTLET-001';
 
-  const { data, error } = await client
-    .from('staff_members')
-    .update({
-      name: cleanName,
-      initials: deriveInitials(cleanName),
-      email: cleanEmail,
-      phone: cleanPhone || null,
-      position: cleanPosition,
-      status: nextStatus,
-      operational_status: nextOpStatus,
-      status_badge_id: nextBadgeId,
-      status_badge_en: nextBadgeEn,
-    })
-    .eq('id', staffId)
-    .select('*')
-    .single();
+  const realProfileId = target.profileId || target.authUserId || null;
+  const realStaffId = target.staffId || null;
 
-  if (error) {
-    throw new Error(
-      formatSupabaseError(
-        error,
-        'Gagal memperbarui informasi pengguna di database.',
-        'Failed to update user basic info in database.',
-      ),
-    );
-  }
-
-  const updated = mapStaffFromDb(data);
-  if (updated.authUserId) {
-    await client
+  if (realProfileId) {
+    const { data: profData, error: profErr } = await client
       .from('profiles')
       .update({
         full_name: cleanName,
         email: cleanEmail,
+        outlet_id: nextOutletId,
+        status: nextStatus,
         is_active: nextStatus !== 'inactive',
       })
-      .eq('id', updated.authUserId);
+      .eq('id', realProfileId)
+      .select('*')
+      .single();
+
+    if (profErr) {
+      throw new Error(
+        formatSupabaseError(
+          profErr,
+          'Gagal memperbarui informasi profil pengguna di database.',
+          'Failed to update user profile info in database.',
+        ),
+      );
+    }
+
+    if (profData) {
+      dbState.profiles = (dbState.profiles || []).map((p) =>
+        p.id === realProfileId ? profData : p,
+      );
+      if (dbState.activeUserId && realProfileId === dbState.activeUserId) {
+        dbState.profile = profData;
+      }
+    }
   }
 
-  const nextList = currentList.map((m) => (m.id === staffId ? updated : m));
-  dbState.staffMembers = nextList;
+  let updatedStaff = null;
+  if (realStaffId) {
+    const staffMemberRow = currentStaffList.find((m) => m.id === realStaffId);
+    let nextOpStatus = staffMemberRow?.operationalStatus || 'on_duty';
+    let nextBadgeId = staffMemberRow?.statusBadgeId || 'Bertugas';
+    let nextBadgeEn = staffMemberRow?.statusBadgeEn || 'On Duty';
+
+    if (nextStatus === 'inactive') {
+      nextOpStatus = 'inactive';
+      nextBadgeId = 'Nonaktif';
+      nextBadgeEn = 'Inactive';
+    } else if (staffMemberRow?.status === 'inactive') {
+      nextOpStatus = 'on_duty';
+      nextBadgeId = 'Bertugas';
+      nextBadgeEn = 'On Duty';
+    }
+
+    const { data, error } = await client
+      .from('staff_members')
+      .update({
+        name: cleanName,
+        initials: deriveInitials(cleanName),
+        email: cleanEmail,
+        phone: cleanPhone || null,
+        position: cleanPosition,
+        outlet_id: nextOutletId,
+        status: nextStatus,
+        operational_status: nextOpStatus,
+        status_badge_id: nextBadgeId,
+        status_badge_en: nextBadgeEn,
+      })
+      .eq('id', realStaffId)
+      .select('*')
+      .single();
+
+    if (error) {
+      throw new Error(
+        formatSupabaseError(
+          error,
+          'Gagal memperbarui informasi pengguna staf di database.',
+          'Failed to update user basic info in database.',
+        ),
+      );
+    }
+
+    updatedStaff = mapStaffFromDb(data);
+    dbState.staffMembers = currentStaffList.map((m) =>
+      m.id === realStaffId ? updatedStaff : m,
+    );
+  }
+
   emitDataSync('staff');
+  emitDataSync('permissions');
 
   await appendAuditLog({
-    outletId: updated.outletId,
+    outletId: nextOutletId,
     module: 'staff',
-    entityId: staffId,
+    entityId: realStaffId || realProfileId,
     action: statusChanged
       ? nextStatus === 'inactive'
         ? 'deactivated'
         : 'reactivated'
       : 'updated',
     actor: actorName,
-    target: updated.email,
-    summaryId: `Informasi dasar akun ${updated.name} (${updated.email}) diperbarui.`,
-    summaryEn: `Basic account info updated for ${updated.name} (${updated.email}).`,
+    target: cleanEmail,
+    summaryId: `Informasi dasar akun ${cleanName} (${cleanEmail}) diperbarui.`,
+    summaryEn: `Basic account info updated for ${cleanName} (${cleanEmail}).`,
   }).catch(() => {});
 
-  logUserAccessAudit({
-    actor: actorName,
-    target: `${updated.name} (${updated.email})`,
+  await recordAccessAuditLog({
+    actorName,
+    targetUserId: realProfileId,
+    entityId: realStaffId || realProfileId,
+    targetLabel: `${cleanName} (${cleanEmail})`,
     category: statusChanged ? 'status' : 'user',
+    action: statusChanged ? (nextStatus === 'inactive' ? 'deactivated' : 'reactivated') : 'user_updated',
     summaryId: statusChanged
       ? nextStatus === 'inactive'
-        ? `Akun ${updated.name} (${updated.email}) dinonaktifkan.`
-        : `Akun ${updated.name} (${updated.email}) diaktifkan kembali.`
-      : `Informasi dasar akun ${updated.name} (${updated.email}) diperbarui.`,
+        ? `Akun ${cleanName} (${cleanEmail}) dinonaktifkan.`
+        : `Akun ${cleanName} (${cleanEmail}) diaktifkan kembali.`
+      : `Informasi dasar akun ${cleanName} (${cleanEmail}) diperbarui.`,
     summaryEn: statusChanged
       ? nextStatus === 'inactive'
-        ? `Account ${updated.name} (${updated.email}) deactivated.`
-        : `Account ${updated.name} (${updated.email}) reactivated.`
-      : `Basic account info updated for ${updated.name} (${updated.email}).`,
-  });
+        ? `Account ${cleanName} (${cleanEmail}) deactivated.`
+        : `Account ${cleanName} (${cleanEmail}) reactivated.`
+      : `Basic account info updated for ${cleanName} (${cleanEmail}).`,
+  }).catch(() => {});
 
   return {
-    staff: updated,
-    staffList: nextList,
+    staff: updatedStaff || { ...target, name: cleanName, email: cleanEmail, status: nextStatus, outletId: nextOutletId },
+    staffList: getStaffMembers(),
     endpoint: STAFF_API_ENDPOINTS.UPDATE,
   };
 }

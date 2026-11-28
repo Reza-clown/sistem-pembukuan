@@ -51,6 +51,7 @@ export default function UserAccountEditorModal({
   onSavePermissions,
   onResetPermissionsToDefault,
   onUpdatePassword,
+  onSendPasswordResetEmail = null,
   onClose,
   lang,
 }) {
@@ -89,6 +90,8 @@ export default function UserAccountEditorModal({
   );
   const [passwordErrors, setPasswordErrors] = useState({});
   const [savingPassword, setSavingPassword] = useState(false);
+  const [passwordResetFallback, setPasswordResetFallback] = useState(null);
+  const [sendingResetEmail, setSendingResetEmail] = useState(false);
 
   const passwordPolicy = useMemo(() => {
     void policyVersion;
@@ -126,7 +129,8 @@ export default function UserAccountEditorModal({
     [newPassword],
   );
 
-  const isPrimaryOwner = user.role === 'owner';
+  const isPrimaryOwner =
+    user.permissionRole === 'owner' || user.role === 'owner';
 
   const handleTabKeyDown = (event, currentIndex) => {
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
@@ -269,6 +273,7 @@ export default function UserAccountEditorModal({
     }
 
     setPasswordErrors({});
+    setPasswordResetFallback(null);
     setFeedback(null);
     setSavingPassword(true);
     try {
@@ -290,12 +295,43 @@ export default function UserAccountEditorModal({
           : `Login password updated for ${user.name}.`,
       });
     } catch (err) {
+      if (err?.canFallbackResetEmail && err?.targetEmail && onSendPasswordResetEmail) {
+        setPasswordResetFallback({ email: err.targetEmail });
+      }
       setFeedback({
         type: 'error',
         text: err?.message || (isId ? 'Gagal memperbarui password.' : 'Failed to update password.'),
       });
     } finally {
       setSavingPassword(false);
+    }
+  };
+
+  const handleSendResetEmail = async () => {
+    const targetEmail = passwordResetFallback?.email || basicForm.email.trim() || user.email;
+    if (!targetEmail || !onSendPasswordResetEmail || sendingResetEmail) return;
+    setSendingResetEmail(true);
+    setFeedback(null);
+    try {
+      await onSendPasswordResetEmail({
+        email: targetEmail,
+        staffName: basicForm.name.trim() || user.name,
+        targetUserId: user.authUserId || null,
+      });
+      setPasswordResetFallback(null);
+      setFeedback({
+        type: 'success',
+        text: isId
+          ? `Tautan reset password berhasil dikirim ke ${targetEmail}.`
+          : `Password reset link sent to ${targetEmail}.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err?.message || (isId ? 'Gagal mengirim email reset password.' : 'Failed to send reset email.'),
+      });
+    } finally {
+      setSendingResetEmail(false);
     }
   };
 
@@ -946,17 +982,17 @@ export default function UserAccountEditorModal({
                 <span>
                   {isId ? 'Status kredensial:' : 'Credential status:'}{' '}
                   <strong className="text-[var(--app-text-primary)]">
-                    {passwordPolicy.hasSessionDigest
+                    {user.hasAuthAccount
                       ? isId
-                        ? 'Hash SHA-256 aktif pada sesi ini'
-                        : 'SHA-256 session hash active'
+                        ? 'Aktif di Supabase Auth'
+                        : 'Active in Supabase Auth'
                       : passwordPolicy.passwordConfigured
                         ? isId
-                          ? 'Terkonfigurasi (akun demo)'
-                          : 'Configured (demo account)'
+                          ? 'Terkonfigurasi'
+                          : 'Configured'
                         : isId
-                          ? 'Belum diatur'
-                          : 'Not set'}
+                          ? 'Belum tertaut Auth'
+                          : 'Not linked to Auth'}
                   </strong>
                 </span>
                 {passwordPolicy.updatedAt && (
@@ -1192,6 +1228,38 @@ export default function UserAccountEditorModal({
                     : 'Require user to change password on next login'}
                 </span>
               </label>
+
+              {passwordResetFallback?.email && onSendPasswordResetEmail && (
+                <div className="flex flex-col gap-2.5 rounded-xl border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] p-3.5 text-xs sm:flex-row sm:items-center sm:justify-between">
+                  <div className="text-[var(--app-warning-text)]">
+                    <p className="font-bold">
+                      {isId
+                        ? 'Alternatif: Kirim Link Reset Password via Email'
+                        : 'Alternative: Send Password Reset Email'}
+                    </p>
+                    <p className="mt-0.5 text-[11px] opacity-90">
+                      {isId
+                        ? `Gunakan email pemulihan resmi Supabase Auth ke ${passwordResetFallback.email} tanpa Edge Function.`
+                        : `Send an official Supabase Auth recovery email to ${passwordResetFallback.email}.`}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={sendingResetEmail}
+                    onClick={handleSendResetEmail}
+                    className="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[var(--app-warning-border)] bg-[var(--app-card-bg)] px-3.5 text-xs font-bold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-secondary)] disabled:opacity-60"
+                  >
+                    {sendingResetEmail ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>
+                      {isId ? 'Kirim Link Reset Password' : 'Send Reset Password Link'}
+                    </span>
+                  </button>
+                </div>
+              )}
 
               <div className="flex flex-col-reverse gap-2 border-t border-[var(--app-divider)] pt-4 sm:flex-row sm:justify-end">
                 <button

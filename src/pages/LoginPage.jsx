@@ -4,10 +4,11 @@ import HeroPanel from '../components/login/HeroPanel';
 import LoginForm from '../components/login/LoginForm';
 import '../components/login/login.css';
 import { useAuth } from '../context/authStore';
+import { getDefaultLandingRoute } from '../constants/permissions';
 
 export default function LoginPage({ lang, setLang, darkMode, setDarkMode }) {
   const navigate = useNavigate();
-  const { signIn } = useAuth();
+  const { signIn, permissions } = useAuth();
 
   const handleAuthenticate = useCallback(
     async ({ email, password }) => {
@@ -16,9 +17,13 @@ export default function LoginPage({ lang, setLang, darkMode, setDarkMode }) {
     [signIn],
   );
 
-  const handleAuthSuccess = useCallback(() => {
-    navigate('/dashboard', { replace: true });
-  }, [navigate]);
+  const handleAuthSuccess = useCallback(
+    (user) => {
+      const targetRoute = getDefaultLandingRoute(user?.role, permissions);
+      navigate(targetRoute, { replace: true });
+    },
+    [navigate, permissions],
+  );
 
   return (
     <main className="login-page">

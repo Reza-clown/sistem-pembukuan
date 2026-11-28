@@ -7,6 +7,7 @@ import {
   supabase,
 } from '../lib/supabaseClient';
 import {
+  DATA_SYNC_EVENT,
   dbState,
   hydrateWorkspaceData,
   resetWorkspaceCache,
@@ -355,13 +356,27 @@ export function AuthProvider({ children }) {
 
         // Check active status
         const isAccountInactive =
-          profileRow?.is_active === false || matchedStaffRow?.status === 'inactive';
+          profileRow?.is_active === false ||
+          profileRow?.status === 'inactive' ||
+          matchedStaffRow?.status === 'inactive';
 
         if (isAccountInactive) {
           await supabase.auth.signOut();
           clearAuthAndWorkspaceState();
           return { ok: false, reason: 'inactive' };
         }
+
+        // Update real-time last_login_at on PostgreSQL
+        const nowIso = new Date().toISOString();
+        if (profileRow) {
+          profileRow = { ...profileRow, last_login_at: nowIso };
+        }
+        supabase
+          .from('profiles')
+          .update({ last_login_at: nowIso })
+          .eq('id', authUser.id)
+          .then(() => {})
+          .catch(() => {});
 
         const [{ data: roleRow }, { data: staffPermRow }, { data: outletSettingsRow }] =
           await withAuthTimeout(
@@ -403,8 +418,19 @@ export function AuthProvider({ children }) {
           full_name: derivedFullName,
           email: authUser.email,
           role_id: resolvedRoleId,
+          status: 'active',
           is_active: true,
+          last_login_at: nowIso,
         };
+
+        if (mappedStaff?.id) {
+          supabase
+            .from('staff_members')
+            .update({ last_login_at: nowIso, auth_user_id: authUser.id })
+            .eq('id', mappedStaff.id)
+            .then(() => {})
+            .catch(() => {});
+        }
 
         dbState.activeUserId = authUser.id;
         dbState.activeUserEmail = authUser.email || finalProfile.email || null;
@@ -560,6 +586,25 @@ export function AuthProvider({ children }) {
     };
   }, [clearAuthAndWorkspaceState, loadUserContextAndWorkspace]);
 
+  // Keep effective permissions synced when Role Matrix or user permissions change live
+  useEffect(() => {
+    const syncPermissions = (event) => {
+      const scope = event?.detail?.scope;
+      if (scope !== 'permissions' && scope !== 'all' && scope !== 'staff') return;
+      if (!dbState.profile?.id) return;
+      const roleId = dbState.profile.role_id || 'cashier';
+      const matrixCaps = dbState.rolePermissionsMatrix?.[roleId] || {};
+      const staffCaps = dbState.profile.staff_id
+        ? dbState.staffPermissionsMap?.[dbState.profile.staff_id]?.capabilities
+        : {};
+      const customCaps = dbState.profile.custom_permissions || {};
+      setPermissions(buildEffectivePermissions(roleId, matrixCaps, customCaps, staffCaps));
+      setProfile({ ...dbState.profile });
+    };
+    window.addEventListener(DATA_SYNC_EVENT, syncPermissions);
+    return () => window.removeEventListener(DATA_SYNC_EVENT, syncPermissions);
+  }, []);
+
   const signIn = useCallback(
     async ({ email, password }) => {
       if (!isSupabaseConfigured || !supabase) {
@@ -640,6 +685,94 @@ export function AuthProvider({ children }) {
         return {
           ok: true,
           user: userSummary,
+          permissions: ctx.permissions || null,
+        };
+      } catch (err) {
+        return {
+          ok: false,
+          ...normalizeAuthError(err),
+        };
+      } finally {
+        isSigningInRef.current = false;
+      }
+    },
+    [loadUserContextAndWorkspace],
+  );
+
+  const signUp = useCallback(
+    async ({ fullName, email, password, outletId = 'OUTLET-001', roleId = 'cashier' }) => {
+      if (!isSupabaseConfigured || !supabase) {
+        return {
+          ok: false,
+          messageId: getSupabaseConfigErrorMessage('ID'),
+          messageEn: getSupabaseConfigErrorMessage('EN'),
+        };
+      }
+
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      const cleanName = String(fullName || '').trim() || formatDisplayNameFromEmail(cleanEmail) || 'Pengguna';
+      const rawPassword = String(password || '');
+
+      if (!cleanEmail || rawPassword.length < 6) {
+        return {
+          ok: false,
+          messageId: 'Email valid dan kata sandi minimal 6 karakter wajib diisi.',
+          messageEn: 'Valid email and password (min 6 characters) are required.',
+        };
+      }
+
+      isSigningInRef.current = true;
+      try {
+        const { data, error } = await withAuthTimeout(
+          supabase.auth.signUp({
+            email: cleanEmail,
+            password: rawPassword,
+            options: {
+              data: {
+                full_name: cleanName,
+                outlet_id: outletId || 'OUTLET-001',
+                role_id: roleId || 'cashier',
+              },
+            },
+          }),
+          12000,
+          'mendaftarkan akun baru',
+        );
+
+        if (error) {
+          return {
+            ok: false,
+            ...normalizeAuthError(error),
+          };
+        }
+
+        if (!data?.session?.user) {
+          return {
+            ok: true,
+            requiresEmailConfirmation: true,
+            user: data?.user || null,
+          };
+        }
+
+        const ctx = await loadUserContextAndWorkspace(data.session, {
+          commitSession: true,
+          awaitHydration: false,
+        });
+
+        const userSummary = {
+          id: ctx.staff?.id || data.session.user.id,
+          authUserId: data.session.user.id,
+          name: ctx.profile?.full_name || cleanName,
+          email: data.session.user.email || cleanEmail,
+          role: ctx.profile?.role_id || roleId || 'cashier',
+          outletId: ctx.profile?.outlet_id || outletId || 'OUTLET-001',
+        };
+
+        return {
+          ok: true,
+          requiresEmailConfirmation: false,
+          user: userSummary,
+          permissions: ctx.permissions || null,
         };
       } catch (err) {
         return {
@@ -774,6 +907,7 @@ export function AuthProvider({ children }) {
       isHydrating,
       authError,
       signIn,
+      signUp,
       login,
       logout,
       resetPassword,
@@ -792,6 +926,7 @@ export function AuthProvider({ children }) {
       isHydrating,
       authError,
       signIn,
+      signUp,
       login,
       logout,
       resetPassword,

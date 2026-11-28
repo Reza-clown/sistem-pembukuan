@@ -27,6 +27,8 @@ import PurchaseOrderModal from '../components/inventory/PurchaseOrderModal';
 import RecipeManagementModal from '../components/inventory/RecipeManagementModal';
 import InventoryItemModal from '../components/inventory/InventoryItemModal';
 import { BEST_STAFF, DASHBOARD_COPY } from '../constants/dashboardData';
+import { useAuth } from '../context/authStore';
+import { normalizeRoleKey } from '../constants/permissions';
 import {
   INVENTORY_COPY,
   INVENTORY_OUTLET_CONTEXT,
@@ -173,6 +175,25 @@ export default function MenuInventarisPage({
 }) {
   const navigate = useNavigate();
   const isId = lang === 'ID';
+  const { permissions: authPermissions, userIdentity, session } = useAuth();
+  const activeRoleKey = normalizeRoleKey(userIdentity?.roleId || session?.role);
+  const canEditInventory =
+    activeRoleKey === 'cashier'
+      ? Boolean(authPermissions?.update)
+      : Boolean(authPermissions?.create || authPermissions?.update);
+  const canExportInventory = authPermissions ? Boolean(authPermissions.export) : true;
+  const effectiveInventoryPermissions = useMemo(
+    () => ({
+      canView: true,
+      canCreate: canEditInventory && Boolean(authPermissions?.create ?? true),
+      canEdit: Boolean(authPermissions?.update),
+      canEditCatalog: Boolean(authPermissions?.update),
+      canArchive: Boolean(authPermissions?.archive),
+      canAdjustStock: Boolean(authPermissions?.update),
+      canCreatePo: canEditInventory && Boolean(authPermissions?.create),
+    }),
+    [authPermissions, canEditInventory],
+  );
   const shellCopy = DASHBOARD_COPY[lang] || DASHBOARD_COPY.ID;
   const copy = INVENTORY_COPY[lang] || INVENTORY_COPY.ID;
 
@@ -979,21 +1000,24 @@ export default function MenuInventarisPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            disabled={uiState === 'loading' || uiState === 'error'}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] shadow-2xs transition-colors hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] disabled:opacity-50"
-          >
-            <Download
-              className="h-4 w-4 text-[var(--app-text-secondary)]"
-              aria-hidden="true"
-            />
-            <span>{copy.exportExcelBtn}</span>
-          </button>
+          {canExportInventory && (
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              disabled={uiState === 'loading' || uiState === 'error'}
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] shadow-2xs transition-colors hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] disabled:opacity-50"
+            >
+              <Download
+                className="h-4 w-4 text-[var(--app-text-secondary)]"
+                aria-hidden="true"
+              />
+              <span>{copy.exportExcelBtn}</span>
+            </button>
+          )}
 
           {/* Add Menu / Material Dropdown Button */}
-          <div ref={addMenuRef} className="relative">
+          {canEditInventory && (
+            <div ref={addMenuRef} className="relative">
             <button
               type="button"
               onClick={() => setAddMenuOpen((prev) => !prev)}
@@ -1090,7 +1114,8 @@ export default function MenuInventarisPage({
                 </button>
               </div>
             )}
-          </div>
+            </div>
+          )}
         </div>
       </header>
 
@@ -1219,7 +1244,7 @@ export default function MenuInventarisPage({
                   setPageSize(nextSize);
                   setPage(1);
                 }}
-                permissions={INVENTORY_OUTLET_CONTEXT.permissions}
+                permissions={effectiveInventoryPermissions}
                 onViewDetail={(row) =>
                   setDetailModalState({ mode: 'detail', row })
                 }

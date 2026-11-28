@@ -22,23 +22,24 @@ import { DASHBOARD_COPY, INITIAL_TOP_MENUS } from '../constants/dashboardData';
 import { PERMISSION_ROLES } from '../constants/staffData';
 import { useAuth } from '../context/authStore';
 import { getActiveActorName } from '../utils/userIdentity';
+import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
 import {
-  fetchPermissionCatalog,
+  fetchAccessControlDirectory,
+  getAccessControlUsers,
   getPermissionAuditLogs,
   getRolePermissionsMatrix,
   getUserPasswordPolicyState,
   hasCustomPermissionOverrides,
   resetStaffPermissionsToRoleDefault,
   resolvePermissionRoleForStaff,
+  sendUserPasswordResetEmail,
   updateRolePermissionMatrix,
   updateStaffPermissions,
   updateUserPassword,
 } from '../services/permissionService';
 import {
   createSystemUserAccount,
-  fetchStaffDirectory,
   getOutlets,
-  getStaffMembers,
   syncStaffPermissionRole,
   updateUserBasicInfo,
 } from '../services/staffService';
@@ -96,8 +97,8 @@ export default function KelolaHakAksesPage({
     getSharedNotifications(),
   );
   const [transactions] = useState(() => getRecentTransactions());
-  const [outlets] = useState(() => getOutlets());
-  const [staffList, setStaffList] = useState(() => getStaffMembers());
+  const [outlets, setOutlets] = useState(() => getOutlets());
+  const [staffList, setStaffList] = useState(() => getAccessControlUsers());
   const [dataVersion, setDataVersion] = useState(0);
 
   const [activeTab, setActiveTab] = useState(() =>
@@ -106,6 +107,7 @@ export default function KelolaHakAksesPage({
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [outletFilter, setOutletFilter] = useState('all');
   const [page, setPage] = useState(1);
   const pageSize = 8;
 
@@ -164,7 +166,8 @@ export default function KelolaHakAksesPage({
   }, [userIdentity, staffList]);
 
   const syncAll = useCallback(() => {
-    setStaffList(getStaffMembers());
+    setOutlets(getOutlets());
+    setStaffList(getAccessControlUsers());
     setNotifications(getSharedNotifications());
     setDataVersion((v) => v + 1);
   }, []);
@@ -172,16 +175,25 @@ export default function KelolaHakAksesPage({
   const reloadAccessWorkspace = useCallback(async () => {
     setUiState('loading');
     try {
-      await Promise.all([
-        fetchStaffDirectory({ outletId: primaryOutlet.id }),
-        fetchPermissionCatalog(),
-      ]);
+      await fetchAccessControlDirectory();
       syncAll();
       setUiState('ready');
     } catch {
       setUiState('error');
     }
-  }, [primaryOutlet.id, syncAll]);
+  }, [syncAll]);
+
+  useEffect(() => {
+    void fetchAccessControlDirectory()
+      .then(() => {
+        syncAll();
+      })
+      .catch(() => {});
+
+    const handleSync = () => syncAll();
+    window.addEventListener(DATA_SYNC_EVENT, handleSync);
+    return () => window.removeEventListener(DATA_SYNC_EVENT, handleSync);
+  }, [syncAll]);
 
   const roleMatrix = useMemo(() => {
     void dataVersion;
@@ -226,6 +238,17 @@ export default function KelolaHakAksesPage({
     void dataVersion;
     const q = searchQuery.trim().toLowerCase();
     return effectiveUsers.filter((user) => {
+      if (outletFilter !== 'all') {
+        const permRole = resolvePermissionRoleForStaff(user);
+        const matchesOutlet =
+          permRole === 'owner' ||
+          permRole === 'manager' ||
+          user.outletId === outletFilter ||
+          (Array.isArray(user.assignedOutletIds) &&
+            user.assignedOutletIds.includes(outletFilter));
+        if (!matchesOutlet) return false;
+      }
+
       if (roleFilter !== 'all') {
         const permRole = resolvePermissionRoleForStaff(user);
         if (permRole !== roleFilter) return false;
@@ -255,16 +278,20 @@ export default function KelolaHakAksesPage({
 
       return true;
     });
-  }, [effectiveUsers, searchQuery, roleFilter, statusFilter, dataVersion]);
+  }, [effectiveUsers, searchQuery, roleFilter, statusFilter, outletFilter, dataVersion]);
 
   const hasActiveFilters = Boolean(
-    searchQuery.trim() || roleFilter !== 'all' || statusFilter !== 'all',
+    searchQuery.trim() ||
+      roleFilter !== 'all' ||
+      statusFilter !== 'all' ||
+      outletFilter !== 'all',
   );
 
   const handleResetFilters = () => {
     setSearchQuery('');
     setRoleFilter('all');
     setStatusFilter('all');
+    setOutletFilter('all');
     setPage(1);
   };
 
@@ -300,7 +327,16 @@ export default function KelolaHakAksesPage({
   };
 
   const handleCreateUser = async (payload) => {
-    const res = await createSystemUserAccount(payload, actorName, lang);
+    const res = await createSystemUserAccount(
+      {
+        ...payload,
+        outletId:
+          payload.outletId ||
+          (outletFilter !== 'all' ? outletFilter : primaryOutlet.id),
+      },
+      actorName,
+      lang,
+    );
     syncAll();
     setUiState('ready');
     setActiveTab('users');
@@ -360,6 +396,16 @@ export default function KelolaHakAksesPage({
       isId
         ? `Password akun ${args.staffName} berhasil diperbarui.`
         : `Account password updated for ${args.staffName}.`,
+    );
+  };
+
+  const handleSendPasswordResetEmail = async (args) => {
+    const res = await sendUserPasswordResetEmail({ ...args, actorName });
+    syncAll();
+    showToast(
+      isId
+        ? `Link reset password dikirim ke ${res.email}.`
+        : `Password reset link sent to ${res.email}.`,
     );
   };
 
@@ -719,6 +765,12 @@ export default function KelolaHakAksesPage({
                   setStatusFilter(val);
                   setPage(1);
                 }}
+                outlets={outlets}
+                outletFilter={outletFilter}
+                onChangeOutletFilter={(val) => {
+                  setOutletFilter(val);
+                  setPage(1);
+                }}
                 hasActiveFilters={hasActiveFilters}
                 onResetFilters={handleResetFilters}
                 onOpenEditor={(user, initialTab) =>
@@ -766,11 +818,14 @@ export default function KelolaHakAksesPage({
           allUsers={staffList}
           initialTab={editorState.initialTab}
           roleMatrix={roleMatrix}
-          primaryOutlet={primaryOutlet}
+          primaryOutlet={
+            outlets.find((o) => o.id === editingUser.outletId) || primaryOutlet
+          }
           onSaveBasicInfo={handleSaveBasicInfo}
           onSavePermissions={handleSavePermissions}
           onResetPermissionsToDefault={handleResetPermissionsToDefault}
           onUpdatePassword={handleUpdatePassword}
+          onSendPasswordResetEmail={handleSendPasswordResetEmail}
           onClose={() => setEditorState(null)}
           lang={lang}
         />

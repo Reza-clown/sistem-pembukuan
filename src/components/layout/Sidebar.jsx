@@ -28,6 +28,7 @@ import {
   resolveActiveMenuId,
 } from '../../constants/navigationData';
 import { BrandLogoMark } from '../BrandLogo';
+import { useAuth } from '../../context/authStore';
 
 const ICON_MAP = {
   LayoutGrid,
@@ -86,8 +87,12 @@ export default function Sidebar({
   mobileOpen,
   onCloseMobile,
   userPermissions = null,
+  userRole = null,
 }) {
   const location = useLocation();
+  const { userIdentity, session, permissions: authPermissions } = useAuth();
+  const resolvedRole = userRole || userIdentity?.roleId || session?.role || 'owner';
+  const resolvedPermissions = userPermissions || authPermissions;
   const resolvedActiveMenu = resolveActiveMenuId(activeMenu, location.pathname);
   const activeCategoryId = useMemo(
     () => findCategoryIdByMenuId(resolvedActiveMenu),
@@ -95,8 +100,8 @@ export default function Sidebar({
   );
 
   const visibleCategories = useMemo(
-    () => filterCategoriesByAccess(SIDEBAR_CATEGORIES, userPermissions),
-    [userPermissions],
+    () => filterCategoriesByAccess(SIDEBAR_CATEGORIES, resolvedPermissions, resolvedRole),
+    [resolvedPermissions, resolvedRole],
   );
 
   const [openCategories, setOpenCategories] = useState(() =>

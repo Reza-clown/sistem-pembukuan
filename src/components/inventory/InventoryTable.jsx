@@ -584,19 +584,21 @@ export default function InventoryTable({
 
               {openMenuState.row.kind === 'menu' ? (
                 <>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      const target = openMenuState.row.raw;
-                      setOpenMenuState(null);
-                      onManageRecipe(target);
-                    }}
-                    className="flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-secondary)]"
-                  >
-                    <UtensilsCrossed className="h-4 w-4 text-[var(--app-text-muted)]" aria-hidden="true" />
-                    <span>{isId ? 'Kelola Resep' : 'Manage Recipe'}</span>
-                  </button>
+                  {permissions?.canEditCatalog && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        const target = openMenuState.row.raw;
+                        setOpenMenuState(null);
+                        onManageRecipe(target);
+                      }}
+                      className="flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-secondary)]"
+                    >
+                      <UtensilsCrossed className="h-4 w-4 text-[var(--app-text-muted)]" aria-hidden="true" />
+                      <span>{isId ? 'Kelola Resep' : 'Manage Recipe'}</span>
+                    </button>
+                  )}
 
                   <button
                     type="button"
@@ -612,77 +614,85 @@ export default function InventoryTable({
                     <span>{isId ? 'Hitung & Simulasi HPP' : 'Calculate COGS'}</span>
                   </button>
 
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      const target = openMenuState.row.raw;
-                      setOpenMenuState(null);
-                      onDuplicateProduct(target);
-                    }}
-                    className="flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-secondary)]"
-                  >
-                    <Copy className="h-4 w-4 text-[var(--app-text-muted)]" aria-hidden="true" />
-                    <span>{isId ? 'Duplikasi Produk' : 'Duplicate Product'}</span>
-                  </button>
+                  {permissions?.canCreate && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        const target = openMenuState.row.raw;
+                        setOpenMenuState(null);
+                        onDuplicateProduct(target);
+                      }}
+                      className="flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-secondary)]"
+                    >
+                      <Copy className="h-4 w-4 text-[var(--app-text-muted)]" aria-hidden="true" />
+                      <span>{isId ? 'Duplikasi Produk' : 'Duplicate Product'}</span>
+                    </button>
+                  )}
                 </>
               ) : (
                 <>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      const target = openMenuState.row.raw;
-                      setOpenMenuState(null);
-                      onAdjustStock(target, 'in');
-                    }}
-                    className="flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-[var(--app-success-text)] transition-colors hover:bg-[var(--app-success-bg)]"
-                  >
-                    <PackagePlus className="h-4 w-4" aria-hidden="true" />
-                    <span>{isId ? 'Tambah Stok Masuk' : 'Add Stock In'}</span>
-                  </button>
+                  {permissions?.canAdjustStock && (
+                    <>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          const target = openMenuState.row.raw;
+                          setOpenMenuState(null);
+                          onAdjustStock(target, 'in');
+                        }}
+                        className="flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-[var(--app-success-text)] transition-colors hover:bg-[var(--app-success-bg)]"
+                      >
+                        <PackagePlus className="h-4 w-4" aria-hidden="true" />
+                        <span>{isId ? 'Tambah Stok Masuk' : 'Add Stock In'}</span>
+                      </button>
 
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      const target = openMenuState.row.raw;
-                      setOpenMenuState(null);
-                      onAdjustStock(target, 'out');
-                    }}
-                    className="flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-[var(--app-warning-text)] transition-colors hover:bg-[var(--app-warning-bg)]"
-                  >
-                    <PackageMinus className="h-4 w-4" aria-hidden="true" />
-                    <span>{isId ? 'Kurangi Stok Keluar' : 'Deduct Stock Out'}</span>
-                  </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          const target = openMenuState.row.raw;
+                          setOpenMenuState(null);
+                          onAdjustStock(target, 'out');
+                        }}
+                        className="flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-[var(--app-warning-text)] transition-colors hover:bg-[var(--app-warning-bg)]"
+                      >
+                        <PackageMinus className="h-4 w-4" aria-hidden="true" />
+                        <span>{isId ? 'Kurangi Stok Keluar' : 'Deduct Stock Out'}</span>
+                      </button>
 
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      const target = openMenuState.row.raw;
-                      setOpenMenuState(null);
-                      onAdjustStock(target, 'opname');
-                    }}
-                    className="flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-secondary)]"
-                  >
-                    <SlidersHorizontal className="h-4 w-4 text-[var(--app-text-muted)]" aria-hidden="true" />
-                    <span>{isId ? 'Kelola Stok / Opname' : 'Stock Opname'}</span>
-                  </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          const target = openMenuState.row.raw;
+                          setOpenMenuState(null);
+                          onAdjustStock(target, 'opname');
+                        }}
+                        className="flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-secondary)]"
+                      >
+                        <SlidersHorizontal className="h-4 w-4 text-[var(--app-text-muted)]" aria-hidden="true" />
+                        <span>{isId ? 'Kelola Stok / Opname' : 'Stock Opname'}</span>
+                      </button>
+                    </>
+                  )}
 
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      const target = openMenuState.row.raw;
-                      setOpenMenuState(null);
-                      onCreatePoForItem(target);
-                    }}
-                    className="flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-secondary)]"
-                  >
-                    <ShoppingCart className="h-4 w-4 text-[var(--app-text-muted)]" aria-hidden="true" />
-                    <span>{isId ? 'Buat PO Supplier' : 'Create Supplier PO'}</span>
-                  </button>
+                  {permissions?.canCreatePo && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        const target = openMenuState.row.raw;
+                        setOpenMenuState(null);
+                        onCreatePoForItem(target);
+                      }}
+                      className="flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-secondary)]"
+                    >
+                      <ShoppingCart className="h-4 w-4 text-[var(--app-text-muted)]" aria-hidden="true" />
+                      <span>{isId ? 'Buat PO Supplier' : 'Create Supplier PO'}</span>
+                    </button>
+                  )}
 
                   <button
                     type="button"
@@ -700,33 +710,35 @@ export default function InventoryTable({
                 </>
               )}
 
-              <div className="mt-1 border-t border-[var(--app-divider)] pt-1">
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    const target = openMenuState.row;
-                    setOpenMenuState(null);
-                    onToggleStatus(target);
-                  }}
-                  className={`flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold transition-colors ${
-                    openMenuState.row.isActive
-                      ? 'text-[var(--app-danger-text)] hover:bg-[var(--app-danger-bg)]'
-                      : 'text-[var(--app-success-text)] hover:bg-[var(--app-success-bg)]'
-                  }`}
-                >
-                  <Archive className="h-4 w-4" aria-hidden="true" />
-                  <span>
-                    {openMenuState.row.isActive
-                      ? isId
-                        ? 'Nonaktifkan Item'
-                        : 'Archive / Deactivate'
-                      : isId
-                        ? 'Aktifkan Kembali'
-                        : 'Reactivate Item'}
-                  </span>
-                </button>
-              </div>
+              {permissions?.canArchive && (
+                <div className="mt-1 border-t border-[var(--app-divider)] pt-1">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      const target = openMenuState.row;
+                      setOpenMenuState(null);
+                      onToggleStatus(target);
+                    }}
+                    className={`flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold transition-colors ${
+                      openMenuState.row.isActive
+                        ? 'text-[var(--app-danger-text)] hover:bg-[var(--app-danger-bg)]'
+                        : 'text-[var(--app-success-text)] hover:bg-[var(--app-success-bg)]'
+                    }`}
+                  >
+                    <Archive className="h-4 w-4" aria-hidden="true" />
+                    <span>
+                      {openMenuState.row.isActive
+                        ? isId
+                          ? 'Nonaktifkan Item'
+                          : 'Archive / Deactivate'
+                        : isId
+                          ? 'Aktifkan Kembali'
+                          : 'Reactivate Item'}
+                    </span>
+                  </button>
+                </div>
+              )}
             </div>
           )}
 

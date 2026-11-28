@@ -67,6 +67,9 @@ export default function UserDirectorySection({
   onChangeRoleFilter,
   statusFilter,
   onChangeStatusFilter,
+  outlets = [],
+  outletFilter = 'all',
+  onChangeOutletFilter = null,
   hasActiveFilters,
   onResetFilters,
   onOpenEditor,
@@ -150,6 +153,29 @@ export default function UserDirectorySection({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {outlets.length > 0 && onChangeOutletFilter && (
+              <div>
+                <label htmlFor="access-outlet-filter" className="sr-only">
+                  {isId ? 'Filter gerai pengguna' : 'Filter by outlet'}
+                </label>
+                <select
+                  id="access-outlet-filter"
+                  value={outletFilter}
+                  onChange={(e) => onChangeOutletFilter(e.target.value)}
+                  className="h-10 rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary)] focus:outline-none"
+                >
+                  <option value="all">
+                    {isId ? 'Semua Gerai' : 'All Outlets'}
+                  </option>
+                  {outlets.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <div>
               <label htmlFor="access-role-filter" className="sr-only">
                 {isId ? 'Filter role pengguna' : 'Filter by role'}
@@ -358,14 +384,19 @@ export default function UserDirectorySection({
                               ? 'Belum login'
                               : 'Never'}
                         </p>
-                        {(pwdPolicy.mustChangeOnNextLogin || !pwdPolicy.passwordConfigured || pwdPolicy.hasSessionDigest) && (
+                            {(user.hasAuthAccount || pwdPolicy.mustChangeOnNextLogin || !pwdPolicy.passwordConfigured || pwdPolicy.hasSessionDigest) && (
                           <div className="mt-1 flex flex-wrap gap-1">
+                            {user.hasAuthAccount && (
+                              <span className="rounded-md bg-[var(--app-success-bg)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--app-success-text)]">
+                                {isId ? 'Auth Aktif' : 'Auth Linked'}
+                              </span>
+                            )}
                             {!pwdPolicy.passwordConfigured && (
                               <span className="rounded-md bg-[var(--app-warning-bg)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--app-warning-text)]">
                                 {isId ? 'Belum ada password' : 'Needs password'}
                               </span>
                             )}
-                            {pwdPolicy.hasSessionDigest && (
+                            {!user.hasAuthAccount && pwdPolicy.hasSessionDigest && (
                               <span className="rounded-md bg-[var(--app-success-bg)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--app-success-text)]">
                                 {isId ? 'Password diperbarui' : 'Password updated'}
                               </span>

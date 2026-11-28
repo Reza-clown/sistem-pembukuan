@@ -1,3 +1,5 @@
+import { filterSidebarCategoriesByRole } from './permissions';
+
 export const SIDEBAR_CATEGORY_STORAGE_KEY = 'pumpkinut_sidebar_categories_v2';
 
 export const SIDEBAR_CATEGORIES = [
@@ -159,17 +161,10 @@ export function resolveActiveMenuId(activeMenu, pathname) {
   return activeMenu || 'dashboard';
 }
 
-export function filterCategoriesByAccess(categories, userPermissions = null) {
-  if (!userPermissions || typeof userPermissions !== 'object') {
-    return categories;
-  }
-  return categories
-    .map((category) => ({
-      ...category,
-      items: category.items.filter(
-        (item) =>
-          !item.requiredCapability || Boolean(userPermissions[item.requiredCapability]),
-      ),
-    }))
-    .filter((category) => category.items.length > 0);
+export function filterCategoriesByAccess(
+  categories,
+  userPermissions = null,
+  userRole = 'owner',
+) {
+  return filterSidebarCategoriesByRole(categories, userRole, userPermissions);
 }

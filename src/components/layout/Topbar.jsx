@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../../context/authStore';
+import { canAccessMenu } from '../../constants/permissions';
 import { DATA_SYNC_EVENT } from '../../lib/workspaceSync';
 import { resolveActiveUserIdentity } from '../../utils/userIdentity';
 import { ProductThumbnail } from '../dashboard/CulinaryIcons';
@@ -54,7 +55,11 @@ export default function Topbar({
     activeOutlet,
     roleInfo,
     userIdentity,
+    permissions,
   } = useAuth();
+  const activeRoleId = userIdentity?.roleId || profile?.role_id || 'owner';
+  const canOpenOutletSettings = canAccessMenu('outlet-settings', activeRoleId, permissions);
+  const canOpenAccessControl = canAccessMenu('access-control', activeRoleId, permissions);
   const [searchOpen, setSearchOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -638,34 +643,38 @@ export default function Topbar({
                 </div>
 
                 <div className="py-1.5 space-y-0.5">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      onSelectMenu('outlet-settings');
-                      setProfileOpen(false);
-                    }}
-                    className="flex w-full min-h-[40px] items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-secondary)]"
-                  >
-                    <Settings className="h-4 w-4 text-[var(--app-text-muted)]" aria-hidden="true" />
-                    <span>{copy.profileManageAccount}</span>
-                  </button>
+                  {canOpenOutletSettings && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        onSelectMenu('outlet-settings');
+                        setProfileOpen(false);
+                      }}
+                      className="flex w-full min-h-[40px] items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-secondary)]"
+                    >
+                      <Settings className="h-4 w-4 text-[var(--app-text-muted)]" aria-hidden="true" />
+                      <span>{copy.profileManageAccount}</span>
+                    </button>
+                  )}
 
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      onSelectMenu('access-control');
-                      setProfileOpen(false);
-                    }}
-                    className="flex w-full min-h-[40px] items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-secondary)]"
-                  >
-                    <ShieldCheck
-                      className="h-4 w-4 text-[var(--app-text-muted)]"
-                      aria-hidden="true"
-                    />
-                    <span>{copy.profileAccessControl}</span>
-                  </button>
+                  {canOpenAccessControl && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        onSelectMenu('access-control');
+                        setProfileOpen(false);
+                      }}
+                      className="flex w-full min-h-[40px] items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-secondary)]"
+                    >
+                      <ShieldCheck
+                        className="h-4 w-4 text-[var(--app-text-muted)]"
+                        aria-hidden="true"
+                      />
+                      <span>{copy.profileAccessControl}</span>
+                    </button>
+                  )}
 
                   <button
                     type="button"

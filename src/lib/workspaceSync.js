@@ -47,12 +47,14 @@ function createInitialDbState() {
     activeStaffMember: null,
     activeOutlet: null,
     activeRole: null,
+    profiles: [],
     outlets: [],
     outletSettings: null,
     roles: [],
     rolePermissionsMatrix: {},
     staffMembers: [],
     staffPermissionsMap: {},
+    accessAuditLogs: [],
     suppliers: [],
     products: [],
     inventoryItems: [],
@@ -274,6 +276,8 @@ export async function hydrateWorkspaceData({
         checklistRes,
         notifRes,
         auditRes,
+        profilesRes,
+        accessAuditRes,
       ] = await withSyncTimeout(
         Promise.all([
           client.from('outlets').select('*').order('created_at', { ascending: true }),
@@ -318,6 +322,17 @@ export async function hydrateWorkspaceData({
             .maybeSingle(),
           client.from('notifications').select('*').order('created_at', { ascending: false }).limit(40),
           client.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(250),
+          client
+            .from('profiles')
+            .select('*')
+            .order('created_at', { ascending: true })
+            .then((res) => (res.error ? { data: [], error: null } : res)),
+          client
+            .from('access_audit_logs')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .limit(200)
+            .then((res) => (res.error ? { data: [], error: null } : res)),
         ]),
         15000,
         'memuat data workspace',
@@ -491,6 +506,19 @@ export async function hydrateWorkspaceData({
 
       dbState.notifications = (notifRes.data || []).map(mapNotificationFromDb);
       dbState.auditLogs = (auditRes.data || []).map(mapAuditLogFromDb);
+      dbState.profiles = Array.isArray(profilesRes?.data) ? profilesRes.data : [];
+      dbState.accessAuditLogs = Array.isArray(accessAuditRes?.data)
+        ? accessAuditRes.data.map((row) => ({
+            id: row.id,
+            category: row.category || 'role',
+            action: row.action || row.category || 'role',
+            actor: row.actor_name || 'Sistem',
+            target: row.target_label || row.target_user_id || '-',
+            summaryId: row.summary_id || '-',
+            summaryEn: row.summary_en || row.summary_id || '-',
+            at: row.created_at || new Date().toISOString(),
+          }))
+        : [];
 
       dbState.hydrated = true;
       dbState.lastHydratedAt = new Date().toISOString();

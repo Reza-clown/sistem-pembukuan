@@ -22,6 +22,8 @@ const COPY = {
     successLabel: 'Berhasil masuk',
     helpPrompt: 'Mengalami kendala saat masuk?',
     contactAdmin: 'Hubungi admin',
+    noAccountPrompt: 'Belum punya akun?',
+    registerLink: 'Daftar akun',
     emailError: 'Email tidak valid',
     passwordError: 'Kata sandi minimal 6 karakter',
     showPassword: 'Tampilkan kata sandi',
@@ -41,6 +43,8 @@ const COPY = {
     successLabel: 'Signed in',
     helpPrompt: 'Having trouble signing in?',
     contactAdmin: 'Contact admin',
+    noAccountPrompt: "Don't have an account?",
+    registerLink: 'Create account',
     emailError: 'Invalid email address',
     passwordError: 'Password must be at least 6 characters',
     showPassword: 'Show password',
@@ -303,8 +307,11 @@ export default function LoginForm({
           </button>
         </div>
 
-        {/* Footer Help Link */}
+        {/* Footer Help & Register Links */}
         <p className="login-help login-stagger login-stagger-6">
+          {t.noAccountPrompt}{' '}
+          <Link to="/register">{t.registerLink}</Link>
+          <span className="mx-1.5 opacity-50">•</span>
           {t.helpPrompt}{' '}
           <Link to="/contact-admin">{t.contactAdmin}</Link>
         </p>
