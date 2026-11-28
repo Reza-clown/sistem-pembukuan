@@ -50,7 +50,10 @@ function RouteLoadingFallback() {
 }
 
 function ProtectedRoute({ children }) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isAuthLoading } = useAuth();
+  if (isAuthLoading) {
+    return <RouteLoadingFallback />;
+  }
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
@@ -58,7 +61,10 @@ function ProtectedRoute({ children }) {
 }
 
 function PublicAuthRoute({ children }) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isAuthLoading } = useAuth();
+  if (isAuthLoading) {
+    return <RouteLoadingFallback />;
+  }
   if (isAuthenticated) {
     return <Navigate to="/dashboard" replace />;
   }
@@ -66,7 +72,10 @@ function PublicAuthRoute({ children }) {
 }
 
 function RootRedirect() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isAuthLoading } = useAuth();
+  if (isAuthLoading) {
+    return <RouteLoadingFallback />;
+  }
   return <Navigate to={isAuthenticated ? '/dashboard' : '/login'} replace />;
 }
 

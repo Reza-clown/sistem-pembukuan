@@ -2,91 +2,48 @@ import {
   FINANCIAL_API_ENDPOINTS,
   INITIAL_FINANCIAL_ACCOUNTS,
 } from '../constants/financialData';
+import {
+  formatSupabaseError,
+  requireSupabaseClient,
+} from '../lib/supabaseClient';
+import {
+  appendAuditLog,
+  dbState,
+  emitDataSync,
+  getAuditLogsByModule,
+  hydrateWorkspaceData,
+} from '../lib/workspaceSync';
 import { addSharedNotification } from './transactionService';
 import { formatRupiah } from '../utils/currency';
 import { formatWibTime, getCurrentIsoNowWib } from '../utils/dateFormatter';
 import { validateAdjustingJournalForm } from '../utils/financialValidation';
 
-const ADJUSTMENTS_STORAGE_KEY = 'pumpkinut_financial_adjustments_v1';
-const ACCOUNT_OVERRIDES_STORAGE_KEY = 'pumpkinut_financial_account_overrides_v1';
-const FINANCIAL_AUDIT_STORAGE_KEY = 'pumpkinut_financial_audit_v1';
-
-function readJsonStorage(key, fallback) {
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw);
-    return parsed ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function writeJsonStorage(key, value) {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore storage quota errors in restricted browsing modes.
-  }
-}
-
 export function getAdjustingJournals() {
-  const stored = readJsonStorage(ADJUSTMENTS_STORAGE_KEY, []);
-  return Array.isArray(stored) ? stored : [];
+  return Array.isArray(dbState.financialAdjustments)
+    ? dbState.financialAdjustments
+    : [];
 }
 
 export function getAccountOverrides() {
-  const stored = readJsonStorage(ACCOUNT_OVERRIDES_STORAGE_KEY, {});
-  return stored && typeof stored === 'object' ? stored : {};
+  return dbState.financialAccountOverrides &&
+    typeof dbState.financialAccountOverrides === 'object'
+    ? dbState.financialAccountOverrides
+    : {};
 }
 
 export function getFinancialAuditLogs(accountId = null) {
-  const stored = readJsonStorage(FINANCIAL_AUDIT_STORAGE_KEY, null);
-  const logs =
-    Array.isArray(stored) && stored.length > 0
-      ? stored
-      : [
-          {
-            id: 'FIN-AUD-001',
-            accountId: 'ACC-001',
-            action: 'reconciled',
-            actor: 'Arif Yuridul Firdaus',
-            noteId: 'Rekonsiliasi penjualan POS & settlement EDC Mandiri periode berjalan.',
-            noteEn: 'Reconciled POS sales & Mandiri EDC settlement for current period.',
-            at: '2026-11-19T06:00:00+07:00',
-          },
-          {
-            id: 'FIN-AUD-002',
-            accountId: 'ACC-003',
-            action: 'cogs_sync',
-            actor: 'Arif Yuridul Firdaus',
-            noteId: 'Pemakaian puree labu disinkronkan dari mutasi produksi dapur (stok sisa tetap di inventaris).',
-            noteEn: 'Pumpkin puree usage synced from kitchen production logs (unused stock kept in inventory).',
-            at: '2026-11-19T06:05:00+07:00',
-          },
-        ];
+  const logs = getAuditLogsByModule('financial', 120).map((entry) => ({
+    id: entry.id,
+    accountId: entry.entityId || 'GLOBAL',
+    action: entry.action || 'updated',
+    actor: entry.actor || 'Owner',
+    noteId: entry.summaryId,
+    noteEn: entry.summaryEn || entry.summaryId,
+    at: entry.at || entry.createdAt,
+  }));
 
-  if (!stored) {
-    writeJsonStorage(FINANCIAL_AUDIT_STORAGE_KEY, logs);
-  }
   if (!accountId) return logs;
   return logs.filter((entry) => entry.accountId === accountId);
-}
-
-function appendFinancialAudit({ accountId, action, actor, noteId, noteEn }) {
-  const existing = getFinancialAuditLogs();
-  const entry = {
-    id: `FIN-AUD-${Date.now()}-${Math.floor(Math.random() * 90 + 10)}`,
-    accountId: accountId || 'GLOBAL',
-    action,
-    actor: actor || 'Arif Yuridul Firdaus',
-    noteId,
-    noteEn,
-    at: getCurrentIsoNowWib(),
-  };
-  const next = [entry, ...existing].slice(0, 120);
-  writeJsonStorage(FINANCIAL_AUDIT_STORAGE_KEY, next);
-  return entry;
 }
 
 export function getBaseFinancialAccounts() {
@@ -94,9 +51,9 @@ export function getBaseFinancialAccounts() {
 }
 
 export async function fetchFinancialOverview(params = {}) {
-  await new Promise((resolve) => setTimeout(resolve, 150));
+  await hydrateWorkspaceData({ force: true });
   return {
-    sourceMode: 'demo',
+    sourceMode: 'supabase',
     endpoint: FINANCIAL_API_ENDPOINTS.SUMMARY,
     params,
     lastSyncedAt: getCurrentIsoNowWib(),
@@ -105,9 +62,9 @@ export async function fetchFinancialOverview(params = {}) {
 
 export async function createAdjustingJournalEntry(
   payload,
-  actorName = 'Arif Yuridul Firdaus',
+  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 220));
+  const client = requireSupabaseClient();
   const validation = validateAdjustingJournalForm(payload, payload.lang || 'ID');
   if (!validation.isValid) {
     const firstMsg = Object.values(validation.errors)[0];
@@ -119,37 +76,74 @@ export async function createAdjustingJournalEntry(
     throw new Error('Pos akun keuangan tidak ditemukan.');
   }
 
+  const outletId = payload.outletId || dbState.activeOutletId || 'OUTLET-001';
   const cleanAmount = Math.round(Number(payload.amount));
   const nowIso = getCurrentIsoNowWib();
+  const journalId = `JRN-${Date.now().toString().slice(-6)}`;
+  const refNo = String(payload.referenceNo || `ADJ-${Date.now().toString().slice(-4)}`).trim();
+  const cleanReason = String(payload.reason).trim();
+
+  const { data, error } = await client
+    .from('financial_adjustments')
+    .insert({
+      id: journalId,
+      outlet_id: outletId,
+      account_id: targetAcc.id,
+      account_code: targetAcc.code,
+      account_name_id: targetAcc.nameId,
+      account_name_en: targetAcc.nameEn,
+      direction: payload.direction,
+      amount: cleanAmount,
+      reference_no: refNo,
+      reason: cleanReason,
+      created_by: actorName,
+      created_at: nowIso,
+    })
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal menyimpan jurnal penyesuaian ke database.',
+        'Failed to save adjusting journal to database.',
+      ),
+    );
+  }
+
   const journal = {
-    id: `JRN-${Date.now().toString().slice(-6)}`,
-    outletId: payload.outletId || 'OUTLET-001',
-    accountId: targetAcc.id,
-    accountCode: targetAcc.code,
-    accountNameId: targetAcc.nameId,
-    accountNameEn: targetAcc.nameEn,
-    direction: payload.direction,
-    amount: cleanAmount,
-    referenceNo: String(payload.referenceNo || `ADJ-${Date.now().toString().slice(-4)}`).trim(),
-    reason: String(payload.reason).trim(),
-    createdBy: actorName,
-    createdAt: nowIso,
+    id: data.id,
+    outletId: data.outlet_id,
+    accountId: data.account_id,
+    accountCode: data.account_code,
+    accountNameId: data.account_name_id,
+    accountNameEn: data.account_name_en,
+    direction: data.direction,
+    amount: Number(data.amount || 0),
+    referenceNo: data.reference_no || '',
+    reason: data.reason,
+    createdBy: data.created_by || actorName,
+    createdAt: data.created_at,
   };
 
-  const current = getAdjustingJournals();
-  const next = [journal, ...current];
-  writeJsonStorage(ADJUSTMENTS_STORAGE_KEY, next);
+  const next = [journal, ...getAdjustingJournals()];
+  dbState.financialAdjustments = next;
+  emitDataSync('financial');
 
   const dirLabelId = payload.direction === 'increase' ? 'Penambahan' : 'Pengurangan';
   const dirLabelEn = payload.direction === 'increase' ? 'Increase' : 'Decrease';
 
-  appendFinancialAudit({
-    accountId: targetAcc.id,
+  await appendAuditLog({
+    outletId,
+    module: 'financial',
+    entityId: targetAcc.id,
     action: 'adjusting_journal',
     actor: actorName,
-    noteId: `Jurnal Penyesuaian ${journal.id} (${dirLabelId} ${formatRupiah(cleanAmount, true)}): ${journal.reason}`,
-    noteEn: `Adjusting Journal ${journal.id} (${dirLabelEn} ${formatRupiah(cleanAmount, true)}): ${journal.reason}`,
-  });
+    target: targetAcc.displayCode || targetAcc.id,
+    summaryId: `Jurnal Penyesuaian ${journal.id} (${dirLabelId} ${formatRupiah(cleanAmount, true)}): ${journal.reason}`,
+    summaryEn: `Adjusting Journal ${journal.id} (${dirLabelEn} ${formatRupiah(cleanAmount, true)}): ${journal.reason}`,
+  }).catch(() => {});
 
   addSharedNotification({
     id: `notif-jrn-${journal.id}`,
@@ -173,14 +167,15 @@ export async function createAdjustingJournalEntry(
 export async function updateAccountCategoryMeta(
   accountId,
   patch,
-  actorName = 'Arif Yuridul Firdaus',
+  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 160));
+  const client = requireSupabaseClient();
   const targetAcc = INITIAL_FINANCIAL_ACCOUNTS.find((a) => a.id === accountId);
   if (!targetAcc) {
     throw new Error('Pos akun tidak ditemukan.');
   }
 
+  const outletId = dbState.activeOutletId || 'OUTLET-001';
   const overrides = getAccountOverrides();
   const prev = overrides[accountId] || {};
   const nextOverride = {
@@ -191,19 +186,48 @@ export async function updateAccountCategoryMeta(
     ...(patch.notesId !== undefined ? { notesId: String(patch.notesId).trim() } : {}),
   };
 
+  const { error } = await client
+    .from('financial_account_overrides')
+    .upsert(
+      {
+        id: `${outletId}_${accountId}`,
+        outlet_id: outletId,
+        account_id: accountId,
+        status: nextOverride.status || null,
+        sub_category_label_id: nextOverride.subCategoryLabelId || null,
+        sub_category_label_en: nextOverride.subCategoryLabelEn || null,
+        notes_id: nextOverride.notesId ?? null,
+      },
+      { onConflict: 'id' },
+    );
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal memperbarui metadata pos akun keuangan di database.',
+        'Failed to update financial account metadata in database.',
+      ),
+    );
+  }
+
   const nextOverrides = {
     ...overrides,
     [accountId]: nextOverride,
   };
-  writeJsonStorage(ACCOUNT_OVERRIDES_STORAGE_KEY, nextOverrides);
+  dbState.financialAccountOverrides = nextOverrides;
+  emitDataSync('financial');
 
-  appendFinancialAudit({
-    accountId,
+  await appendAuditLog({
+    outletId,
+    module: 'financial',
+    entityId: accountId,
     action: 'meta_updated',
     actor: actorName,
-    noteId: `Klasifikasi/status pos ${targetAcc.nameId} diperbarui menjadi ${patch.status || prev.status || targetAcc.status}.`,
-    noteEn: `Classification/status for ${targetAcc.nameEn} updated to ${patch.status || prev.status || targetAcc.status}.`,
-  });
+    target: targetAcc.nameId,
+    summaryId: `Klasifikasi/status pos ${targetAcc.nameId} diperbarui menjadi ${patch.status || prev.status || targetAcc.status}.`,
+    summaryEn: `Classification/status for ${targetAcc.nameEn} updated to ${patch.status || prev.status || targetAcc.status}.`,
+  }).catch(() => {});
 
   return {
     overrides: nextOverrides,

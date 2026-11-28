@@ -1,4 +1,17 @@
-import { INITIAL_ATTENDANCE_LOGS } from '../constants/staffData';
+import {
+  formatSupabaseError,
+  requireSupabaseClient,
+} from '../lib/supabaseClient';
+import {
+  mapAttendanceLogFromDb,
+  mapAttendanceLogToDb,
+} from '../lib/supabaseMappers';
+import {
+  appendAuditLog,
+  dbState,
+  emitDataSync,
+  getAuditLogsByModule,
+} from '../lib/workspaceSync';
 import {
   formatWibTime,
   getCurrentIsoNowWib,
@@ -14,70 +27,49 @@ export const ATTENDANCE_API_ENDPOINTS = {
   BY_STAFF: '/api/v1/attendance/staff/:id',
 };
 
-const ATTENDANCE_STORAGE_KEY = 'pumpkinut_attendance_logs_v1';
-const ATTENDANCE_AUDIT_KEY = 'pumpkinut_attendance_audit_v1';
-
-function readJsonStorage(key, fallback) {
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw);
-    return parsed ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function writeJsonStorage(key, value) {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore storage quota errors.
-  }
-}
-
 export function getAttendanceLogs() {
-  const stored = readJsonStorage(ATTENDANCE_STORAGE_KEY, null);
-  if (!Array.isArray(stored) || stored.length === 0) {
-    writeJsonStorage(ATTENDANCE_STORAGE_KEY, INITIAL_ATTENDANCE_LOGS);
-    return INITIAL_ATTENDANCE_LOGS;
-  }
-  return stored;
+  return Array.isArray(dbState.attendanceLogs) ? dbState.attendanceLogs : [];
 }
 
 export function getAttendanceAuditLogs() {
-  const stored = readJsonStorage(ATTENDANCE_AUDIT_KEY, null);
-  if (Array.isArray(stored) && stored.length > 0) return stored;
-  const seed = [
-    {
-      id: 'AUD-ATT-001',
-      actor: 'Sistem Shift Kasir',
-      staffName: 'Siti Aminah',
-      noteId: 'Check-in pagi tercatat pada 07:55 WIB (Simulasi Presensi Lokal).',
-      noteEn: 'Morning check-in logged at 07:55 WIB (Local Simulation).',
-      at: '2026-11-19T07:55:00+07:00',
-    },
-  ];
-  writeJsonStorage(ATTENDANCE_AUDIT_KEY, seed);
-  return seed;
+  return getAuditLogsByModule('attendance', 80).map((entry) => ({
+    id: entry.id,
+    actor: entry.actor,
+    staffName: entry.target || 'Staf',
+    noteId: entry.summaryId,
+    noteEn: entry.summaryEn || entry.summaryId,
+    at: entry.at || entry.createdAt,
+  }));
 }
 
-function appendAttendanceAudit({ actor, staffName, noteId, noteEn }) {
-  const existing = getAttendanceAuditLogs();
-  const entry = {
-    id: `AUD-ATT-${Date.now()}-${Math.floor(Math.random() * 90 + 10)}`,
-    actor: actor || 'Arif Yuridul Firdaus',
-    staffName,
-    noteId,
-    noteEn,
-    at: getCurrentIsoNowWib(),
-  };
-  const next = [entry, ...existing].slice(0, 80);
-  writeJsonStorage(ATTENDANCE_AUDIT_KEY, next);
-  return next;
+export async function fetchAttendanceData() {
+  const client = requireSupabaseClient();
+  const { data, error } = await client
+    .from('attendance_logs')
+    .select('*')
+    .order('work_date', { ascending: false })
+    .limit(300);
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal memuat data presensi staf dari database.',
+        'Failed to load staff attendance logs from database.',
+      ),
+    );
+  }
+
+  dbState.attendanceLogs = (data || []).map(mapAttendanceLogFromDb);
+  emitDataSync('attendance');
+  return getAttendanceLogs();
 }
 
-export function getStaffTodayAttendance(staffId, logs = getAttendanceLogs(), dateKey = getTodayWibKey()) {
+export function getStaffTodayAttendance(
+  staffId,
+  logs = getAttendanceLogs(),
+  dateKey = getTodayWibKey(),
+) {
   return (
     logs.find((log) => log.staffId === staffId && log.workDate === dateKey) || null
   );
@@ -87,9 +79,9 @@ export async function recordCheckIn({
   staffMember,
   shiftStartTime = '08:00',
   notes = '',
-  actorName = 'Arif Yuridul Firdaus',
+  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
 }) {
-  await new Promise((resolve) => setTimeout(resolve, 160));
+  const client = requireSupabaseClient();
   if (!staffMember) throw new Error('Anggota staf tidak ditemukan.');
 
   const logs = getAttendanceLogs();
@@ -108,8 +100,8 @@ export async function recordCheckIn({
   const lateMinutes = staffMember.isFlexibleShift ? 0 : Math.max(0, nowMin - shiftMin);
   const status = lateMinutes > 10 ? 'late' : 'present';
 
-  const record = {
-    id: `ATT-${todayKey.replace(/-/g, '')}-${staffMember.id}-${Date.now().toString().slice(-3)}`,
+  const draft = {
+    id: existing?.id || `ATT-${todayKey.replace(/-/g, '')}-${staffMember.id}-${Date.now().toString().slice(-3)}`,
     staffId: staffMember.id,
     outletId: staffMember.outletId,
     shiftId: staffMember.defaultShiftId,
@@ -121,21 +113,43 @@ export async function recordCheckIn({
     lateMinutes,
     status,
     notes: String(notes ?? '').trim() || (lateMinutes > 10 ? `Terlambat ${lateMinutes} menit.` : 'Check-in sesi kerja.'),
-    source: 'Simulasi Presensi Lokal (Data Demo)',
+    source: 'Presensi Gerai (Supabase)',
   };
 
+  const { data, error } = await client
+    .from('attendance_logs')
+    .upsert(mapAttendanceLogToDb(draft), { onConflict: 'id' })
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal mencatat check-in presensi ke database.',
+        'Failed to save check-in attendance to database.',
+      ),
+    );
+  }
+
+  const record = mapAttendanceLogFromDb(data);
   const filtered = logs.filter(
     (log) => !(log.staffId === staffMember.id && log.workDate === todayKey),
   );
   const next = [record, ...filtered];
-  writeJsonStorage(ATTENDANCE_STORAGE_KEY, next);
+  dbState.attendanceLogs = next;
+  emitDataSync('attendance');
 
-  appendAttendanceAudit({
+  await appendAuditLog({
+    outletId: staffMember.outletId,
+    module: 'attendance',
+    entityId: record.id,
+    action: 'check_in',
     actor: actorName,
-    staffName: staffMember.name,
-    noteId: `Check-in ${staffMember.name} pada ${formatWibTime(nowIso)}${lateMinutes > 10 ? ` (Terlambat ${lateMinutes} mnt)` : ''}.`,
-    noteEn: `Check-in for ${staffMember.name} at ${formatWibTime(nowIso)}${lateMinutes > 10 ? ` (${lateMinutes}m late)` : ''}.`,
-  });
+    target: staffMember.name,
+    summaryId: `Check-in ${staffMember.name} pada ${formatWibTime(nowIso)}${lateMinutes > 10 ? ` (Terlambat ${lateMinutes} mnt)` : ''}.`,
+    summaryEn: `Check-in for ${staffMember.name} at ${formatWibTime(nowIso)}${lateMinutes > 10 ? ` (${lateMinutes}m late)` : ''}.`,
+  }).catch(() => {});
 
   return {
     record,
@@ -146,10 +160,10 @@ export async function recordCheckIn({
 
 export async function recordBreakAction({
   staffMember,
-  action = 'start', // 'start' | 'end'
-  actorName = 'Arif Yuridul Firdaus',
+  action = 'start',
+  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
 }) {
-  await new Promise((resolve) => setTimeout(resolve, 140));
+  const client = requireSupabaseClient();
   const logs = getAttendanceLogs();
   const todayKey = getTodayWibKey();
   const existing = getStaffTodayAttendance(staffMember.id, logs, todayKey);
@@ -165,39 +179,87 @@ export async function recordBreakAction({
     if (existing.breakStartAt && !existing.breakEndAt) {
       throw new Error('Staf sedang dalam waktu istirahat.');
     }
-    const updated = { ...existing, breakStartAt: nowIso, breakEndAt: null };
+    const { data, error } = await client
+      .from('attendance_logs')
+      .update({ break_start_at: nowIso, break_end_at: null })
+      .eq('id', existing.id)
+      .select('*')
+      .single();
+
+    if (error) {
+      throw new Error(
+        formatSupabaseError(
+          error,
+          'Gagal mencatat mulai istirahat ke database.',
+          'Failed to record break start in database.',
+        ),
+      );
+    }
+
+    const updated = mapAttendanceLogFromDb(data);
     const next = logs.map((l) => (l.id === existing.id ? updated : l));
-    writeJsonStorage(ATTENDANCE_STORAGE_KEY, next);
-    appendAttendanceAudit({
+    dbState.attendanceLogs = next;
+    emitDataSync('attendance');
+
+    await appendAuditLog({
+      outletId: staffMember.outletId,
+      module: 'attendance',
+      entityId: updated.id,
+      action: 'break_start',
       actor: actorName,
-      staffName: staffMember.name,
-      noteId: `Mulai istirahat pukul ${formatWibTime(nowIso)}.`,
-      noteEn: `Break started at ${formatWibTime(nowIso)}.`,
-    });
+      target: staffMember.name,
+      summaryId: `Mulai istirahat pukul ${formatWibTime(nowIso)}.`,
+      summaryEn: `Break started at ${formatWibTime(nowIso)}.`,
+    }).catch(() => {});
+
     return { record: updated, logs: next };
   }
 
   if (!existing.breakStartAt || existing.breakEndAt) {
     throw new Error('Belum ada sesi istirahat aktif untuk diakhiri.');
   }
-  const updated = { ...existing, breakEndAt: nowIso };
+  const { data, error } = await client
+    .from('attendance_logs')
+    .update({ break_end_at: nowIso })
+    .eq('id', existing.id)
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal mencatat selesai istirahat ke database.',
+        'Failed to record break end in database.',
+      ),
+    );
+  }
+
+  const updated = mapAttendanceLogFromDb(data);
   const next = logs.map((l) => (l.id === existing.id ? updated : l));
-  writeJsonStorage(ATTENDANCE_STORAGE_KEY, next);
-  appendAttendanceAudit({
+  dbState.attendanceLogs = next;
+  emitDataSync('attendance');
+
+  await appendAuditLog({
+    outletId: staffMember.outletId,
+    module: 'attendance',
+    entityId: updated.id,
+    action: 'break_end',
     actor: actorName,
-    staffName: staffMember.name,
-    noteId: `Selesai istirahat pukul ${formatWibTime(nowIso)}.`,
-    noteEn: `Break ended at ${formatWibTime(nowIso)}.`,
-  });
+    target: staffMember.name,
+    summaryId: `Selesai istirahat pukul ${formatWibTime(nowIso)}.`,
+    summaryEn: `Break ended at ${formatWibTime(nowIso)}.`,
+  }).catch(() => {});
+
   return { record: updated, logs: next };
 }
 
 export async function recordCheckOut({
   staffMember,
   notes = '',
-  actorName = 'Arif Yuridul Firdaus',
+  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
 }) {
-  await new Promise((resolve) => setTimeout(resolve, 160));
+  const client = requireSupabaseClient();
   const logs = getAttendanceLogs();
   const todayKey = getTodayWibKey();
   const existing = getStaffTodayAttendance(staffMember.id, logs, todayKey);
@@ -209,22 +271,46 @@ export async function recordCheckOut({
   }
 
   const nowIso = getCurrentIsoNowWib();
-  const updated = {
-    ...existing,
-    breakEndAt:
-      existing.breakStartAt && !existing.breakEndAt ? nowIso : existing.breakEndAt,
-    checkOutAt: nowIso,
-    notes: String(notes ?? '').trim() || existing.notes,
-  };
-  const next = logs.map((l) => (l.id === existing.id ? updated : l));
-  writeJsonStorage(ATTENDANCE_STORAGE_KEY, next);
+  const nextBreakEnd =
+    existing.breakStartAt && !existing.breakEndAt ? nowIso : existing.breakEndAt;
+  const nextNotes = String(notes ?? '').trim() || existing.notes;
 
-  appendAttendanceAudit({
+  const { data, error } = await client
+    .from('attendance_logs')
+    .update({
+      break_end_at: nextBreakEnd,
+      check_out_at: nowIso,
+      notes: nextNotes || null,
+    })
+    .eq('id', existing.id)
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal mencatat check-out presensi ke database.',
+        'Failed to record check-out in database.',
+      ),
+    );
+  }
+
+  const updated = mapAttendanceLogFromDb(data);
+  const next = logs.map((l) => (l.id === existing.id ? updated : l));
+  dbState.attendanceLogs = next;
+  emitDataSync('attendance');
+
+  await appendAuditLog({
+    outletId: staffMember.outletId,
+    module: 'attendance',
+    entityId: updated.id,
+    action: 'check_out',
     actor: actorName,
-    staffName: staffMember.name,
-    noteId: `Check-out ${staffMember.name} tercatat pada ${formatWibTime(nowIso)}.`,
-    noteEn: `Check-out for ${staffMember.name} logged at ${formatWibTime(nowIso)}.`,
-  });
+    target: staffMember.name,
+    summaryId: `Check-out ${staffMember.name} tercatat pada ${formatWibTime(nowIso)}.`,
+    summaryEn: `Check-out for ${staffMember.name} logged at ${formatWibTime(nowIso)}.`,
+  }).catch(() => {});
 
   return {
     record: updated,
@@ -239,9 +325,9 @@ export async function updateAttendanceStatusManual({
   nextStatus,
   notes = '',
   actorStaff,
-  actorName = 'Arif Yuridul Firdaus',
+  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
 }) {
-  await new Promise((resolve) => setTimeout(resolve, 160));
+  const client = requireSupabaseClient();
   if (actorStaff) {
     assertPermission(actorStaff, 'shift_management', staffMember.outletId);
   }
@@ -254,12 +340,11 @@ export async function updateAttendanceStatusManual({
   const existing = getStaffTodayAttendance(staffMember.id, logs, workDate);
   const nowIso = getCurrentIsoNowWib();
 
-  const updated = existing
+  const draft = existing
     ? {
         ...existing,
         status: nextStatus,
         notes: cleanNote,
-        updatedAt: nowIso,
       }
     : {
         id: `ATT-${workDate.replace(/-/g, '')}-${staffMember.id}-${Date.now().toString().slice(-3)}`,
@@ -277,17 +362,39 @@ export async function updateAttendanceStatusManual({
         source: 'Koreksi Manual Admin',
       };
 
+  const { data, error } = await client
+    .from('attendance_logs')
+    .upsert(mapAttendanceLogToDb(draft), { onConflict: 'id' })
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal menyimpan koreksi status presensi ke database.',
+        'Failed to save manual attendance adjustment to database.',
+      ),
+    );
+  }
+
+  const updated = mapAttendanceLogFromDb(data);
   const next = existing
     ? logs.map((l) => (l.id === existing.id ? updated : l))
     : [updated, ...logs];
-  writeJsonStorage(ATTENDANCE_STORAGE_KEY, next);
+  dbState.attendanceLogs = next;
+  emitDataSync('attendance');
 
-  appendAttendanceAudit({
+  await appendAuditLog({
+    outletId: staffMember.outletId,
+    module: 'attendance',
+    entityId: updated.id,
+    action: 'manual_status',
     actor: actorName,
-    staffName: staffMember.name,
-    noteId: `Status presensi (${workDate}) diubah ke "${nextStatus}". Alasan: ${cleanNote}`,
-    noteEn: `Attendance status (${workDate}) updated to "${nextStatus}". Note: ${cleanNote}`,
-  });
+    target: staffMember.name,
+    summaryId: `Status presensi (${workDate}) diubah ke "${nextStatus}". Alasan: ${cleanNote}`,
+    summaryEn: `Attendance status (${workDate}) updated to "${nextStatus}". Note: ${cleanNote}`,
+  }).catch(() => {});
 
   return { record: updated, logs: next };
 }

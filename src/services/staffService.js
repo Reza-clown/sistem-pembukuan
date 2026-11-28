@@ -1,9 +1,23 @@
 import {
-  INITIAL_OUTLETS,
-  INITIAL_STAFF_LIST,
   SHIFT_TEMPLATES,
   STAFF_ROLES,
 } from '../constants/staffData';
+import {
+  formatSupabaseError,
+  requireSupabaseClient,
+  supabase,
+} from '../lib/supabaseClient';
+import {
+  mapOutletFromDb,
+  mapStaffFromDb,
+  mapStaffToDb,
+} from '../lib/supabaseMappers';
+import {
+  appendAuditLog,
+  dbState,
+  emitDataSync,
+  getAuditLogsByModule,
+} from '../lib/workspaceSync';
 import { addSharedNotification } from './transactionService';
 import { formatRupiah } from '../utils/currency';
 import {
@@ -33,31 +47,7 @@ export const STAFF_API_ENDPOINTS = {
   PERFORMANCE: '/api/v1/staff/:id/performance',
 };
 
-const STAFF_STORAGE_KEY = 'pumpkinut_staff_members_v1';
-const STAFF_SEED_VERSION_KEY = 'pumpkinut_staff_seed_v1';
-const OUTLETS_STORAGE_KEY = 'pumpkinut_outlets_v1';
-const STAFF_AUDIT_STORAGE_KEY = 'pumpkinut_staff_audit_v1';
-
 const AVATAR_TONES = ['amber', 'emerald', 'sky', 'rose', 'indigo', 'slate'];
-
-function readJsonStorage(key, fallback) {
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw);
-    return parsed ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function writeJsonStorage(key, value) {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore storage quota errors.
-  }
-}
 
 function deriveInitials(name) {
   const parts = String(name ?? '')
@@ -70,105 +60,73 @@ function deriveInitials(name) {
 }
 
 export function getOutlets() {
-  const stored = readJsonStorage(OUTLETS_STORAGE_KEY, null);
-  const expectedPrimary = INITIAL_OUTLETS[0];
-  // Migrate legacy multi-outlet or Sleman seed data, while keeping user-edited OUTLET-001 settings intact.
-  const hasValidPrimaryOutlet =
-    Array.isArray(stored) &&
-    stored.length === 1 &&
-    stored[0]?.id === expectedPrimary.id &&
-    !String(stored[0]?.address || '').includes('Sleman');
-
-  if (!hasValidPrimaryOutlet) {
-    writeJsonStorage(OUTLETS_STORAGE_KEY, INITIAL_OUTLETS);
-    return INITIAL_OUTLETS;
-  }
-  return stored;
+  return Array.isArray(dbState.outlets) ? dbState.outlets : [];
 }
 
 export function syncPrimaryOutletFromSettings(patch = {}) {
   const outlets = getOutlets();
-  const current = outlets[0] || INITIAL_OUTLETS[0];
+  const current = outlets[0] || {
+    id: dbState.activeOutletId || 'OUTLET-001',
+    code: 'CPU-01',
+    name: 'Gerai Produksi Khas Cepu',
+    shortName: 'Khas Cepu',
+    address: '',
+    status: 'active',
+    drawers: ['Laci #01', 'Laci #02'],
+  };
   const nextDrawers =
     Array.isArray(patch.drawers) && patch.drawers.length > 0
       ? patch.drawers
       : current.drawers;
 
-  const updated = [
-    {
-      ...current,
-      code: patch.code !== undefined ? String(patch.code).trim().toUpperCase() : current.code,
-      name: patch.name !== undefined ? String(patch.name).trim() : current.name,
-      shortName: patch.shortName !== undefined ? String(patch.shortName).trim() : current.shortName,
-      address: patch.address !== undefined ? String(patch.address).trim() : current.address,
-      status: patch.status !== undefined ? patch.status : current.status,
-      drawers: nextDrawers,
-    },
-  ];
-  writeJsonStorage(OUTLETS_STORAGE_KEY, updated);
-  return updated;
+  const updatedOutlet = {
+    ...current,
+    code: patch.code !== undefined ? String(patch.code).trim().toUpperCase() : current.code,
+    name: patch.name !== undefined ? String(patch.name).trim() : current.name,
+    shortName: patch.shortName !== undefined ? String(patch.shortName).trim() : current.shortName,
+    address: patch.address !== undefined ? String(patch.address).trim() : current.address,
+    status: patch.status !== undefined ? patch.status : current.status,
+    drawers: nextDrawers,
+  };
+  const nextOutlets =
+    outlets.length > 0
+      ? [updatedOutlet, ...outlets.slice(1)]
+      : [updatedOutlet];
+  dbState.outlets = nextOutlets;
+  emitDataSync('outlets');
+
+  if (supabase && dbState.activeUserId && updatedOutlet.id) {
+    void supabase
+      .from('outlets')
+      .update({
+        code: updatedOutlet.code,
+        name: updatedOutlet.name,
+        short_name: updatedOutlet.shortName,
+        address: updatedOutlet.address,
+        status: updatedOutlet.status,
+        drawers: updatedOutlet.drawers,
+      })
+      .eq('id', updatedOutlet.id);
+  }
+  return nextOutlets;
 }
 
 export function getStaffMembers() {
-  const stored = readJsonStorage(STAFF_STORAGE_KEY, null);
-  let seedVer = null;
-  try {
-    seedVer = window.localStorage.getItem(STAFF_SEED_VERSION_KEY);
-  } catch {
-    seedVer = null;
-  }
-
-  if (!Array.isArray(stored) || stored.length === 0 || seedVer !== 'v1') {
-    writeJsonStorage(STAFF_STORAGE_KEY, INITIAL_STAFF_LIST);
-    try {
-      window.localStorage.setItem(STAFF_SEED_VERSION_KEY, 'v1');
-    } catch {
-      // Ignore storage error.
-    }
-    return INITIAL_STAFF_LIST;
-  }
-
-  let changed = false;
-  const normalized = stored.map((member) => {
-    const hasDeprecatedOutlet =
-      member.outletId !== 'OUTLET-001' ||
-      (Array.isArray(member.assignedOutletIds) &&
-        (member.assignedOutletIds.length !== 1 || member.assignedOutletIds[0] !== 'OUTLET-001'));
-    if (!hasDeprecatedOutlet) return member;
-    changed = true;
-    return {
-      ...member,
-      outletId: 'OUTLET-001',
-      assignedOutletIds: ['OUTLET-001'],
-    };
-  });
-  if (changed) {
-    writeJsonStorage(STAFF_STORAGE_KEY, normalized);
-  }
-  return normalized;
+  return Array.isArray(dbState.staffMembers) ? dbState.staffMembers : [];
 }
 
 export function getStaffAuditLogs(staffId = null) {
-  const all = readJsonStorage(STAFF_AUDIT_STORAGE_KEY, null);
-  const logs = Array.isArray(all) && all.length > 0 ? all : [];
+  const logs = getAuditLogsByModule('staff', 120).map((entry) => ({
+    id: entry.id,
+    staffId: entry.entityId,
+    actor: entry.actor,
+    action: entry.action || 'updated',
+    noteId: entry.summaryId,
+    noteEn: entry.summaryEn || entry.summaryId,
+    at: entry.at || entry.createdAt,
+  }));
   if (!staffId) return logs;
   return logs.filter((entry) => entry.staffId === staffId);
-}
-
-function appendStaffAudit({ staffId, actor, action, noteId, noteEn }) {
-  const existing = getStaffAuditLogs();
-  const entry = {
-    id: `AUD-STF-${Date.now()}-${Math.floor(Math.random() * 90 + 10)}`,
-    staffId,
-    actor: actor || 'Arif Yuridul Firdaus',
-    action,
-    noteId,
-    noteEn,
-    at: getCurrentIsoNowWib(),
-  };
-  const next = [entry, ...existing].slice(0, 120);
-  writeJsonStorage(STAFF_AUDIT_STORAGE_KEY, next);
-  return next;
 }
 
 export function generateNextStaffId(existingList = getStaffMembers()) {
@@ -293,13 +251,32 @@ export function validateStaffPayload(
 }
 
 export async function fetchStaffDirectory(filters = {}) {
-  await new Promise((resolve) => setTimeout(resolve, 140));
-  const members = getStaffMembers();
+  const client = requireSupabaseClient();
+  const [staffRes, outletsRes] = await Promise.all([
+    client.from('staff_members').select('*').order('created_at', { ascending: true }),
+    client.from('outlets').select('*').order('created_at', { ascending: true }),
+  ]);
+
+  const err = staffRes.error || outletsRes.error;
+  if (err) {
+    throw new Error(
+      formatSupabaseError(
+        err,
+        'Gagal memuat data staf & gerai dari database.',
+        'Failed to load staff and outlets directory from database.',
+      ),
+    );
+  }
+
+  dbState.staffMembers = (staffRes.data || []).map(mapStaffFromDb);
+  dbState.outlets = (outletsRes.data || []).map(mapOutletFromDb);
+  emitDataSync('staff');
+
   return {
-    sourceMode: 'demo',
+    sourceMode: 'supabase',
     endpoint: STAFF_API_ENDPOINTS.LIST,
     filters,
-    staff: members,
+    staff: getStaffMembers(),
     outlets: getOutlets(),
     lastSyncedAt: getCurrentIsoNowWib(),
   };
@@ -348,9 +325,9 @@ function buildDefaultMetricsForDepartment(department) {
 
 export async function createStaffMember(
   payload,
-  actorName = 'Arif Yuridul Firdaus',
+  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 260));
+  const client = requireSupabaseClient();
   const currentList = getStaffMembers();
   const validation = validateStaffPayload(payload, currentList, null, 'ID');
   if (!validation.isValid) {
@@ -360,7 +337,10 @@ export async function createStaffMember(
 
   const roleMeta = buildRoleMetadata(payload.role, payload.department);
   const cleanId = String(payload.id).trim().toUpperCase();
-  const templateObj = SHIFT_TEMPLATES.find((t) => t.id === payload.defaultShiftId);
+  const templates = Array.isArray(dbState.shiftTemplates) && dbState.shiftTemplates.length > 0
+    ? dbState.shiftTemplates
+    : SHIFT_TEMPLATES;
+  const templateObj = templates.find((t) => t.id === payload.defaultShiftId);
   const shiftRangeText = `${payload.shiftStartTime} - ${payload.shiftEndTime}`;
   const shiftLabelId = payload.isFlexibleShift
     ? 'Shift Fleksibel'
@@ -402,8 +382,7 @@ export async function createStaffMember(
   const nowIso = getCurrentIsoNowWib();
   const tone = AVATAR_TONES[currentList.length % AVATAR_TONES.length];
 
-  // Never store plaintext password inside the staff record.
-  const created = {
+  const draft = {
     id: cleanId,
     userId: `USER-${cleanId.replace(/\D/g, '') || Date.now()}`,
     outletId: payload.outletId,
@@ -444,19 +423,40 @@ export async function createStaffMember(
     hasHistory: false,
     lastLoginAt: null,
     metrics: buildDefaultMetricsForDepartment(roleMeta.department),
-    createdAt: nowIso,
+    passwordMeta: {},
   };
 
-  const nextList = [created, ...currentList];
-  writeJsonStorage(STAFF_STORAGE_KEY, nextList);
+  const { data, error } = await client
+    .from('staff_members')
+    .insert(mapStaffToDb(draft))
+    .select('*')
+    .single();
 
-  appendStaffAudit({
-    staffId: created.id,
-    actor: actorName,
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal menambahkan anggota staf ke database.',
+        'Failed to create staff member in database.',
+      ),
+    );
+  }
+
+  const created = mapStaffFromDb(data);
+  const nextList = [created, ...currentList];
+  dbState.staffMembers = nextList;
+  emitDataSync('staff');
+
+  await appendAuditLog({
+    outletId: created.outletId,
+    module: 'staff',
+    entityId: created.id,
     action: 'created',
-    noteId: `Anggota tim baru ${created.name} (${created.id}) ditambahkan sebagai ${created.position}.`,
-    noteEn: `New staff member ${created.name} (${created.id}) added as ${created.position}.`,
-  });
+    actor: actorName,
+    target: created.name,
+    summaryId: `Anggota tim baru ${created.name} (${created.id}) ditambahkan sebagai ${created.position}.`,
+    summaryEn: `New staff member ${created.name} (${created.id}) added as ${created.position}.`,
+  }).catch(() => {});
 
   addSharedNotification({
     id: `notif-staff-${created.id}-${Date.now()}`,
@@ -480,9 +480,9 @@ export async function createStaffMember(
 export async function updateStaffMember(
   staffId,
   payload,
-  actorName = 'Arif Yuridul Firdaus',
+  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 220));
+  const client = requireSupabaseClient();
   const currentList = getStaffMembers();
   const target = currentList.find((m) => m.id === staffId);
   if (!target) {
@@ -510,7 +510,10 @@ export async function updateStaffMember(
     payload.isFlexibleShift !== undefined
       ? Boolean(payload.isFlexibleShift)
       : target.isFlexibleShift;
-  const templateObj = SHIFT_TEMPLATES.find(
+  const templates = Array.isArray(dbState.shiftTemplates) && dbState.shiftTemplates.length > 0
+    ? dbState.shiftTemplates
+    : SHIFT_TEMPLATES;
+  const templateObj = templates.find(
     (t) => t.id === (payload.defaultShiftId || target.defaultShiftId),
   );
   const shiftRangeText = `${start} - ${end}`;
@@ -564,7 +567,7 @@ export async function updateStaffMember(
                 ? 'Logistics'
                 : 'On Duty';
 
-  const updated = {
+  const draft = {
     ...target,
     outletId: payload.outletId || target.outletId,
     assignedOutletIds: assignedOutlets,
@@ -599,19 +602,55 @@ export async function updateStaffMember(
     shiftEndTime: end,
     isFlexibleShift: isFlexible,
     drawerCode: payload.drawerCode ?? target.drawerCode,
-    updatedAt: getCurrentIsoNowWib(),
   };
 
-  const nextList = currentList.map((m) => (m.id === staffId ? updated : m));
-  writeJsonStorage(STAFF_STORAGE_KEY, nextList);
+  const dbRow = mapStaffToDb(draft);
+  delete dbRow.id;
 
-  appendStaffAudit({
-    staffId,
-    actor: actorName,
+  const { data, error } = await client
+    .from('staff_members')
+    .update(dbRow)
+    .eq('id', staffId)
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal memperbarui data anggota staf di database.',
+        'Failed to update staff member in database.',
+      ),
+    );
+  }
+
+  const updated = mapStaffFromDb(data);
+  if (updated.authUserId) {
+    await client
+      .from('profiles')
+      .update({
+        full_name: updated.name,
+        outlet_id: updated.outletId,
+        role_id: updated.permissionRole,
+        is_active: updated.status !== 'inactive',
+      })
+      .eq('id', updated.authUserId);
+  }
+
+  const nextList = currentList.map((m) => (m.id === staffId ? updated : m));
+  dbState.staffMembers = nextList;
+  emitDataSync('staff');
+
+  await appendAuditLog({
+    outletId: updated.outletId,
+    module: 'staff',
+    entityId: staffId,
     action: 'updated',
-    noteId: `Profil & jadwal ${updated.name} (${staffId}) diperbarui.`,
-    noteEn: `Profile & schedule updated for ${updated.name} (${staffId}).`,
-  });
+    actor: actorName,
+    target: updated.name,
+    summaryId: `Profil & jadwal ${updated.name} (${staffId}) diperbarui.`,
+    summaryEn: `Profile & schedule updated for ${updated.name} (${staffId}).`,
+  }).catch(() => {});
 
   return {
     staff: updated,
@@ -623,9 +662,9 @@ export async function updateStaffMember(
 export async function toggleStaffMemberStatus(
   staffId,
   nextStatus,
-  actorName = 'Arif Yuridul Firdaus',
+  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 180));
+  const client = requireSupabaseClient();
   const currentList = getStaffMembers();
   const target = currentList.find((m) => m.id === staffId);
   if (!target) {
@@ -638,31 +677,57 @@ export async function toggleStaffMemberStatus(
     );
   }
 
-  const updated = {
-    ...target,
-    status: nextStatus === 'inactive' ? 'inactive' : 'active',
-    operationalStatus: nextStatus === 'inactive' ? 'inactive' : 'on_duty',
-    statusBadgeId: nextStatus === 'inactive' ? 'Nonaktif' : 'Aktif',
-    statusBadgeEn: nextStatus === 'inactive' ? 'Inactive' : 'Active',
-    updatedAt: getCurrentIsoNowWib(),
-  };
+  const resolvedStatus = nextStatus === 'inactive' ? 'inactive' : 'active';
+  const { data, error } = await client
+    .from('staff_members')
+    .update({
+      status: resolvedStatus,
+      operational_status: resolvedStatus === 'inactive' ? 'inactive' : 'on_duty',
+      status_badge_id: resolvedStatus === 'inactive' ? 'Nonaktif' : 'Aktif',
+      status_badge_en: resolvedStatus === 'inactive' ? 'Inactive' : 'Active',
+    })
+    .eq('id', staffId)
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal mengubah status staf di database.',
+        'Failed to toggle staff status in database.',
+      ),
+    );
+  }
+
+  const updated = mapStaffFromDb(data);
+  if (updated.authUserId) {
+    await client
+      .from('profiles')
+      .update({ is_active: resolvedStatus !== 'inactive' })
+      .eq('id', updated.authUserId);
+  }
 
   const nextList = currentList.map((m) => (m.id === staffId ? updated : m));
-  writeJsonStorage(STAFF_STORAGE_KEY, nextList);
+  dbState.staffMembers = nextList;
+  emitDataSync('staff');
 
-  appendStaffAudit({
-    staffId,
+  await appendAuditLog({
+    outletId: target.outletId,
+    module: 'staff',
+    entityId: staffId,
+    action: resolvedStatus === 'inactive' ? 'deactivated' : 'reactivated',
     actor: actorName,
-    action: nextStatus === 'inactive' ? 'deactivated' : 'reactivated',
-    noteId:
-      nextStatus === 'inactive'
+    target: target.name,
+    summaryId:
+      resolvedStatus === 'inactive'
         ? `Akun ${target.name} (${staffId}) dinonaktifkan; seluruh histori transaksi & shift tetap dipertahankan.`
         : `Akun ${target.name} (${staffId}) diaktifkan kembali.`,
-    noteEn:
-      nextStatus === 'inactive'
+    summaryEn:
+      resolvedStatus === 'inactive'
         ? `Account ${target.name} (${staffId}) deactivated; transaction & shift history preserved.`
         : `Account ${target.name} (${staffId}) reactivated.`,
-  });
+  }).catch(() => {});
 
   return {
     staff: updated,
@@ -672,7 +737,6 @@ export async function toggleStaffMemberStatus(
 }
 
 export async function getStaffDetailPerformance(staffId, attendanceLogs = []) {
-  await new Promise((resolve) => setTimeout(resolve, 90));
   const staff = getStaffMembers().find((m) => m.id === staffId);
   if (!staff) throw new Error('Staf tidak ditemukan.');
   return {
@@ -896,10 +960,10 @@ const PERMISSION_ROLE_ACCOUNT_DEFAULTS = {
 
 export async function createSystemUserAccount(
   payload,
-  actorName = 'Arif Yuridul Firdaus',
+  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
   lang = 'ID',
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 220));
+  const client = requireSupabaseClient();
   const currentList = getStaffMembers();
   const validation = validateNewUserAccount(payload, currentList, lang);
   if (!validation.isValid) {
@@ -938,12 +1002,12 @@ export async function createSystemUserAccount(
           ? 'Logistics'
           : 'On Duty';
 
-  // Never store plaintext password inside the staff record.
-  const created = {
+  const outletId = dbState.activeOutletId || 'OUTLET-001';
+  const draft = {
     id: newId,
     userId: `USER-${newId.replace(/\D/g, '') || Date.now()}`,
-    outletId: 'OUTLET-001',
-    assignedOutletIds: ['OUTLET-001'],
+    outletId,
+    assignedOutletIds: [outletId],
     name: cleanName,
     initials: deriveInitials(cleanName),
     avatarTone: AVATAR_TONES[currentList.length % AVATAR_TONES.length],
@@ -978,11 +1042,29 @@ export async function createSystemUserAccount(
     hasHistory: false,
     lastLoginAt: null,
     metrics: buildDefaultMetricsForDepartment(preset.department),
-    createdAt: nowIso,
+    passwordMeta: {},
   };
 
+  const { data, error } = await client
+    .from('staff_members')
+    .insert(mapStaffToDb(draft))
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal membuat akun pengguna staf di database.',
+        'Failed to create user account in database.',
+      ),
+    );
+  }
+
+  const created = mapStaffFromDb(data);
   const nextList = [created, ...currentList];
-  writeJsonStorage(STAFF_STORAGE_KEY, nextList);
+  dbState.staffMembers = nextList;
+  emitDataSync('staff');
 
   await updateUserPassword({
     staffId: created.id,
@@ -1001,18 +1083,21 @@ export async function createSystemUserAccount(
       staffName: created.name,
       permissionRole: permRole,
       capabilities: payload.capabilities,
-      authorizedOutlets: ['OUTLET-001'],
+      authorizedOutlets: [outletId],
       actorName,
     });
   }
 
-  appendStaffAudit({
-    staffId: created.id,
-    actor: actorName,
+  await appendAuditLog({
+    outletId,
+    module: 'staff',
+    entityId: created.id,
     action: 'created',
-    noteId: `Akun pengguna ${created.name} (${created.email}) dibuat dengan role ${permRole}.`,
-    noteEn: `User account ${created.name} (${created.email}) created with role ${permRole}.`,
-  });
+    actor: actorName,
+    target: created.email,
+    summaryId: `Akun pengguna ${created.name} (${created.email}) dibuat dengan role ${permRole}.`,
+    summaryEn: `User account ${created.name} (${created.email}) created with role ${permRole}.`,
+  }).catch(() => {});
 
   logUserAccessAudit({
     actor: actorName,
@@ -1036,7 +1121,7 @@ export async function createSystemUserAccount(
 
   return {
     staff: created,
-    staffList: nextList,
+    staffList: getStaffMembers(),
     endpoint: STAFF_API_ENDPOINTS.CREATE,
   };
 }
@@ -1044,10 +1129,10 @@ export async function createSystemUserAccount(
 export async function updateUserBasicInfo(
   staffId,
   payload,
-  actorName = 'Arif Yuridul Firdaus',
+  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
   lang = 'ID',
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 180));
+  const client = requireSupabaseClient();
   const currentList = getStaffMembers();
   const target = currentList.find((m) => m.id === staffId);
   if (!target) {
@@ -1089,34 +1174,63 @@ export async function updateUserBasicInfo(
   const cleanPhone = String(payload.phone ?? '').trim();
   const cleanPosition = String(payload.position).trim();
 
-  const updated = {
-    ...target,
-    name: cleanName,
-    initials: deriveInitials(cleanName),
-    email: cleanEmail,
-    phone: cleanPhone,
-    position: cleanPosition,
-    status: nextStatus,
-    operationalStatus: nextOpStatus,
-    statusBadgeId: nextBadgeId,
-    statusBadgeEn: nextBadgeEn,
-    updatedAt: getCurrentIsoNowWib(),
-  };
+  const { data, error } = await client
+    .from('staff_members')
+    .update({
+      name: cleanName,
+      initials: deriveInitials(cleanName),
+      email: cleanEmail,
+      phone: cleanPhone || null,
+      position: cleanPosition,
+      status: nextStatus,
+      operational_status: nextOpStatus,
+      status_badge_id: nextBadgeId,
+      status_badge_en: nextBadgeEn,
+    })
+    .eq('id', staffId)
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal memperbarui informasi pengguna di database.',
+        'Failed to update user basic info in database.',
+      ),
+    );
+  }
+
+  const updated = mapStaffFromDb(data);
+  if (updated.authUserId) {
+    await client
+      .from('profiles')
+      .update({
+        full_name: cleanName,
+        email: cleanEmail,
+        is_active: nextStatus !== 'inactive',
+      })
+      .eq('id', updated.authUserId);
+  }
 
   const nextList = currentList.map((m) => (m.id === staffId ? updated : m));
-  writeJsonStorage(STAFF_STORAGE_KEY, nextList);
+  dbState.staffMembers = nextList;
+  emitDataSync('staff');
 
-  appendStaffAudit({
-    staffId,
-    actor: actorName,
+  await appendAuditLog({
+    outletId: updated.outletId,
+    module: 'staff',
+    entityId: staffId,
     action: statusChanged
       ? nextStatus === 'inactive'
         ? 'deactivated'
         : 'reactivated'
       : 'updated',
-    noteId: `Informasi dasar akun ${updated.name} (${updated.email}) diperbarui.`,
-    noteEn: `Basic account info updated for ${updated.name} (${updated.email}).`,
-  });
+    actor: actorName,
+    target: updated.email,
+    summaryId: `Informasi dasar akun ${updated.name} (${updated.email}) diperbarui.`,
+    summaryEn: `Basic account info updated for ${updated.name} (${updated.email}).`,
+  }).catch(() => {});
 
   logUserAccessAudit({
     actor: actorName,
@@ -1155,7 +1269,14 @@ export function syncStaffPermissionRole(staffId, permissionRole) {
     };
   });
   if (changed) {
-    writeJsonStorage(STAFF_STORAGE_KEY, nextList);
+    dbState.staffMembers = nextList;
+    emitDataSync('staff');
+    if (supabase && dbState.activeUserId) {
+      void supabase
+        .from('staff_members')
+        .update({ permission_role: permissionRole })
+        .eq('id', staffId);
+    }
   }
   return nextList;
 }
@@ -1171,7 +1292,14 @@ export function recordStaffLastLogin(staffId) {
     return updatedMember;
   });
   if (updatedMember) {
-    writeJsonStorage(STAFF_STORAGE_KEY, nextList);
+    dbState.staffMembers = nextList;
+    emitDataSync('staff');
+    if (supabase && dbState.activeUserId) {
+      void supabase
+        .from('staff_members')
+        .update({ last_login_at: nowIso })
+        .eq('id', staffId);
+    }
   }
   return updatedMember;
 }

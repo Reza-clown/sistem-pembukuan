@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Check, CheckCircle2, Lock, Mail } from 'lucide-react';
 import AuthLayout from '../components/AuthLayout';
+import { useAuth } from '../context/authStore';
 import {
   EMAIL_PATTERN,
   prefersReducedMotion,
@@ -15,6 +16,7 @@ export default function ForgotPasswordPage({
   setDarkMode,
 }) {
   const isId = lang === 'ID';
+  const { resetPassword } = useAuth();
   const [resetEmail, setResetEmail] = useState('');
   const [emailError, setEmailError] = useState('');
   const [submitState, setSubmitState] = useState('idle'); // 'idle' | 'loading' | 'done'
@@ -31,7 +33,7 @@ export default function ForgotPasswordPage({
     };
   }, []);
 
-  const handleForgotSubmit = (event) => {
+  const handleForgotSubmit = async (event) => {
     event.preventDefault();
     if (submitState !== 'idle') return;
 
@@ -47,18 +49,36 @@ export default function ForgotPasswordPage({
     setResetEmail(cleanEmail);
     setSubmitState('loading');
 
-    const loadMs = prefersReducedMotion() ? 20 : 380;
-    const doneMs = prefersReducedMotion() ? 40 : 520;
+    try {
+      const result = await resetPassword(cleanEmail);
+      if (!result?.ok) {
+        setSubmitState('idle');
+        setEmailError(
+          isId
+            ? result?.messageId || 'Gagal mengirim tautan reset kata sandi.'
+            : result?.messageEn || 'Failed to send password reset link.',
+        );
+        triggerFieldShake(emailWrapRef);
+        emailInputRef.current?.focus();
+        return;
+      }
 
-    const t1 = window.setTimeout(() => {
       setSubmitState('done');
+      const doneMs = prefersReducedMotion() ? 40 : 420;
       const t2 = window.setTimeout(() => {
         setResetSent(true);
         setSubmitState('idle');
       }, doneMs);
       timersRef.current.push(t2);
-    }, loadMs);
-    timersRef.current.push(t1);
+    } catch {
+      setSubmitState('idle');
+      setEmailError(
+        isId
+          ? 'Tidak dapat terhubung ke layanan autentikasi Supabase.'
+          : 'Unable to reach Supabase authentication service.',
+      );
+      triggerFieldShake(emailWrapRef);
+    }
   };
 
   return (

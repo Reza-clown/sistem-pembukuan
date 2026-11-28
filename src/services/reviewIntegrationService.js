@@ -1,64 +1,52 @@
+import { REVIEW_API_ENDPOINTS } from '../constants/reviewData';
 import {
-  INITIAL_INTEGRATIONS,
-  REVIEW_API_ENDPOINTS,
-} from '../constants/reviewData';
+  formatSupabaseError,
+  requireSupabaseClient,
+} from '../lib/supabaseClient';
+import {
+  mapReviewIntegrationFromDb,
+  mapReviewIntegrationToDb,
+} from '../lib/supabaseMappers';
+import { dbState, emitDataSync } from '../lib/workspaceSync';
 import { getCurrentIsoNowWib } from '../utils/dateFormatter';
 import { sanitizeReviewText } from '../utils/sentimentFormatter';
 
-const INTEGRATIONS_STORAGE_KEY = 'pumpkinut_review_integrations_v1';
-const INTEGRATIONS_SEED_VERSION_KEY = 'pumpkinut_review_integrations_seed_v1';
-
-// Volatile memory only: secrets/signing keys are never persisted to browser localStorage.
 const sessionIntegrationSecretStore = new Map();
 
-function readJsonStorage(key, fallback) {
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw);
-    return parsed ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function writeJsonStorage(key, value) {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore storage quota errors.
-  }
-}
-
 export function getReviewIntegrations() {
-  const stored = readJsonStorage(INTEGRATIONS_STORAGE_KEY, null);
-  let seedVer = null;
-  try {
-    seedVer = window.localStorage.getItem(INTEGRATIONS_SEED_VERSION_KEY);
-  } catch {
-    seedVer = null;
+  return Array.isArray(dbState.reviewIntegrations) ? dbState.reviewIntegrations : [];
+}
+
+export async function fetchReviewIntegrations() {
+  const client = requireSupabaseClient();
+  const { data, error } = await client
+    .from('review_integrations')
+    .select('*')
+    .order('id', { ascending: true });
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal memuat daftar integrasi kanal ulasan dari database.',
+        'Failed to load review channel integrations from database.',
+      ),
+    );
   }
 
-  if (!Array.isArray(stored) || stored.length === 0 || seedVer !== 'v1') {
-    writeJsonStorage(INTEGRATIONS_STORAGE_KEY, INITIAL_INTEGRATIONS);
-    try {
-      window.localStorage.setItem(INTEGRATIONS_SEED_VERSION_KEY, 'v1');
-    } catch {
-      // Ignore storage error.
-    }
-    return INITIAL_INTEGRATIONS;
-  }
-
-  return stored;
+  dbState.reviewIntegrations = (data || []).map(mapReviewIntegrationFromDb);
+  emitDataSync('reviews');
+  return getReviewIntegrations();
 }
 
 export function saveReviewIntegrations(nextList) {
-  writeJsonStorage(INTEGRATIONS_STORAGE_KEY, nextList);
-  return nextList;
+  dbState.reviewIntegrations = Array.isArray(nextList) ? nextList : [];
+  emitDataSync('reviews');
+  return dbState.reviewIntegrations;
 }
 
 export async function createReviewIntegration(payload) {
-  await new Promise((resolve) => setTimeout(resolve, 180));
+  const client = requireSupabaseClient();
   const cleanName = sanitizeReviewText(payload.name);
   const cleanUrl = String(payload.webhookUrl ?? '').trim();
   const cleanSecret = String(payload.secretKey ?? '').trim();
@@ -79,7 +67,6 @@ export async function createReviewIntegration(payload) {
     sessionIntegrationSecretStore.set(newId, cleanSecret);
   }
 
-  // Never falsely mark an unverified local config as live production 'connected'.
   const nextStatus =
     connectionMode === 'manual_import'
       ? 'manual_import'
@@ -89,7 +76,7 @@ export async function createReviewIntegration(payload) {
           ? 'simulated'
           : 'pending_setup';
 
-  const created = {
+  const draft = {
     id: newId,
     name: cleanName,
     platform,
@@ -105,7 +92,7 @@ export async function createReviewIntegration(payload) {
           ? 'simulasi_lokal'
           : 'menunggu_kredensial',
     isActive: payload.isActive !== false,
-    outletId: payload.outletId || 'OUTLET-001',
+    outletId: payload.outletId || dbState.activeOutletId || 'OUTLET-001',
     hasSecretConfigured: hasSecret,
     secretLast4: hasSecret ? cleanSecret.slice(-4) : null,
     lastSyncedAt: getCurrentIsoNowWib(),
@@ -115,6 +102,23 @@ export async function createReviewIntegration(payload) {
     lastErrorSafe: null,
   };
 
+  const { data, error } = await client
+    .from('review_integrations')
+    .insert(mapReviewIntegrationToDb(draft))
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal menyimpan integrasi kanal ulasan ke database.',
+        'Failed to save review channel integration to database.',
+      ),
+    );
+  }
+
+  const created = mapReviewIntegrationFromDb(data);
   const nextList = [...current, created];
   saveReviewIntegrations(nextList);
 
@@ -126,7 +130,7 @@ export async function createReviewIntegration(payload) {
 }
 
 export async function toggleReviewIntegration(integrationId) {
-  await new Promise((resolve) => setTimeout(resolve, 140));
+  const client = requireSupabaseClient();
   const current = getReviewIntegrations();
   const target = current.find((i) => i.id === integrationId);
   if (!target) {
@@ -140,11 +144,24 @@ export async function toggleReviewIntegration(integrationId) {
       ? 'manual_import'
       : 'simulated';
 
-  const updated = {
-    ...target,
-    isActive: nextActive,
-    status: nextStatus,
-  };
+  const { data, error } = await client
+    .from('review_integrations')
+    .update({ is_active: nextActive, status: nextStatus })
+    .eq('id', integrationId)
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal memperbarui status integrasi kanal di database.',
+        'Failed to toggle review channel integration in database.',
+      ),
+    );
+  }
+
+  const updated = mapReviewIntegrationFromDb(data);
   const nextList = current.map((i) => (i.id === integrationId ? updated : i));
   saveReviewIntegrations(nextList);
 

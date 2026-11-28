@@ -5,7 +5,9 @@ import {
   INITIAL_TRANSACTIONS,
   SALES_CHART_SERIES,
 } from '../constants/dashboardData';
-import { getTransactionLedgerTotals } from './transactionService';
+import { dbState, hydrateWorkspaceData } from '../lib/workspaceSync';
+import { formatWibTimeOnly } from '../utils/transactionValidation';
+import { getRecentTransactions, getTransactionLedgerTotals } from './transactionService';
 
 export const API_ENDPOINTS = {
   SUMMARY: '/api/v1/dashboard/summary',
@@ -153,8 +155,70 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
           adjustedYMax,
         ];
 
+  const dbProducts = Array.isArray(dbState.products) ? dbState.products : [];
+  const topMenus =
+    dbProducts.length > 0
+      ? [...dbProducts]
+          .filter((p) => p.isActive !== false)
+          .sort((a, b) => (Number(b.monthlySold) || 0) - (Number(a.monthlySold) || 0))
+          .slice(0, 6)
+          .map((p, idx) => ({
+            id: p.id,
+            rank: idx + 1,
+            name: p.name,
+            sku: p.sku,
+            soldDisplay: String(p.monthlySold || 0),
+            unitId: 'Terjual',
+            unitEn: 'Sold',
+            price: Number(p.sellingPrice) || 0,
+            hpp: Number(p.hpp) || 0,
+          }))
+      : INITIAL_TOP_MENUS;
+
+  const recentDbTrx = getRecentTransactions();
+  const dashboardTransactions =
+    recentDbTrx.length > 0
+      ? recentDbTrx.slice(0, 8).map((trx) => ({
+          id: trx.receiptNumber || trx.id,
+          rawId: trx.id,
+          menu: trx.description,
+          customer: trx.customerName || trx.cashierName || 'Pelanggan Gerai',
+          time: `${formatWibTimeOnly(trx.transactionDate)} WIB`,
+          amount: Number(trx.amount) || 0,
+          type: trx.type,
+          status: trx.status === 'cancelled' ? 'cancelled' : trx.status || 'completed',
+          paymentMethod: trx.paymentMethod,
+        }))
+      : INITIAL_TRANSACTIONS;
+
+  const activeStaffList = Array.isArray(dbState.staffMembers)
+    ? dbState.staffMembers.filter((s) => s.status === 'active')
+    : [];
+  const topStaff =
+    activeStaffList.length > 0
+      ? [...activeStaffList]
+          .sort((a, b) => {
+            const scoreA =
+              Number(a.metrics?.weeklyTargetPct || a.metrics?.cashAccuracyPct || a.metrics?.attendanceRate || 0);
+            const scoreB =
+              Number(b.metrics?.weeklyTargetPct || b.metrics?.cashAccuracyPct || b.metrics?.attendanceRate || 0);
+            return scoreB - scoreA;
+          })[0]
+      : BEST_STAFF;
+
+  const formattedStaff = topStaff && topStaff.name
+    ? {
+        ...BEST_STAFF,
+        id: topStaff.id,
+        name: topStaff.name,
+        roleId: topStaff.roleId || topStaff.position || BEST_STAFF.roleId,
+        roleEn: topStaff.roleEn || topStaff.position || BEST_STAFF.roleEn,
+        avatarInitials: topStaff.initials || topStaff.name.slice(0, 2).toUpperCase(),
+      }
+    : BEST_STAFF;
+
   return {
-    sourceMode: 'fallback',
+    sourceMode: dbState.hydrated ? 'supabase' : 'fallback',
     endpoints: API_ENDPOINTS,
     kpis,
     incentive: periodDataset.incentive,
@@ -170,10 +234,15 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
       totalIncome: ledgerTotals.incomeTotal,
       incomeCount: ledgerTotals.incomeCount,
     },
-    topMenus: INITIAL_TOP_MENUS,
-    transactions: INITIAL_TRANSACTIONS,
-    staff: BEST_STAFF,
+    topMenus,
+    transactions: dashboardTransactions,
+    staff: formattedStaff,
   };
+}
+
+export async function fetchDashboardSnapshot({ period = 'year', chartRange = '7d' } = {}) {
+  await hydrateWorkspaceData({ force: true });
+  return getDashboardSnapshot({ period, chartRange });
 }
 
 function escapeCsvCell(value) {

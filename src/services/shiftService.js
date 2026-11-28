@@ -1,13 +1,24 @@
 import {
-  INITIAL_SHIFT_ASSIGNMENTS,
-  SHIFT_TEMPLATES,
-} from '../constants/staffData';
+  formatSupabaseError,
+  requireSupabaseClient,
+} from '../lib/supabaseClient';
+import {
+  mapShiftAssignmentFromDb,
+  mapShiftAssignmentToDb,
+  mapShiftTemplateFromDb,
+  mapShiftTemplateToDb,
+} from '../lib/supabaseMappers';
+import {
+  appendAuditLog,
+  dbState,
+  emitDataSync,
+  getAuditLogsByModule,
+} from '../lib/workspaceSync';
 import {
   getCashRegisterSummary,
   getLatestOpnameRecord,
   getShiftConfig,
   submitCashOpname,
-  updateOpeningCashBalance,
 } from './cashRegisterService';
 import { addSharedNotification, getRecentTransactions } from './transactionService';
 import { formatRupiah } from '../utils/currency';
@@ -33,83 +44,55 @@ export const SHIFT_API_ENDPOINTS = {
   CASHIER_CLOSE: '/api/v1/cashier-shifts/:id/close',
 };
 
-const SHIFT_TEMPLATES_STORAGE_KEY = 'pumpkinut_shift_templates_v1';
-const SHIFT_ASSIGNMENTS_STORAGE_KEY = 'pumpkinut_shift_assignments_v1';
-const SHIFT_AUDIT_STORAGE_KEY = 'pumpkinut_shift_audit_v1';
-const CASHIER_SHIFT_META_KEY = 'pumpkinut_cashier_shift_meta_v1';
-const CASHIER_SHIFT_HISTORY_KEY = 'pumpkinut_cashier_shift_history_v1';
-
-function readJsonStorage(key, fallback) {
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw);
-    return parsed ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function writeJsonStorage(key, value) {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore storage quota errors.
-  }
-}
-
 export function getShiftTemplates() {
-  const stored = readJsonStorage(SHIFT_TEMPLATES_STORAGE_KEY, null);
-  if (!Array.isArray(stored) || stored.length === 0) {
-    writeJsonStorage(SHIFT_TEMPLATES_STORAGE_KEY, SHIFT_TEMPLATES);
-    return SHIFT_TEMPLATES;
-  }
-  return stored;
+  return Array.isArray(dbState.shiftTemplates) ? dbState.shiftTemplates : [];
 }
 
 export function getShiftAssignments() {
-  const stored = readJsonStorage(SHIFT_ASSIGNMENTS_STORAGE_KEY, null);
-  if (!Array.isArray(stored) || stored.length === 0) {
-    writeJsonStorage(SHIFT_ASSIGNMENTS_STORAGE_KEY, INITIAL_SHIFT_ASSIGNMENTS);
-    return INITIAL_SHIFT_ASSIGNMENTS;
-  }
-  return stored;
+  return Array.isArray(dbState.shiftAssignments) ? dbState.shiftAssignments : [];
 }
 
 export function getShiftAuditLogs() {
-  const stored = readJsonStorage(SHIFT_AUDIT_STORAGE_KEY, null);
-  if (Array.isArray(stored) && stored.length > 0) return stored;
-  const seed = [
-    {
-      id: 'AUD-SHF-001',
-      actor: 'Arif Yuridul Firdaus',
-      action: 'published',
-      noteId: 'Jadwal shift harian gerai Khas Cepu (19 Nov 2026) dipublikasikan.',
-      noteEn: 'Daily Khas Cepu outlet shift schedule (19 Nov 2026) published.',
-      at: '2026-11-19T06:30:00+07:00',
-    },
-  ];
-  writeJsonStorage(SHIFT_AUDIT_STORAGE_KEY, seed);
-  return seed;
+  return getAuditLogsByModule('shift', 80).map((entry) => ({
+    id: entry.id,
+    actor: entry.actor,
+    action: entry.action || 'updated',
+    noteId: entry.summaryId,
+    noteEn: entry.summaryEn || entry.summaryId,
+    at: entry.at || entry.createdAt,
+  }));
 }
 
-function appendShiftAudit({ actor, action, noteId, noteEn }) {
-  const existing = getShiftAuditLogs();
-  const entry = {
-    id: `AUD-SHF-${Date.now()}-${Math.floor(Math.random() * 90 + 10)}`,
-    actor: actor || 'Arif Yuridul Firdaus',
-    action,
-    noteId,
-    noteEn,
-    at: getCurrentIsoNowWib(),
-  };
-  const next = [entry, ...existing].slice(0, 80);
-  writeJsonStorage(SHIFT_AUDIT_STORAGE_KEY, next);
-  return next;
+export async function fetchShiftData() {
+  const client = requireSupabaseClient();
+  const [tplRes, assignRes] = await Promise.all([
+    client.from('shift_templates').select('*').order('start_time', { ascending: true }),
+    client.from('shift_assignments').select('*').order('work_date', { ascending: false }).limit(300),
+  ]);
+
+  const err = tplRes.error || assignRes.error;
+  if (err) {
+    throw new Error(
+      formatSupabaseError(
+        err,
+        'Gagal memuat data shift & penjadwalan dari database.',
+        'Failed to load shifts and schedules from database.',
+      ),
+    );
+  }
+
+  dbState.shiftTemplates = (tplRes.data || []).map(mapShiftTemplateFromDb);
+  dbState.shiftAssignments = (assignRes.data || []).map(mapShiftAssignmentFromDb);
+  emitDataSync('shifts');
+  return { templates: getShiftTemplates(), assignments: getShiftAssignments() };
 }
 
-export async function saveShiftTemplate(payload, editingId = null, actorName = 'Arif Yuridul Firdaus') {
-  await new Promise((resolve) => setTimeout(resolve, 160));
+export async function saveShiftTemplate(
+  payload,
+  editingId = null,
+  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+) {
+  const client = requireSupabaseClient();
   const cleanName = String(payload.nameId ?? '').trim();
   if (!cleanName || cleanName.length < 3) {
     throw new Error('Nama shift wajib diisi minimal 3 karakter.');
@@ -123,62 +106,83 @@ export async function saveShiftTemplate(payload, editingId = null, actorName = '
   const breakMinutes = Math.max(0, Math.min(180, Number.parseInt(payload.breakMinutes, 10) || 0));
 
   const current = getShiftTemplates();
-  let next;
-  let saved;
-
-  if (editingId) {
-    const target = current.find((s) => s.id === editingId);
-    if (!target) throw new Error('Template shift tidak ditemukan.');
-    saved = {
-      ...target,
-      outletId: payload.outletId || target.outletId,
-      nameId: cleanName,
-      nameEn: String(payload.nameEn || cleanName).trim(),
-      shiftType: payload.shiftType || target.shiftType,
-      startTime: payload.startTime,
-      endTime: payload.endTime,
-      breakMinutes,
-      requiredRoles: Array.isArray(payload.requiredRoles) && payload.requiredRoles.length > 0
-        ? payload.requiredRoles
-        : target.requiredRoles,
-      minStaff,
-      status: payload.status || target.status,
-    };
-    next = current.map((item) => (item.id === editingId ? saved : item));
-    appendShiftAudit({
-      actor: actorName,
-      action: 'updated_template',
-      noteId: `Shift "${saved.nameId}" (${saved.startTime}-${saved.endTime}) diperbarui.`,
-      noteEn: `Shift "${saved.nameEn}" (${saved.startTime}-${saved.endTime}) updated.`,
-    });
-  } else {
-    saved = {
-      id: `SHIFT-${Date.now().toString().slice(-5)}`,
-      outletId: payload.outletId || 'OUTLET-001',
-      nameId: cleanName,
-      nameEn: String(payload.nameEn || cleanName).trim(),
-      shiftType: payload.shiftType || 'day',
-      startTime: payload.startTime,
-      endTime: payload.endTime,
-      breakMinutes,
-      requiredRoles:
-        Array.isArray(payload.requiredRoles) && payload.requiredRoles.length > 0
-          ? payload.requiredRoles
-          : ['cashier'],
-      minStaff,
-      status: payload.status || 'active',
-      hasHistory: false,
-    };
-    next = [...current, saved];
-    appendShiftAudit({
-      actor: actorName,
-      action: 'created_template',
-      noteId: `Shift baru "${saved.nameId}" (${saved.startTime}-${saved.endTime}) ditambahkan.`,
-      noteEn: `New shift "${saved.nameEn}" (${saved.startTime}-${saved.endTime}) created.`,
-    });
+  const existing = editingId ? current.find((s) => s.id === editingId) : null;
+  if (editingId && !existing) {
+    throw new Error('Template shift tidak ditemukan.');
   }
 
-  writeJsonStorage(SHIFT_TEMPLATES_STORAGE_KEY, next);
+  const draft = existing
+    ? {
+        ...existing,
+        outletId: payload.outletId || existing.outletId,
+        nameId: cleanName,
+        nameEn: String(payload.nameEn || cleanName).trim(),
+        shiftType: payload.shiftType || existing.shiftType,
+        startTime: payload.startTime,
+        endTime: payload.endTime,
+        breakMinutes,
+        requiredRoles:
+          Array.isArray(payload.requiredRoles) && payload.requiredRoles.length > 0
+            ? payload.requiredRoles
+            : existing.requiredRoles,
+        minStaff,
+        status: payload.status || existing.status,
+      }
+    : {
+        id: `SHIFT-${Date.now().toString().slice(-5)}`,
+        outletId: payload.outletId || dbState.activeOutletId || 'OUTLET-001',
+        nameId: cleanName,
+        nameEn: String(payload.nameEn || cleanName).trim(),
+        shiftType: payload.shiftType || 'day',
+        startTime: payload.startTime,
+        endTime: payload.endTime,
+        breakMinutes,
+        requiredRoles:
+          Array.isArray(payload.requiredRoles) && payload.requiredRoles.length > 0
+            ? payload.requiredRoles
+            : ['cashier'],
+        minStaff,
+        status: payload.status || 'active',
+        hasHistory: false,
+      };
+
+  const { data, error } = await client
+    .from('shift_templates')
+    .upsert(mapShiftTemplateToDb(draft), { onConflict: 'id' })
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal menyimpan template shift ke database.',
+        'Failed to save shift template to database.',
+      ),
+    );
+  }
+
+  const saved = mapShiftTemplateFromDb(data);
+  const next = existing
+    ? current.map((item) => (item.id === editingId ? saved : item))
+    : [...current, saved];
+  dbState.shiftTemplates = next;
+  emitDataSync('shifts');
+
+  await appendAuditLog({
+    module: 'shift',
+    entityId: saved.id,
+    action: existing ? 'updated_template' : 'created_template',
+    actor: actorName,
+    target: saved.nameId,
+    summaryId: existing
+      ? `Shift "${saved.nameId}" (${saved.startTime}-${saved.endTime}) diperbarui.`
+      : `Shift baru "${saved.nameId}" (${saved.startTime}-${saved.endTime}) ditambahkan.`,
+    summaryEn: existing
+      ? `Shift "${saved.nameEn}" (${saved.startTime}-${saved.endTime}) updated.`
+      : `New shift "${saved.nameEn}" (${saved.startTime}-${saved.endTime}) created.`,
+  }).catch(() => {});
+
   return {
     template: saved,
     templates: next,
@@ -186,8 +190,11 @@ export async function saveShiftTemplate(payload, editingId = null, actorName = '
   };
 }
 
-export async function deleteUnusedShiftTemplate(templateId, actorName = 'Arif Yuridul Firdaus') {
-  await new Promise((resolve) => setTimeout(resolve, 140));
+export async function deleteUnusedShiftTemplate(
+  templateId,
+  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+) {
+  const client = requireSupabaseClient();
   const current = getShiftTemplates();
   const target = current.find((t) => t.id === templateId);
   if (!target) throw new Error('Shift tidak ditemukan.');
@@ -200,14 +207,35 @@ export async function deleteUnusedShiftTemplate(templateId, actorName = 'Arif Yu
     );
   }
 
+  const { error } = await client
+    .from('shift_templates')
+    .delete()
+    .eq('id', templateId);
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal menghapus template shift dari database.',
+        'Failed to delete shift template from database.',
+      ),
+    );
+  }
+
   const next = current.filter((t) => t.id !== templateId);
-  writeJsonStorage(SHIFT_TEMPLATES_STORAGE_KEY, next);
-  appendShiftAudit({
-    actor: actorName,
+  dbState.shiftTemplates = next;
+  emitDataSync('shifts');
+
+  await appendAuditLog({
+    module: 'shift',
+    entityId: templateId,
     action: 'deleted_template',
-    noteId: `Template shift belum terpakai "${target.nameId}" dihapus.`,
-    noteEn: `Unused shift template "${target.nameEn}" deleted.`,
-  });
+    actor: actorName,
+    target: target.nameId,
+    summaryId: `Template shift belum terpakai "${target.nameId}" dihapus.`,
+    summaryEn: `Unused shift template "${target.nameEn}" deleted.`,
+  }).catch(() => {});
+
   return { templates: next };
 }
 
@@ -232,16 +260,16 @@ export async function assignOrMoveStaffShift(
     assignmentId = null,
     staffId,
     staffName,
-    outletId = 'OUTLET-001',
+    outletId = dbState.activeOutletId || 'OUTLET-001',
     templateId,
     workDate,
     status = 'scheduled',
     customStartTime = null,
     customEndTime = null,
   },
-  actorName = 'Arif Yuridul Firdaus',
+  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 180));
+  const client = requireSupabaseClient();
   if (!staffId) throw new Error('Pilih anggota staf terlebih dahulu.');
   if (!workDate) throw new Error('Tanggal kerja shift wajib ditentukan.');
 
@@ -286,58 +314,58 @@ export async function assignOrMoveStaffShift(
       ? 'Off Duty'
       : template?.nameEn || `Shift (${startTime}-${endTime})`;
 
-  let nextAssignments;
-  let saved;
+  const draft = {
+    id: assignmentId || `SHF-${workDate.replace(/-/g, '')}-${Date.now().toString().slice(-4)}`,
+    outletId,
+    staffId,
+    templateId: status === 'off' ? 'OFF' : templateId,
+    shiftType: status === 'off' ? 'off' : template?.shiftType || 'day',
+    shiftNameId,
+    shiftNameEn,
+    startTime,
+    endTime,
+    breakMinutes: status === 'off' ? 0 : template?.breakMinutes || 45,
+    workDate,
+    status,
+  };
 
-  if (assignmentId) {
-    saved = {
-      id: assignmentId,
-      outletId,
-      staffId,
-      templateId: status === 'off' ? 'OFF' : templateId,
-      shiftType: status === 'off' ? 'off' : template?.shiftType || 'day',
-      shiftNameId,
-      shiftNameEn,
-      startTime,
-      endTime,
-      breakMinutes: status === 'off' ? 0 : template?.breakMinutes || 45,
-      workDate,
-      status,
-    };
-    nextAssignments = assignments.map((item) =>
-      item.id === assignmentId ? saved : item,
+  const { data, error } = await client
+    .from('shift_assignments')
+    .upsert(mapShiftAssignmentToDb(draft), { onConflict: 'id' })
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal menyimpan penugasan shift ke database.',
+        'Failed to save shift assignment to database.',
+      ),
     );
-    appendShiftAudit({
-      actor: actorName,
-      action: 'moved_shift',
-      noteId: `Jadwal ${staffName || staffId} tanggal ${workDate} diubah ke ${shiftNameId}.`,
-      noteEn: `Schedule for ${staffName || staffId} on ${workDate} moved to ${shiftNameEn}.`,
-    });
-  } else {
-    saved = {
-      id: `SHF-${workDate.replace(/-/g, '')}-${Date.now().toString().slice(-4)}`,
-      outletId,
-      staffId,
-      templateId: status === 'off' ? 'OFF' : templateId,
-      shiftType: status === 'off' ? 'off' : template?.shiftType || 'day',
-      shiftNameId,
-      shiftNameEn,
-      startTime,
-      endTime,
-      breakMinutes: status === 'off' ? 0 : template?.breakMinutes || 45,
-      workDate,
-      status,
-    };
-    nextAssignments = [saved, ...assignments];
-    appendShiftAudit({
-      actor: actorName,
-      action: 'assigned_shift',
-      noteId: `${staffName || staffId} ditugaskan ke ${shiftNameId} pada ${workDate}.`,
-      noteEn: `${staffName || staffId} assigned to ${shiftNameEn} on ${workDate}.`,
-    });
   }
 
-  writeJsonStorage(SHIFT_ASSIGNMENTS_STORAGE_KEY, nextAssignments);
+  const saved = mapShiftAssignmentFromDb(data);
+  const nextAssignments = assignmentId
+    ? assignments.map((item) => (item.id === assignmentId ? saved : item))
+    : [saved, ...assignments];
+  dbState.shiftAssignments = nextAssignments;
+  emitDataSync('shifts');
+
+  await appendAuditLog({
+    module: 'shift',
+    entityId: saved.id,
+    action: assignmentId ? 'moved_shift' : 'assigned_shift',
+    actor: actorName,
+    target: staffName || staffId,
+    summaryId: assignmentId
+      ? `Jadwal ${staffName || staffId} tanggal ${workDate} diubah ke ${shiftNameId}.`
+      : `${staffName || staffId} ditugaskan ke ${shiftNameId} pada ${workDate}.`,
+    summaryEn: assignmentId
+      ? `Schedule for ${staffName || staffId} on ${workDate} moved to ${shiftNameEn}.`
+      : `${staffName || staffId} assigned to ${shiftNameEn} on ${workDate}.`,
+  }).catch(() => {});
+
   return {
     assignment: saved,
     assignments: nextAssignments,
@@ -348,10 +376,10 @@ export async function assignOrMoveStaffShift(
 export async function duplicateDaySchedule(
   sourceDateKey,
   targetDateKey = addDaysToDateKey(sourceDateKey, 1),
-  outletId = 'OUTLET-001',
-  actorName = 'Arif Yuridul Firdaus',
+  outletId = dbState.activeOutletId || 'OUTLET-001',
+  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 180));
+  const client = requireSupabaseClient();
   if (!sourceDateKey || !targetDateKey || sourceDateKey === targetDateKey) {
     throw new Error('Pilih tanggal tujuan yang berbeda untuk duplikasi jadwal.');
   }
@@ -367,8 +395,8 @@ export async function duplicateDaySchedule(
     throw new Error(`Belum ada jadwal shift pada tanggal ${sourceDateKey} untuk diduplikasi.`);
   }
 
-  let copiedCount = 0;
   let skippedConflicts = 0;
+  const toInsert = [];
   const working = [...assignments];
 
   for (const src of sourceItems) {
@@ -383,27 +411,50 @@ export async function duplicateDaySchedule(
       skippedConflicts += 1;
       continue;
     }
-    working.push({
+    const dup = {
       ...src,
       id: `SHF-${targetDateKey.replace(/-/g, '')}-${src.staffId}-${Date.now().toString().slice(-3)}`,
       workDate: targetDateKey,
       status: src.status === 'off' ? 'off' : 'scheduled',
-    });
-    copiedCount += 1;
+    };
+    working.push(dup);
+    toInsert.push(dup);
   }
 
-  writeJsonStorage(SHIFT_ASSIGNMENTS_STORAGE_KEY, working);
-  appendShiftAudit({
-    actor: actorName,
+  if (toInsert.length > 0) {
+    const { data, error } = await client
+      .from('shift_assignments')
+      .insert(toInsert.map(mapShiftAssignmentToDb))
+      .select('*');
+
+    if (error) {
+      throw new Error(
+        formatSupabaseError(
+          error,
+          'Gagal menyalin jadwal shift ke database.',
+          'Failed to duplicate shift schedule to database.',
+        ),
+      );
+    }
+
+    const inserted = (data || []).map(mapShiftAssignmentFromDb);
+    dbState.shiftAssignments = [...inserted, ...assignments];
+    emitDataSync('shifts');
+  }
+
+  await appendAuditLog({
+    module: 'shift',
     action: 'duplicated_schedule',
-    noteId: `${copiedCount} jadwal shift disalin dari ${sourceDateKey} ke ${targetDateKey} (${skippedConflicts} dilewati karena bentrok).`,
-    noteEn: `Copied ${copiedCount} shifts from ${sourceDateKey} to ${targetDateKey} (${skippedConflicts} skipped due to overlap).`,
-  });
+    actor: actorName,
+    target: targetDateKey,
+    summaryId: `${toInsert.length} jadwal shift disalin dari ${sourceDateKey} ke ${targetDateKey} (${skippedConflicts} dilewati karena bentrok).`,
+    summaryEn: `Copied ${toInsert.length} shifts from ${sourceDateKey} to ${targetDateKey} (${skippedConflicts} skipped due to overlap).`,
+  }).catch(() => {});
 
   return {
-    copiedCount,
+    copiedCount: toInsert.length,
     skippedConflicts,
-    assignments: working,
+    assignments: getShiftAssignments(),
   };
 }
 
@@ -412,31 +463,21 @@ export function getActiveCashierShiftState(transactions = getRecentTransactions(
   const latestOpname = getLatestOpnameRecord();
   const summary = getCashRegisterSummary(transactions, shiftConfig, latestOpname);
 
-  const storedMeta = readJsonStorage(CASHIER_SHIFT_META_KEY, null);
-  const meta =
-    storedMeta && typeof storedMeta === 'object'
-      ? {
-          ...storedMeta,
-          outletId: 'OUTLET-001',
-          outletName: 'Gerai Produksi Khas Cepu',
-        }
-      : {
-          outletId: 'OUTLET-001',
-          outletName: 'Gerai Produksi Khas Cepu',
-          cashierId: 'STF-014',
-          cashierName: 'Siti Aminah',
-          drawerCode: 'Laci #01',
-          shiftScheduleLabel: 'Pagi (08:00 - 16:00)',
-          openedAt: '2026-11-19T08:00:00+07:00',
-          openingNote: 'Serah terima saldo awal laci kasir pagi.',
-        };
+  const primaryOutlet = (dbState.outlets || [])[0];
+  const outletId = shiftConfig.outletId || dbState.activeOutletId || 'OUTLET-001';
+  const outletName = primaryOutlet?.name || 'Gerai Produksi Khas Cepu';
 
   return {
     ...summary,
-    ...meta,
-    cashierId: summary.isShiftOpened ? meta.cashierId : null,
-    cashierName: summary.isShiftOpened ? meta.cashierName : null,
-    history: readJsonStorage(CASHIER_SHIFT_HISTORY_KEY, []),
+    outletId,
+    outletName,
+    cashierId: summary.isShiftOpened ? shiftConfig.cashierId || 'STF-014' : null,
+    cashierName: summary.isShiftOpened ? shiftConfig.cashierName || 'Siti Aminah' : null,
+    drawerCode: shiftConfig.drawerCode || 'Laci #01',
+    shiftScheduleLabel: shiftConfig.shiftScheduleLabel || 'Pagi (08:00 - 16:00)',
+    openedAt: shiftConfig.openedAt || '2026-11-19T08:00:00+07:00',
+    openingNote: shiftConfig.openingNote || '',
+    history: Array.isArray(shiftConfig.history) ? shiftConfig.history : [],
   };
 }
 
@@ -444,48 +485,88 @@ export async function openCashierShiftSession(
   {
     cashierId,
     cashierName,
-    outletId = 'OUTLET-001',
+    outletId = dbState.activeOutletId || 'OUTLET-001',
     outletName = 'Gerai Produksi Khas Cepu',
     drawerCode = 'Laci #01',
     openingCashBalance = 500000,
     shiftScheduleLabel = 'Pagi (08:00 - 16:00)',
     openingNote = '',
   },
-  actorName = 'Arif Yuridul Firdaus',
+  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 220));
+  const client = requireSupabaseClient();
   if (!cashierId || !cashierName) {
     throw new Error('Pilih kasir yang bertugas untuk membuka shift.');
   }
   const cleanBalance = Math.max(0, Math.round(Number(openingCashBalance) || 0));
   const nowIso = getCurrentIsoNowWib();
+  const currentShift = getShiftConfig();
 
-  updateOpeningCashBalance(cleanBalance);
-  const nextMeta = {
-    outletId,
-    outletName,
-    cashierId,
-    cashierName,
-    drawerCode,
-    shiftScheduleLabel,
-    openedAt: nowIso,
-    openingNote: String(openingNote ?? '').trim(),
+  const { data, error } = await client
+    .from('cash_register_shifts')
+    .upsert(
+      {
+        outlet_id: outletId,
+        shift_id: currentShift.shiftId || `SHIFT-${Date.now().toString().slice(-5)}`,
+        opening_cash_balance: cleanBalance,
+        include_prior_baseline: currentShift.includePriorBaseline !== false,
+        shift_close_time: currentShift.shiftCloseTime || '21:00',
+        cashier_id: cashierId,
+        cashier_name: cashierName,
+        drawer_code: drawerCode,
+        shift_schedule_label: shiftScheduleLabel,
+        opened_at: nowIso,
+        opening_note: String(openingNote ?? '').trim() || null,
+        history: Array.isArray(currentShift.history) ? currentShift.history : [],
+      },
+      { onConflict: 'outlet_id' },
+    )
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal membuka sesi shift kasir di database.',
+        'Failed to open cashier shift session in database.',
+      ),
+    );
+  }
+
+  dbState.cashRegisterShift = {
+    outletId: data.outlet_id,
+    shiftId: data.shift_id,
+    openingCashBalance: data.opening_cash_balance != null ? Number(data.opening_cash_balance) : cleanBalance,
+    includePriorBaseline: data.include_prior_baseline !== false,
+    shiftCloseTime: data.shift_close_time || '21:00',
+    cashierId: data.cashier_id,
+    cashierName: data.cashier_name,
+    drawerCode: data.drawer_code,
+    shiftScheduleLabel: data.shift_schedule_label,
+    openedAt: data.opened_at,
+    openingNote: data.opening_note || '',
+    history: Array.isArray(data.history) ? data.history : [],
+    updatedAt: data.updated_at,
   };
-  writeJsonStorage(CASHIER_SHIFT_META_KEY, nextMeta);
+  emitDataSync('shifts');
 
-  appendShiftAudit({
-    actor: actorName,
+  await appendAuditLog({
+    outletId,
+    module: 'shift',
     action: 'cashier_shift_opened',
-    noteId: `Shift kasir dibuka untuk ${cashierName} di ${drawerCode} (Saldo awal ${formatRupiah(cleanBalance, true)}).`,
-    noteEn: `Cashier shift opened for ${cashierName} at ${drawerCode} (Opening ${formatRupiah(cleanBalance, true)}).`,
-  });
+    actor: actorName,
+    target: `${cashierName} (${drawerCode})`,
+    summaryId: `Shift kasir dibuka untuk ${cashierName} di ${drawerCode} (Saldo awal ${formatRupiah(cleanBalance, true)}).`,
+    summaryEn: `Cashier shift opened for ${cashierName} at ${drawerCode} (Opening ${formatRupiah(cleanBalance, true)}).`,
+  }).catch(() => {});
 
   addSharedNotification({
     id: `notif-shift-open-${Date.now()}`,
     titleId: `Shift Kasir Dibuka: ${drawerCode}`,
     titleEn: `Cashier Shift Opened: ${drawerCode}`,
-    descId: `${cashierName} memulai shift dengan saldo awal ${formatRupiah(cleanBalance, true)}.`,
-    descEn: `${cashierName} started shift with opening cash ${formatRupiah(cleanBalance, true)}.`,
+    descId: `${cashierName} memulai shift di ${outletName} dengan saldo awal ${formatRupiah(cleanBalance, true)}.`,
+    descEn: `${cashierName} started shift at ${outletName} with opening cash ${formatRupiah(cleanBalance, true)}.`,
     timeId: `Baru saja (${formatWibTime(nowIso)})`,
     timeEn: `Just now (${formatWibTime(nowIso)})`,
     unread: true,
@@ -500,7 +581,7 @@ export async function openCashierShiftSession(
 
 export async function reconcileAndCloseCashierShift(
   {
-    mode = 'close', // 'reconcile' | 'handover' | 'close'
+    mode = 'close',
     countedAmount,
     systemBalance,
     notes = '',
@@ -509,24 +590,27 @@ export async function reconcileAndCloseCashierShift(
     nextOpeningBalance = null,
     nextShiftLabel = 'Sore (15:30 - 22:00)',
   },
-  actorName = 'Arif Yuridul Firdaus',
+  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
 ) {
+  const client = requireSupabaseClient();
   const opnameRes = await submitCashOpname({
     countedAmount,
     systemBalance,
     notes,
   });
 
-  const currentMeta = readJsonStorage(CASHIER_SHIFT_META_KEY, {});
+  const currentShift = getShiftConfig();
+  const outletId = currentShift.outletId || dbState.activeOutletId || 'OUTLET-001';
   const nowIso = getCurrentIsoNowWib();
-  const history = readJsonStorage(CASHIER_SHIFT_HISTORY_KEY, []);
+  const prevHistory = Array.isArray(currentShift.history) ? currentShift.history : [];
+  let nextHistory = prevHistory;
 
   if (mode === 'close' || mode === 'handover') {
     const closingLog = {
       id: `CSH-CLS-${Date.now()}`,
-      outletId: currentMeta.outletId || 'OUTLET-001',
-      drawerCode: currentMeta.drawerCode || 'Laci #01',
-      cashierName: currentMeta.cashierName || 'Siti Aminah',
+      outletId,
+      drawerCode: currentShift.drawerCode || 'Laci #01',
+      cashierName: currentShift.cashierName || 'Siti Aminah',
       systemBalance: opnameRes.opname.systemBalance,
       countedAmount: opnameRes.opname.countedAmount,
       difference: opnameRes.opname.difference,
@@ -536,44 +620,107 @@ export async function reconcileAndCloseCashierShift(
       closedBy: actorName,
       handoverTo: mode === 'handover' ? nextCashierName : null,
     };
-    writeJsonStorage(CASHIER_SHIFT_HISTORY_KEY, [closingLog, ...history].slice(0, 30));
+    nextHistory = [closingLog, ...prevHistory].slice(0, 30);
   }
 
+  let shiftUpdate = { history: nextHistory };
   if (mode === 'close') {
-    updateOpeningCashBalance(null);
-    appendShiftAudit({
-      actor: actorName,
-      action: 'cashier_shift_closed',
-      noteId: `Shift kasir ${currentMeta.drawerCode || 'Laci #01'} ditutup oleh ${actorName}. Selisih rekonsiliasi: ${formatRupiah(opnameRes.opname.difference, true)}.`,
-      noteEn: `Cashier shift ${currentMeta.drawerCode || 'Laci #01'} closed by ${actorName}. Variance: ${formatRupiah(opnameRes.opname.difference, true)}.`,
-    });
+    shiftUpdate = { ...shiftUpdate, opening_cash_balance: null };
   } else if (mode === 'handover' && nextCashierId && nextCashierName) {
     const handoverOpening =
       nextOpeningBalance !== null && nextOpeningBalance !== undefined
         ? Math.max(0, Math.round(Number(nextOpeningBalance) || 0))
         : opnameRes.opname.countedAmount;
-    updateOpeningCashBalance(handoverOpening);
-    writeJsonStorage(CASHIER_SHIFT_META_KEY, {
-      ...currentMeta,
-      cashierId: nextCashierId,
-      cashierName: nextCashierName,
-      shiftScheduleLabel: nextShiftLabel,
-      openedAt: nowIso,
-      openingNote: `Serah terima dari ${currentMeta.cashierName || 'Kasir Sebelumnya'}. ${notes}`.trim(),
-    });
-    appendShiftAudit({
+    shiftUpdate = {
+      ...shiftUpdate,
+      opening_cash_balance: handoverOpening,
+      cashier_id: nextCashierId,
+      cashier_name: nextCashierName,
+      shift_schedule_label: nextShiftLabel,
+      opened_at: nowIso,
+      opening_note: `Serah terima dari ${currentShift.cashierName || 'Kasir Sebelumnya'}. ${notes}`.trim(),
+    };
+  }
+
+  const { data, error } = await client
+    .from('cash_register_shifts')
+    .upsert(
+      {
+        outlet_id: outletId,
+        shift_id: currentShift.shiftId || 'SHIFT-20261119-01',
+        include_prior_baseline: currentShift.includePriorBaseline !== false,
+        shift_close_time: currentShift.shiftCloseTime || '21:00',
+        cashier_id: currentShift.cashierId || null,
+        cashier_name: currentShift.cashierName || null,
+        drawer_code: currentShift.drawerCode || 'Laci #01',
+        shift_schedule_label: currentShift.shiftScheduleLabel || null,
+        opened_at: currentShift.openedAt || null,
+        opening_note: currentShift.openingNote || null,
+        opening_cash_balance: currentShift.openingCashBalance,
+        ...shiftUpdate,
+      },
+      { onConflict: 'outlet_id' },
+    )
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal memperbarui status shift kasir di database.',
+        'Failed to update cashier shift status in database.',
+      ),
+    );
+  }
+
+  dbState.cashRegisterShift = {
+    outletId: data.outlet_id,
+    shiftId: data.shift_id,
+    openingCashBalance: data.opening_cash_balance != null ? Number(data.opening_cash_balance) : null,
+    includePriorBaseline: data.include_prior_baseline !== false,
+    shiftCloseTime: data.shift_close_time || '21:00',
+    cashierId: data.cashier_id,
+    cashierName: data.cashier_name,
+    drawerCode: data.drawer_code || 'Laci #01',
+    shiftScheduleLabel: data.shift_schedule_label,
+    openedAt: data.opened_at,
+    openingNote: data.opening_note || '',
+    history: Array.isArray(data.history) ? data.history : [],
+    updatedAt: data.updated_at,
+  };
+  emitDataSync('shifts');
+
+  if (mode === 'close') {
+    await appendAuditLog({
+      outletId,
+      module: 'shift',
+      action: 'cashier_shift_closed',
       actor: actorName,
+      target: currentShift.drawerCode || 'Laci #01',
+      summaryId: `Shift kasir ${currentShift.drawerCode || 'Laci #01'} ditutup oleh ${actorName}. Selisih rekonsiliasi: ${formatRupiah(opnameRes.opname.difference, true)}.`,
+      summaryEn: `Cashier shift ${currentShift.drawerCode || 'Laci #01'} closed by ${actorName}. Variance: ${formatRupiah(opnameRes.opname.difference, true)}.`,
+    }).catch(() => {});
+  } else if (mode === 'handover' && nextCashierId && nextCashierName) {
+    await appendAuditLog({
+      outletId,
+      module: 'shift',
       action: 'cashier_shift_handover',
-      noteId: `Oper shift ${currentMeta.drawerCode || 'Laci #01'} ke ${nextCashierName} (Saldo awal ${formatRupiah(handoverOpening, true)}).`,
-      noteEn: `Handed over ${currentMeta.drawerCode || 'Laci #01'} to ${nextCashierName} (Opening ${formatRupiah(handoverOpening, true)}).`,
-    });
-  } else {
-    appendShiftAudit({
       actor: actorName,
+      target: nextCashierName,
+      summaryId: `Oper shift ${currentShift.drawerCode || 'Laci #01'} ke ${nextCashierName} (Saldo awal ${formatRupiah(shiftUpdate.opening_cash_balance, true)}).`,
+      summaryEn: `Handed over ${currentShift.drawerCode || 'Laci #01'} to ${nextCashierName} (Opening ${formatRupiah(shiftUpdate.opening_cash_balance, true)}).`,
+    }).catch(() => {});
+  } else {
+    await appendAuditLog({
+      outletId,
+      module: 'shift',
       action: 'cashier_shift_reconciled',
-      noteId: `Rekonsiliasi kas fisik disimpan (${opnameRes.opname.status}). Saldo sistem tetap dipertahankan.`,
-      noteEn: `Physical cash reconciliation saved (${opnameRes.opname.status}). System balance preserved.`,
-    });
+      actor: actorName,
+      target: currentShift.drawerCode || 'Laci #01',
+      summaryId: `Rekonsiliasi kas fisik disimpan (${opnameRes.opname.status}). Saldo sistem tetap dipertahankan.`,
+      summaryEn: `Physical cash reconciliation saved (${opnameRes.opname.status}). System balance preserved.`,
+    }).catch(() => {});
   }
 
   return {
@@ -590,7 +737,7 @@ export function getTodayShiftCoverageWarnings(
   templates = getShiftTemplates(),
   assignments = getShiftAssignments(),
   dateKey = getTodayWibKey(),
-  outletId = 'OUTLET-001',
+  outletId = dbState.activeOutletId || 'OUTLET-001',
 ) {
   const warnings = [];
   for (const tpl of templates) {

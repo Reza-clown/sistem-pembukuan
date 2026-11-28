@@ -1,7 +1,14 @@
+import { INVENTORY_OUTLET_CONTEXT } from '../constants/inventoryData';
 import {
-  INITIAL_RECIPES,
-  INVENTORY_OUTLET_CONTEXT,
-} from '../constants/inventoryData';
+  formatSupabaseError,
+  requireSupabaseClient,
+} from '../lib/supabaseClient';
+import {
+  mapProductFromDb,
+  mapRecipeFromDb,
+  mapRecipeToDb,
+} from '../lib/supabaseMappers';
+import { dbState, emitDataSync } from '../lib/workspaceSync';
 import {
   calculateGrossMargin,
   calculateIngredientCost,
@@ -15,12 +22,7 @@ import {
   getInventoryItems,
   recordStockAdjustment,
 } from './inventoryService';
-import {
-  readJsonStorage,
-  STORAGE_KEYS,
-  writeJsonStorage,
-} from './inventoryStorage';
-import { getProducts } from './productService';
+import { getProducts, PRODUCTS_UPDATED_EVENT } from './productService';
 
 export const RECIPE_API_ENDPOINTS = {
   LIST: '/api/v1/recipes',
@@ -30,13 +32,33 @@ export const RECIPE_API_ENDPOINTS = {
   COST: '/api/v1/recipes/:id/cost',
 };
 
+const consumedTransactionsLedger = {};
+
 export function getRecipes() {
-  const stored = readJsonStorage(STORAGE_KEYS.RECIPES, null);
-  if (!Array.isArray(stored) || stored.length === 0) {
-    writeJsonStorage(STORAGE_KEYS.RECIPES, INITIAL_RECIPES);
-    return INITIAL_RECIPES;
+  return Array.isArray(dbState.recipes) ? dbState.recipes : [];
+}
+
+export async function fetchRecipes() {
+  const client = requireSupabaseClient();
+  const { data, error } = await client
+    .from('recipes')
+    .select('*')
+    .order('created_at', { ascending: true });
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal memuat data resep HPP dari database.',
+        'Failed to load COGS recipes from database.',
+      ),
+    );
   }
-  return stored;
+
+  const mapped = (data || []).map(mapRecipeFromDb);
+  dbState.recipes = mapped;
+  emitDataSync('recipes');
+  return mapped;
 }
 
 export function getRecipeByProductId(productId) {
@@ -79,7 +101,7 @@ export async function saveRecipe(
   payload,
   actor = INVENTORY_OUTLET_CONTEXT.actorName,
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 170));
+  const client = requireSupabaseClient();
   const inventoryItems = getInventoryItems();
   const invMap = Object.fromEntries(inventoryItems.map((i) => [i.id, i]));
 
@@ -142,55 +164,88 @@ export async function saveRecipe(
         : 'Created new COGS recipe for menu.'),
   };
 
-  let savedRecipe;
-  let nextRecipes;
-  if (existingRecipe) {
-    savedRecipe = {
-      ...existingRecipe,
-      name: String(payload.name || targetProduct.name).trim(),
-      yieldQuantity: Math.max(1, Number(payload.yieldQuantity) || 1),
-      yieldUnit: String(payload.yieldUnit || 'Porsi').trim(),
-      isActive: payload.isActive !== false,
-      ingredients: normalizedIngredients,
-      revisionHistory: [revisionEntry, ...(existingRecipe.revisionHistory || [])],
-      updatedAt: nowIso,
-    };
-    nextRecipes = currentRecipes.map((r) =>
-      r.id === existingRecipe.id ? savedRecipe : r,
+  const recipeDraft = existingRecipe
+    ? {
+        ...existingRecipe,
+        outletId: targetProduct.outletId || dbState.activeOutletId || 'OUTLET-001',
+        name: String(payload.name || targetProduct.name).trim(),
+        yieldQuantity: Math.max(1, Number(payload.yieldQuantity) || 1),
+        yieldUnit: String(payload.yieldUnit || 'Porsi').trim(),
+        isActive: payload.isActive !== false,
+        ingredients: normalizedIngredients,
+        revisionHistory: [revisionEntry, ...(existingRecipe.revisionHistory || [])],
+      }
+    : {
+        id: `RCP-${String(currentRecipes.length + 1).padStart(3, '0')}-${String(Date.now()).slice(-3)}`,
+        outletId: targetProduct.outletId || dbState.activeOutletId || 'OUTLET-001',
+        productId: targetProduct.id,
+        name: String(payload.name || targetProduct.name).trim(),
+        yieldQuantity: Math.max(1, Number(payload.yieldQuantity) || 1),
+        yieldUnit: String(payload.yieldUnit || 'Porsi').trim(),
+        isActive: payload.isActive !== false,
+        ingredients: normalizedIngredients,
+        revisionHistory: [revisionEntry],
+      };
+
+  const { data: recipeRow, error: recipeErr } = await client
+    .from('recipes')
+    .upsert(mapRecipeToDb(recipeDraft), { onConflict: 'id' })
+    .select('*')
+    .single();
+
+  if (recipeErr) {
+    throw new Error(
+      formatSupabaseError(
+        recipeErr,
+        'Gagal menyimpan resep HPP ke database.',
+        'Failed to save COGS recipe to database.',
+      ),
     );
-  } else {
-    savedRecipe = {
-      id: `RCP-${String(currentRecipes.length + 1).padStart(3, '0')}-${String(Date.now()).slice(-3)}`,
-      productId: targetProduct.id,
-      name: String(payload.name || targetProduct.name).trim(),
-      yieldQuantity: Math.max(1, Number(payload.yieldQuantity) || 1),
-      yieldUnit: String(payload.yieldUnit || 'Porsi').trim(),
-      isActive: payload.isActive !== false,
-      ingredients: normalizedIngredients,
-      revisionHistory: [revisionEntry],
-      createdAt: nowIso,
-      updatedAt: nowIso,
-    };
-    nextRecipes = [savedRecipe, ...currentRecipes];
   }
 
-  writeJsonStorage(STORAGE_KEYS.RECIPES, nextRecipes);
+  const savedRecipe = mapRecipeFromDb(recipeRow);
+  const nextRecipes = existingRecipe
+    ? currentRecipes.map((r) => (r.id === existingRecipe.id ? savedRecipe : r))
+    : [savedRecipe, ...currentRecipes];
+  dbState.recipes = nextRecipes;
+  emitDataSync('recipes');
 
-  // Update product HPP only; selling price never changes automatically unless explicitly requested.
-  const nextProducts = currentProducts.map((p) => {
-    if (p.id !== targetProduct.id) return p;
-    return {
-      ...p,
-      recipeId: savedRecipe.id,
-      previousHpp: p.hpp,
-      hpp: newHpp,
-      ...(payload.applySellingPrice && Number(payload.sellingPrice) > 0
-        ? { sellingPrice: Math.round(Number(payload.sellingPrice)) }
-        : {}),
-      updatedAt: nowIso,
-    };
-  });
-  writeJsonStorage(STORAGE_KEYS.PRODUCTS, nextProducts);
+  const productPatch = {
+    recipe_id: savedRecipe.id,
+    previous_hpp: targetProduct.hpp,
+    hpp: newHpp,
+    updated_by: actor,
+    ...(payload.applySellingPrice && Number(payload.sellingPrice) > 0
+      ? { selling_price: Math.round(Number(payload.sellingPrice)) }
+      : {}),
+  };
+
+  const { data: prodRow, error: prodErr } = await client
+    .from('menu_items')
+    .update(productPatch)
+    .eq('id', targetProduct.id)
+    .select('*')
+    .single();
+
+  if (prodErr) {
+    throw new Error(
+      formatSupabaseError(
+        prodErr,
+        'Resep tersimpan, namun gagal memperbarui HPP menu di database.',
+        'Recipe saved, but failed to update product COGS in database.',
+      ),
+    );
+  }
+
+  const updatedProduct = mapProductFromDb(prodRow);
+  const nextProducts = currentProducts.map((p) =>
+    p.id === targetProduct.id ? updatedProduct : p,
+  );
+  dbState.products = nextProducts;
+  emitDataSync('products');
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(PRODUCTS_UPDATED_EVENT, { detail: nextProducts }));
+  }
 
   return {
     recipe: savedRecipe,
@@ -207,7 +262,7 @@ export async function syncProductHppFromRecipe(
   productId,
   actor = INVENTORY_OUTLET_CONTEXT.actorName,
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 120));
+  const client = requireSupabaseClient();
   const recipes = getRecipes();
   const recipe = recipes.find((r) => r.productId === productId);
   if (!recipe) {
@@ -218,19 +273,38 @@ export async function syncProductHppFromRecipe(
   const invMap = Object.fromEntries(inventoryItems.map((i) => [i.id, i]));
   const recalculatedHpp = calculateRecipeHpp(recipe, invMap);
   const currentProducts = getProducts();
-  const nowIso = toWibIsoString();
+  const targetProduct = currentProducts.find((p) => p.id === productId);
 
-  const nextProducts = currentProducts.map((p) => {
-    if (p.id !== productId) return p;
-    return {
-      ...p,
-      previousHpp: p.hpp,
+  const { data: prodRow, error } = await client
+    .from('menu_items')
+    .update({
+      previous_hpp: targetProduct?.hpp || 0,
       hpp: recalculatedHpp,
-      updatedAt: nowIso,
-      updatedBy: actor,
-    };
-  });
-  writeJsonStorage(STORAGE_KEYS.PRODUCTS, nextProducts);
+      updated_by: actor,
+    })
+    .eq('id', productId)
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal menyinkronkan HPP produk ke database.',
+        'Failed to sync product COGS to database.',
+      ),
+    );
+  }
+
+  const updatedProduct = mapProductFromDb(prodRow);
+  const nextProducts = currentProducts.map((p) =>
+    p.id === productId ? updatedProduct : p,
+  );
+  dbState.products = nextProducts;
+  emitDataSync('products');
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(PRODUCTS_UPDATED_EVENT, { detail: nextProducts }));
+  }
 
   return {
     products: nextProducts,
@@ -238,10 +312,6 @@ export async function syncProductHppFromRecipe(
   };
 }
 
-/**
- * Idempotently deducts raw materials and packaging when a completed POS income transaction
- * includes linked catalog menuItems. Safe against API retries and incomplete recipes.
- */
 export async function consumeInventoryForTransaction(
   transaction,
   actor = INVENTORY_OUTLET_CONTEXT.actorName,
@@ -256,8 +326,11 @@ export async function consumeInventoryForTransaction(
     return { skipped: true, reason: 'no_menu_items' };
   }
 
-  const ledgerMap = readJsonStorage(STORAGE_KEYS.CONSUMED_TRX_IDS, {});
-  if (ledgerMap[transaction.id]?.consumed && !ledgerMap[transaction.id]?.reversed) {
+  if (transaction.inventoryConsumed?.consumed && !transaction.inventoryConsumed?.reversed) {
+    return { skipped: true, reason: 'already_consumed' };
+  }
+  const existingMem = consumedTransactionsLedger[transaction.id];
+  if (existingMem?.consumed && !existingMem?.reversed) {
     return { skipped: true, reason: 'already_consumed' };
   }
 
@@ -335,20 +408,18 @@ export async function consumeInventoryForTransaction(
     });
   }
 
-  const updatedLedger = {
-    ...ledgerMap,
-    [transaction.id]: {
-      consumed: true,
-      reversed: false,
-      items: consumedRecords,
-      consumedAt: toWibIsoString(),
-    },
+  const ledgerEntry = {
+    consumed: true,
+    reversed: false,
+    items: consumedRecords,
+    consumedAt: toWibIsoString(),
   };
-  writeJsonStorage(STORAGE_KEYS.CONSUMED_TRX_IDS, updatedLedger);
+  consumedTransactionsLedger[transaction.id] = ledgerEntry;
 
   return {
     skipped: false,
     consumedRecords,
+    inventoryConsumed: ledgerEntry,
   };
 }
 
@@ -357,8 +428,8 @@ export async function reverseInventoryForVoidedTransaction(
   actor = INVENTORY_OUTLET_CONTEXT.actorName,
 ) {
   if (!transactionId) return { skipped: true };
-  const ledgerMap = readJsonStorage(STORAGE_KEYS.CONSUMED_TRX_IDS, {});
-  const entry = ledgerMap[transactionId];
+  const trxRecord = (dbState.transactions || []).find((t) => t.id === transactionId);
+  const entry = trxRecord?.inventoryConsumed || consumedTransactionsLedger[transactionId];
   if (!entry || !entry.consumed || entry.reversed) {
     return { skipped: true };
   }
@@ -378,14 +449,11 @@ export async function reverseInventoryForVoidedTransaction(
     );
   }
 
-  writeJsonStorage(STORAGE_KEYS.CONSUMED_TRX_IDS, {
-    ...ledgerMap,
-    [transactionId]: {
-      ...entry,
-      reversed: true,
-      reversedAt: toWibIsoString(),
-    },
-  });
+  consumedTransactionsLedger[transactionId] = {
+    ...entry,
+    reversed: true,
+    reversedAt: toWibIsoString(),
+  };
 
   return { skipped: false };
 }

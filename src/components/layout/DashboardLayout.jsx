@@ -43,13 +43,13 @@ export default function DashboardLayout({
 }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { logout } = useAuth();
+  const { logout, permissions } = useAuth();
   const scrollAreaRef = useRef(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readInitialCollapsed);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     if (onLogout) {
       onLogout();
     } else {
@@ -87,7 +87,7 @@ export default function DashboardLayout({
         onToggleCollapse={handleToggleSidebar}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
-        userPermissions={userPermissions}
+        userPermissions={userPermissions || permissions}
       />
 
       <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">

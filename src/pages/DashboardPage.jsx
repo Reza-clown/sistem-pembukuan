@@ -30,14 +30,18 @@ import {
 } from '../constants/dashboardData';
 import {
   exportDashboardCsv,
+  fetchDashboardSnapshot,
   getDashboardSnapshot,
 } from '../services/dashboardService';
 import {
+  createTransaction,
   getRecentTransactions,
   getSharedNotifications,
   markAllSharedNotificationsRead,
   markSharedNotificationRead,
+  voidTransaction,
 } from '../services/transactionService';
+import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
 import {
   getOutletSettings,
   OUTLET_SETTINGS_UPDATED_EVENT,
@@ -215,6 +219,8 @@ export default function DashboardPage({
   const [activeStaff, setActiveStaff] = useState(null);
   const [recordSaleOpen, setRecordSaleOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
+  const [syncRevision, setSyncRevision] = useState(0);
+  const [dbErrorMsg, setDbErrorMsg] = useState('');
 
   const toastTimerRef = useRef(null);
   const loadTimerRef = useRef(null);
@@ -234,24 +240,36 @@ export default function DashboardPage({
         : getProducts();
       setMenus((prev) => buildSyncedTopMenus(prev, nextCatalog));
       setTransactions(buildSyncedDashboardTransactions(nextCatalog));
+      setSyncRevision((v) => v + 1);
     };
     const syncSettings = (event) => {
       setLiveSettings(event?.detail || getOutletSettings());
+      setSyncRevision((v) => v + 1);
+    };
+    const syncWorkspace = () => {
+      const nextCatalog = getProducts();
+      setMenus((prev) => buildSyncedTopMenus(prev, nextCatalog));
+      setTransactions(buildSyncedDashboardTransactions(nextCatalog));
+      setLiveSettings(getOutletSettings());
+      setNotifications(getSharedNotifications());
+      setSyncRevision((v) => v + 1);
     };
     window.addEventListener(PRODUCTS_UPDATED_EVENT, syncCatalogMedia);
     window.addEventListener(OUTLET_SETTINGS_UPDATED_EVENT, syncSettings);
+    window.addEventListener(DATA_SYNC_EVENT, syncWorkspace);
     return () => {
       window.removeEventListener(PRODUCTS_UPDATED_EVENT, syncCatalogMedia);
       window.removeEventListener(OUTLET_SETTINGS_UPDATED_EVENT, syncSettings);
+      window.removeEventListener(DATA_SYNC_EVENT, syncWorkspace);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       if (loadTimerRef.current) clearTimeout(loadTimerRef.current);
     };
   }, []);
 
-  const snapshot = useMemo(
-    () => getDashboardSnapshot({ period, chartRange }),
-    [period, chartRange],
-  );
+  const snapshot = useMemo(() => {
+    void syncRevision;
+    return getDashboardSnapshot({ period, chartRange });
+  }, [period, chartRange, syncRevision]);
 
   const ownerKpiSummary = useMemo(() => {
     const byId = Object.fromEntries(snapshot.kpis.map((item) => [item.id, item]));
@@ -386,38 +404,72 @@ export default function DashboardPage({
     );
   };
 
-  const handleAddSale = (saleData) => {
-    const randomCode = Math.floor(1000000 + Math.random() * 8999999);
-    const now = new Date();
-    const formattedTime = now.toLocaleTimeString('id-ID', {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-
-    const newTransaction = {
-      id: `#TRX-${randomCode}`,
-      menu: saleData.menu,
-      customer: saleData.customer,
-      time: `Hari Ini, ${formattedTime}`,
-      status: 'completed',
-      amount: saleData.amount,
-      paymentMethod: saleData.paymentMethod,
-      cashier: saleData.cashier,
-      channel: saleData.channel,
-      iconKey: saleData.iconKey,
-      product: saleData.product || null,
-    };
-
-    setTransactions((prev) => [newTransaction, ...prev]);
-    setUiState('ready');
-    showToast(
-      lang === 'ID'
-        ? `Transaksi ${newTransaction.id} berhasil dicatat.`
-        : `Transaction ${newTransaction.id} recorded.`,
-    );
+  const handleAddSale = async (saleData) => {
+    try {
+      const res = await createTransaction({
+        type: 'income',
+        category: 'food_sales',
+        amount: saleData.amount,
+        paymentMethod: saleData.paymentMethod === 'non_cash' ? 'non_cash' : 'cash',
+        paymentAccountId: saleData.paymentMethod === 'non_cash' ? 'bca_8821' : null,
+        description: saleData.menu,
+        customerName: saleData.customer,
+        menuItems: saleData.product
+          ? [
+              {
+                productId: saleData.product.id,
+                productName: saleData.product.name,
+                quantity: 1,
+                unitPrice: saleData.amount,
+              },
+            ]
+          : [],
+      });
+      setTransactions(buildSyncedDashboardTransactions(getProducts()));
+      setNotifications(getSharedNotifications());
+      setSyncRevision((v) => v + 1);
+      setUiState('ready');
+      showToast(
+        lang === 'ID'
+          ? `Transaksi ${res.transaction.receiptNumber || res.transaction.id} berhasil disimpan ke database.`
+          : `Transaction ${res.transaction.receiptNumber || res.transaction.id} saved to database.`,
+      );
+    } catch (err) {
+      showToast(
+        err?.message ||
+          (lang === 'ID'
+            ? 'Gagal menyimpan transaksi penjualan ke database.'
+            : 'Failed to save sales transaction to database.'),
+      );
+    }
   };
 
-  const handleUpdateTransactionStatus = (trxId, nextStatus) => {
+  const handleUpdateTransactionStatus = async (trxId, nextStatus) => {
+    if (nextStatus === 'cancelled') {
+      const ledgerMatch = getRecentTransactions().find(
+        (t) => t.id === trxId || t.receiptNumber === trxId || `#${t.id}` === trxId,
+      );
+      if (ledgerMatch) {
+        try {
+          await voidTransaction(
+            ledgerMatch.id,
+            lang === 'ID' ? 'Dibatalkan melalui ringkasan Dashboard' : 'Voided from Dashboard',
+          );
+          setTransactions(buildSyncedDashboardTransactions(getProducts()));
+          setNotifications(getSharedNotifications());
+          setActiveTransaction(null);
+          showToast(
+            lang === 'ID'
+              ? `Status ${trxId} diperbarui menjadi ${copy.statusLabels[nextStatus]}.`
+              : `${trxId} updated to ${copy.statusLabels[nextStatus]}.`,
+          );
+          return;
+        } catch (err) {
+          showToast(err?.message || 'Gagal memperbarui status transaksi di database.');
+          return;
+        }
+      }
+    }
     setTransactions((prev) =>
       prev.map((item) =>
         item.id === trxId ? { ...item, status: nextStatus } : item,
@@ -591,11 +643,22 @@ export default function DashboardPage({
             {copy.errorTitle}
           </h2>
           <p className="mt-1 max-w-md text-xs text-[var(--app-text-secondary)]">
-            {copy.errorSub}
+            {dbErrorMsg || copy.errorSub}
           </p>
           <button
             type="button"
-            onClick={() => setUiState('ready')}
+            onClick={async () => {
+              setUiState('loading');
+              setDbErrorMsg('');
+              try {
+                await fetchDashboardSnapshot({ period, chartRange });
+                setSyncRevision((v) => v + 1);
+                setUiState('ready');
+              } catch (err) {
+                setDbErrorMsg(err?.message || copy.errorSub);
+                setUiState('error');
+              }
+            }}
             className="btn-press mt-5 inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--app-primary-hover)]"
           >
             <RefreshCw className="h-4 w-4" aria-hidden="true" />

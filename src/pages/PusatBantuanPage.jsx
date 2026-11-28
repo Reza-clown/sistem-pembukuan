@@ -32,6 +32,7 @@ import {
 import {
   addTicketReply,
   createSupportTicket,
+  fetchSupportTickets,
   getDailyChecklistState,
   getHelpPreferences,
   getSupportTickets,
@@ -43,6 +44,7 @@ import {
   toggleGuideBookmark,
   updateTicketStatus,
 } from '../services/helpCenterService';
+import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
 import {
   exportLocalBackupSnapshot,
   getOutletSettings,
@@ -184,17 +186,41 @@ export default function PusatBantuanPage({
   }, []);
 
   useEffect(() => {
-    const syncSettings = (event) => {
-      const next = event?.detail || getOutletSettings();
-      setOutletSettings(next);
+    const syncHelpWorkspace = () => {
+      setOutletSettings(getOutletSettings());
       setOutlets(getOutlets());
+      setHelpPrefs(getHelpPreferences());
+      setChecklistState(getDailyChecklistState());
+      setTickets(getSupportTickets());
+      setNotifications(getSharedNotifications());
       setDiagRevision((r) => r + 1);
     };
-    window.addEventListener(OUTLET_SETTINGS_UPDATED_EVENT, syncSettings);
+    window.addEventListener(OUTLET_SETTINGS_UPDATED_EVENT, syncHelpWorkspace);
+    window.addEventListener(DATA_SYNC_EVENT, syncHelpWorkspace);
+
+    let active = true;
+    fetchSupportTickets()
+      .then(() => {
+        if (active) syncHelpWorkspace();
+      })
+      .catch((err) => {
+        if (active) {
+          showToast(
+            err?.message ||
+              (isId
+                ? 'Gagal memuat tiket bantuan dari database Supabase.'
+                : 'Failed to load support tickets from Supabase database.'),
+            'error',
+          );
+        }
+      });
+
     return () => {
-      window.removeEventListener(OUTLET_SETTINGS_UPDATED_EVENT, syncSettings);
+      active = false;
+      window.removeEventListener(OUTLET_SETTINGS_UPDATED_EVENT, syncHelpWorkspace);
+      window.removeEventListener(DATA_SYNC_EVENT, syncHelpWorkspace);
     };
-  }, []);
+  }, [isId, showToast]);
 
   // Global "/" shortcut focuses the Help Center search input when not typing inside a form field.
   useEffect(() => {
@@ -258,9 +284,10 @@ export default function PusatBantuanPage({
     );
   };
 
-  const handleReloadAll = () => {
+  const handleReloadAll = async () => {
     setUiState('loading');
-    setTimeout(() => {
+    try {
+      await fetchSupportTickets();
       setOutletSettings(getOutletSettings());
       setOutlets(getOutlets());
       setHelpPrefs(getHelpPreferences());
@@ -270,7 +297,16 @@ export default function PusatBantuanPage({
       setNotifications(getSharedNotifications());
       setTicketErrors({});
       setUiState('ready');
-    }, 180);
+    } catch (err) {
+      setUiState('error');
+      showToast(
+        err?.message ||
+          (isId
+            ? 'Gagal menyegarkan data pusat bantuan dari Supabase.'
+            : 'Failed to refresh help center data from Supabase.'),
+        'error',
+      );
+    }
   };
 
   const handleSidebarNavigation = (menuId) => {

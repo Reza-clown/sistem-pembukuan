@@ -1,9 +1,19 @@
 import {
   FINANCIAL_API_ENDPOINTS,
   INITIAL_TAX_CONFIG,
-  INITIAL_TAX_PAYMENTS,
   TAX_SCHEME_OPTIONS,
 } from '../constants/financialData';
+import {
+  formatSupabaseError,
+  requireSupabaseClient,
+} from '../lib/supabaseClient';
+import {
+  mapTaxConfigFromDb,
+  mapTaxConfigToDb,
+  mapTaxPaymentFromDb,
+  mapTaxPaymentToDb,
+} from '../lib/supabaseMappers';
+import { dbState, emitDataSync } from '../lib/workspaceSync';
 import { addSharedNotification } from './transactionService';
 import { formatRupiah } from '../utils/currency';
 import {
@@ -16,74 +26,39 @@ import {
   validateTaxPaymentForm,
 } from '../utils/financialValidation';
 
-const TAX_CONFIG_STORAGE_KEY = 'pumpkinut_tax_config_v1';
-const TAX_PAYMENTS_STORAGE_KEY = 'pumpkinut_tax_payments_v1';
-
-function readJsonStorage(key, fallback) {
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw);
-    return parsed ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function writeJsonStorage(key, value) {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore storage quota errors.
-  }
-}
-
 export function getTaxConfig() {
-  const stored = readJsonStorage(TAX_CONFIG_STORAGE_KEY, null);
-  if (!stored || typeof stored !== 'object') {
-    writeJsonStorage(TAX_CONFIG_STORAGE_KEY, INITIAL_TAX_CONFIG);
-    return INITIAL_TAX_CONFIG;
-  }
-  const merged = { ...INITIAL_TAX_CONFIG, ...stored };
-  if (
-    merged.authorityId === 'Bapenda Kabupaten Sleman' ||
-    merged.authorityEn === 'Sleman Regional Revenue Agency'
-  ) {
-    const migrated = {
-      ...merged,
-      outletId: 'OUTLET-001',
-      authorityId: INITIAL_TAX_CONFIG.authorityId,
-      authorityEn: INITIAL_TAX_CONFIG.authorityEn,
-    };
-    writeJsonStorage(TAX_CONFIG_STORAGE_KEY, migrated);
-    return migrated;
-  }
-  return merged;
+  return dbState.taxConfig ? { ...INITIAL_TAX_CONFIG, ...dbState.taxConfig } : INITIAL_TAX_CONFIG;
 }
 
 export function getTaxPayments() {
-  const stored = readJsonStorage(TAX_PAYMENTS_STORAGE_KEY, null);
-  if (!Array.isArray(stored) || stored.length === 0) {
-    writeJsonStorage(TAX_PAYMENTS_STORAGE_KEY, INITIAL_TAX_PAYMENTS);
-    return INITIAL_TAX_PAYMENTS;
+  return Array.isArray(dbState.taxPayments) ? dbState.taxPayments : [];
+}
+
+export async function fetchTaxData() {
+  const client = requireSupabaseClient();
+  const outletId = dbState.activeOutletId || 'OUTLET-001';
+  const [cfgRes, payRes] = await Promise.all([
+    client.from('tax_configs').select('*').eq('outlet_id', outletId).maybeSingle(),
+    client.from('tax_payments').select('*').order('payment_date', { ascending: false }),
+  ]);
+
+  const err = cfgRes.error || payRes.error;
+  if (err) {
+    throw new Error(
+      formatSupabaseError(
+        err,
+        'Gagal memuat data pajak gerai dari database.',
+        'Failed to load outlet tax data from database.',
+      ),
+    );
   }
-  let changed = false;
-  const migrated = stored.map((payment) => {
-    const ref = String(payment.reportingRef || '');
-    const notesId = String(payment.notesId || '');
-    if (!ref.includes('SLM') && !notesId.includes('Sleman')) return payment;
-    changed = true;
-    return {
-      ...payment,
-      reportingRef: ref.replace('SLM', 'BLA'),
-      notesId: notesId.replace('Bapenda Sleman', 'Bapenda Blora'),
-      notesEn: String(payment.notesEn || '').replace('Sleman Bapenda', 'Blora Bapenda'),
-    };
-  });
-  if (changed) {
-    writeJsonStorage(TAX_PAYMENTS_STORAGE_KEY, migrated);
+
+  if (cfgRes.data) {
+    dbState.taxConfig = mapTaxConfigFromDb(cfgRes.data);
   }
-  return migrated;
+  dbState.taxPayments = (payRes.data || []).map(mapTaxPaymentFromDb);
+  emitDataSync('tax');
+  return { config: getTaxConfig(), payments: getTaxPayments() };
 }
 
 export function getTaxSummary({
@@ -178,9 +153,9 @@ export function getTaxSummary({
 
 export async function updateTaxConfig(
   payload,
-  actorName = 'Arif Yuridul Firdaus',
+  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 180));
+  const client = requireSupabaseClient();
   const validation = validateTaxConfigForm(payload, payload.lang || 'ID');
   if (!validation.isValid) {
     const firstMsg = Object.values(validation.errors)[0];
@@ -188,9 +163,11 @@ export async function updateTaxConfig(
   }
 
   const current = getTaxConfig();
+  const outletId = current.outletId || dbState.activeOutletId || 'OUTLET-001';
   const schemeMeta = TAX_SCHEME_OPTIONS.find((s) => s.id === payload.schemeId);
-  const nextConfig = {
+  const draft = {
     ...current,
+    outletId,
     schemeId: payload.schemeId || current.schemeId,
     taxNameId: String(payload.taxNameId || schemeMeta?.labelId || current.taxNameId).trim(),
     taxNameEn: String(payload.taxNameEn || schemeMeta?.labelEn || current.taxNameEn).trim(),
@@ -208,18 +185,35 @@ export async function updateTaxConfig(
         : Number(current.serviceChargePct || 0),
     roundingMode: payload.roundingMode || current.roundingMode || 'none',
     updatedBy: actorName,
-    updatedAt: getCurrentIsoNowWib(),
   };
 
-  writeJsonStorage(TAX_CONFIG_STORAGE_KEY, nextConfig);
+  const { data, error } = await client
+    .from('tax_configs')
+    .upsert(mapTaxConfigToDb(draft), { onConflict: 'outlet_id' })
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal menyimpan konfigurasi pajak ke database.',
+        'Failed to save tax configuration to database.',
+      ),
+    );
+  }
+
+  const nextConfig = mapTaxConfigFromDb(data);
+  dbState.taxConfig = nextConfig;
+  emitDataSync('tax');
   return { config: nextConfig, endpoint: FINANCIAL_API_ENDPOINTS.TAX_SUMMARY };
 }
 
 export async function recordTaxPayment(
   payload,
-  actorName = 'Arif Yuridul Firdaus',
+  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 220));
+  const client = requireSupabaseClient();
   const validation = validateTaxPaymentForm(payload, payload.lang || 'ID');
   if (!validation.isValid) {
     const firstMsg = Object.values(validation.errors)[0];
@@ -231,9 +225,9 @@ export async function recordTaxPayment(
   const cleanAmount = Math.round(Number(payload.amountPaid));
   const period = payload.period || getCurrentMonthPeriodKey();
 
-  const record = {
+  const draft = {
     id: `TAX-${period.replace('-', '')}-${Date.now().toString().slice(-3)}`,
-    outletId: config.outletId || 'OUTLET-001',
+    outletId: config.outletId || dbState.activeOutletId || 'OUTLET-001',
     period,
     schemeId: config.schemeId,
     taxTypeId: `${config.shortCode} (${config.taxNameId} ${config.ratePct}%)`,
@@ -252,9 +246,27 @@ export async function recordTaxPayment(
     notesEn: String(payload.notes || 'Tax payment recorded with verified receipt reference.').trim(),
   };
 
+  const { data, error } = await client
+    .from('tax_payments')
+    .insert(mapTaxPaymentToDb(draft))
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal mencatat setoran pajak ke database.',
+        'Failed to record tax payment in database.',
+      ),
+    );
+  }
+
+  const record = mapTaxPaymentFromDb(data);
   const current = getTaxPayments();
   const next = [record, ...current];
-  writeJsonStorage(TAX_PAYMENTS_STORAGE_KEY, next);
+  dbState.taxPayments = next;
+  emitDataSync('tax');
 
   addSharedNotification({
     id: `notif-tax-${record.id}`,

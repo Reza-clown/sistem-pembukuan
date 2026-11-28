@@ -1,32 +1,32 @@
+import { INVENTORY_OUTLET_CONTEXT } from '../constants/inventoryData';
 import {
-  INITIAL_INVENTORY_ITEMS,
-  INITIAL_PURCHASE_ORDERS,
-  INVENTORY_OUTLET_CONTEXT,
-} from '../constants/inventoryData';
-import {
-  INITIAL_SUPPLIERS,
   SUPPLIER_API_ENDPOINTS,
   SUPPLIER_CATEGORIES,
 } from '../constants/supplierData';
+import {
+  formatSupabaseError,
+  requireSupabaseClient,
+} from '../lib/supabaseClient';
+import {
+  mapSupplierFromDb,
+  mapSupplierToDb,
+} from '../lib/supabaseMappers';
+import { dbState, emitDataSync } from '../lib/workspaceSync';
 import {
   generateNextSupplierCode,
   validateSupplierForm,
 } from '../utils/supplierValidation';
 import {
   formatWibTimeOnly,
-  getWibDateKey,
   toWibIsoString,
 } from '../utils/transactionValidation';
-import {
-  pushSharedNotification,
-  readJsonStorage,
-  STORAGE_KEYS,
-  writeJsonStorage,
-} from './inventoryStorage';
+import { pushSharedNotification } from './inventoryStorage';
 
 export const SUPPLIERS_UPDATED_EVENT = 'pumpkinut:suppliers-updated';
 
 function dispatchSuppliersUpdated(suppliers) {
+  dbState.suppliers = suppliers;
+  emitDataSync('suppliers');
   if (typeof window === 'undefined') return;
   window.dispatchEvent(
     new CustomEvent(SUPPLIERS_UPDATED_EVENT, { detail: suppliers }),
@@ -43,7 +43,7 @@ export function normalizeSupplier(raw) {
     ...raw,
     id: String(raw.id || code),
     code,
-    outletId: raw.outletId || INVENTORY_OUTLET_CONTEXT.outletId,
+    outletId: raw.outletId || dbState.activeOutletId || INVENTORY_OUTLET_CONTEXT.outletId,
     name: String(raw.name ?? '').trim(),
     category,
     specialtyId: String(raw.specialtyId ?? '').trim(),
@@ -65,13 +65,9 @@ export function normalizeSupplier(raw) {
 }
 
 export function getSuppliers() {
-  const stored = readJsonStorage(STORAGE_KEYS.SUPPLIERS, null);
-  if (!Array.isArray(stored) || stored.length === 0) {
-    const seeded = INITIAL_SUPPLIERS.map(normalizeSupplier).filter(Boolean);
-    writeJsonStorage(STORAGE_KEYS.SUPPLIERS, seeded);
-    return seeded;
-  }
-  return stored.map(normalizeSupplier).filter(Boolean);
+  return (Array.isArray(dbState.suppliers) ? dbState.suppliers : [])
+    .map(normalizeSupplier)
+    .filter(Boolean);
 }
 
 export function getActiveSuppliers() {
@@ -84,11 +80,32 @@ export function getSupplierById(supplierId) {
 }
 
 export async function fetchSuppliersOverview() {
-  await new Promise((resolve) => setTimeout(resolve, 130));
+  const client = requireSupabaseClient();
+  const { data, error } = await client
+    .from('suppliers')
+    .select('*')
+    .order('created_at', { ascending: true });
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal memuat daftar supplier dari database.',
+        'Failed to load supplier list from database.',
+      ),
+    );
+  }
+
+  const normalized = (data || [])
+    .map(mapSupplierFromDb)
+    .map(normalizeSupplier)
+    .filter(Boolean);
+  dispatchSuppliersUpdated(normalized);
+
   return {
-    sourceMode: 'demo',
+    sourceMode: 'supabase',
     endpoints: SUPPLIER_API_ENDPOINTS,
-    suppliers: getSuppliers(),
+    suppliers: normalized,
     lastSyncedAt: toWibIsoString(),
   };
 }
@@ -97,7 +114,7 @@ export async function createSupplier(
   payload,
   actor = INVENTORY_OUTLET_CONTEXT.actorName,
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 160));
+  const client = requireSupabaseClient();
   const currentSuppliers = getSuppliers();
   const cleanCode =
     String(payload.code ?? '').trim().toUpperCase() ||
@@ -130,10 +147,10 @@ export async function createSupplier(
     (c) => c.id === normalizedInput.category,
   );
 
-  const created = normalizeSupplier({
+  const draft = normalizeSupplier({
     id: generatedId,
     code: cleanCode,
-    outletId: payload.outletId || INVENTORY_OUTLET_CONTEXT.outletId,
+    outletId: payload.outletId || dbState.activeOutletId || INVENTORY_OUTLET_CONTEXT.outletId,
     name: String(normalizedInput.name).trim(),
     category: normalizedInput.category || 'raw_material',
     specialtyId:
@@ -162,8 +179,24 @@ export async function createSupplier(
     updatedAt: nowIso,
   });
 
+  const { data, error } = await client
+    .from('suppliers')
+    .insert(mapSupplierToDb(draft))
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal menyimpan supplier baru ke database.',
+        'Failed to save new supplier to database.',
+      ),
+    );
+  }
+
+  const created = normalizeSupplier(mapSupplierFromDb(data));
   const nextSuppliers = [created, ...currentSuppliers];
-  writeJsonStorage(STORAGE_KEYS.SUPPLIERS, nextSuppliers);
   dispatchSuppliersUpdated(nextSuppliers);
 
   pushSharedNotification({
@@ -190,7 +223,7 @@ export async function updateSupplier(
   payload,
   actor = INVENTORY_OUTLET_CONTEXT.actorName,
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 160));
+  const client = requireSupabaseClient();
   const currentSuppliers = getSuppliers();
   const target = currentSuppliers.find((s) => s.id === supplierId);
   if (!target) {
@@ -217,17 +250,36 @@ export async function updateSupplier(
   }
 
   const nowIso = toWibIsoString();
-  // Updating master supplier preserves frozen snapshots on historical POs.
-  const updated = normalizeSupplier({
+  const draft = normalizeSupplier({
     ...merged,
     updatedAt: nowIso,
     updatedBy: actor,
   });
 
+  const dbRow = mapSupplierToDb(draft);
+  delete dbRow.id;
+
+  const { data, error } = await client
+    .from('suppliers')
+    .update(dbRow)
+    .eq('id', supplierId)
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal memperbarui data supplier di database.',
+        'Failed to update supplier in database.',
+      ),
+    );
+  }
+
+  const updated = normalizeSupplier(mapSupplierFromDb(data));
   const nextSuppliers = currentSuppliers.map((s) =>
     s.id === supplierId ? updated : s,
   );
-  writeJsonStorage(STORAGE_KEYS.SUPPLIERS, nextSuppliers);
   dispatchSuppliersUpdated(nextSuppliers);
 
   pushSharedNotification({
@@ -254,7 +306,7 @@ export async function toggleSupplierStatus(
   nextStatus,
   actor = INVENTORY_OUTLET_CONTEXT.actorName,
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 130));
+  const client = requireSupabaseClient();
   const currentSuppliers = getSuppliers();
   const target = currentSuppliers.find((s) => s.id === supplierId);
   if (!target) {
@@ -263,17 +315,28 @@ export async function toggleSupplierStatus(
 
   const resolvedStatus = nextStatus === 'inactive' ? 'inactive' : 'active';
   const nowIso = toWibIsoString();
-  const updated = normalizeSupplier({
-    ...target,
-    status: resolvedStatus,
-    updatedAt: nowIso,
-    updatedBy: actor,
-  });
 
+  const { data, error } = await client
+    .from('suppliers')
+    .update({ status: resolvedStatus, updated_by: actor })
+    .eq('id', supplierId)
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal mengubah status supplier di database.',
+        'Failed to update supplier status in database.',
+      ),
+    );
+  }
+
+  const updated = normalizeSupplier(mapSupplierFromDb(data));
   const nextSuppliers = currentSuppliers.map((s) =>
     s.id === supplierId ? updated : s,
   );
-  writeJsonStorage(STORAGE_KEYS.SUPPLIERS, nextSuppliers);
   dispatchSuppliersUpdated(nextSuppliers);
 
   pushSharedNotification({
@@ -311,18 +374,16 @@ export async function deleteSupplierIfUnused(
   supplierId,
   actor = INVENTORY_OUTLET_CONTEXT.actorName,
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 140));
+  const client = requireSupabaseClient();
   const currentSuppliers = getSuppliers();
   const target = currentSuppliers.find((s) => s.id === supplierId);
   if (!target) {
     throw new Error('Supplier tidak ditemukan.');
   }
 
-  const storedOrders = readJsonStorage(
-    STORAGE_KEYS.PURCHASE_ORDERS,
-    INITIAL_PURCHASE_ORDERS,
-  );
-  const purchaseOrders = Array.isArray(storedOrders) ? storedOrders : [];
+  const purchaseOrders = Array.isArray(dbState.purchaseOrders)
+    ? dbState.purchaseOrders
+    : [];
   const hasPoHistory = purchaseOrders.some(
     (po) => po.supplierId === supplierId,
   );
@@ -332,11 +393,9 @@ export async function deleteSupplierIfUnused(
     );
   }
 
-  const storedItems = readJsonStorage(
-    STORAGE_KEYS.INVENTORY_ITEMS,
-    INITIAL_INVENTORY_ITEMS,
-  );
-  const inventoryItems = Array.isArray(storedItems) ? storedItems : [];
+  const inventoryItems = Array.isArray(dbState.inventoryItems)
+    ? dbState.inventoryItems
+    : [];
   const linkedItemCount = inventoryItems.filter(
     (item) => item.supplierId === supplierId,
   ).length;
@@ -346,8 +405,22 @@ export async function deleteSupplierIfUnused(
     );
   }
 
+  const { error } = await client
+    .from('suppliers')
+    .delete()
+    .eq('id', supplierId);
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal menghapus supplier dari database. Pastikan supplier tidak dipakai pada PO atau bahan baku.',
+        'Failed to delete supplier from database.',
+      ),
+    );
+  }
+
   const nextSuppliers = currentSuppliers.filter((s) => s.id !== supplierId);
-  writeJsonStorage(STORAGE_KEYS.SUPPLIERS, nextSuppliers);
   dispatchSuppliersUpdated(nextSuppliers);
 
   const nowIso = toWibIsoString();

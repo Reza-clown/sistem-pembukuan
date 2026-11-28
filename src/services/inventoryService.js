@@ -1,10 +1,19 @@
 import {
-  INITIAL_INVENTORY_ITEMS,
-  INITIAL_PRODUCTS,
-  INITIAL_STOCK_MOVEMENTS,
   INVENTORY_CATEGORIES,
   INVENTORY_OUTLET_CONTEXT,
 } from '../constants/inventoryData';
+import {
+  formatSupabaseError,
+  requireSupabaseClient,
+  supabase,
+} from '../lib/supabaseClient';
+import {
+  mapInventoryItemFromDb,
+  mapInventoryItemToDb,
+  mapStockMovementFromDb,
+  mapStockMovementToDb,
+} from '../lib/supabaseMappers';
+import { dbState, emitDataSync } from '../lib/workspaceSync';
 import { getSupplierById } from './supplierService';
 import { formatRupiah } from '../utils/currency';
 import {
@@ -17,12 +26,7 @@ import {
   validateStockAdjustment,
 } from '../utils/stockValidation';
 import { formatWibTimeOnly, getWibDateKey, toWibIsoString } from '../utils/transactionValidation';
-import {
-  pushSharedNotification,
-  readJsonStorage,
-  STORAGE_KEYS,
-  writeJsonStorage,
-} from './inventoryStorage';
+import { pushSharedNotification } from './inventoryStorage';
 
 export const INVENTORY_API_ENDPOINTS = {
   LIST: '/api/v1/inventory',
@@ -35,28 +39,20 @@ export const INVENTORY_API_ENDPOINTS = {
 };
 
 export function getInventoryItems() {
-  const stored = readJsonStorage(STORAGE_KEYS.INVENTORY_ITEMS, null);
-  if (!Array.isArray(stored) || stored.length === 0) {
-    writeJsonStorage(STORAGE_KEYS.INVENTORY_ITEMS, INITIAL_INVENTORY_ITEMS);
-    return INITIAL_INVENTORY_ITEMS;
-  }
-  return stored;
+  return Array.isArray(dbState.inventoryItems) ? dbState.inventoryItems : [];
 }
 
 export function getStockMovements() {
-  const stored = readJsonStorage(STORAGE_KEYS.STOCK_MOVEMENTS, null);
-  if (!Array.isArray(stored) || stored.length === 0) {
-    writeJsonStorage(STORAGE_KEYS.STOCK_MOVEMENTS, INITIAL_STOCK_MOVEMENTS);
-    return INITIAL_STOCK_MOVEMENTS;
-  }
-  return [...stored].sort(
+  const list = Array.isArray(dbState.stockMovements) ? dbState.stockMovements : [];
+  return [...list].sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
   );
 }
 
 export function getCustomInventoryCategories() {
-  const stored = readJsonStorage(STORAGE_KEYS.CUSTOM_CATEGORIES, null);
-  return Array.isArray(stored) ? stored : [];
+  return Array.isArray(dbState.inventoryCustomCategories)
+    ? dbState.inventoryCustomCategories
+    : [];
 }
 
 export function getAllInventoryCategories() {
@@ -81,26 +77,60 @@ export function addCustomInventoryCategory(group, labelId, labelEn = labelId) {
     .replace(/^_+|_+$/g, '');
   const created = {
     id: `cat_${slug || Date.now()}`,
+    outletId: dbState.activeOutletId || INVENTORY_OUTLET_CONTEXT.outletId,
     group,
     labelId: cleanIdLabel,
     labelEn: String(labelEn ?? cleanIdLabel).trim() || cleanIdLabel,
     isCustom: true,
   };
-  const nextCustom = [...getCustomInventoryCategories(), created];
-  writeJsonStorage(STORAGE_KEYS.CUSTOM_CATEGORIES, nextCustom);
+  dbState.inventoryCustomCategories = [...getCustomInventoryCategories(), created];
+  emitDataSync('inventoryCustomCategories');
+
+  if (supabase) {
+    void supabase.from('inventory_custom_categories').upsert({
+      id: created.id,
+      outlet_id: created.outletId,
+      category_group: created.group,
+      label_id: created.labelId,
+      label_en: created.labelEn,
+      is_custom: true,
+    });
+  }
   return created;
 }
 
-export function appendStockMovementRecord(movement) {
-  const current = getStockMovements();
-  const next = [movement, ...current];
-  writeJsonStorage(STORAGE_KEYS.STOCK_MOVEMENTS, next);
+export async function appendStockMovementRecord(movement) {
+  const client = requireSupabaseClient();
+  const payload = mapStockMovementToDb({
+    ...movement,
+    outletId: movement.outletId || dbState.activeOutletId || INVENTORY_OUTLET_CONTEXT.outletId,
+  });
+
+  const { data, error } = await client
+    .from('stock_movements')
+    .insert(payload)
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal mencatat mutasi stok ke database.',
+        'Failed to record stock movement to database.',
+      ),
+    );
+  }
+
+  const mapped = mapStockMovementFromDb(data);
+  const next = [mapped, ...getStockMovements()];
+  dbState.stockMovements = next;
+  emitDataSync('stockMovements');
   return next;
 }
 
 function getAllExistingProductsSnapshot() {
-  const stored = readJsonStorage(STORAGE_KEYS.PRODUCTS, null);
-  return Array.isArray(stored) && stored.length > 0 ? stored : INITIAL_PRODUCTS;
+  return Array.isArray(dbState.products) ? dbState.products : [];
 }
 
 function generateInventoryId(existingItems) {
@@ -116,9 +146,38 @@ function generateMovementId(existingMovements, isoDate) {
 }
 
 export async function fetchInventoryOverview() {
-  await new Promise((resolve) => setTimeout(resolve, 130));
+  const client = requireSupabaseClient();
+  const [itemsRes, movRes, catsRes] = await Promise.all([
+    client.from('inventory_items').select('*').order('catalog_order', { ascending: true }),
+    client.from('stock_movements').select('*').order('created_at', { ascending: false }).limit(500),
+    client.from('inventory_custom_categories').select('*').order('created_at', { ascending: true }),
+  ]);
+
+  const err = itemsRes.error || movRes.error || catsRes.error;
+  if (err) {
+    throw new Error(
+      formatSupabaseError(
+        err,
+        'Gagal memuat data inventaris dari database.',
+        'Failed to load inventory data from database.',
+      ),
+    );
+  }
+
+  dbState.inventoryItems = (itemsRes.data || []).map(mapInventoryItemFromDb);
+  dbState.stockMovements = (movRes.data || []).map(mapStockMovementFromDb);
+  dbState.inventoryCustomCategories = (catsRes.data || []).map((row) => ({
+    id: row.id,
+    outletId: row.outlet_id,
+    group: row.category_group,
+    labelId: row.label_id,
+    labelEn: row.label_en,
+    isCustom: row.is_custom !== false,
+  }));
+  emitDataSync('inventory');
+
   return {
-    sourceMode: 'demo',
+    sourceMode: 'supabase',
     endpoints: INVENTORY_API_ENDPOINTS,
     items: getInventoryItems(),
     movements: getStockMovements(),
@@ -130,10 +189,10 @@ export async function createInventoryItem(
   payload,
   actor = INVENTORY_OUTLET_CONTEXT.actorName,
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 180));
+  const client = requireSupabaseClient();
   const currentItems = getInventoryItems();
   const existingProducts = getAllExistingProductsSnapshot();
-  const outletId = payload.outletId || INVENTORY_OUTLET_CONTEXT.outletId;
+  const outletId = payload.outletId || dbState.activeOutletId || INVENTORY_OUTLET_CONTEXT.outletId;
 
   const validation = validateMaterialForm(
     payload,
@@ -153,7 +212,7 @@ export async function createInventoryItem(
   const itemType =
     payload.type === 'packaging' ? 'packaging' : 'raw_material';
 
-  const created = {
+  const draft = {
     id: generateInventoryId(currentItems),
     outletId,
     sku: String(payload.sku).trim().toUpperCase(),
@@ -168,8 +227,8 @@ export async function createInventoryItem(
       Number(payload.minStock) || 0,
     ),
     costPerUnit: Math.max(0, Math.round(Number(payload.costPerUnit) || 0)),
-    packMassGrams: Number(payload.packMassGrams) || undefined,
-    supplierId: payload.supplierId || 'SUP-001',
+    packMassGrams: Number(payload.packMassGrams) || null,
+    supplierId: payload.supplierId || null,
     supplierName:
       supplierObj?.name || String(payload.supplierName ?? '').trim() || '-',
     receivedDate: payload.receivedDate || getWibDateKey(new Date()),
@@ -179,17 +238,35 @@ export async function createInventoryItem(
     isActive: true,
     catalogOrder: currentItems.length + 40,
     iconKey: itemType === 'packaging' ? 'packaging' : 'ingredient',
-    createdAt: nowIso,
-    updatedAt: nowIso,
+    updatedBy: actor,
   };
 
+  const { data, error } = await client
+    .from('inventory_items')
+    .insert(mapInventoryItemToDb(draft))
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal menambahkan item inventaris ke database.',
+        'Failed to create inventory item in database.',
+      ),
+    );
+  }
+
+  const created = mapInventoryItemFromDb(data);
   const nextItems = [created, ...currentItems];
-  writeJsonStorage(STORAGE_KEYS.INVENTORY_ITEMS, nextItems);
+  dbState.inventoryItems = nextItems;
+  emitDataSync('inventoryItems');
 
   let nextMovements = getStockMovements();
   if (initialQty > 0) {
     const mov = {
       id: generateMovementId(nextMovements, nowIso),
+      outletId,
       inventoryItemId: created.id,
       itemName: created.name,
       itemSku: created.sku,
@@ -203,7 +280,7 @@ export async function createInventoryItem(
       createdBy: actor,
       createdAt: nowIso,
     };
-    nextMovements = appendStockMovementRecord(mov);
+    nextMovements = await appendStockMovementRecord(mov);
   }
 
   pushSharedNotification({
@@ -231,7 +308,7 @@ export async function updateInventoryItem(
   payload,
   actor = INVENTORY_OUTLET_CONTEXT.actorName,
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 160));
+  const client = requireSupabaseClient();
   const currentItems = getInventoryItems();
   const target = currentItems.find((item) => item.id === itemId);
   if (!target) {
@@ -239,8 +316,7 @@ export async function updateInventoryItem(
   }
 
   const existingProducts = getAllExistingProductsSnapshot();
-  const outletId = target.outletId || INVENTORY_OUTLET_CONTEXT.outletId;
-  // Quantity stays locked on metadata edits; stock changes must go through recordStockAdjustment.
+  const outletId = target.outletId || dbState.activeOutletId || INVENTORY_OUTLET_CONTEXT.outletId;
   const mergedForValidation = {
     ...target,
     ...payload,
@@ -261,8 +337,7 @@ export async function updateInventoryItem(
   }
 
   const supplierObj = getSupplierById(mergedForValidation.supplierId);
-  const nowIso = toWibIsoString();
-  const updated = {
+  const draft = {
     ...target,
     sku: String(mergedForValidation.sku).trim().toUpperCase(),
     name: String(mergedForValidation.name).trim(),
@@ -275,7 +350,7 @@ export async function updateInventoryItem(
       Number(mergedForValidation.minStock) || 0,
     ),
     costPerUnit: Math.max(0, Math.round(Number(mergedForValidation.costPerUnit) || 0)),
-    supplierId: mergedForValidation.supplierId,
+    supplierId: mergedForValidation.supplierId || null,
     supplierName:
       supplierObj?.name ||
       String(mergedForValidation.supplierName ?? target.supplierName).trim(),
@@ -285,14 +360,35 @@ export async function updateInventoryItem(
       String(mergedForValidation.storageLocation ?? '').trim() ||
       target.storageLocation,
     notes: String(mergedForValidation.notes ?? '').trim(),
-    updatedAt: nowIso,
     updatedBy: actor,
   };
 
+  const dbRow = mapInventoryItemToDb(draft);
+  delete dbRow.id;
+
+  const { data, error } = await client
+    .from('inventory_items')
+    .update(dbRow)
+    .eq('id', itemId)
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal memperbarui data item inventaris di database.',
+        'Failed to update inventory item in database.',
+      ),
+    );
+  }
+
+  const updated = mapInventoryItemFromDb(data);
   const nextItems = currentItems.map((item) =>
     item.id === itemId ? updated : item,
   );
-  writeJsonStorage(STORAGE_KEYS.INVENTORY_ITEMS, nextItems);
+  dbState.inventoryItems = nextItems;
+  emitDataSync('inventoryItems');
 
   return {
     item: updated,
@@ -306,7 +402,7 @@ export async function recordStockAdjustment(
   adjustmentPayload,
   actor = INVENTORY_OUTLET_CONTEXT.actorName,
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 160));
+  const client = requireSupabaseClient();
   const currentItems = getInventoryItems();
   const target = currentItems.find((item) => item.id === itemId);
   if (!target) {
@@ -334,25 +430,43 @@ export async function recordStockAdjustment(
   }
 
   const nowIso = toWibIsoString();
-  const updatedItem = {
-    ...target,
+  const updatePatch = {
     quantity: computed.stockAfter,
+    updated_by: actor,
     ...(adjustmentPayload.overrideCostPerUnit !== undefined &&
     Number(adjustmentPayload.overrideCostPerUnit) >= 0
-      ? { costPerUnit: Math.round(Number(adjustmentPayload.overrideCostPerUnit)) }
+      ? { cost_per_unit: Math.round(Number(adjustmentPayload.overrideCostPerUnit)) }
       : {}),
-    updatedAt: nowIso,
-    updatedBy: actor,
   };
 
+  const { data, error } = await client
+    .from('inventory_items')
+    .update(updatePatch)
+    .eq('id', itemId)
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal memperbarui jumlah stok di database.',
+        'Failed to update inventory stock quantity in database.',
+      ),
+    );
+  }
+
+  const updatedItem = mapInventoryItemFromDb(data);
   const nextItems = currentItems.map((item) =>
     item.id === itemId ? updatedItem : item,
   );
-  writeJsonStorage(STORAGE_KEYS.INVENTORY_ITEMS, nextItems);
+  dbState.inventoryItems = nextItems;
+  emitDataSync('inventoryItems');
 
   const movements = getStockMovements();
   const movement = {
     id: generateMovementId(movements, nowIso),
+    outletId: updatedItem.outletId,
     inventoryItemId: target.id,
     itemName: target.name,
     itemSku: target.sku,
@@ -382,7 +496,7 @@ export async function recordStockAdjustment(
     createdAt: nowIso,
   };
 
-  const nextMovements = appendStockMovementRecord(movement);
+  const nextMovements = await appendStockMovementRecord(movement);
   const newStatus = resolveStockStatus(updatedItem.quantity, updatedItem.minStock);
 
   if (newStatus === 'low' || newStatus === 'empty') {
@@ -419,24 +533,36 @@ export async function toggleInventoryItemStatus(
   nextIsActive,
   actor = INVENTORY_OUTLET_CONTEXT.actorName,
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 120));
+  const client = requireSupabaseClient();
   const currentItems = getInventoryItems();
   const target = currentItems.find((item) => item.id === itemId);
   if (!target) {
     throw new Error('Item inventaris tidak ditemukan.');
   }
 
-  const nowIso = toWibIsoString();
-  const updated = {
-    ...target,
-    isActive: Boolean(nextIsActive),
-    updatedAt: nowIso,
-    updatedBy: actor,
-  };
+  const { data, error } = await client
+    .from('inventory_items')
+    .update({ is_active: Boolean(nextIsActive), updated_by: actor })
+    .eq('id', itemId)
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal mengubah status item inventaris di database.',
+        'Failed to toggle inventory item status in database.',
+      ),
+    );
+  }
+
+  const updated = mapInventoryItemFromDb(data);
   const nextItems = currentItems.map((item) =>
     item.id === itemId ? updated : item,
   );
-  writeJsonStorage(STORAGE_KEYS.INVENTORY_ITEMS, nextItems);
+  dbState.inventoryItems = nextItems;
+  emitDataSync('inventoryItems');
 
   return {
     item: updated,

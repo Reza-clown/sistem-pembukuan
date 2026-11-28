@@ -33,6 +33,7 @@ import {
 } from '../constants/outletSettingsData';
 import {
   exportLocalBackupSnapshot,
+  fetchOutletSettings,
   getOutletSettings,
   getOutletSettingsAuditLogs,
   resetOutletSettingsToDefault,
@@ -46,7 +47,8 @@ import {
 } from '../services/outletSettingsService';
 import { getProfitLossReport } from '../services/profitLossService';
 import { getOutlets, getStaffMembers } from '../services/staffService';
-import { getTaxConfig } from '../services/taxService';
+import { fetchTaxData, getTaxConfig } from '../services/taxService';
+import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
 import {
   getRecentTransactions,
   getSharedNotifications,
@@ -196,10 +198,49 @@ export default function PengaturanGeraiPage({
   }, []);
 
   useEffect(() => {
+    const syncFromDb = () => {
+      const nextSettings = getOutletSettings();
+      const nextTax = buildTaxFormFromConfig(getTaxConfig());
+      setSavedSettings(nextSettings);
+      setSavedTax(nextTax);
+      setAuditLogs(getOutletSettingsAuditLogs());
+      setOutlets(getOutlets());
+      setNotifications(getSharedNotifications());
+    };
+    window.addEventListener(DATA_SYNC_EVENT, syncFromDb);
+
+    let active = true;
+    Promise.all([fetchOutletSettings(), fetchTaxData()])
+      .then(() => {
+        if (!active) return;
+        const freshSettings = getOutletSettings();
+        const freshTax = buildTaxFormFromConfig(getTaxConfig());
+        setSavedSettings(freshSettings);
+        setDraftSettings(freshSettings);
+        setSavedTax(freshTax);
+        setDraftTax(freshTax);
+        setAuditLogs(getOutletSettingsAuditLogs());
+        setOutlets(getOutlets());
+        setNotifications(getSharedNotifications());
+      })
+      .catch((err) => {
+        if (active) {
+          showToast(
+            err?.message ||
+              (lang === 'ID'
+                ? 'Gagal memuat pengaturan gerai dari database Supabase.'
+                : 'Failed to load outlet settings from Supabase database.'),
+            'error',
+          );
+        }
+      });
+
     return () => {
+      active = false;
+      window.removeEventListener(DATA_SYNC_EVENT, syncFromDb);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
-  }, []);
+  }, [lang, showToast]);
 
   const dirtyTabsMap = useMemo(() => {
     const map = {};

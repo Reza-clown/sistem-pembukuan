@@ -1,7 +1,13 @@
+import { REVIEW_API_ENDPOINTS } from '../constants/reviewData';
 import {
-  INITIAL_REVIEWS,
-  REVIEW_API_ENDPOINTS,
-} from '../constants/reviewData';
+  formatSupabaseError,
+  requireSupabaseClient,
+} from '../lib/supabaseClient';
+import {
+  mapReviewFromDb,
+  mapReviewToDb,
+} from '../lib/supabaseMappers';
+import { dbState, emitDataSync } from '../lib/workspaceSync';
 import { formatWibDate, formatWibTime, getCurrentIsoNowWib, getTodayWibKey } from '../utils/dateFormatter';
 import { buildXlsxBlob, triggerDownload } from './exportService';
 import { addSharedNotification } from './transactionService';
@@ -15,28 +21,6 @@ import {
   sanitizeReviewText,
 } from '../utils/sentimentFormatter';
 
-const REVIEWS_STORAGE_KEY = 'pumpkinut_reviews_v1';
-const REVIEWS_SEED_VERSION_KEY = 'pumpkinut_reviews_seed_v1';
-
-function readJsonStorage(key, fallback) {
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw);
-    return parsed ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function writeJsonStorage(key, value) {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore storage quota errors in restricted browser sessions.
-  }
-}
-
 function escapeCsvCell(value) {
   const str = String(value ?? '');
   if (/[",\n\r]/.test(str)) {
@@ -46,30 +30,13 @@ function escapeCsvCell(value) {
 }
 
 export function getReviews() {
-  const stored = readJsonStorage(REVIEWS_STORAGE_KEY, null);
-  let seedVer = null;
-  try {
-    seedVer = window.localStorage.getItem(REVIEWS_SEED_VERSION_KEY);
-  } catch {
-    seedVer = null;
-  }
-
-  if (!Array.isArray(stored) || stored.length === 0 || seedVer !== 'v1') {
-    writeJsonStorage(REVIEWS_STORAGE_KEY, INITIAL_REVIEWS);
-    try {
-      window.localStorage.setItem(REVIEWS_SEED_VERSION_KEY, 'v1');
-    } catch {
-      // Ignore storage error.
-    }
-    return INITIAL_REVIEWS;
-  }
-
-  return stored;
+  return Array.isArray(dbState.reviews) ? dbState.reviews : [];
 }
 
 export function saveReviewsList(nextList) {
-  writeJsonStorage(REVIEWS_STORAGE_KEY, nextList);
-  return nextList;
+  dbState.reviews = Array.isArray(nextList) ? nextList : [];
+  emitDataSync('reviews');
+  return dbState.reviews;
 }
 
 export function isDuplicateExternalReview(list, platform, externalReviewId) {
@@ -95,22 +62,39 @@ function generateNextReviewId(existingList) {
 }
 
 export async function fetchReviews(filters = {}) {
-  await new Promise((resolve) => setTimeout(resolve, 140));
-  const reviews = getReviews();
+  const client = requireSupabaseClient();
+  const { data, error } = await client
+    .from('reviews')
+    .select('*')
+    .order('source_created_at', { ascending: false })
+    .limit(300);
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal memuat daftar ulasan pelanggan dari database.',
+        'Failed to load customer reviews from database.',
+      ),
+    );
+  }
+
+  const mapped = (data || []).map(mapReviewFromDb);
+  saveReviewsList(mapped);
   return {
-    sourceMode: 'demo',
+    sourceMode: 'supabase',
     endpoint: REVIEW_API_ENDPOINTS.LIST,
     filters,
-    reviews,
+    reviews: mapped,
     lastSyncedAt: getCurrentIsoNowWib(),
   };
 }
 
 export async function createManualReview(
   payload,
-  actorName = 'Arif Yuridul Firdaus',
+  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 180));
+  const client = requireSupabaseClient();
   const current = getReviews();
 
   const reviewerName = sanitizeReviewText(payload.reviewerName);
@@ -157,9 +141,9 @@ export async function createManualReview(
         analyzedAt: null,
       };
 
-  const created = {
+  const draft = {
     id: generateNextReviewId(current),
-    outletId: payload.outletId || 'OUTLET-001',
+    outletId: payload.outletId || dbState.activeOutletId || 'OUTLET-001',
     platform,
     externalReviewId,
     reviewerName,
@@ -187,7 +171,6 @@ export async function createManualReview(
       platformSyncStatus: 'not_sent',
     },
     sourceCreatedAt: payload.sourceCreatedAt || nowIso,
-    createdAt: nowIso,
     auditLog: [
       {
         id: `AUD-REV-${Date.now()}`,
@@ -199,6 +182,23 @@ export async function createManualReview(
     ],
   };
 
+  const { data, error } = await client
+    .from('reviews')
+    .insert(mapReviewToDb(draft))
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal menyimpan ulasan manual ke database.',
+        'Failed to save manual review to database.',
+      ),
+    );
+  }
+
+  const created = mapReviewFromDb(data);
   const nextList = [created, ...current];
   saveReviewsList(nextList);
 
@@ -249,9 +249,9 @@ function parseCsvLine(line) {
 export async function importReviewsFromCsv(
   csvText,
   defaultPlatform = 'manual_import',
-  actorName = 'Arif Yuridul Firdaus',
+  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 220));
+  const client = requireSupabaseClient();
   const lines = String(csvText ?? '')
     .split(/\r?\n/)
     .map((l) => l.trim())
@@ -283,10 +283,11 @@ export async function importReviewsFromCsv(
 
   const current = getReviews();
   let workingList = [...current];
-  let importedCount = 0;
+  const toInsert = [];
   let duplicateCount = 0;
   const errors = [];
   const nowIso = getCurrentIsoNowWib();
+  const outletId = dbState.activeOutletId || 'OUTLET-001';
 
   for (let rowIdx = 1; rowIdx < lines.length; rowIdx += 1) {
     const cols = parseCsvLine(lines[rowIdx]);
@@ -322,10 +323,11 @@ export async function importReviewsFromCsv(
 
     const newItem = {
       id: generateNextReviewId(workingList),
-      outletId: 'OUTLET-001',
+      outletId,
       platform,
       externalReviewId: extId,
       reviewerName,
+      reviewerInitials: deriveReviewerInitials(reviewerName),
       reviewerType: 'Impor CSV',
       rating: Math.round(rawRating * 10) / 10,
       ratingScale: 5,
@@ -350,7 +352,6 @@ export async function importReviewsFromCsv(
         platformSyncStatus: 'not_sent',
       },
       sourceCreatedAt: createdAt,
-      createdAt: nowIso,
       auditLog: [
         {
           id: `AUD-CSV-${Date.now()}-${rowIdx}`,
@@ -363,15 +364,32 @@ export async function importReviewsFromCsv(
     };
 
     workingList = [newItem, ...workingList];
-    importedCount += 1;
+    toInsert.push(newItem);
   }
 
-  if (importedCount > 0) {
+  if (toInsert.length > 0) {
+    const { data, error } = await client
+      .from('reviews')
+      .insert(toInsert.map(mapReviewToDb))
+      .select('*');
+
+    if (error) {
+      throw new Error(
+        formatSupabaseError(
+          error,
+          'Gagal mengimpor batch ulasan CSV ke database.',
+          'Failed to import CSV review batch to database.',
+        ),
+      );
+    }
+
+    const inserted = (data || []).map(mapReviewFromDb);
+    workingList = [...inserted, ...current];
     saveReviewsList(workingList);
   }
 
   return {
-    importedCount,
+    importedCount: toInsert.length,
     duplicateCount,
     errorCount: errors.length,
     errors,
@@ -382,9 +400,14 @@ export async function importReviewsFromCsv(
 
 export async function saveReviewResponse(
   reviewId,
-  { content, mode = 'draft', actorName = 'Arif Yuridul Firdaus', integrations = [] },
+  {
+    content,
+    mode = 'draft',
+    actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+    integrations = [],
+  },
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 180));
+  const client = requireSupabaseClient();
   const cleanContent = sanitizeReviewText(content);
   if (!cleanContent || cleanContent.length < 5) {
     throw new Error('Isi respons minimal 5 karakter sebelum disimpan.');
@@ -409,12 +432,7 @@ export async function saveReviewResponse(
   }
 
   const nowIso = getCurrentIsoNowWib();
-  const nextResponseStatus =
-    mode === 'draft'
-      ? 'draft'
-      : mode === 'send_api'
-        ? 'replied'
-        : 'replied';
+  const nextResponseStatus = mode === 'draft' ? 'draft' : 'replied';
   const nextSyncStatus =
     mode === 'draft'
       ? 'not_sent'
@@ -435,27 +453,42 @@ export async function saveReviewResponse(
         ? `Reply sent and confirmed via ${platformMeta.label} official API.`
         : `Reply marked as manually posted on ${platformMeta.label} merchant portal.`;
 
-  const updated = {
-    ...target,
-    response: {
-      status: nextResponseStatus,
-      content: cleanContent,
-      respondedAt: nowIso,
-      respondedBy: actorName,
-      platformSyncStatus: nextSyncStatus,
-    },
-    auditLog: [
-      {
-        id: `AUD-RESP-${Date.now()}`,
-        at: nowIso,
-        actor: actorName,
-        noteId: auditNoteId,
-        noteEn: auditNoteEn,
-      },
-      ...(target.auditLog || []),
-    ],
+  const nextResponse = {
+    status: nextResponseStatus,
+    content: cleanContent,
+    respondedAt: nowIso,
+    respondedBy: actorName,
+    platformSyncStatus: nextSyncStatus,
   };
+  const nextAudit = [
+    {
+      id: `AUD-RESP-${Date.now()}`,
+      at: nowIso,
+      actor: actorName,
+      noteId: auditNoteId,
+      noteEn: auditNoteEn,
+    },
+    ...(target.auditLog || []),
+  ];
 
+  const { data, error } = await client
+    .from('reviews')
+    .update({ response: nextResponse, audit_log: nextAudit })
+    .eq('id', reviewId)
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal menyimpan balasan ulasan ke database.',
+        'Failed to save review response to database.',
+      ),
+    );
+  }
+
+  const updated = mapReviewFromDb(data);
   const nextList = current.map((r) => (r.id === reviewId ? updated : r));
   saveReviewsList(nextList);
 
@@ -470,9 +503,9 @@ export async function updateReviewAction(
   reviewId,
   actionType,
   payload = {},
-  actorName = 'Arif Yuridul Firdaus',
+  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 140));
+  const client = requireSupabaseClient();
   const current = getReviews();
   const target = current.find((r) => r.id === reviewId);
   if (!target) {
@@ -480,13 +513,13 @@ export async function updateReviewAction(
   }
 
   const nowIso = getCurrentIsoNowWib();
-  let patch = {};
+  let dbPatch = {};
   let noteId = 'Status ulasan diperbarui.';
   let noteEn = 'Review updated.';
 
   if (actionType === 'resolve') {
-    patch = {
-      flaggedForInspection: false,
+    dbPatch = {
+      flagged_for_inspection: false,
       response: {
         ...(target.response || {}),
         status: 'resolved',
@@ -498,8 +531,8 @@ export async function updateReviewAction(
     noteEn = 'Review marked as resolved.';
   } else if (actionType === 'flag_inspection') {
     const nextFlag = !target.flaggedForInspection;
-    patch = {
-      flaggedForInspection: nextFlag,
+    dbPatch = {
+      flagged_for_inspection: nextFlag,
       response: {
         ...(target.response || {}),
         status: nextFlag ? 'needs_review' : target.response?.content ? 'replied' : 'pending',
@@ -512,9 +545,9 @@ export async function updateReviewAction(
       ? 'Review flagged for internal outlet inspection.'
       : 'Inspection flag cleared.';
   } else if (actionType === 'link_transaction') {
-    patch = {
-      transactionId: payload.transactionId || null,
-      receiptNumber: payload.receiptNumber || null,
+    dbPatch = {
+      transaction_id: payload.transactionId || null,
+      receipt_number: payload.receiptNumber || null,
     };
     noteId = payload.transactionId
       ? `Dihubungkan ke transaksi ${payload.transactionId} (${payload.receiptNumber || 'Tanpa Nota'}).`
@@ -523,34 +556,48 @@ export async function updateReviewAction(
       ? `Linked to transaction ${payload.transactionId}.`
       : 'Transaction link removed.';
   } else if (actionType === 'archive') {
-    patch = { isArchived: true };
+    dbPatch = { is_archived: true };
     noteId = 'Ulasan diarsipkan dari daftar utama.';
     noteEn = 'Review archived from active list.';
   } else if (actionType === 'unarchive') {
-    patch = { isArchived: false };
+    dbPatch = { is_archived: false };
     noteId = 'Ulasan dipulihkan dari arsip.';
     noteEn = 'Review restored from archive.';
   } else if (actionType === 'verify_spam') {
-    patch = { validationStatus: 'verified', flaggedForInspection: false };
+    dbPatch = { validation_status: 'verified', flagged_for_inspection: false };
     noteId = 'Ulasan diverifikasi valid dan dimasukkan ke metrik KPI.';
     noteEn = 'Review verified as valid and included in KPI metrics.';
   }
 
-  const updated = {
-    ...target,
-    ...patch,
-    auditLog: [
-      {
-        id: `AUD-ACT-${Date.now()}`,
-        at: nowIso,
-        actor: actorName,
-        noteId,
-        noteEn,
-      },
-      ...(target.auditLog || []),
-    ],
-  };
+  const nextAudit = [
+    {
+      id: `AUD-ACT-${Date.now()}`,
+      at: nowIso,
+      actor: actorName,
+      noteId,
+      noteEn,
+    },
+    ...(target.auditLog || []),
+  ];
 
+  const { data, error } = await client
+    .from('reviews')
+    .update({ ...dbPatch, audit_log: nextAudit })
+    .eq('id', reviewId)
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal memperbarui status ulasan di database.',
+        'Failed to update review action in database.',
+      ),
+    );
+  }
+
+  const updated = mapReviewFromDb(data);
   const nextList = current.map((r) => (r.id === reviewId ? updated : r));
   saveReviewsList(nextList);
 

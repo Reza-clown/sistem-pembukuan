@@ -1,7 +1,18 @@
+import { INVENTORY_OUTLET_CONTEXT } from '../constants/inventoryData';
 import {
-  INITIAL_PURCHASE_ORDERS,
-  INVENTORY_OUTLET_CONTEXT,
-} from '../constants/inventoryData';
+  formatSupabaseError,
+  requireSupabaseClient,
+} from '../lib/supabaseClient';
+import {
+  mapGoodsReceiptFromDb,
+  mapGoodsReceiptToDb,
+  mapInventoryItemFromDb,
+  mapPurchaseOrderFromDb,
+  mapPurchaseOrderToDb,
+  mapStockMovementFromDb,
+  mapStockMovementToDb,
+} from '../lib/supabaseMappers';
+import { dbState, emitDataSync } from '../lib/workspaceSync';
 import { formatRupiah } from '../utils/currency';
 import {
   computeAdjustedStock,
@@ -13,12 +24,7 @@ import {
   toWibIsoString,
 } from '../utils/transactionValidation';
 import { getInventoryItems, getStockMovements } from './inventoryService';
-import {
-  pushSharedNotification,
-  readJsonStorage,
-  STORAGE_KEYS,
-  writeJsonStorage,
-} from './inventoryStorage';
+import { pushSharedNotification } from './inventoryStorage';
 import { getSupplierById, getSuppliers } from './supplierService';
 
 export const PO_API_ENDPOINTS = {
@@ -60,6 +66,8 @@ const ALLOWED_STATUS_TRANSITIONS = {
 };
 
 function dispatchPurchaseOrdersUpdated(orders) {
+  dbState.purchaseOrders = orders;
+  emitDataSync('purchaseOrders');
   if (typeof window === 'undefined') return;
   window.dispatchEvent(
     new CustomEvent(PURCHASE_ORDERS_UPDATED_EVENT, { detail: orders }),
@@ -126,18 +134,9 @@ function normalizePurchaseOrder(po, supplierMap = {}) {
 export function getPurchaseOrders() {
   const suppliers = getSuppliers();
   const supplierMap = Object.fromEntries(suppliers.map((s) => [s.id, s]));
-  const stored = readJsonStorage(STORAGE_KEYS.PURCHASE_ORDERS, null);
-
-  if (!Array.isArray(stored) || stored.length === 0) {
-    const seeded = INITIAL_PURCHASE_ORDERS.map((po) =>
-      normalizePurchaseOrder(po, supplierMap),
-    ).filter(Boolean);
-    writeJsonStorage(STORAGE_KEYS.PURCHASE_ORDERS, seeded);
-    return [...seeded].sort(
-      (a, b) =>
-        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-    );
-  }
+  const stored = Array.isArray(dbState.purchaseOrders)
+    ? dbState.purchaseOrders
+    : [];
 
   return stored
     .map((po) => normalizePurchaseOrder(po, supplierMap))
@@ -183,7 +182,7 @@ function backfillGoodsReceiptsFromOrders(orders) {
         idempotencyKey: rcv.idempotencyKey || null,
         purchaseOrderId: po.id,
         poNumber: po.poNumber,
-        outletId: po.outletId || INVENTORY_OUTLET_CONTEXT.outletId,
+        outletId: po.outletId || dbState.activeOutletId || INVENTORY_OUTLET_CONTEXT.outletId,
         supplierId: po.supplierId,
         supplierName: po.supplierSnapshot?.name || po.supplierName,
         supplierSnapshot: po.supplierSnapshot,
@@ -206,16 +205,43 @@ function backfillGoodsReceiptsFromOrders(orders) {
 }
 
 export function getGoodsReceipts() {
-  const stored = readJsonStorage(STORAGE_KEYS.GOODS_RECEIPTS, null);
-  if (!Array.isArray(stored)) {
-    const seeded = backfillGoodsReceiptsFromOrders(getPurchaseOrders());
-    writeJsonStorage(STORAGE_KEYS.GOODS_RECEIPTS, seeded);
-    return seeded;
+  const stored = Array.isArray(dbState.goodsReceipts)
+    ? dbState.goodsReceipts
+    : [];
+  if (stored.length === 0) {
+    const orders = getPurchaseOrders();
+    if (orders.some((po) => (po.receiptHistory || []).length > 0)) {
+      return backfillGoodsReceiptsFromOrders(orders);
+    }
+    return [];
   }
   return [...stored].sort(
     (a, b) =>
       new Date(b.receivedAt).getTime() - new Date(a.receivedAt).getTime(),
   );
+}
+
+export async function fetchPurchaseOrdersOverview() {
+  const client = requireSupabaseClient();
+  const [poRes, grRes] = await Promise.all([
+    client.from('purchase_orders').select('*').order('created_at', { ascending: false }).limit(250),
+    client.from('goods_receipts').select('*').order('received_at', { ascending: false }).limit(250),
+  ]);
+  const err = poRes.error || grRes.error;
+  if (err) {
+    throw new Error(
+      formatSupabaseError(
+        err,
+        'Gagal memuat daftar Purchase Order dari database.',
+        'Failed to load Purchase Orders from database.',
+      ),
+    );
+  }
+  const orders = (poRes.data || []).map(mapPurchaseOrderFromDb);
+  const receipts = (grRes.data || []).map(mapGoodsReceiptFromDb);
+  dbState.goodsReceipts = receipts;
+  dispatchPurchaseOrdersUpdated(orders);
+  return { purchaseOrders: getPurchaseOrders(), goodsReceipts: getGoodsReceipts() };
 }
 
 export function getGoodsReceiptsBySupplier(supplierId) {
@@ -279,7 +305,7 @@ export async function createPurchaseOrder(
   payload,
   actor = INVENTORY_OUTLET_CONTEXT.actorName,
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 180));
+  const client = requireSupabaseClient();
   const validation = validatePurchaseOrderForm(payload, payload.lang || 'ID');
   if (!validation.isValid) {
     const firstMsg = Object.values(validation.errors)[0];
@@ -346,11 +372,10 @@ export async function createPurchaseOrder(
 
   const supplierSnapshot = buildSupplierSnapshot(supplierObj);
 
-  // Creating a PO never increments inventory stock; stock updates only during receivePurchaseOrder.
-  const created = {
+  const draft = {
     id: `${poNumber}-${String(Date.now()).slice(-3)}`,
     poNumber,
-    outletId: INVENTORY_OUTLET_CONTEXT.outletId,
+    outletId: dbState.activeOutletId || INVENTORY_OUTLET_CONTEXT.outletId,
     supplierId: supplierObj.id,
     supplierName: supplierObj.name,
     supplierSnapshot,
@@ -362,12 +387,26 @@ export async function createPurchaseOrder(
     totalCost,
     receiptHistory: [],
     createdBy: actor,
-    createdAt: nowIso,
-    updatedAt: nowIso,
   };
 
+  const { data, error } = await client
+    .from('purchase_orders')
+    .insert(mapPurchaseOrderToDb(draft))
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal menyimpan Purchase Order ke database.',
+        'Failed to save Purchase Order to database.',
+      ),
+    );
+  }
+
+  const created = mapPurchaseOrderFromDb(data);
   const nextOrders = [created, ...currentOrders];
-  writeJsonStorage(STORAGE_KEYS.PURCHASE_ORDERS, nextOrders);
   dispatchPurchaseOrdersUpdated(nextOrders);
 
   pushSharedNotification({
@@ -394,7 +433,7 @@ export async function updatePurchaseOrderStatus(
   nextStatus,
   actor = INVENTORY_OUTLET_CONTEXT.actorName,
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 130));
+  const client = requireSupabaseClient();
   const currentOrders = getPurchaseOrders();
   const target = currentOrders.find((po) => po.id === poId);
   if (!target) {
@@ -412,15 +451,25 @@ export async function updatePurchaseOrderStatus(
     );
   }
 
-  const nowIso = toWibIsoString();
-  const updated = {
-    ...target,
-    status: nextStatus,
-    updatedAt: nowIso,
-    updatedBy: actor,
-  };
+  const { data, error } = await client
+    .from('purchase_orders')
+    .update({ status: nextStatus, updated_by: actor })
+    .eq('id', poId)
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal memperbarui status Purchase Order di database.',
+        'Failed to update Purchase Order status in database.',
+      ),
+    );
+  }
+
+  const updated = mapPurchaseOrderFromDb(data);
   const nextOrders = currentOrders.map((po) => (po.id === poId ? updated : po));
-  writeJsonStorage(STORAGE_KEYS.PURCHASE_ORDERS, nextOrders);
   dispatchPurchaseOrdersUpdated(nextOrders);
 
   return {
@@ -436,7 +485,7 @@ export async function receivePurchaseOrder(
   optionsOrNotes = '',
   actor = INVENTORY_OUTLET_CONTEXT.actorName,
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 180));
+  const client = requireSupabaseClient();
 
   const options =
     typeof optionsOrNotes === 'string'
@@ -536,13 +585,11 @@ export async function receivePurchaseOrder(
   const supplierDisplayName =
     targetPo.supplierSnapshot?.name || targetPo.supplierName;
 
-  // Prepare atomic inventory, stock movement, PO, and receipt updates with rollback snapshot.
-  const nextItems = currentInventory.map((item) => ({ ...item }));
-  const nextMovements = [...currentMovements];
+  const updatedInvRows = [];
+  const newMovementsDraft = [];
 
   receiptLines.forEach((rLine, idx) => {
-    const invIdx = nextItems.findIndex((i) => i.id === rLine.inventoryItemId);
-    const invTarget = nextItems[invIdx];
+    const invTarget = invMap[rLine.inventoryItemId];
     const computed = computeAdjustedStock(
       invTarget,
       'purchase_in',
@@ -555,21 +602,23 @@ export async function receivePurchaseOrder(
       );
     }
 
-    nextItems[invIdx] = {
-      ...invTarget,
-      quantity: computed.stockAfter,
-      ...(rLine.unitCost >= 0
-        ? { costPerUnit: Math.round(Number(rLine.unitCost)) }
-        : {}),
-      receivedDate: receiptDate,
-      updatedAt: nowIso,
-      updatedBy: actor,
-    };
+    updatedInvRows.push({
+      id: invTarget.id,
+      patch: {
+        quantity: computed.stockAfter,
+        ...(rLine.unitCost >= 0
+          ? { cost_per_unit: Math.round(Number(rLine.unitCost)) }
+          : {}),
+        received_date: receiptDate,
+        updated_by: actor,
+      },
+    });
 
     const compactDate = nowIso.slice(0, 10).replace(/-/g, '');
-    const seq = String(nextMovements.length + 1).padStart(3, '0');
-    nextMovements.unshift({
+    const seq = String(currentMovements.length + idx + 1).padStart(3, '0');
+    newMovementsDraft.push({
       id: `MOV-${compactDate}-${seq}${idx}`,
+      outletId: targetPo.outletId || dbState.activeOutletId || 'OUTLET-001',
       inventoryItemId: invTarget.id,
       itemName: invTarget.name,
       itemSku: invTarget.sku,
@@ -649,7 +698,7 @@ export async function receivePurchaseOrder(
 
   const goodsReceiptRecord = {
     ...receiptEntry,
-    outletId: targetPo.outletId || INVENTORY_OUTLET_CONTEXT.outletId,
+    outletId: targetPo.outletId || dbState.activeOutletId || INVENTORY_OUTLET_CONTEXT.outletId,
     supplierName: supplierDisplayName,
     supplierSnapshot: targetPo.supplierSnapshot,
     totalQuantity,
@@ -657,49 +706,85 @@ export async function receivePurchaseOrder(
     isDemoSeed: false,
   };
 
-  const updatedPo = {
-    ...targetPo,
-    status: nextStatus,
-    items: updatedItems,
-    receiptHistory: [receiptEntry, ...(targetPo.receiptHistory || [])],
-    updatedAt: nowIso,
-    updatedBy: actor,
-  };
+  const nextReceiptHistory = [receiptEntry, ...(targetPo.receiptHistory || [])];
 
+  // Persist updates to Supabase
+  const invUpdateResults = await Promise.all(
+    updatedInvRows.map((entry) =>
+      client
+        .from('inventory_items')
+        .update(entry.patch)
+        .eq('id', entry.id)
+        .select('*')
+        .single(),
+    ),
+  );
+  const invErr = invUpdateResults.find((r) => r.error)?.error;
+  if (invErr) {
+    throw new Error(
+      formatSupabaseError(
+        invErr,
+        'Gagal memperbarui stok gudang saat penerimaan PO.',
+        'Failed to update warehouse stock during PO receipt.',
+      ),
+    );
+  }
+
+  const [movInsertRes, grInsertRes, poUpdateRes] = await Promise.all([
+    client
+      .from('stock_movements')
+      .insert(newMovementsDraft.map(mapStockMovementToDb))
+      .select('*'),
+    client
+      .from('goods_receipts')
+      .insert(mapGoodsReceiptToDb(goodsReceiptRecord))
+      .select('*')
+      .single(),
+    client
+      .from('purchase_orders')
+      .update({
+        status: nextStatus,
+        items: updatedItems,
+        receipt_history: nextReceiptHistory,
+        updated_by: actor,
+      })
+      .eq('id', poId)
+      .select('*')
+      .single(),
+  ]);
+
+  const txErr = movInsertRes.error || grInsertRes.error || poUpdateRes.error;
+  if (txErr) {
+    throw new Error(
+      formatSupabaseError(
+        txErr,
+        'Gagal mencatat dokumen penerimaan PO ke database.',
+        'Failed to save PO goods receipt record to database.',
+      ),
+    );
+  }
+
+  const updatedInvMap = Object.fromEntries(
+    invUpdateResults.map((r) => {
+      const m = mapInventoryItemFromDb(r.data);
+      return [m.id, m];
+    }),
+  );
+  const nextItems = currentInventory.map((item) => updatedInvMap[item.id] || item);
+  const nextMovements = [
+    ...(movInsertRes.data || []).map(mapStockMovementFromDb),
+    ...currentMovements,
+  ];
+  const savedReceipt = mapGoodsReceiptFromDb(grInsertRes.data);
+  const nextReceipts = [savedReceipt, ...currentReceipts];
+  const updatedPo = mapPurchaseOrderFromDb(poUpdateRes.data);
   const nextOrders = currentOrders.map((po) =>
     po.id === poId ? updatedPo : po,
   );
-  const nextReceipts = [goodsReceiptRecord, ...currentReceipts];
 
-  // Snapshot existing storage records to guarantee atomic rollback if any write fails.
-  const prevSnapshots = {
-    items: readJsonStorage(STORAGE_KEYS.INVENTORY_ITEMS, null),
-    movements: readJsonStorage(STORAGE_KEYS.STOCK_MOVEMENTS, null),
-    orders: readJsonStorage(STORAGE_KEYS.PURCHASE_ORDERS, null),
-    receipts: readJsonStorage(STORAGE_KEYS.GOODS_RECEIPTS, null),
-  };
-
-  try {
-    writeJsonStorage(STORAGE_KEYS.INVENTORY_ITEMS, nextItems);
-    writeJsonStorage(STORAGE_KEYS.STOCK_MOVEMENTS, nextMovements);
-    writeJsonStorage(STORAGE_KEYS.PURCHASE_ORDERS, nextOrders);
-    writeJsonStorage(STORAGE_KEYS.GOODS_RECEIPTS, nextReceipts);
-  } catch (err) {
-    if (prevSnapshots.items !== null) {
-      writeJsonStorage(STORAGE_KEYS.INVENTORY_ITEMS, prevSnapshots.items);
-    }
-    if (prevSnapshots.movements !== null) {
-      writeJsonStorage(STORAGE_KEYS.STOCK_MOVEMENTS, prevSnapshots.movements);
-    }
-    if (prevSnapshots.orders !== null) {
-      writeJsonStorage(STORAGE_KEYS.PURCHASE_ORDERS, prevSnapshots.orders);
-    }
-    if (prevSnapshots.receipts !== null) {
-      writeJsonStorage(STORAGE_KEYS.GOODS_RECEIPTS, prevSnapshots.receipts);
-    }
-    throw err;
-  }
-
+  dbState.inventoryItems = nextItems;
+  dbState.stockMovements = nextMovements;
+  dbState.goodsReceipts = nextReceipts;
   dispatchPurchaseOrdersUpdated(nextOrders);
 
   pushSharedNotification({
@@ -717,7 +802,7 @@ export async function receivePurchaseOrder(
   return {
     purchaseOrder: updatedPo,
     purchaseOrders: nextOrders,
-    goodsReceipt: goodsReceiptRecord,
+    goodsReceipt: savedReceipt,
     goodsReceipts: nextReceipts,
     items: nextItems,
     endpoint: PO_API_ENDPOINTS.RECEIVE,

@@ -4,9 +4,18 @@ export const AUTH_SESSION_STORAGE_KEY = 'pumpkinut_auth_session_v1';
 
 export const AuthContext = createContext({
   session: null,
+  user: null,
+  profile: null,
+  permissions: null,
   isAuthenticated: false,
+  isAuthLoading: true,
+  isHydrating: false,
+  authError: '',
+  signIn: async () => ({ ok: false }),
   login: () => null,
-  logout: () => {},
+  logout: async () => {},
+  resetPassword: async () => ({ ok: false }),
+  refreshSessionAndWorkspace: async () => {},
 });
 
 export function useAuth() {

@@ -1,10 +1,20 @@
+import { REVIEW_API_ENDPOINTS } from '../constants/reviewData';
 import {
-  INITIAL_WEBHOOK_LOGS,
-  REVIEW_API_ENDPOINTS,
-} from '../constants/reviewData';
+  formatSupabaseError,
+  requireSupabaseClient,
+} from '../lib/supabaseClient';
+import {
+  mapReviewFromDb,
+  mapReviewIntegrationFromDb,
+  mapReviewToDb,
+  mapWebhookLogFromDb,
+  mapWebhookLogToDb,
+} from '../lib/supabaseMappers';
+import { dbState, emitDataSync } from '../lib/workspaceSync';
 import { getCurrentIsoNowWib } from '../utils/dateFormatter';
 import {
   classifyDemoHeuristicSentiment,
+  deriveReviewerInitials,
   getPlatformMeta,
   normalizeRating,
   sanitizeReviewText,
@@ -20,59 +30,63 @@ import {
 } from './reviewIntegrationService';
 import { addSharedNotification } from './transactionService';
 
-const WEBHOOK_LOGS_STORAGE_KEY = 'pumpkinut_webhook_logs_v1';
-const WEBHOOK_LOGS_SEED_KEY = 'pumpkinut_webhook_logs_seed_v1';
-
-function readJsonStorage(key, fallback) {
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw);
-    return parsed ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function writeJsonStorage(key, value) {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore storage quota errors.
-  }
-}
-
 export function getWebhookLogs() {
-  const stored = readJsonStorage(WEBHOOK_LOGS_STORAGE_KEY, null);
-  let seedVer = null;
-  try {
-    seedVer = window.localStorage.getItem(WEBHOOK_LOGS_SEED_KEY);
-  } catch {
-    seedVer = null;
-  }
-
-  if (!Array.isArray(stored) || stored.length === 0 || seedVer !== 'v1') {
-    writeJsonStorage(WEBHOOK_LOGS_STORAGE_KEY, INITIAL_WEBHOOK_LOGS);
-    try {
-      window.localStorage.setItem(WEBHOOK_LOGS_SEED_KEY, 'v1');
-    } catch {
-      // Ignore storage error.
-    }
-    return INITIAL_WEBHOOK_LOGS;
-  }
-
-  return stored;
+  return Array.isArray(dbState.webhookLogs) ? dbState.webhookLogs : [];
 }
 
-function appendWebhookLog(entry) {
-  const current = getWebhookLogs();
-  const next = [entry, ...current].slice(0, 80);
-  writeJsonStorage(WEBHOOK_LOGS_STORAGE_KEY, next);
+export async function fetchWebhookLogs() {
+  const client = requireSupabaseClient();
+  const { data, error } = await client
+    .from('webhook_logs')
+    .select('*')
+    .order('received_at', { ascending: false })
+    .limit(200);
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal memuat log webhook ulasan dari database.',
+        'Failed to load review webhook logs from database.',
+      ),
+    );
+  }
+
+  dbState.webhookLogs = (data || []).map(mapWebhookLogFromDb);
+  emitDataSync('reviews');
+  return getWebhookLogs();
+}
+
+async function persistWebhookLog(entry) {
+  const client = requireSupabaseClient();
+  const { data, error } = await client
+    .from('webhook_logs')
+    .insert(mapWebhookLogToDb({
+      ...entry,
+      outletId: entry.outletId || dbState.activeOutletId || 'OUTLET-001',
+    }))
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal mencatat log webhook ke database.',
+        'Failed to insert webhook log into database.',
+      ),
+    );
+  }
+
+  const mapped = mapWebhookLogFromDb(data);
+  const next = [mapped, ...getWebhookLogs()].slice(0, 200);
+  dbState.webhookLogs = next;
+  emitDataSync('reviews');
   return next;
 }
 
 export async function runWebhookHealthCheck(targetIntegrationId = null) {
-  await new Promise((resolve) => setTimeout(resolve, 260));
+  const client = requireSupabaseClient();
   const integrations = getReviewIntegrations();
   const nowIso = getCurrentIsoNowWib();
 
@@ -82,47 +96,73 @@ export async function runWebhookHealthCheck(targetIntegrationId = null) {
 
   let processedCount = 0;
   let failedCount = 0;
+  const patches = [];
 
-  const updatedIntegrations = integrations.map((item) => {
+  for (const item of integrations) {
     const shouldCheck = targets.some((t) => t.id === item.id);
-    if (!shouldCheck) return item;
-
-    if (!item.isActive || item.status === 'disconnected') {
-      return item;
-    }
+    if (!shouldCheck || !item.isActive || item.status === 'disconnected') continue;
 
     const simulatedLatency = Math.floor(95 + Math.random() * 110);
     if (item.status === 'error') {
       failedCount += 1;
-      return {
-        ...item,
-        lastLatencyMs: simulatedLatency,
-        lastSyncedAt: nowIso,
-      };
+    } else {
+      processedCount += 1;
     }
+    patches.push({
+      id: item.id,
+      last_latency_ms: simulatedLatency,
+      last_synced_at: nowIso,
+    });
+  }
 
-    processedCount += 1;
-    return {
-      ...item,
-      lastLatencyMs: simulatedLatency,
-      lastSyncedAt: nowIso,
-    };
-  });
+  if (patches.length > 0) {
+    const results = await Promise.all(
+      patches.map((p) =>
+        client
+          .from('review_integrations')
+          .update({
+            last_latency_ms: p.last_latency_ms,
+            last_synced_at: p.last_synced_at,
+          })
+          .eq('id', p.id)
+          .select('*')
+          .single(),
+      ),
+    );
+    const err = results.find((r) => r.error)?.error;
+    if (err) {
+      throw new Error(
+        formatSupabaseError(
+          err,
+          'Gagal memperbarui status uji koneksi integrasi di database.',
+          'Failed to update integration health check in database.',
+        ),
+      );
+    }
+    const updatedMap = Object.fromEntries(
+      results.map((r) => {
+        const m = mapReviewIntegrationFromDb(r.data);
+        return [m.id, m];
+      }),
+    );
+    saveReviewIntegrations(integrations.map((item) => updatedMap[item.id] || item));
+  }
 
-  saveReviewIntegrations(updatedIntegrations);
-
+  const refreshedIntegrations = getReviewIntegrations();
+  const checkedTargets = refreshedIntegrations.filter(
+    (i) => targets.some((t) => t.id === i.id) && i.lastLatencyMs,
+  );
   const avgLatencyMs =
-    targets.length > 0
+    checkedTargets.length > 0
       ? Math.round(
-          updatedIntegrations
-            .filter((i) => targets.some((t) => t.id === i.id) && i.lastLatencyMs)
-            .reduce((sum, i) => sum + i.lastLatencyMs, 0) /
-            Math.max(1, targets.filter((t) => t.isActive).length),
+          checkedTargets.reduce((sum, i) => sum + i.lastLatencyMs, 0) /
+            checkedTargets.length,
         )
-      : 0;
+      : 128;
 
   const logEntry = {
     id: `WHL-TEST-${Date.now()}`,
+    outletId: dbState.activeOutletId || 'OUTLET-001',
     integrationId: targetIntegrationId || 'ALL-ACTIVE',
     platform: targetIntegrationId
       ? targets[0]?.platform || 'custom_webhook'
@@ -133,21 +173,21 @@ export async function runWebhookHealthCheck(targetIntegrationId = null) {
     status: failedCount > 0 ? 'validation_error' : 'processed',
     isSimulated: true,
     httpStatus: null,
-    latencyMs: avgLatencyMs || 128,
-    messageId: `Simulasi uji sinkronisasi lokal selesai: ${processedCount} kanal diuji, ${failedCount} gangguan.`,
-    messageEn: `Local sync simulation completed: ${processedCount} channels tested, ${failedCount} errors.`,
+    latencyMs: avgLatencyMs,
+    messageId: `Simulasi uji sinkronisasi selesai: ${processedCount} kanal diuji, ${failedCount} gangguan.`,
+    messageEn: `Sync check completed: ${processedCount} channels tested, ${failedCount} errors.`,
     receivedAt: nowIso,
   };
-  const nextLogs = appendWebhookLog(logEntry);
+  const nextLogs = await persistWebhookLog(logEntry);
 
   return {
     isSimulated: true,
     testedCount: targets.length,
     processedCount,
     failedCount,
-    avgLatencyMs: avgLatencyMs || 128,
+    avgLatencyMs,
     checkedAt: nowIso,
-    integrations: updatedIntegrations,
+    integrations: refreshedIntegrations,
     logs: nextLogs,
     endpoint: REVIEW_API_ENDPOINTS.WEBHOOK_STATUS,
   };
@@ -157,8 +197,9 @@ export async function ingestSimulatedWebhookEvent(
   eventPayload,
   actorName = 'Webhook Simulator',
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 220));
+  const client = requireSupabaseClient();
   const nowIso = getCurrentIsoNowWib();
+  const outletId = dbState.activeOutletId || 'OUTLET-001';
   const platform = eventPayload.platform || 'gofood';
   const externalReviewId = String(eventPayload.externalReviewId ?? '').trim();
   const reviewerName = sanitizeReviewText(eventPayload.reviewerName);
@@ -168,7 +209,6 @@ export async function ingestSimulatedWebhookEvent(
     eventPayload.ratingScale || 5,
   );
 
-  // Validate required webhook schema fields before persisting anything.
   if (
     !externalReviewId ||
     !reviewerName ||
@@ -178,6 +218,7 @@ export async function ingestSimulatedWebhookEvent(
   ) {
     const failedLog = {
       id: `WHL-ERR-${Date.now()}`,
+      outletId,
       integrationId: `SIM-${platform.toUpperCase()}`,
       platform,
       eventType: eventPayload.eventType || 'review.created',
@@ -191,7 +232,7 @@ export async function ingestSimulatedWebhookEvent(
       messageEn: 'Webhook payload rejected: missing or invalid required review fields.',
       receivedAt: nowIso,
     };
-    const nextLogs = appendWebhookLog(failedLog);
+    const nextLogs = await persistWebhookLog(failedLog);
     return {
       outcome: 'validation_error',
       log: failedLog,
@@ -202,10 +243,10 @@ export async function ingestSimulatedWebhookEvent(
 
   const currentReviews = getReviews();
 
-  // Enforce idempotency on (platform, externalReviewId) to avoid duplicate review rows.
   if (isDuplicateExternalReview(currentReviews, platform, externalReviewId)) {
     const dupLog = {
       id: `WHL-DUP-${Date.now()}`,
+      outletId,
       integrationId: `SIM-${platform.toUpperCase()}`,
       platform,
       eventType: eventPayload.eventType || 'review.created',
@@ -219,7 +260,7 @@ export async function ingestSimulatedWebhookEvent(
       messageEn: `Duplicate event (${getPlatformMeta(platform).label} / ${externalReviewId}) skipped (idempotent).`,
       receivedAt: nowIso,
     };
-    const nextLogs = appendWebhookLog(dupLog);
+    const nextLogs = await persistWebhookLog(dupLog);
     return {
       outcome: 'duplicate_skipped',
       log: dupLog,
@@ -235,12 +276,13 @@ export async function ingestSimulatedWebhookEvent(
     }, 68) + 1;
 
   const sentiment = classifyDemoHeuristicSentiment(reviewText, rating);
-  const createdReview = {
+  const reviewDraft = {
     id: `REV-${String(nextIdNum).padStart(3, '0')}`,
-    outletId: 'OUTLET-001',
+    outletId,
     platform,
     externalReviewId,
     reviewerName,
+    reviewerInitials: deriveReviewerInitials(reviewerName),
     reviewerType: eventPayload.reviewerType || 'Simulasi Webhook',
     rating,
     ratingScale: 5,
@@ -264,23 +306,40 @@ export async function ingestSimulatedWebhookEvent(
       platformSyncStatus: 'not_sent',
     },
     sourceCreatedAt: nowIso,
-    createdAt: nowIso,
     auditLog: [
       {
         id: `AUD-WHK-${Date.now()}`,
         at: nowIso,
         actor: actorName,
-        noteId: `Ulasan masuk dari simulasi webhook ${getPlatformMeta(platform).label} (${externalReviewId}).`,
-        noteEn: `Ingested via simulated ${getPlatformMeta(platform).label} webhook (${externalReviewId}).`,
+        noteId: `Ulasan masuk dari webhook ${getPlatformMeta(platform).label} (${externalReviewId}).`,
+        noteEn: `Ingested via ${getPlatformMeta(platform).label} webhook (${externalReviewId}).`,
       },
     ],
   };
 
+  const { data: revRow, error: revErr } = await client
+    .from('reviews')
+    .insert(mapReviewToDb(reviewDraft))
+    .select('*')
+    .single();
+
+  if (revErr) {
+    throw new Error(
+      formatSupabaseError(
+        revErr,
+        'Gagal menyimpan ulasan dari webhook ke database.',
+        'Failed to save webhook review to database.',
+      ),
+    );
+  }
+
+  const createdReview = mapReviewFromDb(revRow);
   const nextReviews = [createdReview, ...currentReviews];
   saveReviewsList(nextReviews);
 
   const okLog = {
     id: `WHL-OK-${Date.now()}`,
+    outletId,
     integrationId: `SIM-${platform.toUpperCase()}`,
     platform,
     eventType: eventPayload.eventType || 'review.created',
@@ -290,13 +349,29 @@ export async function ingestSimulatedWebhookEvent(
     isSimulated: true,
     httpStatus: 200,
     latencyMs: 134,
-    messageId: `Simulasi event ${externalReviewId} diproses menjadi ${createdReview.id}.`,
-    messageEn: `Simulated event ${externalReviewId} processed into ${createdReview.id}.`,
+    messageId: `Event ${externalReviewId} diproses menjadi ${createdReview.id}.`,
+    messageEn: `Event ${externalReviewId} processed into ${createdReview.id}.`,
     receivedAt: nowIso,
   };
-  const nextLogs = appendWebhookLog(okLog);
+  const nextLogs = await persistWebhookLog(okLog);
 
-  const integrations = getReviewIntegrations().map((intItem) =>
+  const integrations = getReviewIntegrations();
+  const matching = integrations.filter((intItem) => intItem.platform === platform);
+  if (matching.length > 0) {
+    await Promise.all(
+      matching.map((intItem) =>
+        client
+          .from('review_integrations')
+          .update({
+            received_count: (intItem.receivedCount || 0) + 1,
+            last_synced_at: nowIso,
+            last_latency_ms: okLog.latencyMs,
+          })
+          .eq('id', intItem.id),
+      ),
+    );
+  }
+  const updatedIntegrations = integrations.map((intItem) =>
     intItem.platform === platform
       ? {
           ...intItem,
@@ -306,7 +381,7 @@ export async function ingestSimulatedWebhookEvent(
         }
       : intItem,
   );
-  saveReviewIntegrations(integrations);
+  saveReviewIntegrations(updatedIntegrations);
 
   addSharedNotification({
     id: `notif-whk-${createdReview.id}`,
@@ -326,7 +401,7 @@ export async function ingestSimulatedWebhookEvent(
     reviews: nextReviews,
     log: okLog,
     logs: nextLogs,
-    integrations,
+    integrations: updatedIntegrations,
     endpoint: REVIEW_API_ENDPOINTS.WEBHOOK_INGEST,
   };
 }

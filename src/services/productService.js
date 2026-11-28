@@ -1,7 +1,15 @@
+import { INVENTORY_OUTLET_CONTEXT } from '../constants/inventoryData';
 import {
-  INITIAL_PRODUCTS,
-  INVENTORY_OUTLET_CONTEXT,
-} from '../constants/inventoryData';
+  formatSupabaseError,
+  requireSupabaseClient,
+} from '../lib/supabaseClient';
+import {
+  mapProductFromDb,
+  mapProductToDb,
+  mapRecipeFromDb,
+  mapRecipeToDb,
+} from '../lib/supabaseMappers';
+import { dbState, emitDataSync } from '../lib/workspaceSync';
 import { calculateRecipeHpp } from '../utils/inventoryCalculations';
 import {
   getProductImageSource,
@@ -11,12 +19,7 @@ import {
 import { validateProductForm } from '../utils/stockValidation';
 import { formatWibTimeOnly, toWibIsoString } from '../utils/transactionValidation';
 import { getInventoryItems } from './inventoryService';
-import {
-  pushSharedNotification,
-  readJsonStorage,
-  STORAGE_KEYS,
-  writeJsonStorage,
-} from './inventoryStorage';
+import { pushSharedNotification } from './inventoryStorage';
 import {
   cloneStoredImage,
   deleteImage,
@@ -35,6 +38,8 @@ export const PRODUCT_API_ENDPOINTS = {
 export const PRODUCTS_UPDATED_EVENT = 'pumpkinut:products-updated';
 
 function dispatchProductsUpdated(products) {
+  dbState.products = products;
+  emitDataSync('products');
   if (typeof window === 'undefined') return;
   window.dispatchEvent(
     new CustomEvent(PRODUCTS_UPDATED_EVENT, { detail: products }),
@@ -117,12 +122,29 @@ function getImageSignature(fields) {
 }
 
 export function getProducts() {
-  const stored = readJsonStorage(STORAGE_KEYS.PRODUCTS, null);
-  if (!Array.isArray(stored) || stored.length === 0) {
-    writeJsonStorage(STORAGE_KEYS.PRODUCTS, INITIAL_PRODUCTS);
-    return INITIAL_PRODUCTS;
+  return Array.isArray(dbState.products) ? dbState.products : [];
+}
+
+export async function fetchProducts() {
+  const client = requireSupabaseClient();
+  const { data, error } = await client
+    .from('menu_items')
+    .select('*')
+    .order('catalog_order', { ascending: true });
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal memuat daftar produk menu dari database.',
+        'Failed to load menu products from database.',
+      ),
+    );
   }
-  return stored;
+
+  const mapped = (data || []).map(mapProductFromDb);
+  dispatchProductsUpdated(mapped);
+  return mapped;
 }
 
 export function getProductById(productId) {
@@ -153,10 +175,10 @@ export async function createProduct(
   payload,
   actor = INVENTORY_OUTLET_CONTEXT.actorName,
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 180));
+  const client = requireSupabaseClient();
   const currentProducts = getProducts();
   const inventoryItems = getInventoryItems();
-  const outletId = payload.outletId || INVENTORY_OUTLET_CONTEXT.outletId;
+  const outletId = payload.outletId || dbState.activeOutletId || INVENTORY_OUTLET_CONTEXT.outletId;
   const lang = payload.lang || 'ID';
 
   const normalizedForValidation = {
@@ -213,7 +235,7 @@ export async function createProduct(
   const newProductId = generateProductId(currentProducts);
   const newRecipeId = hasIngredients ? `RCP-${newProductId.slice(4)}` : null;
 
-  const created = {
+  const draft = {
     id: newProductId,
     outletId,
     sku: String(payload.sku).trim().toUpperCase(),
@@ -233,8 +255,6 @@ export async function createProduct(
     recipeId: newRecipeId,
     iconKey: payload.iconKey || 'pie',
     createdBy: actor,
-    createdAt: nowIso,
-    updatedAt: nowIso,
     history: [
       {
         id: `HIS-${Date.now()}`,
@@ -246,15 +266,30 @@ export async function createProduct(
     ],
   };
 
-  const nextProducts = [created, ...currentProducts];
-
+  let created;
   try {
-    writeJsonStorage(STORAGE_KEYS.PRODUCTS, nextProducts);
+    const { data, error } = await client
+      .from('menu_items')
+      .insert(mapProductToDb(draft))
+      .select('*')
+      .single();
+
+    if (error) {
+      throw new Error(
+        formatSupabaseError(
+          error,
+          'Gagal menambahkan produk menu ke database.',
+          'Failed to create menu product in database.',
+        ),
+      );
+    }
+
+    created = mapProductFromDb(data);
 
     if (hasIngredients) {
-      const currentRecipes = readJsonStorage(STORAGE_KEYS.RECIPES, []);
-      const newRecipe = {
+      const recipeDraft = {
         id: newRecipeId,
+        outletId,
         productId: created.id,
         name: created.name,
         yieldQuantity: Math.max(1, Number(payload.yieldQuantity) || 1),
@@ -284,10 +319,25 @@ export async function createProduct(
             noteEn: 'Initial recipe created with new menu product.',
           },
         ],
-        createdAt: nowIso,
-        updatedAt: nowIso,
       };
-      writeJsonStorage(STORAGE_KEYS.RECIPES, [newRecipe, ...currentRecipes]);
+
+      const { data: recipeRow, error: recipeErr } = await client
+        .from('recipes')
+        .insert(mapRecipeToDb(recipeDraft))
+        .select('*')
+        .single();
+
+      if (recipeErr) {
+        throw new Error(
+          formatSupabaseError(
+            recipeErr,
+            'Produk tersimpan, namun gagal menyimpan resep HPP ke database.',
+            'Product saved, but failed to save COGS recipe to database.',
+          ),
+        );
+      }
+      dbState.recipes = [mapRecipeFromDb(recipeRow), ...(dbState.recipes || [])];
+      emitDataSync('recipes');
     }
   } catch (err) {
     if (savedImageId) {
@@ -296,6 +346,7 @@ export async function createProduct(
     throw err;
   }
 
+  const nextProducts = [created, ...currentProducts];
   dispatchProductsUpdated(nextProducts);
 
   pushSharedNotification({
@@ -322,7 +373,7 @@ export async function updateProduct(
   payload,
   actor = INVENTORY_OUTLET_CONTEXT.actorName,
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 160));
+  const client = requireSupabaseClient();
   const currentProducts = getProducts();
   const target = currentProducts.find((p) => p.id === productId);
   if (!target) {
@@ -330,7 +381,7 @@ export async function updateProduct(
   }
 
   const inventoryItems = getInventoryItems();
-  const outletId = target.outletId || INVENTORY_OUTLET_CONTEXT.outletId;
+  const outletId = target.outletId || dbState.activeOutletId || INVENTORY_OUTLET_CONTEXT.outletId;
   const lang = payload.lang || 'ID';
   const prevSource = getProductImageSource(target);
   const previousImageId = prevSource.mode === 'upload' ? prevSource.imageId : null;
@@ -363,7 +414,6 @@ export async function updateProduct(
   let nextImageFields;
 
   if (payload.imageSource === 'upload' && payload.imageFile) {
-    // Store the replacement file before touching the previous image so failures keep the old image intact.
     const saved = await saveImageFile(payload.imageFile, { lang });
     newSavedImageId = saved.imageId;
     nextImageFields = buildUploadedImageFields(saved);
@@ -433,7 +483,7 @@ export async function updateProduct(
         : 'Menu product details updated.',
   };
 
-  const updated = {
+  const draft = {
     ...target,
     sku: String(merged.sku).trim().toUpperCase(),
     name: String(merged.name).trim(),
@@ -446,23 +496,42 @@ export async function updateProduct(
     salesType: nextSalesType,
     isActive: nextIsActive,
     iconKey: merged.iconKey || target.iconKey,
-    updatedAt: nowIso,
     updatedBy: actor,
     history: [historyEntry, ...(target.history || [])],
   };
 
-  const nextProducts = currentProducts.map((p) =>
-    p.id === productId ? updated : p,
-  );
+  const dbRow = mapProductToDb(draft);
+  delete dbRow.id;
 
+  let updated;
   try {
-    writeJsonStorage(STORAGE_KEYS.PRODUCTS, nextProducts);
+    const { data, error } = await client
+      .from('menu_items')
+      .update(dbRow)
+      .eq('id', productId)
+      .select('*')
+      .single();
+
+    if (error) {
+      throw new Error(
+        formatSupabaseError(
+          error,
+          'Gagal memperbarui data produk menu di database.',
+          'Failed to update menu product in database.',
+        ),
+      );
+    }
+    updated = mapProductFromDb(data);
   } catch (err) {
     if (newSavedImageId) {
       await deleteImage(newSavedImageId).catch(() => {});
     }
     throw err;
   }
+
+  const nextProducts = currentProducts.map((p) =>
+    p.id === productId ? updated : p,
+  );
 
   if (previousImageId && previousImageId !== nextImageFields.imageId) {
     await deleteImageIfUnreferenced(previousImageId, nextProducts).catch(() => {});
@@ -481,7 +550,7 @@ export async function duplicateProduct(
   productId,
   actor = INVENTORY_OUTLET_CONTEXT.actorName,
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 160));
+  const client = requireSupabaseClient();
   const currentProducts = getProducts();
   const target = currentProducts.find((p) => p.id === productId);
   if (!target) {
@@ -508,27 +577,14 @@ export async function duplicateProduct(
     dupImageFields = preserveExistingImageFields(target);
   }
 
-  let clonedRecipeId = null;
-  if (target.recipeId) {
-    const recipes = readJsonStorage(STORAGE_KEYS.RECIPES, []);
-    const sourceRecipe = recipes.find(
-      (r) => r.id === target.recipeId || r.productId === target.id,
-    );
-    if (sourceRecipe) {
-      clonedRecipeId = `RCP-${newId.slice(4)}`;
-      const clonedRecipe = {
-        ...sourceRecipe,
-        id: clonedRecipeId,
-        productId: newId,
-        name: `${target.name} (Salinan)`,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      };
-      writeJsonStorage(STORAGE_KEYS.RECIPES, [clonedRecipe, ...recipes]);
-    }
-  }
+  const sourceRecipe = target.recipeId
+    ? (dbState.recipes || []).find(
+        (r) => r.id === target.recipeId || r.productId === target.id,
+      )
+    : null;
+  const clonedRecipeId = sourceRecipe ? `RCP-${newId.slice(4)}` : null;
 
-  const duplicated = {
+  const draft = {
     ...target,
     ...dupImageFields,
     id: newId,
@@ -538,8 +594,6 @@ export async function duplicateProduct(
     monthlySold: 0,
     recipeId: clonedRecipeId,
     createdBy: actor,
-    createdAt: nowIso,
-    updatedAt: nowIso,
     history: [
       {
         id: `HIS-${Date.now()}`,
@@ -551,8 +605,44 @@ export async function duplicateProduct(
     ],
   };
 
+  const { data, error } = await client
+    .from('menu_items')
+    .insert(mapProductToDb(draft))
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal menduplikasi produk menu di database.',
+        'Failed to duplicate menu product in database.',
+      ),
+    );
+  }
+
+  const duplicated = mapProductFromDb(data);
+
+  if (sourceRecipe && clonedRecipeId) {
+    const clonedRecipeDraft = {
+      ...sourceRecipe,
+      id: clonedRecipeId,
+      outletId: duplicated.outletId,
+      productId: duplicated.id,
+      name: `${target.name} (Salinan)`,
+    };
+    const { data: rcpRow } = await client
+      .from('recipes')
+      .insert(mapRecipeToDb(clonedRecipeDraft))
+      .select('*')
+      .single();
+    if (rcpRow) {
+      dbState.recipes = [mapRecipeFromDb(rcpRow), ...(dbState.recipes || [])];
+      emitDataSync('recipes');
+    }
+  }
+
   const nextProducts = [duplicated, ...currentProducts];
-  writeJsonStorage(STORAGE_KEYS.PRODUCTS, nextProducts);
   dispatchProductsUpdated(nextProducts);
 
   return {
@@ -566,7 +656,7 @@ export async function toggleProductStatus(
   nextIsActive,
   actor = INVENTORY_OUTLET_CONTEXT.actorName,
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 120));
+  const client = requireSupabaseClient();
   const currentProducts = getProducts();
   const target = currentProducts.find((p) => p.id === productId);
   if (!target) {
@@ -581,32 +671,47 @@ export async function toggleProductStatus(
       : target.salesType
     : 'inactive';
 
-  const updated = {
-    ...target,
-    isActive: activeFlag,
-    salesType: nextSalesType,
-    updatedAt: nowIso,
-    updatedBy: actor,
-    history: [
-      {
-        id: `HIS-${Date.now()}`,
-        at: nowIso,
-        actor,
-        noteId: activeFlag
-          ? 'Produk diaktifkan kembali pada katalog jual.'
-          : 'Produk dinonaktifkan (diarsipkan tanpa menghapus histori).',
-        noteEn: activeFlag
-          ? 'Product reactivated in active sales catalog.'
-          : 'Product archived without deleting historical records.',
-      },
-      ...(target.history || []),
-    ],
-  };
+  const nextHistory = [
+    {
+      id: `HIS-${Date.now()}`,
+      at: nowIso,
+      actor,
+      noteId: activeFlag
+        ? 'Produk diaktifkan kembali pada katalog jual.'
+        : 'Produk dinonaktifkan (diarsipkan tanpa menghapus histori).',
+      noteEn: activeFlag
+        ? 'Product reactivated in active sales catalog.'
+        : 'Product archived without deleting historical records.',
+    },
+    ...(target.history || []),
+  ];
 
+  const { data, error } = await client
+    .from('menu_items')
+    .update({
+      is_active: activeFlag,
+      sales_type: nextSalesType,
+      updated_by: actor,
+      history: nextHistory,
+    })
+    .eq('id', productId)
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal mengubah status produk menu di database.',
+        'Failed to toggle menu product status in database.',
+      ),
+    );
+  }
+
+  const updated = mapProductFromDb(data);
   const nextProducts = currentProducts.map((p) =>
     p.id === productId ? updated : p,
   );
-  writeJsonStorage(STORAGE_KEYS.PRODUCTS, nextProducts);
   dispatchProductsUpdated(nextProducts);
 
   return {
@@ -617,17 +722,32 @@ export async function toggleProductStatus(
 }
 
 export async function deleteProduct(productId) {
-  await new Promise((resolve) => setTimeout(resolve, 120));
+  const client = requireSupabaseClient();
   const currentProducts = getProducts();
   const target = currentProducts.find((p) => p.id === productId);
   if (!target) {
     throw new Error('Produk menu tidak ditemukan.');
   }
 
+  const { error } = await client
+    .from('menu_items')
+    .delete()
+    .eq('id', productId);
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal menghapus produk menu dari database.',
+        'Failed to delete menu product from database.',
+      ),
+    );
+  }
+
   const source = getProductImageSource(target);
   const targetImageId = source.mode === 'upload' ? source.imageId : null;
   const nextProducts = currentProducts.filter((p) => p.id !== productId);
-  writeJsonStorage(STORAGE_KEYS.PRODUCTS, nextProducts);
+  dbState.recipes = (dbState.recipes || []).filter((r) => r.productId !== productId);
 
   if (targetImageId) {
     await deleteImageIfUnreferenced(targetImageId, nextProducts).catch(() => {});

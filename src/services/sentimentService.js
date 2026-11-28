@@ -1,14 +1,19 @@
 import { REVIEW_API_ENDPOINTS } from '../constants/reviewData';
+import {
+  formatSupabaseError,
+  requireSupabaseClient,
+} from '../lib/supabaseClient';
+import { mapReviewFromDb } from '../lib/supabaseMappers';
+import { dbState } from '../lib/workspaceSync';
 import { getCurrentIsoNowWib } from '../utils/dateFormatter';
 import { classifyDemoHeuristicSentiment } from '../utils/sentimentFormatter';
 import { getReviews, saveReviewsList } from './reviewService';
 
-// Demo heuristic fallback until backend connects to the Gen AI inference endpoint.
 export async function analyzeReviewById(
   reviewId,
-  actorName = 'Arif Yuridul Firdaus',
+  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 200));
+  const client = requireSupabaseClient();
   const current = getReviews();
   const target = current.find((r) => r.id === reviewId);
   if (!target) {
@@ -20,22 +25,35 @@ export async function analyzeReviewById(
     target.rating,
   );
   const nowIso = getCurrentIsoNowWib();
+  const nextAudit = [
+    {
+      id: `AUD-SENT-${Date.now()}`,
+      at: nowIso,
+      actor: actorName,
+      noteId: `Analisis sentimen dijalankan: ${nextSentiment.label}.`,
+      noteEn: `Sentiment analysis completed: ${nextSentiment.label}.`,
+    },
+    ...(target.auditLog || []),
+  ];
 
-  const updated = {
-    ...target,
-    sentiment: nextSentiment,
-    auditLog: [
-      {
-        id: `AUD-SENT-${Date.now()}`,
-        at: nowIso,
-        actor: actorName,
-        noteId: `Analisis Demo (Heuristik) dijalankan: ${nextSentiment.label}.`,
-        noteEn: `Demo heuristic sentiment analysis completed: ${nextSentiment.label}.`,
-      },
-      ...(target.auditLog || []),
-    ],
-  };
+  const { data, error } = await client
+    .from('reviews')
+    .update({ sentiment: nextSentiment, audit_log: nextAudit })
+    .eq('id', reviewId)
+    .select('*')
+    .single();
 
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal menyimpan hasil analisis sentimen ke database.',
+        'Failed to save sentiment analysis to database.',
+      ),
+    );
+  }
+
+  const updated = mapReviewFromDb(data);
   const nextList = current.map((r) => (r.id === reviewId ? updated : r));
   saveReviewsList(nextList);
 
@@ -48,46 +66,69 @@ export async function analyzeReviewById(
 }
 
 export async function analyzeAllUnanalyzedReviews(
-  actorName = 'Arif Yuridul Firdaus',
+  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 260));
+  const client = requireSupabaseClient();
   const current = getReviews();
   const nowIso = getCurrentIsoNowWib();
-  let updatedCount = 0;
+  const updates = [];
 
-  const nextList = current.map((rev) => {
+  for (const rev of current) {
     if (
       rev.validationStatus !== 'verified' ||
       rev.isArchived ||
       (rev.sentiment?.label && rev.sentiment.label !== 'unanalyzed')
     ) {
-      return rev;
+      continue;
     }
-    updatedCount += 1;
     const nextSentiment = classifyDemoHeuristicSentiment(rev.reviewText, rev.rating);
-    return {
-      ...rev,
-      sentiment: nextSentiment,
-      auditLog: [
-        {
-          id: `AUD-SENT-BATCH-${Date.now()}-${updatedCount}`,
-          at: nowIso,
-          actor: actorName,
-          noteId: `Analisis Demo massal dijalankan: ${nextSentiment.label}.`,
-          noteEn: `Batch demo heuristic sentiment completed: ${nextSentiment.label}.`,
-        },
-        ...(rev.auditLog || []),
-      ],
-    };
-  });
+    const nextAudit = [
+      {
+        id: `AUD-SENT-BATCH-${Date.now()}-${updates.length + 1}`,
+        at: nowIso,
+        actor: actorName,
+        noteId: `Analisis sentimen massal dijalankan: ${nextSentiment.label}.`,
+        noteEn: `Batch sentiment analysis completed: ${nextSentiment.label}.`,
+      },
+      ...(rev.auditLog || []),
+    ];
+    updates.push({ id: rev.id, sentiment: nextSentiment, audit_log: nextAudit });
+  }
 
-  if (updatedCount > 0) {
+  if (updates.length > 0) {
+    const results = await Promise.all(
+      updates.map((u) =>
+        client
+          .from('reviews')
+          .update({ sentiment: u.sentiment, audit_log: u.audit_log })
+          .eq('id', u.id)
+          .select('*')
+          .single(),
+      ),
+    );
+    const err = results.find((r) => r.error)?.error;
+    if (err) {
+      throw new Error(
+        formatSupabaseError(
+          err,
+          'Gagal memperbarui analisis sentimen massal di database.',
+          'Failed to run batch sentiment update in database.',
+        ),
+      );
+    }
+    const updatedById = Object.fromEntries(
+      results.map((r) => {
+        const m = mapReviewFromDb(r.data);
+        return [m.id, m];
+      }),
+    );
+    const nextList = current.map((r) => updatedById[r.id] || r);
     saveReviewsList(nextList);
   }
 
   return {
-    updatedCount,
-    reviews: nextList,
+    updatedCount: updates.length,
+    reviews: getReviews(),
     endpoint: REVIEW_API_ENDPOINTS.SENTIMENT_ANALYTICS,
   };
 }

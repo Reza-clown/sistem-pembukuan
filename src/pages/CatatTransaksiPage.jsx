@@ -32,6 +32,7 @@ import {
 import {
   addCustomCategory,
   createTransaction,
+  fetchTransactionLedger,
   getCategoriesForType,
   getCustomCategories,
   getRecentTransactions,
@@ -40,12 +41,14 @@ import {
   markSharedNotificationRead,
 } from '../services/transactionService';
 import {
+  fetchCashRegisterData,
   getCashRegisterSummary,
   getLatestOpnameRecord,
   getShiftConfig,
   submitCashOpname,
   updateOpeningCashBalance,
 } from '../services/cashRegisterService';
+import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
 import { getOutletSettings } from '../services/outletSettingsService';
 import { formatRupiah } from '../utils/currency';
 import { getCurrentWibDateTimeLocal } from '../utils/transactionValidation';
@@ -206,11 +209,39 @@ export default function CatatTransaksiPage({
         Array.isArray(event?.detail) ? event.detail : getProducts(),
       );
     };
-    window.addEventListener(PRODUCTS_UPDATED_EVENT, syncProducts);
-    return () => {
-      window.removeEventListener(PRODUCTS_UPDATED_EVENT, syncProducts);
+    const syncWorkspace = () => {
+      setTransactions(getRecentTransactions());
+      setCatalogProducts(getProducts());
+      setShiftConfig(getShiftConfig());
+      setLatestOpname(getLatestOpnameRecord());
+      setCustomCategories(getCustomCategories());
+      setNotifications(getSharedNotifications());
     };
-  }, []);
+    window.addEventListener(PRODUCTS_UPDATED_EVENT, syncProducts);
+    window.addEventListener(DATA_SYNC_EVENT, syncWorkspace);
+
+    let active = true;
+    Promise.all([fetchTransactionLedger(), fetchCashRegisterData()])
+      .then(() => {
+        if (active) syncWorkspace();
+      })
+      .catch((err) => {
+        if (active) {
+          setSubmitError(
+            err?.message ||
+              (lang === 'ID'
+                ? 'Gagal menyinkronkan data transaksi dari database Supabase.'
+                : 'Failed to sync transaction data from Supabase database.'),
+          );
+        }
+      });
+
+    return () => {
+      active = false;
+      window.removeEventListener(PRODUCTS_UPDATED_EVENT, syncProducts);
+      window.removeEventListener(DATA_SYNC_EVENT, syncWorkspace);
+    };
+  }, [lang]);
 
   useEffect(() => {
     return () => {

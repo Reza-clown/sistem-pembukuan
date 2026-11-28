@@ -1,0 +1,1184 @@
+-- ============================================================================
+-- PumpkinutFood Finance - Skema Database PostgreSQL untuk Supabase
+-- Jalankan file ini di Supabase Dashboard -> SQL Editor
+-- ============================================================================
+
+create extension if not exists pgcrypto;
+
+-- Schema private untuk helper RLS agar tidak terekspos ke Data API publik
+create schema if not exists private;
+
+-- ============================================================================
+-- 1. FUNGSI TRIGGER UPDATED_AT OTOMATIS
+-- ============================================================================
+create or replace function public.set_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+-- ============================================================================
+-- 2. OUTLETS & PENGATURAN GERAI
+-- ============================================================================
+create table if not exists public.outlets (
+  id text primary key,
+  code text not null unique,
+  name text not null,
+  display_name text,
+  short_name text,
+  address text,
+  city text,
+  postal_code text,
+  phone text,
+  email text,
+  instagram text,
+  category text not null default 'bakery_coffee',
+  operational_status text not null default 'open',
+  timezone text not null default 'Asia/Jakarta',
+  status text not null default 'active' check (status in ('active', 'inactive')),
+  drawers jsonb not null default '["Laci #01", "Laci #02"]'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create trigger trg_outlets_updated_at
+  before update on public.outlets
+  for each row execute function public.set_updated_at();
+
+create table if not exists public.outlet_settings (
+  outlet_id text primary key references public.outlets(id) on delete cascade,
+  profile jsonb not null default '{}'::jsonb,
+  operating_hours jsonb not null default '{}'::jsonb,
+  pos jsonb not null default '{}'::jsonb,
+  receipt jsonb not null default '{}'::jsonb,
+  tax_extras jsonb not null default '{}'::jsonb,
+  bookkeeping jsonb not null default '{}'::jsonb,
+  hardware jsonb not null default '{}'::jsonb,
+  notifications jsonb not null default '{}'::jsonb,
+  owner jsonb not null default '{}'::jsonb,
+  system_prefs jsonb not null default '{}'::jsonb,
+  updated_by text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create trigger trg_outlet_settings_updated_at
+  before update on public.outlet_settings
+  for each row execute function public.set_updated_at();
+
+-- ============================================================================
+-- 3. ROLES, PROFILES (AUTH.USERS), STAFF & PERMISSIONS
+-- ============================================================================
+create table if not exists public.roles (
+  id text primary key,
+  label_id text not null,
+  label_en text not null,
+  desc_id text,
+  desc_en text,
+  scope_id text,
+  scope_en text,
+  capabilities jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create trigger trg_roles_updated_at
+  before update on public.roles
+  for each row execute function public.set_updated_at();
+
+create table if not exists public.staff_members (
+  id text primary key,
+  auth_user_id uuid unique references auth.users(id) on delete set null,
+  user_code text,
+  outlet_id text not null references public.outlets(id) on delete cascade,
+  assigned_outlet_ids jsonb not null default '["OUTLET-001"]'::jsonb,
+  name text not null,
+  initials text,
+  avatar_tone text not null default 'amber',
+  phone text,
+  email text,
+  role text not null,
+  role_id text,
+  role_en text,
+  permission_role text not null default 'cashier' references public.roles(id),
+  position text,
+  responsibility_id text,
+  responsibility_en text,
+  department text not null default 'cashier',
+  status text not null default 'active' check (status in ('active', 'inactive')),
+  operational_status text not null default 'on_duty',
+  status_badge_id text,
+  status_badge_en text,
+  joined_at date,
+  default_shift_id text,
+  shift_label_id text,
+  shift_label_en text,
+  work_days jsonb not null default '[]'::jsonb,
+  shift_start_time text,
+  shift_end_time text,
+  is_flexible_shift boolean not null default false,
+  drawer_code text default '-',
+  has_history boolean not null default false,
+  last_login_at timestamptz,
+  metrics jsonb not null default '{}'::jsonb,
+  password_meta jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_staff_members_outlet_id on public.staff_members(outlet_id);
+create index if not exists idx_staff_members_email on public.staff_members(lower(email));
+create index if not exists idx_staff_members_status on public.staff_members(status);
+create index if not exists idx_staff_members_auth_user_id on public.staff_members(auth_user_id);
+
+create trigger trg_staff_members_updated_at
+  before update on public.staff_members
+  for each row execute function public.set_updated_at();
+
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  staff_id text unique references public.staff_members(id) on delete set null,
+  outlet_id text not null default 'OUTLET-001' references public.outlets(id) on delete cascade,
+  full_name text not null,
+  email text,
+  role_id text not null default 'cashier' references public.roles(id),
+  custom_permissions jsonb not null default '{}'::jsonb,
+  is_active boolean not null default true,
+  last_login_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_profiles_outlet_id on public.profiles(outlet_id);
+create index if not exists idx_profiles_role_id on public.profiles(role_id);
+
+create trigger trg_profiles_updated_at
+  before update on public.profiles
+  for each row execute function public.set_updated_at();
+
+create table if not exists public.staff_permissions (
+  staff_id text primary key references public.staff_members(id) on delete cascade,
+  outlet_id text not null default 'OUTLET-001' references public.outlets(id) on delete cascade,
+  permission_role text not null default 'cashier' references public.roles(id),
+  capabilities jsonb not null default '{}'::jsonb,
+  authorized_outlets jsonb not null default '["OUTLET-001"]'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+create trigger trg_staff_permissions_updated_at
+  before update on public.staff_permissions
+  for each row execute function public.set_updated_at();
+
+-- Trigger sinkronisasi otomatis saat user baru dibuat di Supabase Auth
+create or replace function public.handle_new_auth_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_staff record;
+  v_default_outlet text;
+  v_full_name text;
+begin
+  select id into v_default_outlet from public.outlets order by created_at asc limit 1;
+  if v_default_outlet is null then
+    return new;
+  end if;
+
+  select * into v_staff
+  from public.staff_members
+  where lower(email) = lower(new.email)
+  limit 1;
+
+  v_full_name := coalesce(
+    v_staff.name,
+    nullif(trim(new.raw_user_meta_data ->> 'full_name'), ''),
+    split_part(coalesce(new.email, 'Pengguna'), '@', 1)
+  );
+
+  insert into public.profiles (id, staff_id, outlet_id, full_name, email, role_id, is_active)
+  values (
+    new.id,
+    v_staff.id,
+    coalesce(v_staff.outlet_id, v_default_outlet),
+    v_full_name,
+    new.email,
+    coalesce(v_staff.permission_role, 'owner'),
+    coalesce(v_staff.status <> 'inactive', true)
+  )
+  on conflict (id) do update
+    set email = excluded.email,
+        staff_id = coalesce(public.profiles.staff_id, excluded.staff_id);
+
+  if v_staff.id is not null and v_staff.auth_user_id is null then
+    update public.staff_members
+    set auth_user_id = new.id
+    where id = v_staff.id;
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_auth_user();
+
+-- ============================================================================
+-- 4. SUPPLIERS, MENU ITEMS, INVENTARIS, RESEP & PURCHASE ORDER
+-- ============================================================================
+create table if not exists public.suppliers (
+  id text primary key,
+  code text not null unique,
+  outlet_id text not null references public.outlets(id) on delete cascade,
+  name text not null,
+  category text not null default 'raw_material',
+  specialty_id text,
+  specialty_en text,
+  contact_person text,
+  phone text,
+  email text,
+  address text,
+  city text,
+  province text,
+  npwp text,
+  bank_name text,
+  bank_account_number text,
+  bank_account_holder text,
+  notes text,
+  status text not null default 'active' check (status in ('active', 'inactive')),
+  lead_time_days integer not null default 2,
+  created_by text,
+  updated_by text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_suppliers_outlet_status on public.suppliers(outlet_id, status);
+
+create trigger trg_suppliers_updated_at
+  before update on public.suppliers
+  for each row execute function public.set_updated_at();
+
+create table if not exists public.menu_items (
+  id text primary key,
+  outlet_id text not null references public.outlets(id) on delete cascade,
+  sku text not null,
+  name text not null,
+  type text not null default 'menu',
+  category_id text not null,
+  description text,
+  image_source text not null default 'none',
+  image_id text,
+  image_path text,
+  image_meta jsonb,
+  photo_url text,
+  selling_price bigint not null default 0 check (selling_price >= 0),
+  hpp bigint not null default 0 check (hpp >= 0),
+  previous_hpp bigint not null default 0,
+  sales_type text not null default 'ready',
+  is_active boolean not null default true,
+  is_new_this_month boolean not null default false,
+  monthly_sold integer not null default 0,
+  catalog_order integer not null default 999,
+  recipe_id text,
+  icon_key text not null default 'pie',
+  history jsonb not null default '[]'::jsonb,
+  created_by text,
+  updated_by text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_menu_items_outlet_active on public.menu_items(outlet_id, is_active);
+create index if not exists idx_menu_items_sku on public.menu_items(sku);
+
+create trigger trg_menu_items_updated_at
+  before update on public.menu_items
+  for each row execute function public.set_updated_at();
+
+create table if not exists public.inventory_items (
+  id text primary key,
+  outlet_id text not null references public.outlets(id) on delete cascade,
+  sku text not null,
+  name text not null,
+  type text not null default 'raw_material' check (type in ('raw_material', 'packaging')),
+  category_id text not null,
+  quantity numeric(14,4) not null default 0 check (quantity >= 0),
+  unit text not null,
+  min_stock numeric(14,4) not null default 0,
+  max_stock numeric(14,4) not null default 0,
+  cost_per_unit bigint not null default 0 check (cost_per_unit >= 0),
+  pack_mass_grams numeric(12,2),
+  supplier_id text references public.suppliers(id) on delete set null,
+  supplier_name text,
+  received_date date,
+  expiry_date text,
+  storage_location text,
+  notes text,
+  is_active boolean not null default true,
+  catalog_order integer not null default 999,
+  icon_key text not null default 'ingredient',
+  updated_by text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_inventory_items_outlet_type on public.inventory_items(outlet_id, type);
+create index if not exists idx_inventory_items_supplier_id on public.inventory_items(supplier_id);
+
+create trigger trg_inventory_items_updated_at
+  before update on public.inventory_items
+  for each row execute function public.set_updated_at();
+
+create table if not exists public.inventory_custom_categories (
+  id text primary key,
+  outlet_id text not null references public.outlets(id) on delete cascade,
+  category_group text not null,
+  label_id text not null,
+  label_en text not null,
+  is_custom boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.recipes (
+  id text primary key,
+  outlet_id text not null default 'OUTLET-001' references public.outlets(id) on delete cascade,
+  product_id text not null references public.menu_items(id) on delete cascade,
+  name text not null,
+  yield_quantity numeric(12,4) not null default 1,
+  yield_unit text not null default 'Porsi',
+  is_active boolean not null default true,
+  ingredients jsonb not null default '[]'::jsonb,
+  revision_history jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_recipes_product_id on public.recipes(product_id);
+
+create trigger trg_recipes_updated_at
+  before update on public.recipes
+  for each row execute function public.set_updated_at();
+
+create table if not exists public.stock_movements (
+  id text primary key,
+  outlet_id text not null default 'OUTLET-001' references public.outlets(id) on delete cascade,
+  inventory_item_id text not null references public.inventory_items(id) on delete cascade,
+  item_name text not null,
+  item_sku text,
+  type text not null,
+  quantity numeric(14,4) not null,
+  unit text not null,
+  stock_before numeric(14,4) not null,
+  stock_after numeric(14,4) not null,
+  reason text,
+  reference_id text,
+  purchase_order_id text,
+  po_number text,
+  goods_receipt_id text,
+  receipt_number text,
+  supplier_id text references public.suppliers(id) on delete set null,
+  created_by text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_stock_movements_item_date on public.stock_movements(inventory_item_id, created_at desc);
+
+create table if not exists public.purchase_orders (
+  id text primary key,
+  po_number text not null unique,
+  outlet_id text not null references public.outlets(id) on delete cascade,
+  supplier_id text references public.suppliers(id) on delete restrict,
+  supplier_name text not null,
+  supplier_snapshot jsonb not null default '{}'::jsonb,
+  order_date date not null,
+  expected_date date,
+  status text not null default 'ordered',
+  notes text,
+  items jsonb not null default '[]'::jsonb,
+  total_cost bigint not null default 0,
+  receipt_history jsonb not null default '[]'::jsonb,
+  created_by text,
+  updated_by text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_purchase_orders_outlet_status on public.purchase_orders(outlet_id, status);
+create index if not exists idx_purchase_orders_supplier_id on public.purchase_orders(supplier_id);
+
+create trigger trg_purchase_orders_updated_at
+  before update on public.purchase_orders
+  for each row execute function public.set_updated_at();
+
+create table if not exists public.goods_receipts (
+  id text primary key,
+  receipt_number text not null unique,
+  idempotency_key text,
+  purchase_order_id text not null references public.purchase_orders(id) on delete cascade,
+  po_number text not null,
+  outlet_id text not null references public.outlets(id) on delete cascade,
+  supplier_id text references public.suppliers(id) on delete set null,
+  supplier_name text not null,
+  supplier_snapshot jsonb not null default '{}'::jsonb,
+  received_date date not null,
+  received_at timestamptz not null default now(),
+  actor text,
+  notes text,
+  items jsonb not null default '[]'::jsonb,
+  total_quantity numeric(14,4) not null default 0,
+  total_amount bigint not null default 0,
+  is_demo_seed boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_goods_receipts_po_id on public.goods_receipts(purchase_order_id);
+create index if not exists idx_goods_receipts_supplier_id on public.goods_receipts(supplier_id);
+
+-- ============================================================================
+-- 5. TRANSAKSI KASIR, KATEGORI, SHIFT KASIR & OPNAME
+-- ============================================================================
+create table if not exists public.transaction_categories (
+  id text primary key,
+  outlet_id text not null default 'OUTLET-001' references public.outlets(id) on delete cascade,
+  type text not null check (type in ('income', 'expense')),
+  label_id text not null,
+  label_en text not null,
+  badge_id text not null,
+  badge_en text not null,
+  icon text not null default 'Tag',
+  is_custom boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.transactions (
+  id text primary key,
+  outlet_id text not null references public.outlets(id) on delete cascade,
+  outlet_name text,
+  user_id uuid references auth.users(id) on delete set null,
+  cashier_id text,
+  cashier_name text,
+  type text not null check (type in ('income', 'expense')),
+  category text not null,
+  category_badge_id text,
+  category_badge_en text,
+  amount bigint not null check (amount >= 0),
+  payment_method text not null check (payment_method in ('cash', 'non_cash')),
+  payment_account_id text,
+  payment_channel_id text,
+  payment_reference text,
+  payment_status text default 'paid',
+  settlement_status text,
+  payment_destination_label text,
+  payment_label text,
+  transaction_date timestamptz not null default now(),
+  description text not null,
+  receipt_number text,
+  customer_name text,
+  notes text,
+  menu_items jsonb not null default '[]'::jsonb,
+  status text not null default 'completed' check (status in ('completed', 'pending', 'cancelled')),
+  void_reason text,
+  voided_by text,
+  voided_at timestamptz,
+  audit_trail jsonb not null default '[]'::jsonb,
+  inventory_consumed jsonb,
+  is_demo_seed boolean not null default false,
+  exclude_from_shift_drawer boolean not null default false,
+  updated_by text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_transactions_outlet_date on public.transactions(outlet_id, transaction_date desc);
+create index if not exists idx_transactions_user_id on public.transactions(user_id);
+create index if not exists idx_transactions_type_status on public.transactions(type, status);
+create index if not exists idx_transactions_receipt_number on public.transactions(receipt_number);
+
+create trigger trg_transactions_updated_at
+  before update on public.transactions
+  for each row execute function public.set_updated_at();
+
+create table if not exists public.cash_register_shifts (
+  outlet_id text primary key references public.outlets(id) on delete cascade,
+  shift_id text,
+  opening_cash_balance bigint,
+  include_prior_baseline boolean not null default true,
+  shift_close_time text default '21:00',
+  cashier_id text,
+  cashier_name text,
+  drawer_code text default 'Laci #01',
+  shift_schedule_label text,
+  opened_at timestamptz,
+  opening_note text,
+  history jsonb not null default '[]'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+create trigger trg_cash_register_shifts_updated_at
+  before update on public.cash_register_shifts
+  for each row execute function public.set_updated_at();
+
+create table if not exists public.cash_opname_records (
+  id text primary key,
+  outlet_id text not null references public.outlets(id) on delete cascade,
+  cashier_id text,
+  cashier_name text,
+  system_balance bigint not null,
+  counted_amount bigint not null,
+  difference bigint not null,
+  status text not null check (status in ('matched', 'surplus', 'deficit')),
+  notes text,
+  recorded_at timestamptz not null default now()
+);
+
+create index if not exists idx_cash_opname_outlet_date on public.cash_opname_records(outlet_id, recorded_at desc);
+
+-- ============================================================================
+-- 6. KEUANGAN, JURNAL PENYESUAIAN & PAJAK
+-- ============================================================================
+create table if not exists public.financial_adjustments (
+  id text primary key,
+  outlet_id text not null references public.outlets(id) on delete cascade,
+  account_id text not null,
+  account_code text,
+  account_name_id text,
+  account_name_en text,
+  direction text not null check (direction in ('increase', 'decrease')),
+  amount bigint not null check (amount > 0),
+  reference_no text,
+  reason text not null,
+  created_by text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_financial_adjustments_outlet on public.financial_adjustments(outlet_id, created_at desc);
+
+create table if not exists public.financial_account_overrides (
+  id text primary key,
+  outlet_id text not null references public.outlets(id) on delete cascade,
+  account_id text not null,
+  status text,
+  sub_category_label_id text,
+  sub_category_label_en text,
+  notes_id text,
+  updated_at timestamptz not null default now()
+);
+
+create trigger trg_financial_account_overrides_updated_at
+  before update on public.financial_account_overrides
+  for each row execute function public.set_updated_at();
+
+create table if not exists public.tax_configs (
+  outlet_id text primary key references public.outlets(id) on delete cascade,
+  scheme_id text not null,
+  tax_name_id text not null,
+  tax_name_en text not null,
+  short_code text not null,
+  rate_pct numeric(6,2) not null,
+  tax_base_mode text not null,
+  authority_id text,
+  authority_en text,
+  due_day_of_month integer not null default 15,
+  npwpd text,
+  tax_mode text default 'exclusive',
+  service_charge_pct numeric(6,2) default 0,
+  rounding_mode text default 'none',
+  updated_by text,
+  updated_at timestamptz not null default now()
+);
+
+create trigger trg_tax_configs_updated_at
+  before update on public.tax_configs
+  for each row execute function public.set_updated_at();
+
+create table if not exists public.tax_payments (
+  id text primary key,
+  outlet_id text not null references public.outlets(id) on delete cascade,
+  period text not null,
+  scheme_id text not null,
+  tax_type_id text,
+  tax_type_en text,
+  tax_base_amount bigint not null default 0,
+  rate_pct numeric(6,2) not null default 10,
+  amount_paid bigint not null check (amount_paid > 0),
+  payment_date timestamptz not null default now(),
+  payment_method_id text,
+  payment_method_en text,
+  reference_number text not null,
+  reporting_ref text,
+  status text not null default 'verified',
+  recorded_by text,
+  notes_id text,
+  notes_en text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_tax_payments_outlet_period on public.tax_payments(outlet_id, period);
+
+-- ============================================================================
+-- 7. SHIFT, PRESENSI & INSENTIF STAF
+-- ============================================================================
+create table if not exists public.shift_templates (
+  id text primary key,
+  outlet_id text not null references public.outlets(id) on delete cascade,
+  name_id text not null,
+  name_en text not null,
+  shift_type text not null,
+  start_time text not null,
+  end_time text not null,
+  break_minutes integer not null default 45,
+  required_roles jsonb not null default '[]'::jsonb,
+  min_staff integer not null default 1,
+  status text not null default 'active',
+  has_history boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create trigger trg_shift_templates_updated_at
+  before update on public.shift_templates
+  for each row execute function public.set_updated_at();
+
+create table if not exists public.shift_assignments (
+  id text primary key,
+  outlet_id text not null references public.outlets(id) on delete cascade,
+  staff_id text not null references public.staff_members(id) on delete cascade,
+  template_id text,
+  shift_type text,
+  shift_name_id text,
+  shift_name_en text,
+  start_time text not null,
+  end_time text not null,
+  break_minutes integer not null default 45,
+  work_date date not null,
+  status text not null default 'scheduled',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_shift_assignments_outlet_date on public.shift_assignments(outlet_id, work_date);
+create index if not exists idx_shift_assignments_staff_date on public.shift_assignments(staff_id, work_date);
+
+create trigger trg_shift_assignments_updated_at
+  before update on public.shift_assignments
+  for each row execute function public.set_updated_at();
+
+create table if not exists public.attendance_logs (
+  id text primary key,
+  staff_id text not null references public.staff_members(id) on delete cascade,
+  outlet_id text not null references public.outlets(id) on delete cascade,
+  shift_id text,
+  work_date date not null,
+  check_in_at timestamptz,
+  break_start_at timestamptz,
+  break_end_at timestamptz,
+  check_out_at timestamptz,
+  late_minutes integer not null default 0,
+  status text not null default 'present',
+  notes text,
+  source text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_attendance_logs_staff_date on public.attendance_logs(staff_id, work_date);
+create index if not exists idx_attendance_logs_outlet_date on public.attendance_logs(outlet_id, work_date);
+
+create trigger trg_attendance_logs_updated_at
+  before update on public.attendance_logs
+  for each row execute function public.set_updated_at();
+
+create table if not exists public.incentive_schemes (
+  id text primary key,
+  outlet_id text not null default 'OUTLET-001' references public.outlets(id) on delete cascade,
+  type text not null,
+  name_id text not null,
+  name_en text not null,
+  target_label_id text,
+  target_label_en text,
+  period_type text not null default 'monthly',
+  default_amount bigint not null default 0,
+  eligibility_id text,
+  eligibility_en text,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create trigger trg_incentive_schemes_updated_at
+  before update on public.incentive_schemes
+  for each row execute function public.set_updated_at();
+
+create table if not exists public.incentive_records (
+  id text primary key,
+  staff_id text not null references public.staff_members(id) on delete cascade,
+  outlet_id text not null references public.outlets(id) on delete cascade,
+  incentive_type text not null,
+  title_id text not null,
+  title_en text not null,
+  period text not null,
+  week_label_id text,
+  week_label_en text,
+  metric_summary_id text,
+  metric_summary_en text,
+  amount bigint not null default 0,
+  status text not null default 'pending' check (status in ('draft', 'pending', 'approved', 'paid', 'rejected')),
+  is_weekly_highlight boolean not null default false,
+  weekly_highlight_label_id text,
+  weekly_highlight_label_en text,
+  approved_by text,
+  approved_at timestamptz,
+  paid_by text,
+  paid_at timestamptz,
+  rejected_by text,
+  rejected_at timestamptz,
+  rejected_reason text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_incentive_records_staff_period on public.incentive_records(staff_id, period);
+create index if not exists idx_incentive_records_status on public.incentive_records(status);
+
+create trigger trg_incentive_records_updated_at
+  before update on public.incentive_records
+  for each row execute function public.set_updated_at();
+
+-- ============================================================================
+-- 8. ULASAN PELANGGAN, INTEGRASI WEBHOOK & KOMPLAIN
+-- ============================================================================
+create table if not exists public.reviews (
+  id text primary key,
+  outlet_id text not null references public.outlets(id) on delete cascade,
+  platform text not null,
+  external_review_id text,
+  reviewer_name text not null,
+  reviewer_initials text,
+  reviewer_type text,
+  rating numeric(3,1) not null check (rating >= 1 and rating <= 5),
+  rating_scale integer not null default 5,
+  original_rating numeric(3,1),
+  original_scale integer,
+  product_id text references public.menu_items(id) on delete set null,
+  product_name text,
+  transaction_id text references public.transactions(id) on delete set null,
+  receipt_number text,
+  review_text text not null,
+  validation_status text not null default 'verified',
+  flagged_for_inspection boolean not null default false,
+  is_archived boolean not null default false,
+  is_demo_seed boolean not null default false,
+  sentiment jsonb not null default '{}'::jsonb,
+  response jsonb not null default '{}'::jsonb,
+  source_created_at timestamptz,
+  audit_log jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_reviews_outlet_platform on public.reviews(outlet_id, platform);
+create index if not exists idx_reviews_source_date on public.reviews(source_created_at desc);
+
+create trigger trg_reviews_updated_at
+  before update on public.reviews
+  for each row execute function public.set_updated_at();
+
+create table if not exists public.review_integrations (
+  id text primary key,
+  outlet_id text not null references public.outlets(id) on delete cascade,
+  name text not null,
+  platform text not null,
+  connection_mode text not null,
+  webhook_url text,
+  status text not null,
+  auth_status text,
+  is_active boolean not null default true,
+  has_secret_configured boolean not null default false,
+  secret_last4 text,
+  last_synced_at timestamptz,
+  received_count integer not null default 0,
+  failed_count integer not null default 0,
+  last_latency_ms integer,
+  last_error_safe text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create trigger trg_review_integrations_updated_at
+  before update on public.review_integrations
+  for each row execute function public.set_updated_at();
+
+create table if not exists public.webhook_logs (
+  id text primary key,
+  outlet_id text not null default 'OUTLET-001' references public.outlets(id) on delete cascade,
+  integration_id text,
+  platform text not null,
+  event_type text not null,
+  external_review_id text,
+  review_id text,
+  status text not null,
+  is_simulated boolean not null default true,
+  http_status integer,
+  latency_ms integer,
+  message_id text,
+  message_en text,
+  received_at timestamptz not null default now()
+);
+
+create index if not exists idx_webhook_logs_received_at on public.webhook_logs(received_at desc);
+
+create table if not exists public.complaints (
+  id text primary key,
+  review_id text references public.reviews(id) on delete set null,
+  outlet_id text not null references public.outlets(id) on delete cascade,
+  category text not null,
+  priority text not null default 'medium',
+  assigned_staff_id text references public.staff_members(id) on delete set null,
+  assigned_staff_name text,
+  status text not null default 'new',
+  summary_id text not null,
+  summary_en text,
+  internal_notes jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now(),
+  resolved_at timestamptz,
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_complaints_outlet_status on public.complaints(outlet_id, status);
+
+create trigger trg_complaints_updated_at
+  before update on public.complaints
+  for each row execute function public.set_updated_at();
+
+-- ============================================================================
+-- 9. PUSAT BANTUAN, TIKET DUKUNGAN, NOTIFIKASI & AUDIT LOG
+-- ============================================================================
+create table if not exists public.support_tickets (
+  id text primary key,
+  outlet_id text not null default 'OUTLET-001' references public.outlets(id) on delete cascade,
+  outlet_name text,
+  user_id uuid references auth.users(id) on delete set null,
+  category text not null,
+  priority text not null default 'normal',
+  status text not null default 'open' check (status in ('open', 'in_progress', 'resolved')),
+  subject text not null,
+  description text not null,
+  reference_label text,
+  reporter_name text not null,
+  reporter_email text not null,
+  source text not null default 'help_center',
+  is_demo_seed boolean not null default false,
+  diagnostic_summary text,
+  messages jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_support_tickets_outlet_status on public.support_tickets(outlet_id, status);
+create index if not exists idx_support_tickets_user_id on public.support_tickets(user_id);
+
+create trigger trg_support_tickets_updated_at
+  before update on public.support_tickets
+  for each row execute function public.set_updated_at();
+
+create table if not exists public.help_preferences (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  bookmarked_guide_ids jsonb not null default '[]'::jsonb,
+  feedback_votes jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+create trigger trg_help_preferences_updated_at
+  before update on public.help_preferences
+  for each row execute function public.set_updated_at();
+
+create table if not exists public.daily_checklists (
+  id text primary key,
+  outlet_id text not null references public.outlets(id) on delete cascade,
+  work_date date not null,
+  completed_ids jsonb not null default '[]'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_daily_checklists_outlet_date on public.daily_checklists(outlet_id, work_date);
+
+create trigger trg_daily_checklists_updated_at
+  before update on public.daily_checklists
+  for each row execute function public.set_updated_at();
+
+create table if not exists public.notifications (
+  id text primary key,
+  outlet_id text not null references public.outlets(id) on delete cascade,
+  title_id text not null,
+  title_en text,
+  desc_id text,
+  desc_en text,
+  time_id text,
+  time_en text,
+  unread boolean not null default true,
+  type text not null default 'info',
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_notifications_outlet_created on public.notifications(outlet_id, created_at desc);
+
+create table if not exists public.audit_logs (
+  id text primary key,
+  outlet_id text not null default 'OUTLET-001' references public.outlets(id) on delete cascade,
+  module text not null,
+  entity_id text,
+  category text,
+  action text,
+  actor text not null,
+  target text,
+  summary_id text not null,
+  summary_en text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_audit_logs_module_created on public.audit_logs(module, created_at desc);
+create index if not exists idx_audit_logs_entity_id on public.audit_logs(entity_id);
+
+-- ============================================================================
+-- 10. HELPER RLS & ROW LEVEL SECURITY (RLS) POLICIES
+-- ============================================================================
+
+-- Helper di schema private untuk memverifikasi pengguna aktif yang terautentikasi
+create or replace function private.is_active_outlet_member(p_outlet_id text default null)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select (select auth.uid()) is not null
+    and not exists (
+      select 1
+      from public.profiles p
+      where p.id = (select auth.uid())
+        and p.is_active = false
+    )
+    and (
+      p_outlet_id is null
+      or not exists (
+        select 1 from public.profiles p where p.id = (select auth.uid())
+      )
+      or exists (
+        select 1
+        from public.profiles p
+        where p.id = (select auth.uid())
+          and (
+            p.outlet_id = p_outlet_id
+            or p.role_id = 'owner'
+            or exists (
+              select 1
+              from public.staff_permissions sp
+              where sp.staff_id = p.staff_id
+                and sp.authorized_outlets ? p_outlet_id
+            )
+          )
+      )
+    );
+$$;
+
+revoke execute on function private.is_active_outlet_member(text) from PUBLIC;
+grant execute on function private.is_active_outlet_member(text) to authenticated;
+
+-- Aktifkan RLS di seluruh tabel
+alter table public.outlets enable row level security;
+alter table public.outlet_settings enable row level security;
+alter table public.roles enable row level security;
+alter table public.profiles enable row level security;
+alter table public.staff_members enable row level security;
+alter table public.staff_permissions enable row level security;
+alter table public.suppliers enable row level security;
+alter table public.menu_items enable row level security;
+alter table public.inventory_items enable row level security;
+alter table public.inventory_custom_categories enable row level security;
+alter table public.recipes enable row level security;
+alter table public.stock_movements enable row level security;
+alter table public.purchase_orders enable row level security;
+alter table public.goods_receipts enable row level security;
+alter table public.transaction_categories enable row level security;
+alter table public.transactions enable row level security;
+alter table public.cash_register_shifts enable row level security;
+alter table public.cash_opname_records enable row level security;
+alter table public.financial_adjustments enable row level security;
+alter table public.financial_account_overrides enable row level security;
+alter table public.tax_configs enable row level security;
+alter table public.tax_payments enable row level security;
+alter table public.shift_templates enable row level security;
+alter table public.shift_assignments enable row level security;
+alter table public.attendance_logs enable row level security;
+alter table public.incentive_schemes enable row level security;
+alter table public.incentive_records enable row level security;
+alter table public.reviews enable row level security;
+alter table public.review_integrations enable row level security;
+alter table public.webhook_logs enable row level security;
+alter table public.complaints enable row level security;
+alter table public.support_tickets enable row level security;
+alter table public.help_preferences enable row level security;
+alter table public.daily_checklists enable row level security;
+alter table public.notifications enable row level security;
+alter table public.audit_logs enable row level security;
+
+-- Grant akses schema & tabel ke role authenticated (dan anon khusus insert support_tickets)
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+revoke all on all tables in schema public from anon;
+grant insert on public.support_tickets to anon;
+
+-- Policies: profiles (kepemilikan user_id + manajemen oleh pengguna gerai aktif)
+create policy "profiles_select_authenticated" on public.profiles
+  for select to authenticated
+  using ((select private.is_active_outlet_member(outlet_id)));
+
+create policy "profiles_insert_own" on public.profiles
+  for insert to authenticated
+  with check ((select auth.uid()) = id);
+
+create policy "profiles_update_authenticated" on public.profiles
+  for update to authenticated
+  using ((select auth.uid()) = id or (select private.is_active_outlet_member(outlet_id)))
+  with check ((select auth.uid()) = id or (select private.is_active_outlet_member(outlet_id)));
+
+-- Policies: help_preferences (per user auth.uid())
+create policy "help_prefs_select_own" on public.help_preferences
+  for select to authenticated
+  using ((select auth.uid()) = user_id);
+
+create policy "help_prefs_insert_own" on public.help_preferences
+  for insert to authenticated
+  with check ((select auth.uid()) = user_id);
+
+create policy "help_prefs_update_own" on public.help_preferences
+  for update to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+create policy "help_prefs_delete_own" on public.help_preferences
+  for delete to authenticated
+  using ((select auth.uid()) = user_id);
+
+-- Policies: support_tickets (publik anon hanya boleh INSERT contact_admin terbatas, authenticated full outlet)
+create policy "support_tickets_anon_contact_insert" on public.support_tickets
+  for insert to anon
+  with check (
+    source = 'contact_admin'
+    and status = 'open'
+    and length(trim(reporter_name)) >= 2
+    and length(trim(reporter_email)) >= 5
+    and length(trim(subject)) >= 3
+    and length(trim(description)) >= 10
+  );
+
+create policy "support_tickets_select_auth" on public.support_tickets
+  for select to authenticated
+  using ((select private.is_active_outlet_member(outlet_id)));
+
+create policy "support_tickets_insert_auth" on public.support_tickets
+  for insert to authenticated
+  with check ((select private.is_active_outlet_member(outlet_id)));
+
+create policy "support_tickets_update_auth" on public.support_tickets
+  for update to authenticated
+  using ((select private.is_active_outlet_member(outlet_id)))
+  with check ((select private.is_active_outlet_member(outlet_id)));
+
+create policy "support_tickets_delete_auth" on public.support_tickets
+  for delete to authenticated
+  using ((select private.is_active_outlet_member(outlet_id)));
+
+-- Policies: outlets & roles (tabel master gerai dan peran)
+create policy "outlets_select_auth" on public.outlets
+  for select to authenticated
+  using ((select private.is_active_outlet_member(id)));
+
+create policy "outlets_insert_auth" on public.outlets
+  for insert to authenticated
+  with check ((select private.is_active_outlet_member(null)));
+
+create policy "outlets_update_auth" on public.outlets
+  for update to authenticated
+  using ((select private.is_active_outlet_member(id)))
+  with check ((select private.is_active_outlet_member(id)));
+
+create policy "roles_select_auth" on public.roles
+  for select to authenticated
+  using ((select private.is_active_outlet_member(null)));
+
+create policy "roles_insert_auth" on public.roles
+  for insert to authenticated
+  with check ((select private.is_active_outlet_member(null)));
+
+create policy "roles_update_auth" on public.roles
+  for update to authenticated
+  using ((select private.is_active_outlet_member(null)))
+  with check ((select private.is_active_outlet_member(null)));
+
+-- Macro-style policies untuk tabel operasional terlingkup outlet_id
+do $$
+declare
+  tbl text;
+  outlet_tables text[] := array[
+    'outlet_settings',
+    'staff_members',
+    'staff_permissions',
+    'suppliers',
+    'menu_items',
+    'inventory_items',
+    'inventory_custom_categories',
+    'recipes',
+    'stock_movements',
+    'purchase_orders',
+    'goods_receipts',
+    'transaction_categories',
+    'transactions',
+    'cash_register_shifts',
+    'cash_opname_records',
+    'financial_adjustments',
+    'financial_account_overrides',
+    'tax_configs',
+    'tax_payments',
+    'shift_templates',
+    'shift_assignments',
+    'attendance_logs',
+    'incentive_schemes',
+    'incentive_records',
+    'reviews',
+    'review_integrations',
+    'webhook_logs',
+    'complaints',
+    'daily_checklists',
+    'notifications',
+    'audit_logs'
+  ];
+begin
+  foreach tbl in array outlet_tables loop
+    execute format(
+      'create policy %I on public.%I for select to authenticated using ((select private.is_active_outlet_member(outlet_id)))',
+      tbl || '_select_auth', tbl
+    );
+    execute format(
+      'create policy %I on public.%I for insert to authenticated with check ((select private.is_active_outlet_member(outlet_id)))',
+      tbl || '_insert_auth', tbl
+    );
+    execute format(
+      'create policy %I on public.%I for update to authenticated using ((select private.is_active_outlet_member(outlet_id))) with check ((select private.is_active_outlet_member(outlet_id)))',
+      tbl || '_update_auth', tbl
+    );
+    execute format(
+      'create policy %I on public.%I for delete to authenticated using ((select private.is_active_outlet_member(outlet_id)))',
+      tbl || '_delete_auth', tbl
+    );
+  end loop;
+end;
+$$;

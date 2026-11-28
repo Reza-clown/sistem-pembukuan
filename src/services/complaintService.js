@@ -1,58 +1,42 @@
+import { REVIEW_API_ENDPOINTS } from '../constants/reviewData';
 import {
-  INITIAL_COMPLAINTS,
-  REVIEW_API_ENDPOINTS,
-} from '../constants/reviewData';
+  formatSupabaseError,
+  requireSupabaseClient,
+} from '../lib/supabaseClient';
+import {
+  mapComplaintFromDb,
+  mapComplaintToDb,
+} from '../lib/supabaseMappers';
+import { dbState, emitDataSync } from '../lib/workspaceSync';
 import { getCurrentIsoNowWib } from '../utils/dateFormatter';
 import { sanitizeReviewText } from '../utils/sentimentFormatter';
 import { addSharedNotification } from './transactionService';
 
-const COMPLAINTS_STORAGE_KEY = 'pumpkinut_complaints_v1';
-const COMPLAINTS_SEED_KEY = 'pumpkinut_complaints_seed_v1';
-
-function readJsonStorage(key, fallback) {
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw);
-    return parsed ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function writeJsonStorage(key, value) {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore storage quota errors.
-  }
-}
-
 export function getComplaints() {
-  const stored = readJsonStorage(COMPLAINTS_STORAGE_KEY, null);
-  let seedVer = null;
-  try {
-    seedVer = window.localStorage.getItem(COMPLAINTS_SEED_KEY);
-  } catch {
-    seedVer = null;
-  }
-
-  if (!Array.isArray(stored) || stored.length === 0 || seedVer !== 'v1') {
-    writeJsonStorage(COMPLAINTS_STORAGE_KEY, INITIAL_COMPLAINTS);
-    try {
-      window.localStorage.setItem(COMPLAINTS_SEED_KEY, 'v1');
-    } catch {
-      // Ignore storage error.
-    }
-    return INITIAL_COMPLAINTS;
-  }
-
-  return stored;
+  return Array.isArray(dbState.complaints) ? dbState.complaints : [];
 }
 
-function saveComplaints(nextList) {
-  writeJsonStorage(COMPLAINTS_STORAGE_KEY, nextList);
-  return nextList;
+export async function fetchComplaints() {
+  const client = requireSupabaseClient();
+  const { data, error } = await client
+    .from('complaints')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(200);
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal memuat daftar tiket komplain pelanggan dari database.',
+        'Failed to load customer complaint tickets from database.',
+      ),
+    );
+  }
+
+  dbState.complaints = (data || []).map(mapComplaintFromDb);
+  emitDataSync('complaints');
+  return getComplaints();
 }
 
 function generateComplaintId(existing) {
@@ -66,9 +50,9 @@ function generateComplaintId(existing) {
 
 export async function createComplaint(
   payload,
-  actorName = 'Arif Yuridul Firdaus',
+  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 160));
+  const client = requireSupabaseClient();
   const cleanSummary = sanitizeReviewText(payload.summary);
   if (!cleanSummary || cleanSummary.length < 5) {
     throw new Error('Ringkasan keluhan wajib diisi minimal 5 karakter.');
@@ -76,10 +60,10 @@ export async function createComplaint(
 
   const current = getComplaints();
   const nowIso = getCurrentIsoNowWib();
-  const created = {
+  const draft = {
     id: generateComplaintId(current),
     reviewId: payload.reviewId || null,
-    outletId: payload.outletId || 'OUTLET-001',
+    outletId: payload.outletId || dbState.activeOutletId || 'OUTLET-001',
     category: payload.category || 'kualitas_produk',
     priority: payload.priority || 'medium',
     assignedStaffId: payload.assignedStaffId || null,
@@ -97,12 +81,29 @@ export async function createComplaint(
           : `Tiket keluhan dibuat oleh ${actorName}.`,
       },
     ],
-    createdAt: nowIso,
     resolvedAt: null,
   };
 
+  const { data, error } = await client
+    .from('complaints')
+    .insert(mapComplaintToDb(draft))
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal menyimpan tiket komplain pelanggan ke database.',
+        'Failed to create customer complaint ticket in database.',
+      ),
+    );
+  }
+
+  const created = mapComplaintFromDb(data);
   const nextList = [created, ...current];
-  saveComplaints(nextList);
+  dbState.complaints = nextList;
+  emitDataSync('complaints');
 
   addSharedNotification({
     id: `notif-cmp-${created.id}`,
@@ -126,9 +127,9 @@ export async function createComplaint(
 export async function assignComplaintStaff(
   complaintId,
   staffMember,
-  actorName = 'Arif Yuridul Firdaus',
+  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 140));
+  const client = requireSupabaseClient();
   const current = getComplaints();
   const target = current.find((c) => c.id === complaintId);
   if (!target) {
@@ -145,16 +146,35 @@ export async function assignComplaintStaff(
       : 'Penugasan staf dilepas.',
   };
 
-  const updated = {
-    ...target,
-    assignedStaffId: staffMember?.id || null,
-    assignedStaffName: staffMember?.name || null,
-    status: target.status === 'new' && staffMember ? 'in_progress' : target.status,
-    internalNotes: [noteEntry, ...(target.internalNotes || [])],
-  };
+  const nextStatus = target.status === 'new' && staffMember ? 'in_progress' : target.status;
+  const nextNotes = [noteEntry, ...(target.internalNotes || [])];
 
+  const { data, error } = await client
+    .from('complaints')
+    .update({
+      assigned_staff_id: staffMember?.id || null,
+      assigned_staff_name: staffMember?.name || null,
+      status: nextStatus,
+      internal_notes: nextNotes,
+    })
+    .eq('id', complaintId)
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal menugaskan PIC komplain di database.',
+        'Failed to assign complaint PIC in database.',
+      ),
+    );
+  }
+
+  const updated = mapComplaintFromDb(data);
   const nextList = current.map((c) => (c.id === complaintId ? updated : c));
-  saveComplaints(nextList);
+  dbState.complaints = nextList;
+  emitDataSync('complaints');
 
   return {
     complaint: updated,
@@ -167,9 +187,9 @@ export async function updateComplaintStatus(
   complaintId,
   nextStatus,
   noteText = '',
-  actorName = 'Arif Yuridul Firdaus',
+  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 140));
+  const client = requireSupabaseClient();
   const current = getComplaints();
   const target = current.find((c) => c.id === complaintId);
   if (!target) {
@@ -187,15 +207,34 @@ export async function updateComplaintStatus(
       : `Status komplain diubah menjadi "${nextStatus}".`,
   };
 
-  const updated = {
-    ...target,
-    status: nextStatus,
-    resolvedAt: nextStatus === 'resolved' ? nowIso : null,
-    internalNotes: [noteEntry, ...(target.internalNotes || [])],
-  };
+  const nextNotes = [noteEntry, ...(target.internalNotes || [])];
+  const resolvedAt = nextStatus === 'resolved' ? nowIso : null;
 
+  const { data, error } = await client
+    .from('complaints')
+    .update({
+      status: nextStatus,
+      resolved_at: resolvedAt,
+      internal_notes: nextNotes,
+    })
+    .eq('id', complaintId)
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal memperbarui status tiket komplain di database.',
+        'Failed to update complaint ticket status in database.',
+      ),
+    );
+  }
+
+  const updated = mapComplaintFromDb(data);
   const nextList = current.map((c) => (c.id === complaintId ? updated : c));
-  saveComplaints(nextList);
+  dbState.complaints = nextList;
+  emitDataSync('complaints');
 
   return {
     complaint: updated,
@@ -210,9 +249,9 @@ export async function updateComplaintStatus(
 export async function addComplaintInternalNote(
   complaintId,
   noteText,
-  actorName = 'Arif Yuridul Firdaus',
+  actorName = dbState.profile?.full_name || 'Arif Yuridul Firdaus',
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 120));
+  const client = requireSupabaseClient();
   const cleanNote = sanitizeReviewText(noteText);
   if (!cleanNote || cleanNote.length < 3) {
     throw new Error('Catatan tindak lanjut minimal 3 karakter.');
@@ -225,21 +264,37 @@ export async function addComplaintInternalNote(
   }
 
   const nowIso = getCurrentIsoNowWib();
-  const updated = {
-    ...target,
-    internalNotes: [
-      {
-        id: `NOTE-CMP-${Date.now()}`,
-        at: nowIso,
-        actor: actorName,
-        text: cleanNote,
-      },
-      ...(target.internalNotes || []),
-    ],
-  };
+  const nextNotes = [
+    {
+      id: `NOTE-CMP-${Date.now()}`,
+      at: nowIso,
+      actor: actorName,
+      text: cleanNote,
+    },
+    ...(target.internalNotes || []),
+  ];
 
+  const { data, error } = await client
+    .from('complaints')
+    .update({ internal_notes: nextNotes })
+    .eq('id', complaintId)
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal menambahkan catatan internal komplain di database.',
+        'Failed to add internal complaint note in database.',
+      ),
+    );
+  }
+
+  const updated = mapComplaintFromDb(data);
   const nextList = current.map((c) => (c.id === complaintId ? updated : c));
-  saveComplaints(nextList);
+  dbState.complaints = nextList;
+  emitDataSync('complaints');
 
   return {
     complaint: updated,

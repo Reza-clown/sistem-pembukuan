@@ -4,6 +4,17 @@ import {
   PERMISSION_ROLES,
   STAFF_ROLES,
 } from '../constants/staffData';
+import {
+  formatSupabaseError,
+  requireSupabaseClient,
+} from '../lib/supabaseClient';
+import { mapRoleFromDb } from '../lib/supabaseMappers';
+import {
+  appendAuditLog,
+  dbState,
+  emitDataSync,
+  getAuditLogsByModule,
+} from '../lib/workspaceSync';
 import { getCurrentIsoNowWib } from '../utils/dateFormatter';
 import { validatePasswordChange } from '../utils/userAccessValidation';
 
@@ -14,63 +25,20 @@ export const PERMISSION_API_ENDPOINTS = {
   UPDATE_USER_PASSWORD: '/api/v1/users/:id/password',
 };
 
-const ROLE_MATRIX_STORAGE_KEY = 'pumpkinut_role_permissions_v1';
-const STAFF_OVERRIDES_STORAGE_KEY = 'pumpkinut_staff_permission_overrides_v1';
-const PASSWORD_METADATA_STORAGE_KEY = 'pumpkinut_user_password_metadata_v1';
-const PERMISSION_AUDIT_STORAGE_KEY = 'pumpkinut_permission_audit_v1';
-
-// Volatile memory digest store for session password checks; raw secrets never enter localStorage.
 const sessionPasswordDigestStore = new Map();
 
-function readJsonStorage(key, fallback) {
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw);
-    return parsed ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function writeJsonStorage(key, value) {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore storage quota errors.
-  }
-}
-
-async function computeOneWayDigest(pinString, salt) {
-  const material = `${salt}:${String(pinString)}`;
-  if (window.crypto?.subtle) {
-    const encoded = new TextEncoder().encode(material);
-    const buffer = await window.crypto.subtle.digest('SHA-256', encoded);
-    return Array.from(new Uint8Array(buffer))
-      .map((byte) => byte.toString(16).padStart(2, '0'))
-      .join('');
-  }
-  // Fallback deterministic one-way FNV-1a mix for restricted contexts without crypto.subtle.
-  let h1 = 0x811c9dc5;
-  for (let i = 0; i < material.length; i += 1) {
-    h1 ^= material.charCodeAt(i);
-    h1 = Math.imul(h1, 0x01000193);
-  }
-  return `fnv_${(h1 >>> 0).toString(16).padStart(8, '0')}`;
-}
-
 export function getRolePermissionsMatrix() {
-  const stored = readJsonStorage(ROLE_MATRIX_STORAGE_KEY, null);
-  if (!stored || typeof stored !== 'object') {
-    writeJsonStorage(ROLE_MATRIX_STORAGE_KEY, INITIAL_ROLE_PERMISSIONS);
-    return INITIAL_ROLE_PERMISSIONS;
-  }
-  return { ...INITIAL_ROLE_PERMISSIONS, ...stored };
+  const matrix =
+    dbState.rolePermissionsMatrix && typeof dbState.rolePermissionsMatrix === 'object'
+      ? dbState.rolePermissionsMatrix
+      : {};
+  return { ...INITIAL_ROLE_PERMISSIONS, ...matrix };
 }
 
 export function getStaffPermissionOverrides() {
-  const stored = readJsonStorage(STAFF_OVERRIDES_STORAGE_KEY, {});
-  return stored && typeof stored === 'object' ? stored : {};
+  return dbState.staffPermissionsMap && typeof dbState.staffPermissionsMap === 'object'
+    ? dbState.staffPermissionsMap
+    : {};
 }
 
 export function resolvePermissionRoleForStaff(staffMember) {
@@ -120,8 +88,16 @@ export function hasCustomPermissionOverrides(staffMember) {
   };
 }
 
-export function getStaffAuthorizedOutlets() {
-  return ['OUTLET-001'];
+export function getStaffAuthorizedOutlets(staffMember = null) {
+  const overrides = getStaffPermissionOverrides();
+  const fromOverride = staffMember?.id ? overrides[staffMember.id]?.authorizedOutlets : null;
+  if (Array.isArray(fromOverride) && fromOverride.length > 0) {
+    return fromOverride;
+  }
+  if (Array.isArray(staffMember?.assignedOutletIds) && staffMember.assignedOutletIds.length > 0) {
+    return staffMember.assignedOutletIds;
+  }
+  return [dbState.activeOutletId || 'OUTLET-001'];
 }
 
 export function hasStaffCapability(staffMember, capability, outletId = null) {
@@ -143,48 +119,15 @@ export function assertPermission(actorStaff, capability, outletId = null) {
 }
 
 export function getPermissionAuditLogs() {
-  const list = readJsonStorage(PERMISSION_AUDIT_STORAGE_KEY, null);
-  if (Array.isArray(list) && list.length > 0) {
-    return list.map((item) => ({
-      category: 'permission',
-      ...item,
-    }));
-  }
-  const seed = [
-    {
-      id: 'AUD-PERM-001',
-      category: 'role',
-      actor: 'Arif Yuridul Firdaus',
-      target: 'Owner & Email Auth Policy',
-      summaryId: 'Kebijakan RBAC & autentikasi akun email aktif (v2.4 SOP).',
-      summaryEn: 'RBAC & email account authentication policy active (v2.4 SOP).',
-      at: '2026-11-19T05:30:00+07:00',
-    },
-  ];
-  writeJsonStorage(PERMISSION_AUDIT_STORAGE_KEY, seed);
-  return seed;
-}
-
-function appendPermissionAudit({
-  actor,
-  target,
-  category = 'permission',
-  summaryId,
-  summaryEn,
-}) {
-  const existing = getPermissionAuditLogs();
-  const entry = {
-    id: `AUD-PERM-${Date.now()}-${Math.floor(Math.random() * 90 + 10)}`,
-    category,
-    actor: actor || 'Arif Yuridul Firdaus',
-    target,
-    summaryId,
-    summaryEn,
-    at: getCurrentIsoNowWib(),
-  };
-  const next = [entry, ...existing].slice(0, 60);
-  writeJsonStorage(PERMISSION_AUDIT_STORAGE_KEY, next);
-  return next;
+  return getAuditLogsByModule('permission', 80).map((entry) => ({
+    id: entry.id,
+    category: entry.category || 'permission',
+    actor: entry.actor,
+    target: entry.target,
+    summaryId: entry.summaryId,
+    summaryEn: entry.summaryEn || entry.summaryId,
+    at: entry.at || entry.createdAt,
+  }));
 }
 
 export function logUserAccessAudit({
@@ -194,30 +137,60 @@ export function logUserAccessAudit({
   summaryId,
   summaryEn,
 }) {
-  return appendPermissionAudit({ actor, target, category, summaryId, summaryEn });
+  void appendAuditLog({
+    module: 'permission',
+    category,
+    action: category,
+    actor: actor || dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+    target,
+    summaryId,
+    summaryEn,
+  }).catch(() => {});
+  return getPermissionAuditLogs();
 }
 
 export async function updateRolePermissionMatrix(roleId, capabilitiesPatch, actorName) {
-  await new Promise((resolve) => setTimeout(resolve, 160));
+  const client = requireSupabaseClient();
   const current = getRolePermissionsMatrix();
   const existingRole = current[roleId];
   if (!existingRole) {
     throw new Error('Role akses tidak ditemukan.');
   }
+
+  const nextCapabilities = { ...existingRole, ...capabilitiesPatch };
+  const { error } = await client
+    .from('roles')
+    .update({ capabilities: nextCapabilities })
+    .eq('id', roleId);
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal memperbarui matriks izin role di database.',
+        'Failed to update role permission matrix in database.',
+      ),
+    );
+  }
+
   const updated = {
     ...current,
-    [roleId]: { ...existingRole, ...capabilitiesPatch },
+    [roleId]: nextCapabilities,
   };
-  writeJsonStorage(ROLE_MATRIX_STORAGE_KEY, updated);
+  dbState.rolePermissionsMatrix = updated;
+  emitDataSync('permissions');
 
   const roleInfo = PERMISSION_ROLES.find((r) => r.id === roleId);
-  appendPermissionAudit({
-    actor: actorName,
-    target: roleInfo?.labelId || roleId,
+  await appendAuditLog({
+    module: 'permission',
+    entityId: roleId,
     category: 'role',
+    action: 'role_updated',
+    actor: actorName || dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+    target: roleInfo?.labelId || roleId,
     summaryId: `Izin default role "${roleInfo?.labelId || roleId}" diperbarui.`,
     summaryEn: `Default permissions updated for role "${roleInfo?.labelEn || roleId}".`,
-  });
+  }).catch(() => {});
 
   return {
     matrix: updated,
@@ -233,7 +206,7 @@ export async function updateStaffPermissions({
   authorizedOutlets,
   actorName,
 }) {
-  await new Promise((resolve) => setTimeout(resolve, 180));
+  const client = requireSupabaseClient();
   const matrix = getRolePermissionsMatrix();
   const roleBase = matrix[permissionRole] || INITIAL_ROLE_PERMISSIONS.cashier;
   const normalizedCaps = {};
@@ -250,28 +223,81 @@ export async function updateStaffPermissions({
     (cap) => Boolean(normalizedCaps[cap.id]) === Boolean(roleBase[cap.id]),
   );
 
-  const overrides = getStaffPermissionOverrides();
+  const outletList = Array.isArray(authorizedOutlets) && authorizedOutlets.length > 0
+    ? authorizedOutlets
+    : [dbState.activeOutletId || 'OUTLET-001'];
+  const effectiveCapabilities = matchesRoleDefault ? {} : normalizedCaps;
+
+  const { data, error } = await client
+    .from('staff_permissions')
+    .upsert(
+      {
+        staff_id: staffId,
+        outlet_id: outletList[0] || 'OUTLET-001',
+        permission_role: permissionRole,
+        capabilities: effectiveCapabilities,
+        authorized_outlets: outletList,
+      },
+      { onConflict: 'staff_id' },
+    )
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal menyimpan hak akses staf ke database.',
+        'Failed to save staff permissions to database.',
+      ),
+    );
+  }
+
+  // Keep staff_members.permission_role and linked profiles.role_id synchronized
+  const staffTarget = (dbState.staffMembers || []).find((m) => m.id === staffId);
+  await client
+    .from('staff_members')
+    .update({ permission_role: permissionRole })
+    .eq('id', staffId);
+
+  if (staffTarget?.authUserId) {
+    await client
+      .from('profiles')
+      .update({
+        role_id: permissionRole,
+        custom_permissions: effectiveCapabilities,
+      })
+      .eq('id', staffTarget.authUserId);
+  }
+
   const nextOverrides = {
-    ...overrides,
+    ...getStaffPermissionOverrides(),
     [staffId]: {
-      permissionRole,
-      capabilities: matchesRoleDefault ? {} : normalizedCaps,
-      authorizedOutlets: Array.isArray(authorizedOutlets)
-        ? authorizedOutlets
-        : ['OUTLET-001'],
-      updatedAt: getCurrentIsoNowWib(),
+      permissionRole: data.permission_role,
+      capabilities: data.capabilities || {},
+      authorizedOutlets: Array.isArray(data.authorized_outlets)
+        ? data.authorized_outlets
+        : outletList,
+      updatedAt: data.updated_at || getCurrentIsoNowWib(),
     },
   };
-  writeJsonStorage(STAFF_OVERRIDES_STORAGE_KEY, nextOverrides);
+  dbState.staffPermissionsMap = nextOverrides;
+  dbState.staffMembers = (dbState.staffMembers || []).map((m) =>
+    m.id === staffId ? { ...m, permissionRole } : m,
+  );
+  emitDataSync('permissions');
 
   const roleInfo = PERMISSION_ROLES.find((r) => r.id === permissionRole);
-  appendPermissionAudit({
-    actor: actorName,
-    target: `${staffName} (${staffId})`,
+  await appendAuditLog({
+    module: 'permission',
+    entityId: staffId,
     category: 'permission',
+    action: 'staff_permission_updated',
+    actor: actorName || dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+    target: `${staffName} (${staffId})`,
     summaryId: `Role (${roleInfo?.labelId || permissionRole}) & izin spesifik ${staffName} diperbarui.`,
     summaryEn: `Role (${roleInfo?.labelEn || permissionRole}) & permissions updated for ${staffName}.`,
-  });
+  }).catch(() => {});
 
   return {
     overrides: nextOverrides,
@@ -285,30 +311,60 @@ export async function resetStaffPermissionsToRoleDefault(
   permissionRole,
   actorName,
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 140));
+  const client = requireSupabaseClient();
   const overrides = getStaffPermissionOverrides();
   const resolvedRole =
     permissionRole || overrides[staffId]?.permissionRole || 'cashier';
+  const outletList = overrides[staffId]?.authorizedOutlets || [dbState.activeOutletId || 'OUTLET-001'];
+
+  const { data, error } = await client
+    .from('staff_permissions')
+    .upsert(
+      {
+        staff_id: staffId,
+        outlet_id: outletList[0] || 'OUTLET-001',
+        permission_role: resolvedRole,
+        capabilities: {},
+        authorized_outlets: outletList,
+      },
+      { onConflict: 'staff_id' },
+    )
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal mereset hak akses staf ke default role di database.',
+        'Failed to reset staff permissions in database.',
+      ),
+    );
+  }
 
   const nextOverrides = {
     ...overrides,
     [staffId]: {
       permissionRole: resolvedRole,
       capabilities: {},
-      authorizedOutlets: overrides[staffId]?.authorizedOutlets || ['OUTLET-001'],
-      updatedAt: getCurrentIsoNowWib(),
+      authorizedOutlets: outletList,
+      updatedAt: data.updated_at || getCurrentIsoNowWib(),
     },
   };
-  writeJsonStorage(STAFF_OVERRIDES_STORAGE_KEY, nextOverrides);
+  dbState.staffPermissionsMap = nextOverrides;
+  emitDataSync('permissions');
 
   const roleInfo = PERMISSION_ROLES.find((r) => r.id === resolvedRole);
-  appendPermissionAudit({
-    actor: actorName,
-    target: `${staffName} (${staffId})`,
+  await appendAuditLog({
+    module: 'permission',
+    entityId: staffId,
     category: 'permission',
+    action: 'permission_reset',
+    actor: actorName || dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+    target: `${staffName} (${staffId})`,
     summaryId: `Izin ${staffName} dikembalikan ke default role "${roleInfo?.labelId || resolvedRole}".`,
     summaryEn: `Permissions for ${staffName} reset to "${roleInfo?.labelEn || resolvedRole}" role defaults.`,
-  });
+  }).catch(() => {});
 
   return {
     overrides: nextOverrides,
@@ -317,8 +373,13 @@ export async function resetStaffPermissionsToRoleDefault(
 }
 
 export function getPasswordMetadataMap() {
-  const stored = readJsonStorage(PASSWORD_METADATA_STORAGE_KEY, {});
-  return stored && typeof stored === 'object' ? stored : {};
+  const map = {};
+  for (const member of dbState.staffMembers || []) {
+    if (member.passwordMeta && typeof member.passwordMeta === 'object') {
+      map[member.id] = member.passwordMeta;
+    }
+  }
+  return map;
 }
 
 export function getUserPasswordPolicyState(staffMember) {
@@ -326,13 +387,14 @@ export function getUserPasswordPolicyState(staffMember) {
   const entry = metaMap[staffMember?.id];
   return {
     passwordConfigured: Boolean(
-      entry?.passwordConfigured ?? Boolean(staffMember?.email),
+      entry?.passwordConfigured ?? entry?.passwordSet ?? Boolean(staffMember?.email),
     ),
     hasSessionDigest: Boolean(
-      staffMember?.id && sessionPasswordDigestStore.has(staffMember.id),
+      (staffMember?.id && sessionPasswordDigestStore.has(staffMember.id)) ||
+        entry?.passwordConfigured,
     ),
     updatedAt: entry?.updatedAt || null,
-    mustChangeOnNextLogin: Boolean(entry?.mustChangeOnNextLogin),
+    mustChangeOnNextLogin: Boolean(entry?.mustChangeOnNextLogin ?? entry?.requireReset),
     updatedBy: entry?.updatedBy || null,
     strengthLevel: entry?.strengthLevel || null,
   };
@@ -348,7 +410,7 @@ export async function updateUserPassword({
   actorName,
   lang = 'ID',
 }) {
-  await new Promise((resolve) => setTimeout(resolve, 180));
+  const client = requireSupabaseClient();
   const validation = validatePasswordChange(
     { newPassword, confirmPassword },
     lang,
@@ -358,33 +420,76 @@ export async function updateUserPassword({
     throw new Error(firstMsg || 'Password baru tidak memenuhi syarat.');
   }
 
-  const salt = `${staffId}-pwd-${Date.now()}`;
-  const digest = await computeOneWayDigest(newPassword, salt);
-  // Raw passwords never enter localStorage; store one-way digest only in volatile memory.
-  sessionPasswordDigestStore.set(staffId, { salt, digest });
+  const targetStaff = (dbState.staffMembers || []).find((m) => m.id === staffId);
+  const isSelf =
+    Boolean(dbState.activeUserId) &&
+    ((targetStaff?.authUserId && targetStaff.authUserId === dbState.activeUserId) ||
+      (email &&
+        dbState.profile?.email &&
+        String(email).trim().toLowerCase() ===
+          String(dbState.profile.email).trim().toLowerCase()));
+
+  if (isSelf) {
+    const { error: authErr } = await client.auth.updateUser({
+      password: newPassword,
+    });
+    if (authErr) {
+      throw new Error(
+        formatSupabaseError(
+          authErr,
+          'Gagal memperbarui kata sandi akun di Supabase Auth.',
+          'Failed to update password in Supabase Auth.',
+        ),
+      );
+    }
+  }
 
   const nowIso = getCurrentIsoNowWib();
-  const actor = actorName || 'Arif Yuridul Firdaus';
-  const metaMap = getPasswordMetadataMap();
-  const nextMeta = {
-    ...metaMap,
-    [staffId]: {
-      passwordConfigured: true,
-      updatedAt: nowIso,
-      mustChangeOnNextLogin: Boolean(mustChangeOnNextLogin),
-      updatedBy: actor,
-      strengthLevel: validation.strength.level,
-    },
+  const actor = actorName || dbState.profile?.full_name || 'Arif Yuridul Firdaus';
+  const nextPasswordMeta = {
+    passwordConfigured: true,
+    passwordSet: true,
+    updatedAt: nowIso,
+    mustChangeOnNextLogin: Boolean(mustChangeOnNextLogin),
+    requireReset: Boolean(mustChangeOnNextLogin),
+    updatedBy: actor,
+    strengthLevel: validation.strength.level,
   };
-  writeJsonStorage(PASSWORD_METADATA_STORAGE_KEY, nextMeta);
 
-  appendPermissionAudit({
+  const { error: dbErr } = await client
+    .from('staff_members')
+    .update({ password_meta: nextPasswordMeta })
+    .eq('id', staffId);
+
+  if (dbErr) {
+    throw new Error(
+      formatSupabaseError(
+        dbErr,
+        'Gagal menyimpan metadata keamanan password ke database.',
+        'Failed to save password security metadata to database.',
+      ),
+    );
+  }
+
+  dbState.staffMembers = (dbState.staffMembers || []).map((m) =>
+    m.id === staffId ? { ...m, passwordMeta: nextPasswordMeta } : m,
+  );
+  emitDataSync('permissions');
+
+  await appendAuditLog({
+    module: 'permission',
+    entityId: staffId,
+    category: 'password',
+    action: 'password_updated',
     actor,
     target: `${staffName} (${email || staffId})`,
-    category: 'password',
-    summaryId: `Password akun login ${staffName} diperbarui (hash SHA-256 sesi aktif).`,
-    summaryEn: `Login password updated for ${staffName} (active session SHA-256 hash).`,
-  });
+    summaryId: isSelf
+      ? `Password akun ${staffName} diperbarui langsung di Supabase Auth.`
+      : `Kebijakan password ${staffName} diperbarui di database (ubah password user lain via email reset / Dashboard Auth).`,
+    summaryEn: isSelf
+      ? `Password updated in Supabase Auth for ${staffName}.`
+      : `Password policy updated for ${staffName} (admin password reset via reset email / Dashboard Auth).`,
+  }).catch(() => {});
 
   return {
     passwordConfigured: true,
@@ -399,8 +504,8 @@ export async function updateUserPassword({
 export async function verifyUserLoginCredentials({
   email = '',
   password = '',
-  staffList = [],
 } = {}) {
+  const client = requireSupabaseClient();
   const cleanEmail = String(email ?? '').trim().toLowerCase();
   const rawPassword = String(password ?? '');
 
@@ -413,49 +518,70 @@ export async function verifyUserLoginCredentials({
     };
   }
 
-  const matchedUser = staffList.find(
-    (item) => String(item.email || '').trim().toLowerCase() === cleanEmail,
-  );
+  const { data, error } = await client.auth.signInWithPassword({
+    email: cleanEmail,
+    password: rawPassword,
+  });
 
-  if (!matchedUser) {
-    return { ok: true, user: null };
-  }
-
-  if (matchedUser.status === 'inactive') {
+  if (error || !data?.user) {
     return {
       ok: false,
-      user: matchedUser,
-      reason: 'inactive',
-      messageId:
-        'Akun pengguna ini sedang dinonaktifkan. Hubungi Owner atau Admin untuk mengaktifkan kembali.',
-      messageEn:
-        'This user account is currently deactivated. Contact your Owner or Admin to reactivate it.',
+      reason: 'invalid_password',
+      messageId: 'Email atau kata sandi tidak cocok.',
+      messageEn: 'Email or password does not match.',
     };
   }
 
-  const sessionDigest = sessionPasswordDigestStore.get(matchedUser.id);
-  if (sessionDigest) {
-    const attemptDigest = await computeOneWayDigest(rawPassword, sessionDigest.salt);
-    if (attemptDigest !== sessionDigest.digest) {
-      return {
-        ok: false,
-        user: matchedUser,
-        reason: 'invalid_password',
-        messageId:
-          'Kata sandi tidak sesuai dengan password terbaru akun ini.',
-        messageEn:
-          'Password does not match the updated credential for this account.',
-      };
-    }
-  }
-
-  return { ok: true, user: matchedUser };
+  return { ok: true, user: data.user };
 }
 
 export async function fetchPermissionCatalog() {
-  await new Promise((resolve) => setTimeout(resolve, 120));
+  const client = requireSupabaseClient();
+  const [rolesRes, permRes, auditRes] = await Promise.all([
+    client.from('roles').select('*').order('id', { ascending: true }),
+    client.from('staff_permissions').select('*'),
+    client
+      .from('audit_logs')
+      .select('*')
+      .eq('module', 'permission')
+      .order('created_at', { ascending: false })
+      .limit(80),
+  ]);
+
+  const err = rolesRes.error || permRes.error || auditRes.error;
+  if (err) {
+    throw new Error(
+      formatSupabaseError(
+        err,
+        'Gagal memuat katalog role dan hak akses dari database.',
+        'Failed to load roles and permissions catalog from database.',
+      ),
+    );
+  }
+
+  dbState.roles = (rolesRes.data || []).map(mapRoleFromDb);
+  const matrix = {};
+  dbState.roles.forEach((role) => {
+    matrix[role.id] = { ...(role.capabilities || {}) };
+  });
+  dbState.rolePermissionsMatrix = matrix;
+
+  const permMap = {};
+  (permRes.data || []).forEach((row) => {
+    permMap[row.staff_id] = {
+      permissionRole: row.permission_role,
+      capabilities: row.capabilities || {},
+      authorizedOutlets: Array.isArray(row.authorized_outlets)
+        ? row.authorized_outlets
+        : [row.outlet_id || 'OUTLET-001'],
+      updatedAt: row.updated_at,
+    };
+  });
+  dbState.staffPermissionsMap = permMap;
+  emitDataSync('permissions');
+
   return {
-    roles: PERMISSION_ROLES,
+    roles: dbState.roles.length > 0 ? dbState.roles : PERMISSION_ROLES,
     capabilities: PERMISSION_CAPABILITIES,
     matrix: getRolePermissionsMatrix(),
     overrides: getStaffPermissionOverrides(),

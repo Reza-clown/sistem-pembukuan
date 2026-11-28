@@ -1,14 +1,23 @@
-import { INITIAL_NOTIFICATIONS } from '../constants/dashboardData';
 import {
-  INITIAL_RECENT_POS_TRANSACTIONS,
   NON_CASH_ACCOUNTS,
   OUTLET_CASHIER_SESSION,
   TRANSACTION_CATEGORIES,
 } from '../constants/transactionData';
-import { formatRupiah } from '../utils/currency';
 import {
-  resolvePaymentMethodInfo,
-} from '../utils/transactionFilters';
+  formatSupabaseError,
+  requireSupabaseClient,
+  supabase,
+} from '../lib/supabaseClient';
+import {
+  mapTransactionFromDb,
+  mapTransactionToDb,
+} from '../lib/supabaseMappers';
+import {
+  dbState,
+  emitDataSync,
+  persistNotificationToDb,
+} from '../lib/workspaceSync';
+import { formatRupiah } from '../utils/currency';
 import {
   formatWibDateOnly,
   formatWibTimeOnly,
@@ -31,41 +40,6 @@ export const TRANSACTION_API_ENDPOINTS = {
   RECENT_TRANSACTIONS: '/api/v1/transactions/recent',
 };
 
-// Local browser storage acts only as a single-device demo fallback until REST API is connected.
-const TRANSACTIONS_STORAGE_KEY = 'pumpkinut_pos_transactions_v2';
-const LEDGER_SEED_VERSION_KEY = 'pumpkinut_pos_ledger_seed_v3';
-const CUSTOM_CATEGORIES_STORAGE_KEY = 'pumpkinut_pos_custom_categories_v1';
-const SHARED_NOTIFICATIONS_KEY = 'pumpkinut_shared_notifications_v2';
-
-let recentTransactionsCache = {
-  raw: null,
-  seedVersion: null,
-  sorted: null,
-};
-
-function readJsonStorage(key, fallback) {
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw);
-    return parsed ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function writeJsonStorage(key, value) {
-  try {
-    const raw = JSON.stringify(value);
-    window.localStorage.setItem(key, raw);
-    if (key === TRANSACTIONS_STORAGE_KEY) {
-      recentTransactionsCache = { raw: null, seedVersion: null, sorted: null };
-    }
-  } catch {
-    // Ignore storage quota errors in private browsing mode.
-  }
-}
-
 function sortByNewest(items) {
   return [...items].sort((a, b) => {
     const dateA = new Date(a.transactionDate || a.createdAt || 0).getTime();
@@ -76,13 +50,12 @@ function sortByNewest(items) {
 }
 
 export function getCustomCategories() {
-  const stored = readJsonStorage(CUSTOM_CATEGORIES_STORAGE_KEY, null);
-  if (!stored || typeof stored !== 'object') {
-    return { income: [], expense: [] };
-  }
+  const list = Array.isArray(dbState.transactionCategories)
+    ? dbState.transactionCategories
+    : [];
   return {
-    income: Array.isArray(stored.income) ? stored.income : [],
-    expense: Array.isArray(stored.expense) ? stored.expense : [],
+    income: list.filter((c) => c.type === 'income'),
+    expense: list.filter((c) => c.type === 'expense'),
   };
 }
 
@@ -114,8 +87,11 @@ export function addCustomCategory(type, labelId, labelEn = labelId) {
     throw new Error('Kategori dengan nama tersebut sudah tersedia.');
   }
 
+  const outletId = dbState.activeOutletId || OUTLET_CASHIER_SESSION.outletId;
   const newCategory = {
     id: newId,
+    outletId,
+    type,
     labelId: cleanIdLabel,
     labelEn: cleanEnLabel || cleanIdLabel,
     badgeId: cleanIdLabel.split(' ').slice(0, 2).join(' '),
@@ -124,108 +100,29 @@ export function addCustomCategory(type, labelId, labelEn = labelId) {
     isCustom: true,
   };
 
-  const currentCustom = getCustomCategories();
-  const updatedCustom = {
-    ...currentCustom,
-    [type]: [...(currentCustom[type] || []), newCategory],
-  };
-  writeJsonStorage(CUSTOM_CATEGORIES_STORAGE_KEY, updatedCustom);
+  dbState.transactionCategories = [...(dbState.transactionCategories || []), newCategory];
+  emitDataSync('transactionCategories');
+
+  if (supabase) {
+    void supabase.from('transaction_categories').upsert({
+      id: newCategory.id,
+      outlet_id: outletId,
+      type,
+      label_id: newCategory.labelId,
+      label_en: newCategory.labelEn,
+      badge_id: newCategory.badgeId,
+      badge_en: newCategory.badgeEn,
+      icon: newCategory.icon,
+      is_custom: true,
+    });
+  }
+
   return newCategory;
 }
 
 export function getRecentTransactions() {
-  let raw = null;
-  let seedVersion = null;
-  try {
-    raw = window.localStorage.getItem(TRANSACTIONS_STORAGE_KEY);
-    seedVersion = window.localStorage.getItem(LEDGER_SEED_VERSION_KEY);
-  } catch {
-    raw = null;
-    seedVersion = null;
-  }
-
-  if (
-    raw &&
-    seedVersion === 'v3' &&
-    recentTransactionsCache.raw === raw &&
-    recentTransactionsCache.seedVersion === 'v3' &&
-    Array.isArray(recentTransactionsCache.sorted)
-  ) {
-    return recentTransactionsCache.sorted.slice();
-  }
-
-  const stored = readJsonStorage(TRANSACTIONS_STORAGE_KEY, null);
-
-  if (!Array.isArray(stored) || stored.length === 0) {
-    writeJsonStorage(TRANSACTIONS_STORAGE_KEY, INITIAL_RECENT_POS_TRANSACTIONS);
-    try {
-      window.localStorage.setItem(LEDGER_SEED_VERSION_KEY, 'v3');
-    } catch {
-      // Ignore storage errors in private browsing.
-    }
-    const seededSorted = sortByNewest(INITIAL_RECENT_POS_TRANSACTIONS);
-    try {
-      recentTransactionsCache = {
-        raw: window.localStorage.getItem(TRANSACTIONS_STORAGE_KEY),
-        seedVersion: 'v3',
-        sorted: seededSorted,
-      };
-    } catch {
-      // Ignore storage read errors.
-    }
-    return seededSorted.slice();
-  }
-
-  const normalizeOutlet = (list) =>
-    list.map((item) => {
-      const normalizedDesc =
-        typeof item.description === 'string'
-          ? item.description.replace(/PumpkinItuFood/gi, 'PumpkinutFood')
-          : item.description;
-      if (
-        item.outletName === 'PumpkinItuFood Gerai Pusat' ||
-        item.outletName === 'PumpkinItuFood Khas Cepu' ||
-        item.outletId !== 'OUTLET-001'
-      ) {
-        return {
-          ...item,
-          description: normalizedDesc,
-          outletId: 'OUTLET-001',
-          outletName: OUTLET_CASHIER_SESSION.outletName,
-        };
-      }
-      return normalizedDesc !== item.description
-        ? { ...item, description: normalizedDesc }
-        : item;
-    });
-
-  if (seedVersion !== 'v3') {
-    const existingIds = new Set(stored.map((item) => item.id));
-    const missingSeeds = INITIAL_RECENT_POS_TRANSACTIONS.filter(
-      (seed) => !existingIds.has(seed.id),
-    );
-    const merged = sortByNewest(normalizeOutlet([...stored, ...missingSeeds]));
-    writeJsonStorage(TRANSACTIONS_STORAGE_KEY, merged);
-    try {
-      window.localStorage.setItem(LEDGER_SEED_VERSION_KEY, 'v3');
-      recentTransactionsCache = {
-        raw: window.localStorage.getItem(TRANSACTIONS_STORAGE_KEY),
-        seedVersion: 'v3',
-        sorted: merged,
-      };
-    } catch {
-      // Ignore storage errors in private browsing.
-    }
-    return merged.slice();
-  }
-
-  const sorted = sortByNewest(normalizeOutlet(stored));
-  recentTransactionsCache = {
-    raw,
-    seedVersion: 'v3',
-    sorted,
-  };
-  return sorted.slice();
+  const list = Array.isArray(dbState.transactions) ? dbState.transactions : [];
+  return sortByNewest(list);
 }
 
 function generateTransactionId(existingList, isoDate) {
@@ -260,29 +157,58 @@ export function buildTransactionQueryParams(filters = {}) {
 }
 
 export async function fetchTransactionLedger(filters = {}) {
+  const client = requireSupabaseClient();
   const params = buildTransactionQueryParams(filters);
-  // Simulate lightweight network latency for consistent loading-state transitions until Axios backend is wired.
-  await new Promise((resolve) => setTimeout(resolve, 140));
-  const transactions = getRecentTransactions();
+
+  const [trxRes, catRes] = await Promise.all([
+    client.from('transactions').select('*').order('transaction_date', { ascending: false }).limit(500),
+    client.from('transaction_categories').select('*').order('created_at', { ascending: true }),
+  ]);
+
+  const err = trxRes.error || catRes.error;
+  if (err) {
+    throw new Error(
+      formatSupabaseError(
+        err,
+        'Gagal memuat daftar transaksi dari database Supabase.',
+        'Failed to load transactions from Supabase database.',
+      ),
+    );
+  }
+
+  dbState.transactions = sortByNewest((trxRes.data || []).map(mapTransactionFromDb));
+  dbState.transactionCategories = (catRes.data || []).map((row) => ({
+    id: row.id,
+    outletId: row.outlet_id,
+    type: row.type,
+    labelId: row.label_id,
+    labelEn: row.label_en,
+    badgeId: row.badge_id,
+    badgeEn: row.badge_en,
+    icon: row.icon || 'Tag',
+    isCustom: row.is_custom !== false,
+  }));
+  emitDataSync('transactions');
+
   return {
-    sourceMode: 'demo',
+    sourceMode: 'supabase',
     endpoint: TRANSACTION_API_ENDPOINTS.LIST_TRANSACTIONS,
     params,
-    transactions,
+    transactions: getRecentTransactions(),
     lastSyncedAt: toWibIsoString(),
   };
 }
 
 export async function createTransaction(payload) {
-  await new Promise((resolve) => setTimeout(resolve, 320));
-
+  const client = requireSupabaseClient();
   const currentList = getRecentTransactions();
   const trimmedReceipt = String(payload.receiptNumber ?? '').trim();
+  const activeOutletId = dbState.activeOutletId || OUTLET_CASHIER_SESSION.outletId;
 
   if (trimmedReceipt) {
     const duplicate = currentList.some(
       (trx) =>
-        trx.outletId === OUTLET_CASHIER_SESSION.outletId &&
+        trx.outletId === activeOutletId &&
         trx.receiptNumber &&
         trx.receiptNumber.toLowerCase() === trimmedReceipt.toLowerCase(),
     );
@@ -306,17 +232,22 @@ export async function createTransaction(payload) {
     : 'confirmed';
   const txId = generateTransactionId(currentList, isoTransactionDate);
 
-  const liveSettings = readJsonStorage('pumpkinut_outlet_settings_v1', null);
+  const liveSettings = dbState.outletSettings;
   const liveOutletName =
     liveSettings?.profile?.displayName || OUTLET_CASHIER_SESSION.outletName;
   const liveCashierName =
-    liveSettings?.owner?.name || OUTLET_CASHIER_SESSION.cashierName;
+    dbState.profile?.full_name ||
+    liveSettings?.owner?.name ||
+    OUTLET_CASHIER_SESSION.cashierName;
+  const liveCashierId =
+    dbState.profile?.staff_id || OUTLET_CASHIER_SESSION.cashierId;
 
-  const created = {
+  const draft = {
     id: txId,
-    outletId: OUTLET_CASHIER_SESSION.outletId,
+    outletId: activeOutletId,
     outletName: liveOutletName,
-    cashierId: OUTLET_CASHIER_SESSION.cashierId,
+    userId: dbState.activeUserId || null,
+    cashierId: liveCashierId,
     cashierName: liveCashierName,
     type: payload.type,
     category: payload.category,
@@ -343,8 +274,6 @@ export async function createTransaction(payload) {
     notes: String(payload.notes ?? '').trim(),
     menuItems: Array.isArray(payload.menuItems) ? payload.menuItems : [],
     status: digitalPaymentStatus === 'pending' ? 'pending' : 'completed',
-    createdAt: nowIso,
-    updatedAt: nowIso,
     auditTrail: [
       {
         action: 'created',
@@ -357,8 +286,23 @@ export async function createTransaction(payload) {
     isDemoSeed: false,
   };
 
-  const nextList = sortByNewest([created, ...currentList]);
-  writeJsonStorage(TRANSACTIONS_STORAGE_KEY, nextList);
+  const { data, error } = await client
+    .from('transactions')
+    .insert(mapTransactionToDb(draft))
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal menyimpan transaksi baru ke database.',
+        'Failed to save new transaction to database.',
+      ),
+    );
+  }
+
+  let created = mapTransactionFromDb(data);
 
   let inventoryDeduction = { skipped: true };
   if (
@@ -371,10 +315,25 @@ export async function createTransaction(payload) {
         created,
         created.cashierName,
       );
+      if (!inventoryDeduction?.skipped && inventoryDeduction?.inventoryConsumed) {
+        const { data: updatedRow } = await client
+          .from('transactions')
+          .update({ inventory_consumed: inventoryDeduction.inventoryConsumed })
+          .eq('id', created.id)
+          .select('*')
+          .single();
+        if (updatedRow) {
+          created = mapTransactionFromDb(updatedRow);
+        }
+      }
     } catch {
       // Preserve saved ledger entry even if optional inventory deduction fails.
     }
   }
+
+  const nextList = sortByNewest([created, ...currentList]);
+  dbState.transactions = nextList;
+  emitDataSync('transactions');
 
   const amountDisplay = formatRupiah(created.amount, true);
   const timeDisplay = formatWibTimeOnly(created.transactionDate);
@@ -408,10 +367,9 @@ export async function createTransaction(payload) {
 export async function updateTransaction(
   trxId,
   payload,
-  actor = OUTLET_CASHIER_SESSION.cashierName,
+  actor = dbState.profile?.full_name || OUTLET_CASHIER_SESSION.cashierName,
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 260));
-
+  const client = requireSupabaseClient();
   const currentList = getRecentTransactions();
   const target = currentList.find((item) => item.id === trxId);
   if (!target) {
@@ -509,7 +467,7 @@ export async function updateTransaction(
         },
       ];
 
-  const updated = {
+  const draft = {
     ...target,
     type: nextType,
     category: payload.category,
@@ -524,21 +482,36 @@ export async function updateTransaction(
     receiptNumber: trimmedReceipt,
     customerName: String(payload.customerName ?? '').trim(),
     notes: String(payload.notes ?? '').trim(),
-    updatedAt: nowIso,
     updatedBy: actor,
     auditTrail: [auditEntry, ...existingTrail],
   };
 
+  const dbRow = mapTransactionToDb(draft);
+  delete dbRow.id;
+
+  const { data, error } = await client
+    .from('transactions')
+    .update(dbRow)
+    .eq('id', trxId)
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal memperbarui data transaksi di database.',
+        'Failed to update transaction in database.',
+      ),
+    );
+  }
+
+  const updated = mapTransactionFromDb(data);
   const nextList = sortByNewest(
     currentList.map((item) => (item.id === trxId ? updated : item)),
   );
-  writeJsonStorage(TRANSACTIONS_STORAGE_KEY, nextList);
-
-  try {
-    await reverseInventoryForVoidedTransaction(trxId, actor);
-  } catch {
-    // Keep void status committed even if no linked recipe deductions existed.
-  }
+  dbState.transactions = nextList;
+  emitDataSync('transactions');
 
   addSharedNotification({
     id: `notif-edit-${trxId}-${Date.now()}`,
@@ -562,10 +535,9 @@ export async function updateTransaction(
 export async function voidTransaction(
   trxId,
   reason,
-  actor = OUTLET_CASHIER_SESSION.cashierName,
+  actor = dbState.profile?.full_name || OUTLET_CASHIER_SESSION.cashierName,
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 260));
-
+  const client = requireSupabaseClient();
   const cleanReason = String(reason ?? '').trim();
   if (cleanReason.length < 3) {
     throw new Error('Alasan pembatalan wajib diisi minimal 3 karakter.');
@@ -601,21 +573,41 @@ export async function voidTransaction(
     noteEn: `Voided: ${cleanReason}`,
   };
 
-  const updated = {
-    ...target,
-    status: 'cancelled',
-    voidReason: cleanReason,
-    voidedBy: actor,
-    voidedAt: nowIso,
-    updatedAt: nowIso,
-    updatedBy: actor,
-    auditTrail: [auditEntry, ...existingTrail],
-  };
+  const nextConsumed = target.inventoryConsumed
+    ? { ...target.inventoryConsumed, reversed: true, reversedAt: nowIso }
+    : target.inventoryConsumed;
 
+  const { data, error } = await client
+    .from('transactions')
+    .update({
+      status: 'cancelled',
+      void_reason: cleanReason,
+      voided_by: actor,
+      voided_at: nowIso,
+      updated_by: actor,
+      audit_trail: [auditEntry, ...existingTrail],
+      inventory_consumed: nextConsumed || null,
+    })
+    .eq('id', trxId)
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal membatalkan transaksi (Void) di database.',
+        'Failed to void transaction in database.',
+      ),
+    );
+  }
+
+  const updated = mapTransactionFromDb(data);
   const nextList = sortByNewest(
     currentList.map((item) => (item.id === trxId ? updated : item)),
   );
-  writeJsonStorage(TRANSACTIONS_STORAGE_KEY, nextList);
+  dbState.transactions = nextList;
+  emitDataSync('transactions');
 
   try {
     await reverseInventoryForVoidedTransaction(trxId, actor);
@@ -822,18 +814,15 @@ export function getTransactionLedgerTotals() {
 }
 
 export function getSharedNotifications() {
-  const stored = readJsonStorage(SHARED_NOTIFICATIONS_KEY, null);
-  if (!Array.isArray(stored) || stored.length === 0) {
-    writeJsonStorage(SHARED_NOTIFICATIONS_KEY, INITIAL_NOTIFICATIONS);
-    return INITIAL_NOTIFICATIONS;
-  }
-  return stored;
+  return Array.isArray(dbState.notifications) ? dbState.notifications : [];
 }
 
 export function addSharedNotification(notification) {
   const current = getSharedNotifications();
-  const next = [notification, ...current].slice(0, 20);
-  writeJsonStorage(SHARED_NOTIFICATIONS_KEY, next);
+  const next = [notification, ...current].slice(0, 40);
+  dbState.notifications = next;
+  emitDataSync('notifications');
+  void persistNotificationToDb(notification);
   return next;
 }
 
@@ -842,7 +831,16 @@ export function markAllSharedNotificationsRead() {
     ...item,
     unread: false,
   }));
-  writeJsonStorage(SHARED_NOTIFICATIONS_KEY, next);
+  dbState.notifications = next;
+  emitDataSync('notifications');
+
+  if (supabase && dbState.activeUserId) {
+    void supabase
+      .from('notifications')
+      .update({ unread: false })
+      .eq('outlet_id', dbState.activeOutletId || 'OUTLET-001')
+      .eq('unread', true);
+  }
   return next;
 }
 
@@ -850,6 +848,14 @@ export function markSharedNotificationRead(notifId) {
   const next = getSharedNotifications().map((item) =>
     item.id === notifId ? { ...item, unread: false } : item,
   );
-  writeJsonStorage(SHARED_NOTIFICATIONS_KEY, next);
+  dbState.notifications = next;
+  emitDataSync('notifications');
+
+  if (supabase && dbState.activeUserId && notifId) {
+    void supabase
+      .from('notifications')
+      .update({ unread: false })
+      .eq('id', notifId);
+  }
   return next;
 }

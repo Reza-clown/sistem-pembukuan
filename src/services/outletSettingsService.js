@@ -2,7 +2,26 @@ import {
   INITIAL_OUTLET_SETTINGS,
   OUTLET_SETTINGS_API_ENDPOINTS,
 } from '../constants/outletSettingsData';
-import { getTodayWibKey, getCurrentIsoNowWib, formatWibTime } from '../utils/dateFormatter';
+import {
+  formatSupabaseError,
+  requireSupabaseClient,
+  supabase,
+} from '../lib/supabaseClient';
+import {
+  mapOutletSettingsFromDb,
+  mapOutletSettingsToDb,
+} from '../lib/supabaseMappers';
+import {
+  appendAuditLog,
+  dbState,
+  emitDataSync,
+  getAuditLogsByModule,
+} from '../lib/workspaceSync';
+import {
+  formatWibTime,
+  getCurrentIsoNowWib,
+  getTodayWibKey,
+} from '../utils/dateFormatter';
 import {
   validateBackupPayload,
   validateHardwareAndAlerts,
@@ -21,7 +40,6 @@ export const OUTLET_SETTINGS_AUDIT_KEY = 'pumpkinut_outlet_settings_audit_v1';
 export const OUTLET_SETTINGS_UPDATED_EVENT = 'pumpkinut:outlet-settings-updated';
 
 const THEME_PREF_KEY = 'pumpkinut_theme_v1';
-const jsonReadCache = new Map();
 
 function syncThemeStorageKey(isDark) {
   try {
@@ -31,41 +49,18 @@ function syncThemeStorageKey(isDark) {
   }
 }
 
-function readJsonStorage(key, fallback) {
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) {
-      jsonReadCache.delete(key);
-      return fallback;
-    }
-    const cached = jsonReadCache.get(key);
-    if (cached && cached.raw === raw) {
-      return cached.parsed ?? fallback;
-    }
-    const parsed = JSON.parse(raw);
-    jsonReadCache.set(key, { raw, parsed });
-    return parsed ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function writeJsonStorage(key, value) {
-  try {
-    const raw = JSON.stringify(value);
-    window.localStorage.setItem(key, raw);
-    jsonReadCache.set(key, { raw, parsed: value });
-  } catch {
-    // Ignore storage quota errors in restricted browser contexts.
-  }
-}
-
 function mergeWithDefaults(stored) {
   const base = INITIAL_OUTLET_SETTINGS;
   const src = stored && typeof stored === 'object' ? stored : {};
   const mergedProfile = { ...base.profile, ...(src.profile || {}) };
-  if (typeof mergedProfile.displayName === 'string' && /pumpkinitufood/i.test(mergedProfile.displayName)) {
-    mergedProfile.displayName = mergedProfile.displayName.replace(/pumpkinitufood/gi, 'PumpkinutFood');
+  if (
+    typeof mergedProfile.displayName === 'string' &&
+    /pumpkinitufood/i.test(mergedProfile.displayName)
+  ) {
+    mergedProfile.displayName = mergedProfile.displayName.replace(
+      /pumpkinitufood/gi,
+      'PumpkinutFood',
+    );
   }
   return {
     ...base,
@@ -101,6 +96,8 @@ function deriveInitials(name) {
 }
 
 function dispatchSettingsUpdated(settings) {
+  dbState.outletSettings = settings;
+  emitDataSync('outletSettings');
   if (typeof window === 'undefined') return;
   window.dispatchEvent(
     new CustomEvent(OUTLET_SETTINGS_UPDATED_EVENT, { detail: settings }),
@@ -108,10 +105,10 @@ function dispatchSettingsUpdated(settings) {
 }
 
 export function getOutletSettings() {
-  const stored = readJsonStorage(OUTLET_SETTINGS_STORAGE_KEY, null);
+  const stored = dbState.outletSettings;
   const merged = mergeWithDefaults(stored);
 
-  if (!stored || typeof stored !== 'object') {
+  if (!stored) {
     try {
       const explicitTheme = window.localStorage.getItem(THEME_PREF_KEY);
       if (explicitTheme === 'dark' || explicitTheme === 'light') {
@@ -120,10 +117,8 @@ export function getOutletSettings() {
     } catch {
       // Ignore storage access errors.
     }
-    writeJsonStorage(OUTLET_SETTINGS_STORAGE_KEY, merged);
   }
 
-  // Hydrate coupled operational defaults from active shift and outlet records.
   try {
     const shiftConfig = getShiftConfig();
     if (shiftConfig && typeof shiftConfig === 'object') {
@@ -139,7 +134,11 @@ export function getOutletSettings() {
       }
     }
     const outlets = getOutlets();
-    if (Array.isArray(outlets) && outlets[0]?.drawers?.length > 0 && !stored?.pos?.drawers) {
+    if (
+      Array.isArray(outlets) &&
+      outlets[0]?.drawers?.length > 0 &&
+      !stored?.pos?.drawers
+    ) {
       merged.pos.drawers = outlets[0].drawers;
     }
   } catch {
@@ -149,37 +148,83 @@ export function getOutletSettings() {
   return merged;
 }
 
-export function getOutletSettingsAuditLogs() {
-  const stored = readJsonStorage(OUTLET_SETTINGS_AUDIT_KEY, null);
-  if (Array.isArray(stored) && stored.length > 0) return stored;
+export async function fetchOutletSettings() {
+  const client = requireSupabaseClient();
+  const outletId = dbState.activeOutletId || 'OUTLET-001';
+  const { data, error } = await client
+    .from('outlet_settings')
+    .select('*')
+    .eq('outlet_id', outletId)
+    .maybeSingle();
 
-  const seed = [
-    {
-      id: 'AUD-SET-001',
-      section: 'profile',
-      actor: 'Arif Yuridul Firdaus',
-      summaryId: 'Konfigurasi awal Gerai Produksi Khas Cepu (CPU-01) aktif.',
-      summaryEn: 'Baseline configuration for Khas Cepu Production Outlet (CPU-01) active.',
-      at: '2026-11-19T08:00:00+07:00',
-    },
-  ];
-  writeJsonStorage(OUTLET_SETTINGS_AUDIT_KEY, seed);
-  return seed;
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal memuat pengaturan gerai dari database.',
+        'Failed to load outlet settings from database.',
+      ),
+    );
+  }
+
+  if (data) {
+    dbState.outletSettings = mapOutletSettingsFromDb(data);
+    emitDataSync('outletSettings');
+  }
+  return getOutletSettings();
 }
 
-function appendSettingsAudit({ section, actor, summaryId, summaryEn }) {
-  const existing = getOutletSettingsAuditLogs();
-  const entry = {
-    id: `AUD-SET-${Date.now()}-${Math.floor(Math.random() * 90 + 10)}`,
-    section,
-    actor: actor || 'Arif Yuridul Firdaus',
+export function getOutletSettingsAuditLogs() {
+  return getAuditLogsByModule('outlet_settings', 60).map((entry) => ({
+    id: entry.id,
+    section: entry.category || 'profile',
+    actor: entry.actor,
+    summaryId: entry.summaryId,
+    summaryEn: entry.summaryEn || entry.summaryId,
+    at: entry.at || entry.createdAt,
+  }));
+}
+
+async function persistSettingsToDb(nextSettings) {
+  const client = requireSupabaseClient();
+  const outletId =
+    nextSettings.outletId ||
+    nextSettings.profile?.id ||
+    dbState.activeOutletId ||
+    'OUTLET-001';
+
+  const { data, error } = await client
+    .from('outlet_settings')
+    .upsert(mapOutletSettingsToDb(nextSettings, outletId), {
+      onConflict: 'outlet_id',
+    })
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal menyimpan pengaturan gerai ke database.',
+        'Failed to save outlet settings to database.',
+      ),
+    );
+  }
+
+  return mergeWithDefaults(mapOutletSettingsFromDb(data));
+}
+
+async function appendSettingsAudit({ section, actor, summaryId, summaryEn }) {
+  await appendAuditLog({
+    module: 'outlet_settings',
+    category: section,
+    action: section,
+    actor: actor || dbState.profile?.full_name || 'Arif Yuridul Firdaus',
+    target: section,
     summaryId,
     summaryEn,
-    at: getCurrentIsoNowWib(),
-  };
-  const next = [entry, ...existing].slice(0, 60);
-  writeJsonStorage(OUTLET_SETTINGS_AUDIT_KEY, next);
-  return next;
+  }).catch(() => {});
+  return getOutletSettingsAuditLogs();
 }
 
 export async function saveOutletProfileAndHours(
@@ -187,7 +232,6 @@ export async function saveOutletProfileAndHours(
   actorName,
   lang = 'ID',
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 180));
   const check = validateProfileAndHours(profile, operatingHours, lang);
   if (!check.isValid) {
     const firstMsg = Object.values(check.errors)[0];
@@ -206,7 +250,7 @@ export async function saveOutletProfileAndHours(
     cleanName.replace(/^Gerai\s+Produksi\s+/i, '').trim() ||
     cleanName;
 
-  const nextSettings = {
+  const draft = {
     ...current,
     profile: {
       ...current.profile,
@@ -227,7 +271,7 @@ export async function saveOutletProfileAndHours(
     updatedBy: actor,
   };
 
-  writeJsonStorage(OUTLET_SETTINGS_STORAGE_KEY, nextSettings);
+  const nextSettings = await persistSettingsToDb(draft);
 
   syncPrimaryOutletFromSettings({
     code: cleanCode,
@@ -237,7 +281,7 @@ export async function saveOutletProfileAndHours(
     status: nextSettings.profile.operationalStatus === 'temp_closed' ? 'inactive' : 'active',
   });
 
-  const auditLogs = appendSettingsAudit({
+  const auditLogs = await appendSettingsAudit({
     section: 'profile',
     actor,
     summaryId: `Profil & jam operasional "${cleanName}" (${cleanCode}) diperbarui.`,
@@ -257,7 +301,6 @@ export async function savePosAndReceiptSettings(
   actorName,
   lang = 'ID',
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 180));
   const check = validatePosAndReceipt(pos, receipt, lang);
   if (!check.isValid) {
     const firstMsg = Object.values(check.errors)[0];
@@ -277,7 +320,7 @@ export async function savePosAndReceiptSettings(
   );
   const cleanOpeningCash = Math.max(0, Math.round(Number(pos.defaultOpeningCash) || 0));
 
-  const nextSettings = {
+  const draft = {
     ...current,
     pos: {
       ...current.pos,
@@ -300,7 +343,7 @@ export async function savePosAndReceiptSettings(
     updatedBy: actor,
   };
 
-  writeJsonStorage(OUTLET_SETTINGS_STORAGE_KEY, nextSettings);
+  const nextSettings = await persistSettingsToDb(draft);
 
   syncPrimaryOutletFromSettings({ drawers: cleanDrawers });
   updateShiftDefaults({
@@ -308,7 +351,7 @@ export async function savePosAndReceiptSettings(
     shiftCloseTime: nextSettings.pos.shiftCloseTime,
   });
 
-  const auditLogs = appendSettingsAudit({
+  const auditLogs = await appendSettingsAudit({
     section: 'pos_receipt',
     actor,
     summaryId: `Aturan kasir (${cleanDrawers.length} laci) & struk ${nextSettings.receipt.paperWidth} diperbarui.`,
@@ -328,7 +371,6 @@ export async function saveTaxAndBookkeepingSettings(
   actorName,
   lang = 'ID',
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 180));
   const check = validateTaxAndBookkeeping(taxConfig, taxExtras, bookkeeping, lang);
   if (!check.isValid) {
     const firstMsg = Object.values(check.errors)[0];
@@ -351,7 +393,7 @@ export async function saveTaxAndBookkeepingSettings(
     actor,
   );
 
-  const nextSettings = {
+  const draft = {
     ...current,
     taxExtras: {
       ...current.taxExtras,
@@ -372,9 +414,9 @@ export async function saveTaxAndBookkeepingSettings(
     updatedBy: actor,
   };
 
-  writeJsonStorage(OUTLET_SETTINGS_STORAGE_KEY, nextSettings);
+  const nextSettings = await persistSettingsToDb(draft);
 
-  const auditLogs = appendSettingsAudit({
+  const auditLogs = await appendSettingsAudit({
     section: 'tax_finance',
     actor,
     summaryId: `Pajak ${taxResult.config.shortCode} (${taxResult.config.ratePct}%) & rasio SHU ${nextSettings.bookkeeping.shuReservePct}/${nextSettings.bookkeeping.shuDistributionPct} disimpan.`,
@@ -395,7 +437,6 @@ export async function saveHardwareAndAlertsSettings(
   actorName,
   lang = 'ID',
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 160));
   const check = validateHardwareAndAlerts(hardware, notifications, lang);
   if (!check.isValid) {
     const firstMsg = Object.values(check.errors)[0];
@@ -407,7 +448,7 @@ export async function saveHardwareAndAlertsSettings(
   const current = getOutletSettings();
   const actor = actorName || current.owner.name || 'Arif Yuridul Firdaus';
 
-  const nextSettings = {
+  const draft = {
     ...current,
     hardware: {
       ...current.hardware,
@@ -428,9 +469,9 @@ export async function saveHardwareAndAlertsSettings(
     updatedBy: actor,
   };
 
-  writeJsonStorage(OUTLET_SETTINGS_STORAGE_KEY, nextSettings);
+  const nextSettings = await persistSettingsToDb(draft);
 
-  const auditLogs = appendSettingsAudit({
+  const auditLogs = await appendSettingsAudit({
     section: 'hardware_alerts',
     actor,
     summaryId: `Pengaturan printer "${nextSettings.hardware.printerName}" & pengingat operasional diperbarui.`,
@@ -450,7 +491,6 @@ export async function saveOwnerAndSystemSettings(
   actorName,
   lang = 'ID',
 ) {
-  await new Promise((resolve) => setTimeout(resolve, 160));
   const check = validateOwnerAndSystem(owner, lang);
   if (!check.isValid) {
     const firstMsg = Object.values(check.errors)[0];
@@ -463,7 +503,7 @@ export async function saveOwnerAndSystemSettings(
   const cleanName = String(owner.name).trim();
   const actor = actorName || cleanName;
 
-  const nextSettings = {
+  const draft = {
     ...current,
     owner: {
       ...current.owner,
@@ -487,10 +527,10 @@ export async function saveOwnerAndSystemSettings(
     updatedBy: actor,
   };
 
-  syncThemeStorageKey(nextSettings.system.darkMode);
-  writeJsonStorage(OUTLET_SETTINGS_STORAGE_KEY, nextSettings);
+  syncThemeStorageKey(draft.system.darkMode);
+  const nextSettings = await persistSettingsToDb(draft);
 
-  const auditLogs = appendSettingsAudit({
+  const auditLogs = await appendSettingsAudit({
     section: 'system_backup',
     actor,
     summaryId: `Akun penanggung jawab (${cleanName}) & preferensi sistem diperbarui.`,
@@ -516,17 +556,17 @@ export function updateAppearancePreference(patch = {}) {
     },
   };
   if (patch.darkMode !== undefined) {
-    try {
-      window.localStorage.setItem(
-        'pumpkinut_theme_v1',
-        patch.darkMode ? 'dark' : 'light',
-      );
-    } catch {
-      // Ignore storage quota errors in restricted browser contexts.
-    }
+    syncThemeStorageKey(Boolean(patch.darkMode));
   }
-  writeJsonStorage(OUTLET_SETTINGS_STORAGE_KEY, nextSettings);
   dispatchSettingsUpdated(nextSettings);
+
+  if (supabase && dbState.activeUserId) {
+    const outletId = nextSettings.outletId || dbState.activeOutletId || 'OUTLET-001';
+    void supabase
+      .from('outlet_settings')
+      .update({ system_prefs: nextSettings.system })
+      .eq('outlet_id', outletId);
+  }
   return nextSettings;
 }
 
@@ -546,7 +586,7 @@ export function sendTestOutletNotification(actorName, lang = 'ID') {
     type: 'info',
   });
 
-  const auditLogs = appendSettingsAudit({
+  void appendSettingsAudit({
     section: 'hardware_alerts',
     actor,
     summaryId:
@@ -556,29 +596,21 @@ export function sendTestOutletNotification(actorName, lang = 'ID') {
     summaryEn: 'Test notification delivered to Topbar bell.',
   });
 
-  return { notifications, auditLogs };
+  return { notifications, auditLogs: getOutletSettingsAuditLogs() };
 }
 
 export function exportLocalBackupSnapshot(actorName) {
   const current = getOutletSettings();
   const actor = actorName || current.owner.name || 'Arif Yuridul Firdaus';
-  const entries = {};
-
-  try {
-    for (let i = 0; i < window.localStorage.length; i += 1) {
-      const key = window.localStorage.key(i);
-      if (!key || !key.startsWith('pumpkinut_')) continue;
-      entries[key] = window.localStorage.getItem(key);
-    }
-  } catch {
-    // Fallback to settings snapshot if storage iteration is blocked.
-    entries[OUTLET_SETTINGS_STORAGE_KEY] = JSON.stringify(current);
-  }
+  const entries = {
+    [OUTLET_SETTINGS_STORAGE_KEY]: JSON.stringify(current),
+    taxConfig: JSON.stringify(getTaxConfig()),
+  };
 
   const exportedAt = getCurrentIsoNowWib();
   const payload = {
     app: 'pumpkinut-finance',
-    schemaVersion: 1,
+    schemaVersion: 2,
     exportedAt,
     exportedBy: actor,
     outletId: current.profile.id,
@@ -601,35 +633,36 @@ export function exportLocalBackupSnapshot(actorName) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 
   const keyCount = Object.keys(entries).length;
-  const auditLogs = appendSettingsAudit({
+  void appendSettingsAudit({
     section: 'system_backup',
     actor,
-    summaryId: `Cadangan lokal JSON diekspor (${keyCount} modul data, ${filename}).`,
-    summaryEn: `Local JSON backup exported (${keyCount} data modules, ${filename}).`,
+    summaryId: `Cadangan JSON diekspor (${keyCount} modul pengaturan, ${filename}).`,
+    summaryEn: `JSON settings backup exported (${keyCount} modules, ${filename}).`,
   });
 
-  return { filename, keyCount, exportedAt, auditLogs };
+  return {
+    filename,
+    keyCount,
+    exportedAt,
+    auditLogs: getOutletSettingsAuditLogs(),
+  };
 }
 
 export async function restoreLocalBackupSnapshot(parsedJson, actorName, lang = 'ID') {
-  await new Promise((resolve) => setTimeout(resolve, 220));
   const check = validateBackupPayload(parsedJson, lang);
   if (!check.isValid) {
     throw new Error(check.error);
   }
 
-  const keys = Object.keys(parsedJson.entries);
-  for (const key of keys) {
-    const val = parsedJson.entries[key];
-    if (typeof val === 'string') {
-      window.localStorage.setItem(key, val);
-    } else if (val !== undefined && val !== null) {
-      window.localStorage.setItem(key, JSON.stringify(val));
-    }
+  const rawSettingsEntry = parsedJson.entries[OUTLET_SETTINGS_STORAGE_KEY];
+  let parsedSettings = null;
+  if (typeof rawSettingsEntry === 'string') {
+    parsedSettings = JSON.parse(rawSettingsEntry);
+  } else if (rawSettingsEntry && typeof rawSettingsEntry === 'object') {
+    parsedSettings = rawSettingsEntry;
   }
 
-  jsonReadCache.clear();
-  const restoredSettings = getOutletSettings();
+  const restoredSettings = await persistSettingsToDb(mergeWithDefaults(parsedSettings));
   syncThemeStorageKey(Boolean(restoredSettings?.system?.darkMode));
   const actor = actorName || restoredSettings.owner.name || 'Arif Yuridul Firdaus';
 
@@ -647,11 +680,12 @@ export async function restoreLocalBackupSnapshot(parsedJson, actorName, lang = '
     shiftCloseTime: restoredSettings.pos.shiftCloseTime,
   });
 
-  const auditLogs = appendSettingsAudit({
+  const keys = Object.keys(parsedJson.entries);
+  const auditLogs = await appendSettingsAudit({
     section: 'system_backup',
     actor,
-    summaryId: `Pemulihan cadangan selesai (${keys.length} modul dipulihkan).`,
-    summaryEn: `Backup restore completed (${keys.length} modules restored).`,
+    summaryId: `Pemulihan cadangan ke PostgreSQL selesai (${keys.length} modul dipulihkan).`,
+    summaryEn: `Backup restore to PostgreSQL completed (${keys.length} modules restored).`,
   });
 
   dispatchSettingsUpdated(restoredSettings);
@@ -664,12 +698,10 @@ export async function restoreLocalBackupSnapshot(parsedJson, actorName, lang = '
 }
 
 export async function resetOutletSettingsToDefault(actorName) {
-  await new Promise((resolve) => setTimeout(resolve, 220));
   const current = getOutletSettings();
   const actor = actorName || INITIAL_OUTLET_SETTINGS.owner.name;
 
-  // Preserve current language and theme choice so UI does not flash unexpectedly on reset.
-  const resetSettings = {
+  const draft = {
     ...INITIAL_OUTLET_SETTINGS,
     system: {
       ...INITIAL_OUTLET_SETTINGS.system,
@@ -680,8 +712,8 @@ export async function resetOutletSettingsToDefault(actorName) {
     updatedBy: actor,
   };
 
-  syncThemeStorageKey(Boolean(resetSettings.system.darkMode));
-  writeJsonStorage(OUTLET_SETTINGS_STORAGE_KEY, resetSettings);
+  syncThemeStorageKey(Boolean(draft.system.darkMode));
+  const resetSettings = await persistSettingsToDb(draft);
 
   syncPrimaryOutletFromSettings({
     code: resetSettings.profile.code,
@@ -716,7 +748,7 @@ export async function resetOutletSettingsToDefault(actorName) {
     actor,
   );
 
-  const auditLogs = appendSettingsAudit({
+  const auditLogs = await appendSettingsAudit({
     section: 'system_backup',
     actor,
     summaryId: 'Pengaturan gerai dikembalikan ke standar awal Khas Cepu (transaksi & stok tetap aman).',

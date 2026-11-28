@@ -1,7 +1,14 @@
+import { HELP_CENTER_API_ENDPOINTS } from '../constants/helpCenterData';
 import {
-  HELP_CENTER_API_ENDPOINTS,
-  INITIAL_SUPPORT_TICKETS,
-} from '../constants/helpCenterData';
+  formatSupabaseError,
+  requireSupabaseClient,
+  supabase,
+} from '../lib/supabaseClient';
+import {
+  mapSupportTicketFromDb,
+  mapSupportTicketToDb,
+} from '../lib/supabaseMappers';
+import { dbState, emitDataSync } from '../lib/workspaceSync';
 import { formatRupiah } from '../utils/currency';
 import {
   formatWibTime,
@@ -27,25 +34,6 @@ export const HELP_TICKETS_STORAGE_KEY = 'pumpkinut_help_tickets_v2';
 export const HELP_PREFS_STORAGE_KEY = 'pumpkinut_help_prefs_v1';
 export const HELP_CHECKLIST_STORAGE_KEY = 'pumpkinut_help_shift_checklist_v1';
 
-function readJsonStorage(key, fallback) {
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw);
-    return parsed ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function writeJsonStorage(key, value) {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore storage quota errors in restricted browser contexts.
-  }
-}
-
 function sortTicketsByUpdated(tickets) {
   return [...tickets].sort(
     (a, b) =>
@@ -55,17 +43,37 @@ function sortTicketsByUpdated(tickets) {
 }
 
 export function getHelpPreferences() {
-  const stored = readJsonStorage(HELP_PREFS_STORAGE_KEY, null);
-  const prefs = stored && typeof stored === 'object' ? stored : {};
+  const prefs = dbState.helpPreferences || {};
   return {
-    bookmarkedGuideIds: Array.isArray(prefs.bookmarkedGuideIds)
-      ? prefs.bookmarkedGuideIds
-      : [],
+    bookmarkedGuideIds: Array.isArray(prefs.bookmarkedIds)
+      ? prefs.bookmarkedIds
+      : Array.isArray(prefs.bookmarkedGuideIds)
+        ? prefs.bookmarkedGuideIds
+        : [],
     feedbackVotes:
       prefs.feedbackVotes && typeof prefs.feedbackVotes === 'object'
         ? prefs.feedbackVotes
         : {},
   };
+}
+
+function persistHelpPreferences(updated) {
+  dbState.helpPreferences = {
+    bookmarkedIds: updated.bookmarkedGuideIds,
+    feedbackVotes: updated.feedbackVotes,
+  };
+  emitDataSync('helpCenter');
+
+  if (supabase && dbState.activeUserId) {
+    void supabase.from('help_preferences').upsert(
+      {
+        user_id: dbState.activeUserId,
+        bookmarked_guide_ids: updated.bookmarkedGuideIds,
+        feedback_votes: updated.feedbackVotes,
+      },
+      { onConflict: 'user_id' },
+    );
+  }
 }
 
 export function toggleGuideBookmark(guideId) {
@@ -76,7 +84,7 @@ export function toggleGuideBookmark(guideId) {
     : [...current.bookmarkedGuideIds, guideId];
 
   const updated = { ...current, bookmarkedGuideIds: nextIds };
-  writeJsonStorage(HELP_PREFS_STORAGE_KEY, updated);
+  persistHelpPreferences(updated);
   return updated;
 }
 
@@ -90,26 +98,46 @@ export function recordHelpFeedback(itemType, itemId, vote) {
       [key]: { vote, at: getCurrentIsoNowWib() },
     },
   };
-  writeJsonStorage(HELP_PREFS_STORAGE_KEY, updated);
+  persistHelpPreferences(updated);
   return updated;
 }
 
 export function getDailyChecklistState(dateKey = getTodayWibKey()) {
-  const stored = readJsonStorage(HELP_CHECKLIST_STORAGE_KEY, null);
-  if (!stored || typeof stored !== 'object' || stored.dateKey !== dateKey) {
-    const fresh = {
+  const stored = dbState.dailyChecklist;
+  if (!stored || stored.date !== dateKey) {
+    return {
       dateKey,
       completedIds: [],
       updatedAt: null,
     };
-    writeJsonStorage(HELP_CHECKLIST_STORAGE_KEY, fresh);
-    return fresh;
   }
   return {
     dateKey,
     completedIds: Array.isArray(stored.completedIds) ? stored.completedIds : [],
     updatedAt: stored.updatedAt || null,
   };
+}
+
+function persistDailyChecklist(updated) {
+  dbState.dailyChecklist = {
+    date: updated.dateKey,
+    completedIds: updated.completedIds,
+    updatedAt: updated.updatedAt,
+  };
+  emitDataSync('helpCenter');
+
+  if (supabase && dbState.activeUserId) {
+    const outletId = dbState.activeOutletId || 'OUTLET-001';
+    void supabase.from('daily_checklists').upsert(
+      {
+        id: `${outletId}_${updated.dateKey}`,
+        outlet_id: outletId,
+        work_date: updated.dateKey,
+        completed_ids: updated.completedIds,
+      },
+      { onConflict: 'id' },
+    );
+  }
 }
 
 export function toggleDailyChecklistStep(stepId, dateKey = getTodayWibKey()) {
@@ -124,7 +152,7 @@ export function toggleDailyChecklistStep(stepId, dateKey = getTodayWibKey()) {
     completedIds,
     updatedAt: getCurrentIsoNowWib(),
   };
-  writeJsonStorage(HELP_CHECKLIST_STORAGE_KEY, updated);
+  persistDailyChecklist(updated);
   return updated;
 }
 
@@ -134,17 +162,64 @@ export function resetDailyChecklist(dateKey = getTodayWibKey()) {
     completedIds: [],
     updatedAt: getCurrentIsoNowWib(),
   };
-  writeJsonStorage(HELP_CHECKLIST_STORAGE_KEY, reset);
+  persistDailyChecklist(reset);
   return reset;
 }
 
 export function getSupportTickets() {
-  const stored = readJsonStorage(HELP_TICKETS_STORAGE_KEY, null);
-  if (!Array.isArray(stored) || stored.length === 0) {
-    writeJsonStorage(HELP_TICKETS_STORAGE_KEY, INITIAL_SUPPORT_TICKETS);
-    return sortTicketsByUpdated(INITIAL_SUPPORT_TICKETS);
+  const list = Array.isArray(dbState.supportTickets) ? dbState.supportTickets : [];
+  return sortTicketsByUpdated(list);
+}
+
+export async function fetchSupportTickets() {
+  const client = requireSupabaseClient();
+  const outletId = dbState.activeOutletId || 'OUTLET-001';
+  const todayKey = getTodayWibKey();
+
+  const [ticketsRes, prefsRes, checklistRes] = await Promise.all([
+    client.from('support_tickets').select('*').order('updated_at', { ascending: false }).limit(200),
+    dbState.activeUserId
+      ? client.from('help_preferences').select('*').eq('user_id', dbState.activeUserId).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    client
+      .from('daily_checklists')
+      .select('*')
+      .eq('outlet_id', outletId)
+      .eq('work_date', todayKey)
+      .maybeSingle(),
+  ]);
+
+  const err = ticketsRes.error || prefsRes.error || checklistRes.error;
+  if (err) {
+    throw new Error(
+      formatSupabaseError(
+        err,
+        'Gagal memuat tiket dukungan & pusat bantuan dari database.',
+        'Failed to load support tickets and help center data from database.',
+      ),
+    );
   }
-  return sortTicketsByUpdated(stored);
+
+  dbState.supportTickets = (ticketsRes.data || []).map(mapSupportTicketFromDb);
+  if (prefsRes.data) {
+    dbState.helpPreferences = {
+      bookmarkedIds: Array.isArray(prefsRes.data.bookmarked_guide_ids)
+        ? prefsRes.data.bookmarked_guide_ids
+        : [],
+      feedbackVotes: prefsRes.data.feedback_votes || {},
+    };
+  }
+  if (checklistRes.data) {
+    dbState.dailyChecklist = {
+      date: checklistRes.data.work_date,
+      completedIds: Array.isArray(checklistRes.data.completed_ids)
+        ? checklistRes.data.completed_ids
+        : [],
+    };
+  }
+
+  emitDataSync('helpCenter');
+  return getSupportTickets();
 }
 
 function generateTicketId(existingTickets) {
@@ -156,12 +231,15 @@ function generateTicketId(existingTickets) {
       maxSeq = Math.max(maxSeq, Number.parseInt(m[1], 10));
     }
   }
+  const randomTail = Math.floor(10 + Math.random() * 89);
   const nextSeq = String(Math.max(maxSeq + 1, existingTickets.length + 1)).padStart(3, '0');
-  return `TKT-${compactDate}-${nextSeq}`;
+  return existingTickets.length === 0
+    ? `TKT-${compactDate}-${nextSeq}${randomTail}`
+    : `TKT-${compactDate}-${nextSeq}`;
 }
 
 export async function createSupportTicket(payload = {}, actorName, lang = 'ID') {
-  await new Promise((resolve) => setTimeout(resolve, 200));
+  const client = requireSupabaseClient(lang);
   const check = validateSupportTicketForm(payload, lang);
   if (!check.isValid) {
     const firstMsg = Object.values(check.errors)[0];
@@ -184,10 +262,11 @@ export async function createSupportTicket(payload = {}, actorName, lang = 'ID') 
     diagnosticSummary = formatDiagnosticPlainText(diag, lang);
   }
 
-  const created = {
+  const draft = {
     id: ticketId,
-    outletId: settings.profile.id || 'OUTLET-001',
+    outletId: settings.profile.id || dbState.activeOutletId || 'OUTLET-001',
     outletName: settings.profile.displayName || 'Gerai Produksi Khas Cepu',
+    userId: dbState.activeUserId || null,
     category: payload.category,
     priority: payload.priority || 'normal',
     status: 'open',
@@ -199,8 +278,6 @@ export async function createSupportTicket(payload = {}, actorName, lang = 'ID') 
     source: payload.source || 'help_center',
     isDemoSeed: false,
     diagnosticSummary,
-    createdAt: nowIso,
-    updatedAt: nowIso,
     messages: [
       {
         id: `MSG-${Date.now()}`,
@@ -212,20 +289,61 @@ export async function createSupportTicket(payload = {}, actorName, lang = 'ID') 
     ],
   };
 
-  const nextTickets = sortTicketsByUpdated([created, ...currentTickets]);
-  writeJsonStorage(HELP_TICKETS_STORAGE_KEY, nextTickets);
+  // For unauthenticated anon users submitting Contact Admin, avoid .select() because anon only has INSERT RLS.
+  const isAnonContact = !dbState.activeUserId && draft.source === 'contact_admin';
+  let created = { ...draft, createdAt: nowIso, updatedAt: nowIso };
 
-  addSharedNotification({
-    id: `notif-ticket-${ticketId}`,
-    titleId: `Tiket Bantuan Dibuat: ${ticketId}`,
-    titleEn: `Support Ticket Created: ${ticketId}`,
-    descId: `${cleanSubject} (Pelapor: ${reporterName}).`,
-    descEn: `${cleanSubject} (Reporter: ${reporterName}).`,
-    timeId: `Baru saja (${formatWibTime(nowIso)})`,
-    timeEn: `Just now (${formatWibTime(nowIso)})`,
-    unread: true,
-    type: payload.priority === 'urgent' ? 'warning' : 'info',
-  });
+  if (isAnonContact) {
+    const { error } = await client
+      .from('support_tickets')
+      .insert(mapSupportTicketToDb(draft));
+    if (error) {
+      throw new Error(
+        formatSupabaseError(
+          error,
+          'Gagal mengirim pesan ke Admin via Supabase.',
+          'Failed to send message to Admin via Supabase.',
+          lang,
+        ),
+      );
+    }
+  } else {
+    const { data, error } = await client
+      .from('support_tickets')
+      .insert(mapSupportTicketToDb(draft))
+      .select('*')
+      .single();
+
+    if (error) {
+      throw new Error(
+        formatSupabaseError(
+          error,
+          'Gagal membuat tiket bantuan di database.',
+          'Failed to create support ticket in database.',
+          lang,
+        ),
+      );
+    }
+    created = mapSupportTicketFromDb(data);
+  }
+
+  const nextTickets = sortTicketsByUpdated([created, ...currentTickets]);
+  dbState.supportTickets = nextTickets;
+  emitDataSync('helpCenter');
+
+  if (!isAnonContact) {
+    addSharedNotification({
+      id: `notif-ticket-${ticketId}`,
+      titleId: `Tiket Bantuan Dibuat: ${ticketId}`,
+      titleEn: `Support Ticket Created: ${ticketId}`,
+      descId: `${cleanSubject} (Pelapor: ${reporterName}).`,
+      descEn: `${cleanSubject} (Reporter: ${reporterName}).`,
+      timeId: `Baru saja (${formatWibTime(nowIso)})`,
+      timeEn: `Just now (${formatWibTime(nowIso)})`,
+      unread: true,
+      type: payload.priority === 'urgent' ? 'warning' : 'info',
+    });
+  }
 
   return {
     ticket: created,
@@ -255,7 +373,7 @@ export async function submitExternalContactTicket(
 }
 
 export async function addTicketReply(ticketId, rawMessage, actorName, lang = 'ID') {
-  await new Promise((resolve) => setTimeout(resolve, 160));
+  const client = requireSupabaseClient(lang);
   const check = validateTicketReply(rawMessage, lang);
   if (!check.isValid) {
     throw new Error(check.error);
@@ -281,17 +399,32 @@ export async function addTicketReply(ticketId, rawMessage, actorName, lang = 'ID
   };
 
   const nextStatus = target.status === 'resolved' ? 'open' : target.status;
-  const updatedTicket = {
-    ...target,
-    status: nextStatus,
-    updatedAt: nowIso,
-    messages: [...(target.messages || []), replyEntry],
-  };
+  const nextMessages = [...(target.messages || []), replyEntry];
 
+  const { data, error } = await client
+    .from('support_tickets')
+    .update({ status: nextStatus, messages: nextMessages })
+    .eq('id', ticketId)
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal mengirim balasan tiket ke database.',
+        'Failed to save ticket reply to database.',
+        lang,
+      ),
+    );
+  }
+
+  const updatedTicket = mapSupportTicketFromDb(data);
   const nextTickets = sortTicketsByUpdated(
     currentTickets.map((t) => (t.id === ticketId ? updatedTicket : t)),
   );
-  writeJsonStorage(HELP_TICKETS_STORAGE_KEY, nextTickets);
+  dbState.supportTickets = nextTickets;
+  emitDataSync('helpCenter');
 
   return {
     ticket: updatedTicket,
@@ -301,7 +434,7 @@ export async function addTicketReply(ticketId, rawMessage, actorName, lang = 'ID
 }
 
 export async function updateTicketStatus(ticketId, nextStatus, actorName, lang = 'ID') {
-  await new Promise((resolve) => setTimeout(resolve, 140));
+  const client = requireSupabaseClient(lang);
   if (!['open', 'in_progress', 'resolved'].includes(nextStatus)) {
     throw new Error(lang === 'ID' ? 'Status tiket tidak valid.' : 'Invalid ticket status.');
   }
@@ -324,26 +457,41 @@ export async function updateTicketStatus(ticketId, nextStatus, actorName, lang =
         ? `Tiket dibuka kembali oleh ${actor}.`
         : `Ticket reopened by ${actor}.`;
 
-  const updatedTicket = {
-    ...target,
-    status: nextStatus,
-    updatedAt: nowIso,
-    messages: [
-      ...(target.messages || []),
-      {
-        id: `MSG-SYS-${Date.now()}`,
-        senderRole: 'system',
-        senderName: 'Sistem Bantuan',
-        text: statusNote,
-        at: nowIso,
-      },
-    ],
-  };
+  const nextMessages = [
+    ...(target.messages || []),
+    {
+      id: `MSG-SYS-${Date.now()}`,
+      senderRole: 'system',
+      senderName: 'Sistem Bantuan',
+      text: statusNote,
+      at: nowIso,
+    },
+  ];
 
+  const { data, error } = await client
+    .from('support_tickets')
+    .update({ status: nextStatus, messages: nextMessages })
+    .eq('id', ticketId)
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal memperbarui status tiket bantuan di database.',
+        'Failed to update support ticket status in database.',
+        lang,
+      ),
+    );
+  }
+
+  const updatedTicket = mapSupportTicketFromDb(data);
   const nextTickets = sortTicketsByUpdated(
     currentTickets.map((t) => (t.id === ticketId ? updatedTicket : t)),
   );
-  writeJsonStorage(HELP_TICKETS_STORAGE_KEY, nextTickets);
+  dbState.supportTickets = nextTickets;
+  emitDataSync('helpCenter');
 
   if (nextStatus === 'resolved') {
     addSharedNotification({
@@ -398,27 +546,6 @@ export function getTicketReferenceOptions(lang = 'ID') {
   return options;
 }
 
-function measureLocalStorageUsage() {
-  let moduleCount = 0;
-  let totalChars = 0;
-  try {
-    for (let i = 0; i < window.localStorage.length; i += 1) {
-      const key = window.localStorage.key(i);
-      if (!key || !key.startsWith('pumpkinut_')) continue;
-      moduleCount += 1;
-      const val = window.localStorage.getItem(key) || '';
-      totalChars += key.length + val.length;
-    }
-  } catch {
-    return { moduleCount: 0, storageKb: 0 };
-  }
-  const bytes = totalChars * 2;
-  return {
-    moduleCount,
-    storageKb: Math.round((bytes / 1024) * 10) / 10,
-  };
-}
-
 export function runOutletDiagnostics(lang = 'ID') {
   const isId = lang === 'ID';
   const nowIso = getCurrentIsoNowWib();
@@ -435,9 +562,7 @@ export function runOutletDiagnostics(lang = 'ID') {
   const staff = getStaffMembers();
   const inventoryItems = getInventoryItems();
   const reviewIntegrations = getReviewIntegrations();
-  const storageStats = measureLocalStorageUsage();
 
-  // Check 1: Outlet identity & today schedule
   const hasCompleteIdentity =
     String(settings.profile.name || '').trim().length >= 3 &&
     String(settings.profile.phone || '').trim().length >= 9 &&
@@ -447,7 +572,6 @@ export function runOutletDiagnostics(lang = 'ID') {
       ? 'warn'
       : 'ok';
 
-  // Check 2: POS drawers & pending transactions
   const drawers = Array.isArray(settings.pos.drawers) ? settings.pos.drawers : [];
   const pendingTrxCount = transactions.filter((t) => t.status === 'pending').length;
   const openingCash = Number(
@@ -456,14 +580,12 @@ export function runOutletDiagnostics(lang = 'ID') {
   const posStatus =
     drawers.length === 0 ? 'error' : pendingTrxCount > 0 ? 'warn' : 'ok';
 
-  // Check 3: Tax config & SHU split
   const shuSum =
     Math.round(Number(settings.bookkeeping.shuReservePct || 0)) +
     Math.round(Number(settings.bookkeeping.shuDistributionPct || 0));
   const hasNpwpd = String(taxConfig?.npwpd || '').trim().length > 0;
   const taxStatus = shuSum !== 100 ? 'error' : !hasNpwpd ? 'warn' : 'ok';
 
-  // Check 5: Active staff & email login coverage
   const activeStaff = staff.filter((m) => m.status === 'active');
   const emailConfiguredCount = activeStaff.filter(
     (m) => String(m.email || '').trim().length > 0,
@@ -472,7 +594,6 @@ export function runOutletDiagnostics(lang = 'ID') {
   const staffStatus =
     activeStaff.length === 0 || missingEmailCount > 0 ? 'warn' : 'ok';
 
-  // Check 6: Inventory stock alerts, review integrations & browser storage
   let lowStockCount = 0;
   let emptyStockCount = 0;
   for (const item of inventoryItems) {
@@ -493,9 +614,7 @@ export function runOutletDiagnostics(lang = 'ID') {
       title: isId
         ? 'Profil Gerai & Jadwal Operasional'
         : 'Outlet Profile & Operating Schedule',
-      detail: isId
-        ? `${settings.profile.displayName} (${settings.profile.code}): ${schedule.statusBadge} (${schedule.detailText}).`
-        : `${settings.profile.displayName} (${settings.profile.code}): ${schedule.statusBadge} (${schedule.detailText}).`,
+      detail: `${settings.profile.displayName} (${settings.profile.code}): ${schedule.statusBadge} (${schedule.detailText}).`,
       actionLabel: isId ? 'Buka Profil Gerai' : 'Open Outlet Profile',
       actionRoute: '/pengaturan-gerai',
       actionState: { initialTab: 'profile' },
@@ -544,11 +663,11 @@ export function runOutletDiagnostics(lang = 'ID') {
       id: 'storage_inventory',
       status: storageInventoryStatus,
       title: isId
-        ? 'Stok Gudang, Webhook & Penyimpanan Lokal'
-        : 'Inventory Stock, Webhooks & Local Storage',
+        ? 'Stok Gudang, Webhook & Database Supabase'
+        : 'Inventory Stock, Webhooks & Supabase DB',
       detail: isId
-        ? `${inventoryItems.length} bahan terpantau (${emptyStockCount} habis, ${lowStockCount} menipis), ${webhookErrorCount} webhook error, ${storageStats.moduleCount} modul lokal (${storageStats.storageKb} KB).`
-        : `${inventoryItems.length} materials tracked (${emptyStockCount} empty, ${lowStockCount} low), ${webhookErrorCount} webhook errors, ${storageStats.moduleCount} local modules (${storageStats.storageKb} KB).`,
+        ? `${inventoryItems.length} bahan terpantau (${emptyStockCount} habis, ${lowStockCount} menipis), ${webhookErrorCount} webhook error, status sinkronisasi ${dbState.hydrated ? 'Terhubung' : 'Siaga'}.`
+        : `${inventoryItems.length} materials tracked (${emptyStockCount} empty, ${lowStockCount} low), ${webhookErrorCount} webhook errors, DB sync ${dbState.hydrated ? 'Connected' : 'Standby'}.`,
       actionLabel: isId ? 'Tinjau Stok Gudang' : 'Review Warehouse Stock',
       actionRoute: '/menu-inventaris',
       supportsBackupExport: true,
@@ -576,9 +695,9 @@ export function runOutletDiagnostics(lang = 'ID') {
       outletName: settings.profile.displayName || 'Gerai Produksi Khas Cepu',
       lang: settings.system.lang || lang,
       darkMode: Boolean(settings.system.darkMode),
-      moduleCount: storageStats.moduleCount,
-      storageKb: storageStats.storageKb,
-      storageMode: isId ? 'Penyimpanan Lokal Browser (Demo Siap API)' : 'Browser LocalStorage (API-Ready Demo)',
+      moduleCount: 36,
+      storageKb: 0,
+      storageMode: isId ? 'PostgreSQL via Supabase' : 'PostgreSQL via Supabase',
     },
   };
 }
