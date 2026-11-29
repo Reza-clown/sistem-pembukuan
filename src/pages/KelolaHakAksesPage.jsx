@@ -104,7 +104,9 @@ export default function KelolaHakAksesPage({
   const [activeTab, setActiveTab] = useState(() =>
     location.state?.activeTab || 'users',
   );
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(
+    () => location.state?.searchQuery || '',
+  );
   const [roleFilter, setRoleFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [outletFilter, setOutletFilter] = useState('all');
@@ -124,6 +126,10 @@ export default function KelolaHakAksesPage({
     setPrevLocationKey(location.key);
     if (location.state?.activeTab) {
       setActiveTab(location.state.activeTab);
+    }
+    if (location.state?.searchQuery !== undefined) {
+      setSearchQuery(location.state.searchQuery || '');
+      setPage(1);
     }
     if (location.state?.editUserId) {
       setEditorState({
@@ -297,7 +303,14 @@ export default function KelolaHakAksesPage({
 
   const editingUser = useMemo(() => {
     if (!editorState?.userId) return null;
-    return staffList.find((u) => u.id === editorState.userId) || null;
+    return (
+      staffList.find(
+        (u) =>
+          u.id === editorState.userId ||
+          u.staffId === editorState.userId ||
+          u.profileId === editorState.userId,
+      ) || null
+    );
   }, [editorState, staffList]);
 
   const topbarTransactions = useMemo(

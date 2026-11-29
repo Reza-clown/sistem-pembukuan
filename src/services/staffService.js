@@ -29,7 +29,10 @@ import {
   parseTimeToMinutes,
 } from '../utils/dateFormatter';
 import { calculateStaffPerformance } from '../utils/performanceCalculator';
-import { getActiveActorName } from '../utils/userIdentity';
+import {
+  formatDisplayNameFromEmail,
+  getActiveActorName,
+} from '../utils/userIdentity';
 import {
   validateBasicUserInfo,
   validateNewUserAccount,
@@ -113,8 +116,285 @@ export function syncPrimaryOutletFromSettings(patch = {}) {
   return nextOutlets;
 }
 
+const PROFILE_ROLE_STAFF_DEFAULTS = {
+  owner: {
+    role: 'owner',
+    roleId: 'Owner',
+    roleEn: 'Owner',
+    department: 'cashier',
+    position: 'Owner & Spv Gerai',
+    shiftId: 'SHIFT-FLEX',
+    shiftLabelId: 'Shift Fleksibel',
+    shiftLabelEn: 'Flexible Shift',
+    start: '08:00',
+    end: '20:00',
+    flex: true,
+    drawerCode: '-',
+    badgeId: 'Owner',
+    badgeEn: 'Owner',
+  },
+  manager: {
+    role: 'supervisor',
+    roleId: 'Manager / Admin',
+    roleEn: 'Manager / Admin',
+    department: 'cashier',
+    position: 'Manager & Admin Gerai',
+    shiftId: 'SHIFT-FLEX',
+    shiftLabelId: 'Shift Fleksibel',
+    shiftLabelEn: 'Flexible Shift',
+    start: '08:00',
+    end: '18:00',
+    flex: true,
+    drawerCode: '-',
+    badgeId: 'Bertugas',
+    badgeEn: 'On Duty',
+  },
+  supervisor: {
+    role: 'supervisor',
+    roleId: 'Supervisor / Finance',
+    roleEn: 'Supervisor / Finance',
+    department: 'cashier',
+    position: 'Supervisor & Keuangan',
+    shiftId: 'SHIFT-MORNING',
+    shiftLabelId: 'Pagi (08:00 - 16:00)',
+    shiftLabelEn: 'Morning (08:00 - 16:00)',
+    start: '08:00',
+    end: '16:00',
+    flex: false,
+    drawerCode: '-',
+    badgeId: 'Bertugas',
+    badgeEn: 'On Duty',
+  },
+  cashier: {
+    role: 'cashier',
+    roleId: 'Kasir',
+    roleEn: 'Cashier',
+    department: 'cashier',
+    position: 'Kasir Gerai',
+    shiftId: 'SHIFT-MORNING',
+    shiftLabelId: 'Pagi (08:00 - 16:00)',
+    shiftLabelEn: 'Morning (08:00 - 16:00)',
+    start: '08:00',
+    end: '16:00',
+    flex: false,
+    drawerCode: 'Laci #01',
+    badgeId: 'Aktif POS',
+    badgeEn: 'Active POS',
+  },
+  kitchen: {
+    role: 'kitchen',
+    roleId: 'Dapur / Produksi',
+    roleEn: 'Kitchen Staff',
+    department: 'kitchen',
+    position: 'Tim Dapur & Produksi',
+    shiftId: 'SHIFT-MORNING',
+    shiftLabelId: 'Pagi (07:30 - 15:30)',
+    shiftLabelEn: 'Morning (07:30 - 15:30)',
+    start: '07:30',
+    end: '15:30',
+    flex: false,
+    drawerCode: '-',
+    badgeId: 'Dapur Siaga',
+    badgeEn: 'Kitchen Ready',
+  },
+  logistics: {
+    role: 'courier',
+    roleId: 'Gudang & Kurir',
+    roleEn: 'Logistics & Courier',
+    department: 'logistics',
+    position: 'Logistik & Kurir Gerai',
+    shiftId: 'SHIFT-MORNING',
+    shiftLabelId: 'Pagi (08:00 - 16:00)',
+    shiftLabelEn: 'Morning (08:00 - 16:00)',
+    start: '08:00',
+    end: '16:00',
+    flex: false,
+    drawerCode: '-',
+    badgeId: 'Logistik',
+    badgeEn: 'Logistics',
+  },
+};
+
+function normalizeStaffDepartment(dept, roleId = 'cashier') {
+  const raw = String(dept || '').trim().toLowerCase();
+  if (raw === 'kitchen' || raw === 'production') return 'kitchen';
+  if (raw === 'logistics' || raw === 'courier' || raw === 'inventory') return 'logistics';
+  if (raw === 'cashier' || raw === 'management' || raw === 'finance') return 'cashier';
+  const normRole = normalizeRoleKey(roleId);
+  if (normRole === 'kitchen') return 'kitchen';
+  if (normRole === 'logistics') return 'logistics';
+  return 'cashier';
+}
+
 export function getStaffMembers() {
-  return Array.isArray(dbState.staffMembers) ? dbState.staffMembers : [];
+  const rawStaff = Array.isArray(dbState.staffMembers) ? dbState.staffMembers : [];
+  const profiles = Array.isArray(dbState.profiles) ? dbState.profiles : [];
+  const matchedStaffIds = new Set();
+  const merged = [];
+
+  const findLinkedStaff = (profile) => {
+    const pEmail = String(profile?.email || '').trim().toLowerCase();
+    return (
+      rawStaff.find(
+        (s) =>
+          (profile?.staff_id && s.id === profile.staff_id) ||
+          (s.profileId && s.profileId === profile.id) ||
+          (s.authUserId && s.authUserId === profile.id) ||
+          (pEmail && s.email && String(s.email).trim().toLowerCase() === pEmail),
+      ) || null
+    );
+  };
+
+  for (const profile of profiles) {
+    const staff = findLinkedStaff(profile);
+    if (staff) matchedStaffIds.add(staff.id);
+
+    const permRole = normalizeRoleKey(
+      profile?.role_id || staff?.permissionRole || staff?.role || 'cashier',
+    );
+    const defaults =
+      PROFILE_ROLE_STAFF_DEFAULTS[permRole] || PROFILE_ROLE_STAFF_DEFAULTS.cashier;
+    const outletId =
+      profile?.outlet_id || staff?.outletId || dbState.activeOutletId || 'OUTLET-001';
+    const isInactive =
+      profile?.status === 'inactive' ||
+      profile?.is_active === false ||
+      staff?.status === 'inactive';
+    const cleanName =
+      profile?.full_name ||
+      staff?.name ||
+      formatDisplayNameFromEmail(profile?.email || staff?.email) ||
+      'Pengguna';
+    const cleanEmail = profile?.email || staff?.email || '';
+    const dept = normalizeStaffDepartment(
+      staff?.department || defaults.department,
+      permRole,
+    );
+
+    if (staff) {
+      const assignedOutlets = Array.from(
+        new Set([outletId, ...(staff.assignedOutletIds || [])].filter(Boolean)),
+      );
+      merged.push({
+        ...staff,
+        profileId: profile.id,
+        authUserId: profile.id,
+        staffId: staff.id,
+        isProfileOnly: false,
+        hasAuthAccount: true,
+        outletId,
+        assignedOutletIds: assignedOutlets,
+        name: cleanName,
+        initials: deriveInitials(cleanName),
+        email: cleanEmail,
+        permissionRole: permRole,
+        role: staff.role || defaults.role,
+        roleId: staff.roleId || defaults.roleId,
+        roleEn: staff.roleEn || defaults.roleEn,
+        department: dept,
+        position: staff.position || defaults.position,
+        status: isInactive ? 'inactive' : 'active',
+        operationalStatus: isInactive
+          ? 'inactive'
+          : staff.operationalStatus === 'inactive'
+            ? 'on_duty'
+            : staff.operationalStatus || 'on_duty',
+        statusBadgeId: isInactive
+          ? 'Nonaktif'
+          : staff.statusBadgeId === 'Nonaktif' || !staff.statusBadgeId
+            ? defaults.badgeId
+            : staff.statusBadgeId,
+        statusBadgeEn: isInactive
+          ? 'Inactive'
+          : staff.statusBadgeEn === 'Inactive' || !staff.statusBadgeEn
+            ? defaults.badgeEn
+            : staff.statusBadgeEn,
+        lastLoginAt: profile.last_login_at || staff.lastLoginAt || null,
+      });
+    } else {
+      merged.push({
+        id: profile.staff_id || profile.id,
+        profileId: profile.id,
+        authUserId: profile.id,
+        staffId: profile.staff_id || null,
+        userId: `AUTH-${String(profile.id || '').slice(0, 6).toUpperCase()}`,
+        isProfileOnly: true,
+        hasAuthAccount: true,
+        outletId,
+        assignedOutletIds: [outletId],
+        name: cleanName,
+        initials: deriveInitials(cleanName),
+        avatarTone: permRole === 'owner' ? 'amber' : 'teal',
+        phone: '',
+        email: cleanEmail,
+        role: defaults.role,
+        roleId: defaults.roleId,
+        roleEn: defaults.roleEn,
+        permissionRole: permRole,
+        position: defaults.position,
+        responsibilityId:
+          dept === 'kitchen'
+            ? 'Produksi & Kualitas Dapur'
+            : dept === 'logistics'
+              ? 'Pengiriman & Inventaris'
+              : 'Manajemen & Operasional Gerai',
+        responsibilityEn: 'Management & Outlet Operations',
+        department: dept,
+        status: isInactive ? 'inactive' : 'active',
+        operationalStatus: isInactive ? 'inactive' : 'on_duty',
+        statusBadgeId: isInactive ? 'Nonaktif' : defaults.badgeId,
+        statusBadgeEn: isInactive ? 'Inactive' : defaults.badgeEn,
+        joinedAt: profile.created_at
+          ? String(profile.created_at).slice(0, 10)
+          : getTodayWibKey(),
+        defaultShiftId: defaults.shiftId,
+        shiftLabelId: defaults.shiftLabelId,
+        shiftLabelEn: defaults.shiftLabelEn,
+        workDays: ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'],
+        shiftStartTime: defaults.start,
+        shiftEndTime: defaults.end,
+        isFlexibleShift: defaults.flex,
+        drawerCode: defaults.drawerCode,
+        hasHistory: false,
+        lastLoginAt: profile.last_login_at || null,
+        metrics: buildDefaultMetricsForDepartment(dept),
+        passwordMeta: {
+          passwordConfigured: true,
+          passwordSet: true,
+          updatedAt: profile.updated_at || null,
+        },
+      });
+    }
+  }
+
+  for (const staff of rawStaff) {
+    if (matchedStaffIds.has(staff.id)) continue;
+    const permRole = normalizeRoleKey(staff.permissionRole || staff.role || 'cashier');
+    merged.push({
+      ...staff,
+      staffId: staff.id,
+      isProfileOnly: false,
+      hasAuthAccount: Boolean(staff.authUserId || staff.profileId),
+      permissionRole: permRole,
+      department: normalizeStaffDepartment(staff.department, permRole),
+    });
+  }
+
+  const rolePriority = {
+    owner: 0,
+    manager: 1,
+    supervisor: 2,
+    cashier: 3,
+    kitchen: 4,
+    logistics: 5,
+  };
+
+  return merged.sort((a, b) => {
+    const pa = rolePriority[a.permissionRole] ?? 9;
+    const pb = rolePriority[b.permissionRole] ?? 9;
+    if (pa !== pb) return pa - pb;
+    return String(a.name || '').localeCompare(String(b.name || ''), 'id');
+  });
 }
 
 export function getStaffAuditLogs(staffId = null) {
@@ -254,10 +534,21 @@ export function validateStaffPayload(
 
 export async function fetchStaffDirectory(filters = {}) {
   const client = requireSupabaseClient();
-  const [staffRes, outletsRes] = await Promise.all([
-    client.from('staff_members').select('*').order('created_at', { ascending: true }),
-    client.from('outlets').select('*').order('created_at', { ascending: true }),
-  ]);
+  const [staffRes, profilesRes, outletsRes, rolesRes, staffPermsRes] =
+    await Promise.all([
+      client
+        .from('staff_members')
+        .select('*')
+        .order('created_at', { ascending: true }),
+      client
+        .from('profiles')
+        .select('*')
+        .order('created_at', { ascending: true })
+        .then((res) => (res.error ? { data: null, error: null } : res)),
+      client.from('outlets').select('*').order('created_at', { ascending: true }),
+      client.from('roles').select('*').order('id', { ascending: true }),
+      client.from('staff_permissions').select('*'),
+    ]);
 
   const err = staffRes.error || outletsRes.error;
   if (err) {
@@ -272,7 +563,39 @@ export async function fetchStaffDirectory(filters = {}) {
 
   dbState.staffMembers = (staffRes.data || []).map(mapStaffFromDb);
   dbState.outlets = (outletsRes.data || []).map(mapOutletFromDb);
+
+  if (Array.isArray(profilesRes?.data)) {
+    const existingProfiles = Array.isArray(dbState.profiles) ? dbState.profiles : [];
+    if (profilesRes.data.length > 0 || existingProfiles.length === 0) {
+      dbState.profiles = profilesRes.data;
+    }
+  }
+
+  if (!rolesRes.error && Array.isArray(rolesRes.data)) {
+    const matrix = {};
+    rolesRes.data.forEach((r) => {
+      matrix[r.id] = { ...(r.capabilities || {}) };
+    });
+    dbState.rolePermissionsMatrix = matrix;
+  }
+
+  if (!staffPermsRes.error && Array.isArray(staffPermsRes.data)) {
+    const permMap = {};
+    staffPermsRes.data.forEach((row) => {
+      permMap[row.staff_id] = {
+        permissionRole: row.permission_role,
+        capabilities: row.capabilities || {},
+        authorizedOutlets: Array.isArray(row.authorized_outlets)
+          ? row.authorized_outlets
+          : [row.outlet_id || 'OUTLET-001'],
+        updatedAt: row.updated_at,
+      };
+    });
+    dbState.staffPermissionsMap = permMap;
+  }
+
   emitDataSync('staff');
+  emitDataSync('permissions');
 
   return {
     sourceMode: 'supabase',
@@ -485,16 +808,21 @@ export async function updateStaffMember(
   actorName = getActiveActorName(),
 ) {
   const client = requireSupabaseClient();
-  const currentList = getStaffMembers();
-  const target = currentList.find((m) => m.id === staffId);
+  const rawStaffList = Array.isArray(dbState.staffMembers)
+    ? dbState.staffMembers
+    : [];
+  const mergedList = getStaffMembers();
+  const target = mergedList.find(
+    (m) => m.id === staffId || m.profileId === staffId || m.staffId === staffId,
+  );
   if (!target) {
     throw new Error('Data anggota staf tidak ditemukan.');
   }
 
   const validation = validateStaffPayload(
-    { ...target, ...payload, id: target.id },
-    currentList,
-    staffId,
+    { ...target, ...payload, id: target.staffId || generateNextStaffId(rawStaffList) },
+    mergedList,
+    target.id,
     'ID',
   );
   if (!validation.isValid) {
@@ -505,6 +833,9 @@ export async function updateStaffMember(
   const roleMeta = buildRoleMetadata(
     payload.role || target.role,
     payload.department || target.department,
+  );
+  const resolvedPermRole = normalizeRoleKey(
+    payload.permissionRole || target.permissionRole || roleMeta.permissionRole,
   );
   const start = payload.shiftStartTime || target.shiftStartTime;
   const end = payload.shiftEndTime || target.shiftEndTime;
@@ -569,8 +900,17 @@ export async function updateStaffMember(
                 ? 'Logistics'
                 : 'On Duty';
 
+  const resolvedStaffId =
+    target.staffId && /^STF-/.test(String(target.staffId))
+      ? target.staffId
+      : /^STF-/.test(String(target.id))
+        ? target.id
+        : generateNextStaffId(rawStaffList);
+
   const draft = {
     ...target,
+    id: resolvedStaffId,
+    authUserId: target.profileId || target.authUserId || null,
     outletId: payload.outletId || target.outletId,
     assignedOutletIds: assignedOutlets,
     name: String(payload.name ?? target.name).trim(),
@@ -584,7 +924,7 @@ export async function updateStaffMember(
     role: roleMeta.role,
     roleId: roleMeta.roleId,
     roleEn: roleMeta.roleEn,
-    permissionRole: payload.permissionRole || roleMeta.permissionRole,
+    permissionRole: resolvedPermRole,
     position: String(payload.position ?? target.position).trim(),
     responsibilityId:
       payload.responsibility !== undefined
@@ -606,15 +946,25 @@ export async function updateStaffMember(
     drawerCode: payload.drawerCode ?? target.drawerCode,
   };
 
-  const dbRow = mapStaffToDb(draft);
-  delete dbRow.id;
+  let data;
+  let error;
 
-  const { data, error } = await client
-    .from('staff_members')
-    .update(dbRow)
-    .eq('id', staffId)
-    .select('*')
-    .single();
+  if (target.isProfileOnly) {
+    ({ data, error } = await client
+      .from('staff_members')
+      .insert(mapStaffToDb(draft))
+      .select('*')
+      .single());
+  } else {
+    const dbRow = mapStaffToDb(draft);
+    delete dbRow.id;
+    ({ data, error } = await client
+      .from('staff_members')
+      .update(dbRow)
+      .eq('id', resolvedStaffId)
+      .select('*')
+      .single());
+  }
 
   if (error) {
     throw new Error(
@@ -627,36 +977,53 @@ export async function updateStaffMember(
   }
 
   const updated = mapStaffFromDb(data);
-  if (updated.authUserId) {
-    await client
+  const linkedProfileId = updated.profileId || updated.authUserId || target.profileId;
+  if (linkedProfileId) {
+    const { data: profData } = await client
       .from('profiles')
       .update({
+        staff_id: updated.id,
         full_name: updated.name,
+        email: updated.email || undefined,
         outlet_id: updated.outletId,
         role_id: updated.permissionRole,
+        status: updated.status === 'inactive' ? 'inactive' : 'active',
         is_active: updated.status !== 'inactive',
       })
-      .eq('id', updated.authUserId);
+      .eq('id', linkedProfileId)
+      .select('*')
+      .maybeSingle();
+
+    if (profData) {
+      dbState.profiles = (dbState.profiles || []).map((p) =>
+        p.id === linkedProfileId ? profData : p,
+      );
+      if (dbState.activeUserId === linkedProfileId) {
+        dbState.profile = profData;
+      }
+    }
   }
 
-  const nextList = currentList.map((m) => (m.id === staffId ? updated : m));
-  dbState.staffMembers = nextList;
+  dbState.staffMembers = target.isProfileOnly
+    ? [updated, ...rawStaffList]
+    : rawStaffList.map((m) => (m.id === updated.id ? updated : m));
   emitDataSync('staff');
+  emitDataSync('permissions');
 
   await appendAuditLog({
     outletId: updated.outletId,
     module: 'staff',
-    entityId: staffId,
+    entityId: updated.id,
     action: 'updated',
     actor: actorName,
     target: updated.name,
-    summaryId: `Profil & jadwal ${updated.name} (${staffId}) diperbarui.`,
-    summaryEn: `Profile & schedule updated for ${updated.name} (${staffId}).`,
+    summaryId: `Profil & jadwal ${updated.name} (${updated.id}) diperbarui.`,
+    summaryEn: `Profile & schedule updated for ${updated.name} (${updated.id}).`,
   }).catch(() => {});
 
   return {
-    staff: updated,
-    staffList: nextList,
+    staff: getStaffMembers().find((m) => m.id === updated.id) || updated,
+    staffList: getStaffMembers(),
     endpoint: STAFF_API_ENDPOINTS.UPDATE,
   };
 }
@@ -667,73 +1034,112 @@ export async function toggleStaffMemberStatus(
   actorName = getActiveActorName(),
 ) {
   const client = requireSupabaseClient();
-  const currentList = getStaffMembers();
-  const target = currentList.find((m) => m.id === staffId);
+  const rawStaffList = Array.isArray(dbState.staffMembers)
+    ? dbState.staffMembers
+    : [];
+  const mergedList = getStaffMembers();
+  const target = mergedList.find(
+    (m) => m.id === staffId || m.profileId === staffId || m.staffId === staffId,
+  );
   if (!target) {
     throw new Error('Anggota staf tidak ditemukan.');
   }
 
-  if (nextStatus === 'inactive' && target.role === 'owner') {
+  if (
+    nextStatus === 'inactive' &&
+    (target.permissionRole === 'owner' || target.role === 'owner')
+  ) {
     throw new Error(
       'Akun Owner utama tidak dapat dinonaktifkan untuk menjaga otorisasi gerai.',
     );
   }
 
   const resolvedStatus = nextStatus === 'inactive' ? 'inactive' : 'active';
-  const { data, error } = await client
-    .from('staff_members')
-    .update({
-      status: resolvedStatus,
-      operational_status: resolvedStatus === 'inactive' ? 'inactive' : 'on_duty',
-      status_badge_id: resolvedStatus === 'inactive' ? 'Nonaktif' : 'Aktif',
-      status_badge_en: resolvedStatus === 'inactive' ? 'Inactive' : 'Active',
-    })
-    .eq('id', staffId)
-    .select('*')
-    .single();
+  let updated = null;
 
-  if (error) {
-    throw new Error(
-      formatSupabaseError(
-        error,
-        'Gagal mengubah status staf di database.',
-        'Failed to toggle staff status in database.',
-      ),
+  if (!target.isProfileOnly && target.staffId) {
+    const { data, error } = await client
+      .from('staff_members')
+      .update({
+        status: resolvedStatus,
+        operational_status: resolvedStatus === 'inactive' ? 'inactive' : 'on_duty',
+        status_badge_id: resolvedStatus === 'inactive' ? 'Nonaktif' : 'Aktif',
+        status_badge_en: resolvedStatus === 'inactive' ? 'Inactive' : 'Active',
+      })
+      .eq('id', target.staffId)
+      .select('*')
+      .single();
+
+    if (error) {
+      throw new Error(
+        formatSupabaseError(
+          error,
+          'Gagal mengubah status staf di database.',
+          'Failed to toggle staff status in database.',
+        ),
+      );
+    }
+
+    updated = mapStaffFromDb(data);
+    dbState.staffMembers = rawStaffList.map((m) =>
+      m.id === target.staffId ? updated : m,
     );
   }
 
-  const updated = mapStaffFromDb(data);
-  if (updated.authUserId) {
-    await client
+  const linkedProfileId =
+    updated?.profileId || updated?.authUserId || target.profileId || target.authUserId;
+  if (linkedProfileId) {
+    const { data: profData, error: profErr } = await client
       .from('profiles')
-      .update({ is_active: resolvedStatus !== 'inactive' })
-      .eq('id', updated.authUserId);
+      .update({
+        status: resolvedStatus,
+        is_active: resolvedStatus !== 'inactive',
+      })
+      .eq('id', linkedProfileId)
+      .select('*')
+      .maybeSingle();
+
+    if (profErr && target.isProfileOnly) {
+      throw new Error(
+        formatSupabaseError(
+          profErr,
+          'Gagal mengubah status akun di database.',
+          'Failed to toggle account status in database.',
+        ),
+      );
+    }
+
+    if (profData) {
+      dbState.profiles = (dbState.profiles || []).map((p) =>
+        p.id === linkedProfileId ? profData : p,
+      );
+    }
   }
 
-  const nextList = currentList.map((m) => (m.id === staffId ? updated : m));
-  dbState.staffMembers = nextList;
   emitDataSync('staff');
+  emitDataSync('permissions');
 
   await appendAuditLog({
     outletId: target.outletId,
     module: 'staff',
-    entityId: staffId,
+    entityId: target.id,
     action: resolvedStatus === 'inactive' ? 'deactivated' : 'reactivated',
     actor: actorName,
     target: target.name,
     summaryId:
       resolvedStatus === 'inactive'
-        ? `Akun ${target.name} (${staffId}) dinonaktifkan; seluruh histori transaksi & shift tetap dipertahankan.`
-        : `Akun ${target.name} (${staffId}) diaktifkan kembali.`,
+        ? `Akun ${target.name} (${target.id}) dinonaktifkan; seluruh histori transaksi & shift tetap dipertahankan.`
+        : `Akun ${target.name} (${target.id}) diaktifkan kembali.`,
     summaryEn:
       resolvedStatus === 'inactive'
-        ? `Account ${target.name} (${staffId}) deactivated; transaction & shift history preserved.`
-        : `Account ${target.name} (${staffId}) reactivated.`,
+        ? `Account ${target.name} (${target.id}) deactivated; transaction & shift history preserved.`
+        : `Account ${target.name} (${target.id}) reactivated.`,
   }).catch(() => {});
 
+  const resolved = getStaffMembers().find((m) => m.id === target.id) || updated || target;
   return {
-    staff: updated,
-    staffList: nextList,
+    staff: resolved,
+    staffList: getStaffMembers(),
     endpoint: STAFF_API_ENDPOINTS.UPDATE_STATUS,
   };
 }
@@ -966,7 +1372,9 @@ export async function createSystemUserAccount(
   lang = 'ID',
 ) {
   const client = requireSupabaseClient();
-  const currentStaffList = getStaffMembers();
+  const rawStaffList = Array.isArray(dbState.staffMembers)
+    ? dbState.staffMembers
+    : [];
   const allAccessUsers = getAccessControlUsers();
   const validation = validateNewUserAccount(payload, allAccessUsers, lang);
   if (!validation.isValid) {
@@ -980,18 +1388,40 @@ export async function createSystemUserAccount(
   const preset =
     PERMISSION_ROLE_ACCOUNT_DEFAULTS[permRole] ||
     PERMISSION_ROLE_ACCOUNT_DEFAULTS.cashier;
-  const roleMeta = buildRoleMetadata(preset.role, preset.department);
-  const newId = generateNextStaffId(currentStaffList);
+  const roleMeta = buildRoleMetadata(
+    payload.role || preset.role,
+    payload.department || preset.department,
+  );
+  const newId =
+    payload.id && /^STF-\d{3,5}$/i.test(String(payload.id).trim())
+      ? String(payload.id).trim().toUpperCase()
+      : generateNextStaffId(rawStaffList);
   const nowIso = getCurrentIsoNowWib();
   const cleanEmail = String(payload.email).trim().toLowerCase();
   const cleanName = String(payload.name).trim();
   const cleanPhone = String(payload.phone ?? '').trim();
   const cleanPosition = String(payload.position || roleMeta.roleId).trim();
   const status = payload.status === 'inactive' ? 'inactive' : 'active';
-  const opStatus = status === 'inactive' ? 'inactive' : 'on_duty';
+  const opStatus =
+    status === 'inactive' ? 'inactive' : payload.operationalStatus || 'on_duty';
   const outletId = payload.outletId || dbState.activeOutletId || 'OUTLET-001';
+  const assignedOutlets = Array.from(
+    new Set([outletId, ...(payload.assignedOutletIds || [])].filter(Boolean)),
+  );
+  const workDays =
+    Array.isArray(payload.workDays) && payload.workDays.length > 0
+      ? payload.workDays
+      : ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+  const defaultShiftId = payload.defaultShiftId || preset.shiftId;
+  const shiftStartTime = payload.shiftStartTime || preset.start;
+  const shiftEndTime = payload.shiftEndTime || preset.end;
+  const isFlexibleShift =
+    payload.isFlexibleShift !== undefined
+      ? Boolean(payload.isFlexibleShift)
+      : preset.flex;
+  const drawerCode = payload.drawerCode || preset.drawerCode;
 
-  // Create Auth user + synced PostgreSQL profile securely via Supabase Edge Function
+  // Create Auth user + synced PostgreSQL profile + linked staff via Supabase Edge Function
   const { data: fnData, error: fnError } = await client.functions.invoke(
     'admin-manage-users',
     {
@@ -1005,6 +1435,13 @@ export async function createSystemUserAccount(
         status,
         position: cleanPosition,
         phone: cleanPhone,
+        department: roleMeta.department,
+        defaultShiftId,
+        shiftStartTime,
+        shiftEndTime,
+        workDays,
+        isFlexibleShift,
+        drawerCode,
         customPermissions:
           payload.capabilities && typeof payload.capabilities === 'object'
             ? payload.capabilities
@@ -1045,29 +1482,36 @@ export async function createSystemUserAccount(
   const statusBadgeId =
     status === 'inactive'
       ? 'Nonaktif'
-      : preset.department === 'kitchen'
+      : roleMeta.department === 'kitchen'
         ? 'Dapur Siaga'
-        : preset.department === 'logistics'
+        : roleMeta.department === 'logistics'
           ? 'Logistik'
           : 'Bertugas';
   const statusBadgeEn =
     status === 'inactive'
       ? 'Inactive'
-      : preset.department === 'kitchen'
+      : roleMeta.department === 'kitchen'
         ? 'Kitchen Ready'
-        : preset.department === 'logistics'
+        : roleMeta.department === 'logistics'
           ? 'Logistics'
           : 'On Duty';
 
+  const shiftLabelId = isFlexibleShift
+    ? 'Shift Fleksibel'
+    : `Shift (${shiftStartTime} - ${shiftEndTime})`;
+  const shiftLabelEn = isFlexibleShift
+    ? 'Flexible Shift'
+    : `Shift (${shiftStartTime} - ${shiftEndTime})`;
+
   const draft = {
-    id: newId,
-    userId: `USER-${newId.replace(/\D/g, '') || Date.now()}`,
+    id: fnData.staff?.id || newId,
+    userId: `USER-${(fnData.staff?.id || newId).replace(/\D/g, '') || Date.now()}`,
     authUserId: authUid,
     outletId,
-    assignedOutletIds: [outletId],
+    assignedOutletIds: assignedOutlets,
     name: cleanName,
     initials: deriveInitials(cleanName),
-    avatarTone: AVATAR_TONES[currentStaffList.length % AVATAR_TONES.length],
+    avatarTone: AVATAR_TONES[rawStaffList.length % AVATAR_TONES.length],
     phone: cleanPhone,
     email: cleanEmail,
     role: roleMeta.role,
@@ -1076,29 +1520,30 @@ export async function createSystemUserAccount(
     permissionRole: permRole,
     position: cleanPosition,
     responsibilityId:
-      preset.department === 'kitchen'
+      String(payload.responsibility || '').trim() ||
+      (roleMeta.department === 'kitchen'
         ? 'Produksi & Kualitas Dapur'
-        : preset.department === 'logistics'
+        : roleMeta.department === 'logistics'
           ? 'Pengiriman & Inventaris'
-          : 'Akses Sistem & Kasir Gerai',
+          : 'Akses Sistem & Kasir Gerai'),
     responsibilityEn: 'System & Outlet Operations',
-    department: preset.department,
+    department: roleMeta.department,
     status,
     operationalStatus: opStatus,
     statusBadgeId,
     statusBadgeEn,
-    joinedAt: getTodayWibKey(),
-    defaultShiftId: preset.shiftId,
-    shiftLabelId: preset.shiftLabelId,
-    shiftLabelEn: preset.shiftLabelEn,
-    workDays: ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'],
-    shiftStartTime: preset.start,
-    shiftEndTime: preset.end,
-    isFlexibleShift: preset.flex,
-    drawerCode: preset.drawerCode,
+    joinedAt: payload.joinedAt || getTodayWibKey(),
+    defaultShiftId,
+    shiftLabelId,
+    shiftLabelEn,
+    workDays,
+    shiftStartTime,
+    shiftEndTime,
+    isFlexibleShift,
+    drawerCode,
     hasHistory: false,
     lastLoginAt: null,
-    metrics: buildDefaultMetricsForDepartment(preset.department),
+    metrics: buildDefaultMetricsForDepartment(roleMeta.department),
     passwordMeta: {
       passwordConfigured: true,
       passwordSet: true,
@@ -1110,19 +1555,37 @@ export async function createSystemUserAccount(
   };
 
   let createdStaff = null;
-  const { data: staffData, error: staffErr } = await client
-    .from('staff_members')
-    .insert({ ...mapStaffToDb(draft), auth_user_id: authUid })
-    .select('*')
-    .single();
+  if (fnData.staff?.id) {
+    const patch = mapStaffToDb(draft);
+    delete patch.id;
+    const { data: updatedRow } = await client
+      .from('staff_members')
+      .update(patch)
+      .eq('id', fnData.staff.id)
+      .select('*')
+      .maybeSingle();
+    createdStaff = updatedRow ? mapStaffFromDb(updatedRow) : mapStaffFromDb(fnData.staff);
+  } else {
+    const { data: staffData, error: staffErr } = await client
+      .from('staff_members')
+      .insert({ ...mapStaffToDb(draft), auth_user_id: authUid })
+      .select('*')
+      .single();
 
-  if (!staffErr && staffData) {
-    createdStaff = mapStaffFromDb(staffData);
-    dbState.staffMembers = [createdStaff, ...currentStaffList];
-    await client
-      .from('profiles')
-      .update({ staff_id: createdStaff.id })
-      .eq('id', authUid);
+    if (!staffErr && staffData) {
+      createdStaff = mapStaffFromDb(staffData);
+      await client
+        .from('profiles')
+        .update({ staff_id: createdStaff.id })
+        .eq('id', authUid);
+    }
+  }
+
+  if (createdStaff) {
+    dbState.staffMembers = [
+      createdStaff,
+      ...rawStaffList.filter((m) => m.id !== createdStaff.id),
+    ];
 
     if (payload.capabilities && typeof payload.capabilities === 'object') {
       await updateStaffPermissions({
@@ -1132,7 +1595,7 @@ export async function createSystemUserAccount(
         staffName: cleanName,
         permissionRole: permRole,
         capabilities: payload.capabilities,
-        authorizedOutlets: [outletId],
+        authorizedOutlets: assignedOutlets,
         actorName,
       }).catch(() => {});
     }
@@ -1178,7 +1641,9 @@ export async function updateUserBasicInfo(
   lang = 'ID',
 ) {
   const client = requireSupabaseClient();
-  const currentStaffList = getStaffMembers();
+  const rawStaffList = Array.isArray(dbState.staffMembers)
+    ? dbState.staffMembers
+    : [];
   const allAccessUsers = getAccessControlUsers();
   const target = allAccessUsers.find(
     (u) => u.id === staffId || u.profileId === staffId || u.staffId === staffId,
@@ -1251,7 +1716,7 @@ export async function updateUserBasicInfo(
 
   let updatedStaff = null;
   if (realStaffId) {
-    const staffMemberRow = currentStaffList.find((m) => m.id === realStaffId);
+    const staffMemberRow = rawStaffList.find((m) => m.id === realStaffId);
     let nextOpStatus = staffMemberRow?.operationalStatus || 'on_duty';
     let nextBadgeId = staffMemberRow?.statusBadgeId || 'Bertugas';
     let nextBadgeEn = staffMemberRow?.statusBadgeEn || 'On Duty';
@@ -1295,7 +1760,7 @@ export async function updateUserBasicInfo(
     }
 
     updatedStaff = mapStaffFromDb(data);
-    dbState.staffMembers = currentStaffList.map((m) =>
+    dbState.staffMembers = rawStaffList.map((m) =>
       m.id === realStaffId ? updatedStaff : m,
     );
   }

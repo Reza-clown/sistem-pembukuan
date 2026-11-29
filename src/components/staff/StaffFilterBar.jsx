@@ -73,7 +73,8 @@ export default function StaffFilterBar({
           />
           <input
             id="staff-search-input"
-            type="search"
+            type="text"
+            autoComplete="off"
             value={searchQuery}
             onChange={(event) => onChangeSearch(event.target.value)}
             placeholder={copy.searchPlaceholder}

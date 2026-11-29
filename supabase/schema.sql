@@ -162,6 +162,11 @@ alter table public.profiles
   add column if not exists status text not null default 'active'
   check (status in ('active', 'inactive'));
 
+-- Relasi 1-ke-1 Single Source of Truth dari staff_members -> profiles (ON DELETE CASCADE)
+alter table public.staff_members
+  add column if not exists profile_id uuid unique references public.profiles(id) on delete cascade;
+
+create index if not exists idx_staff_members_profile_id on public.staff_members(profile_id);
 create index if not exists idx_profiles_outlet_id on public.profiles(outlet_id);
 create index if not exists idx_profiles_role_id on public.profiles(role_id);
 create unique index if not exists idx_profiles_email_unique
@@ -213,7 +218,9 @@ begin
     new.is_active := old.is_active;
     new.custom_permissions := old.custom_permissions;
     new.outlet_id := old.outlet_id;
-    new.staff_id := old.staff_id;
+    if not (current_setting('app.syncing_staff_profile', true) = '1' and old.staff_id is null) then
+      new.staff_id := old.staff_id;
+    end if;
   end if;
 
   return new;
@@ -384,6 +391,382 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_auth_user();
+
+-- Helper & Trigger Sinkronisasi 1-ke-1 antara public.profiles <-> public.staff_members
+create or replace function public.sync_profile_row_to_staff_internal(p_profile_id uuid)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_prof record;
+  v_staff record;
+  v_staff_id text;
+  v_next_num int;
+  v_op_role text;
+  v_role_id_lbl text;
+  v_role_en_lbl text;
+  v_position text;
+  v_dept text;
+  v_shift_id text;
+  v_shift_id_lbl text;
+  v_shift_en_lbl text;
+  v_flex boolean;
+  v_start_t text;
+  v_end_t text;
+  v_drawer text;
+  v_badge_id text;
+  v_badge_en text;
+  v_initials text;
+  v_clean_name text;
+  v_parts text[];
+  v_status text;
+  v_op_status text;
+begin
+  select * into v_prof from public.profiles where id = p_profile_id limit 1;
+  if v_prof.id is null then
+    return null;
+  end if;
+
+  v_clean_name := coalesce(nullif(trim(v_prof.full_name), ''), initcap(nullif(split_part(coalesce(v_prof.email, ''), '@', 1), '')), 'Pengguna');
+  v_parts := regexp_split_to_array(v_clean_name, '\s+');
+  if array_length(v_parts, 1) >= 2 then
+    v_initials := upper(substr(v_parts[1], 1, 1) || substr(v_parts[2], 1, 1));
+  else
+    v_initials := upper(substr(v_clean_name, 1, 2));
+  end if;
+
+  v_status := case when v_prof.is_active = false or coalesce(v_prof.status, 'active') = 'inactive' then 'inactive' else 'active' end;
+
+  if v_prof.role_id = 'owner' then
+    v_op_role := 'owner';
+    v_role_id_lbl := 'Owner';
+    v_role_en_lbl := 'Owner';
+    v_position := 'Owner & Spv Gerai';
+    v_dept := 'cashier';
+    v_shift_id := 'SHIFT-FLEX';
+    v_shift_id_lbl := 'Shift Fleksibel';
+    v_shift_en_lbl := 'Flexible Shift';
+    v_flex := true;
+    v_start_t := '08:00';
+    v_end_t := '20:00';
+    v_drawer := '-';
+    v_badge_id := case when v_status = 'inactive' then 'Nonaktif' else 'Owner' end;
+    v_badge_en := case when v_status = 'inactive' then 'Inactive' else 'Owner' end;
+  elsif v_prof.role_id = 'manager' then
+    v_op_role := 'supervisor';
+    v_role_id_lbl := 'Manager / Admin';
+    v_role_en_lbl := 'Manager / Admin';
+    v_position := 'Manager & Admin Gerai';
+    v_dept := 'cashier';
+    v_shift_id := 'SHIFT-FLEX';
+    v_shift_id_lbl := 'Shift Fleksibel';
+    v_shift_en_lbl := 'Flexible Shift';
+    v_flex := true;
+    v_start_t := '08:00';
+    v_end_t := '18:00';
+    v_drawer := '-';
+    v_badge_id := case when v_status = 'inactive' then 'Nonaktif' else 'Bertugas' end;
+    v_badge_en := case when v_status = 'inactive' then 'Inactive' else 'On Duty' end;
+  elsif v_prof.role_id = 'supervisor' then
+    v_op_role := 'supervisor';
+    v_role_id_lbl := 'Supervisor / Finance';
+    v_role_en_lbl := 'Supervisor / Finance';
+    v_position := 'Supervisor & Keuangan';
+    v_dept := 'cashier';
+    v_shift_id := 'SHIFT-MORNING';
+    v_shift_id_lbl := 'Pagi (08:00 - 16:00)';
+    v_shift_en_lbl := 'Morning (08:00 - 16:00)';
+    v_flex := false;
+    v_start_t := '08:00';
+    v_end_t := '16:00';
+    v_drawer := '-';
+    v_badge_id := case when v_status = 'inactive' then 'Nonaktif' else 'Bertugas' end;
+    v_badge_en := case when v_status = 'inactive' then 'Inactive' else 'On Duty' end;
+  elsif v_prof.role_id = 'kitchen' then
+    v_op_role := 'kitchen';
+    v_role_id_lbl := 'Dapur / Produksi';
+    v_role_en_lbl := 'Kitchen Staff';
+    v_position := 'Tim Dapur & Produksi';
+    v_dept := 'kitchen';
+    v_shift_id := 'SHIFT-MORNING';
+    v_shift_id_lbl := 'Pagi (07:30 - 15:30)';
+    v_shift_en_lbl := 'Morning (07:30 - 15:30)';
+    v_flex := false;
+    v_start_t := '07:30';
+    v_end_t := '15:30';
+    v_drawer := '-';
+    v_badge_id := case when v_status = 'inactive' then 'Nonaktif' else 'Dapur Siaga' end;
+    v_badge_en := case when v_status = 'inactive' then 'Inactive' else 'Kitchen Ready' end;
+  elsif v_prof.role_id = 'logistics' then
+    v_op_role := 'courier';
+    v_role_id_lbl := 'Gudang & Kurir';
+    v_role_en_lbl := 'Logistics & Courier';
+    v_position := 'Logistik & Kurir Gerai';
+    v_dept := 'logistics';
+    v_shift_id := 'SHIFT-MORNING';
+    v_shift_id_lbl := 'Pagi (08:00 - 16:00)';
+    v_shift_en_lbl := 'Morning (08:00 - 16:00)';
+    v_flex := false;
+    v_start_t := '08:00';
+    v_end_t := '16:00';
+    v_drawer := '-';
+    v_badge_id := case when v_status = 'inactive' then 'Nonaktif' else 'Logistik' end;
+    v_badge_en := case when v_status = 'inactive' then 'Inactive' else 'Logistics' end;
+  else
+    v_op_role := 'cashier';
+    v_role_id_lbl := 'Kasir';
+    v_role_en_lbl := 'Cashier';
+    v_position := 'Kasir Gerai';
+    v_dept := 'cashier';
+    v_shift_id := 'SHIFT-MORNING';
+    v_shift_id_lbl := 'Pagi (08:00 - 16:00)';
+    v_shift_en_lbl := 'Morning (08:00 - 16:00)';
+    v_flex := false;
+    v_start_t := '08:00';
+    v_end_t := '16:00';
+    v_drawer := 'Laci #01';
+    v_badge_id := case when v_status = 'inactive' then 'Nonaktif' else 'Aktif POS' end;
+    v_badge_en := case when v_status = 'inactive' then 'Inactive' else 'Active POS' end;
+  end if;
+
+  v_op_status := case when v_status = 'inactive' then 'inactive' else 'on_duty' end;
+
+  select * into v_staff
+  from public.staff_members
+  where id = v_prof.staff_id
+     or profile_id = v_prof.id
+     or auth_user_id = v_prof.id
+     or (v_prof.email is not null and lower(email) = lower(v_prof.email))
+  order by case when id = v_prof.staff_id then 0 when profile_id = v_prof.id then 1 when auth_user_id = v_prof.id then 2 else 3 end
+  limit 1;
+
+  if v_staff.id is not null then
+    v_staff_id := v_staff.id;
+    update public.staff_members
+    set profile_id = v_prof.id,
+        auth_user_id = v_prof.id,
+        outlet_id = coalesce(v_prof.outlet_id, outlet_id),
+        name = coalesce(nullif(trim(v_prof.full_name), ''), name),
+        initials = coalesce(nullif(trim(v_initials), ''), initials),
+        email = coalesce(v_prof.email, email),
+        permission_role = coalesce(v_prof.role_id, permission_role),
+        role = case when permission_role is distinct from v_prof.role_id then v_op_role else role end,
+        role_id = case when permission_role is distinct from v_prof.role_id then v_role_id_lbl else coalesce(nullif(role_id, ''), v_role_id_lbl) end,
+        role_en = case when permission_role is distinct from v_prof.role_id then v_role_en_lbl else coalesce(nullif(role_en, ''), v_role_en_lbl) end,
+        department = case when permission_role is distinct from v_prof.role_id then v_dept else coalesce(nullif(department, ''), v_dept) end,
+        position = coalesce(nullif(trim(position), ''), v_position),
+        status = v_status,
+        operational_status = case when v_status = 'inactive' then 'inactive' when operational_status = 'inactive' then 'on_duty' else operational_status end,
+        status_badge_id = case when v_status = 'inactive' then 'Nonaktif' when status_badge_id = 'Nonaktif' or nullif(trim(status_badge_id), '') is null then v_badge_id else status_badge_id end,
+        status_badge_en = case when v_status = 'inactive' then 'Inactive' when status_badge_en = 'Inactive' or nullif(trim(status_badge_en), '') is null then v_badge_en else status_badge_en end,
+        last_login_at = coalesce(v_prof.last_login_at, last_login_at)
+    where id = v_staff.id;
+  else
+    perform pg_advisory_xact_lock(90421);
+    select coalesce(max((substring(id from '^STF-(\d+)$'))::int), 52) + 1
+    into v_next_num
+    from public.staff_members
+    where id ~ '^STF-\d+$';
+    v_staff_id := 'STF-' || lpad(v_next_num::text, 3, '0');
+
+    insert into public.staff_members (
+      id,
+      profile_id,
+      auth_user_id,
+      user_code,
+      outlet_id,
+      assigned_outlet_ids,
+      name,
+      initials,
+      avatar_tone,
+      email,
+      role,
+      role_id,
+      role_en,
+      permission_role,
+      position,
+      responsibility_id,
+      responsibility_en,
+      department,
+      status,
+      operational_status,
+      status_badge_id,
+      status_badge_en,
+      joined_at,
+      default_shift_id,
+      shift_label_id,
+      shift_label_en,
+      work_days,
+      shift_start_time,
+      shift_end_time,
+      is_flexible_shift,
+      drawer_code,
+      has_history,
+      last_login_at,
+      metrics
+    )
+    values (
+      v_staff_id,
+      v_prof.id,
+      v_prof.id,
+      'USER-' || lpad(v_next_num::text, 3, '0'),
+      coalesce(v_prof.outlet_id, 'OUTLET-001'),
+      jsonb_build_array(coalesce(v_prof.outlet_id, 'OUTLET-001')),
+      v_clean_name,
+      v_initials,
+      case when v_prof.role_id = 'owner' then 'amber' else 'teal' end,
+      v_prof.email,
+      v_op_role,
+      v_role_id_lbl,
+      v_role_en_lbl,
+      coalesce(v_prof.role_id, 'cashier'),
+      v_position,
+      case when v_dept = 'kitchen' then 'Produksi & Kualitas Dapur' when v_dept = 'logistics' then 'Pengiriman & Inventaris' else 'Manajemen & Operasional Gerai' end,
+      'Management & Outlet Operations',
+      v_dept,
+      v_status,
+      v_op_status,
+      v_badge_id,
+      v_badge_en,
+      (v_prof.created_at at time zone 'Asia/Jakarta')::date,
+      v_shift_id,
+      v_shift_id_lbl,
+      v_shift_en_lbl,
+      '["Sen","Sel","Rab","Kam","Jum","Sab"]'::jsonb,
+      v_start_t,
+      v_end_t,
+      v_flex,
+      v_drawer,
+      false,
+      v_prof.last_login_at,
+      case
+        when v_dept = 'kitchen' then '{"batchesCompleted":0,"unitsProduced":0,"batchTargetPct":100,"wasteRatePct":0,"qualityScore":98,"attendanceRate":100}'::jsonb
+        when v_dept = 'logistics' then '{"deliveriesCompleted":0,"deliveriesTarget":10,"onTimeRatePct":100,"serviceRating":5,"attendanceRate":100}'::jsonb
+        else '{"transactionsCount":0,"transactionsTarget":40,"revenueHandled":0,"cashAccuracyPct":100,"serviceTimeMin":1.8,"attendanceRate":100}'::jsonb
+      end
+    )
+    on conflict (id) do update
+      set profile_id = excluded.profile_id,
+          auth_user_id = excluded.auth_user_id,
+          email = coalesce(excluded.email, public.staff_members.email),
+          name = coalesce(excluded.name, public.staff_members.name),
+          outlet_id = coalesce(excluded.outlet_id, public.staff_members.outlet_id),
+          permission_role = coalesce(excluded.permission_role, public.staff_members.permission_role),
+          status = excluded.status;
+  end if;
+
+  if v_prof.staff_id is distinct from v_staff_id then
+    update public.profiles
+    set staff_id = v_staff_id
+    where id = v_prof.id;
+  end if;
+
+  return v_staff_id;
+end;
+$$;
+
+create or replace function public.sync_profile_to_staff()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if current_setting('app.syncing_staff_profile', true) = '1' then
+    return new;
+  end if;
+
+  perform set_config('app.syncing_staff_profile', '1', true);
+  perform public.sync_profile_row_to_staff_internal(new.id);
+  perform set_config('app.syncing_staff_profile', '0', true);
+  return new;
+exception when others then
+  perform set_config('app.syncing_staff_profile', '0', true);
+  raise;
+end;
+$$;
+
+drop trigger if exists trg_profiles_sync_to_staff on public.profiles;
+create trigger trg_profiles_sync_to_staff
+  after insert or update of full_name, email, role_id, outlet_id, status, is_active, last_login_at
+  on public.profiles
+  for each row execute function public.sync_profile_to_staff();
+
+create or replace function public.sync_staff_to_profile()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_target_profile_id uuid;
+  v_caller_uid uuid;
+  v_is_admin boolean := false;
+begin
+  if current_setting('app.syncing_staff_profile', true) = '1' then
+    return new;
+  end if;
+
+  v_target_profile_id := coalesce(new.profile_id, new.auth_user_id);
+  if v_target_profile_id is null and new.email is not null then
+    select id into v_target_profile_id
+    from public.profiles
+    where lower(email) = lower(new.email)
+    limit 1;
+  end if;
+
+  if v_target_profile_id is null then
+    return new;
+  end if;
+
+  v_caller_uid := auth.uid();
+  if v_caller_uid is null then
+    v_is_admin := true;
+  else
+    select exists (
+      select 1
+      from public.profiles p
+      where p.id = v_caller_uid
+        and p.is_active = true
+        and coalesce(p.status, 'active') = 'active'
+        and p.role_id in ('owner', 'manager')
+    ) into v_is_admin;
+  end if;
+
+  perform set_config('app.syncing_staff_profile', '1', true);
+
+  update public.profiles
+  set staff_id = coalesce(staff_id, new.id),
+      full_name = coalesce(nullif(trim(new.name), ''), full_name),
+      email = coalesce(new.email, email),
+      outlet_id = case when v_is_admin then coalesce(new.outlet_id, outlet_id) else outlet_id end,
+      status = case when v_is_admin then coalesce(new.status, status) else status end,
+      is_active = case when v_is_admin then (coalesce(new.status, 'active') <> 'inactive') else is_active end,
+      role_id = case when v_is_admin and new.permission_role is not null then new.permission_role else role_id end
+  where id = v_target_profile_id;
+
+  if new.profile_id is distinct from v_target_profile_id or new.auth_user_id is distinct from v_target_profile_id then
+    update public.staff_members
+    set profile_id = v_target_profile_id,
+        auth_user_id = v_target_profile_id
+    where id = new.id;
+  end if;
+
+  perform set_config('app.syncing_staff_profile', '0', true);
+  return new;
+exception when others then
+  perform set_config('app.syncing_staff_profile', '0', true);
+  raise;
+end;
+$$;
+
+drop trigger if exists trg_staff_sync_to_profile on public.staff_members;
+create trigger trg_staff_sync_to_profile
+  after insert or update of name, email, outlet_id, permission_role, status, operational_status
+  on public.staff_members
+  for each row execute function public.sync_staff_to_profile();
 
 -- ============================================================================
 -- 4. SUPPLIERS, MENU ITEMS, INVENTARIS, RESEP & PURCHASE ORDER
@@ -1558,11 +1941,31 @@ begin
             else public.profiles.role_id
           end;
 
+    -- Tautkan 14+ staf yang sudah ada dengan profil berdasarkan email agar tidak terjadi duplikat
+    with matched_links as (
+      select distinct on (p.id)
+        sm.id as staff_id,
+        p.id as profile_id
+      from public.profiles p
+      join public.staff_members sm
+        on (sm.auth_user_id is not null and sm.auth_user_id = p.id)
+        or (sm.email is not null and p.email is not null and lower(sm.email) = lower(p.email))
+        or p.staff_id = sm.id
+      order by p.id, case when p.staff_id = sm.id then 0 when sm.auth_user_id = p.id then 1 else 2 end, sm.created_at asc
+    )
     update public.staff_members sm
-    set auth_user_id = u.id
-    from auth.users u
-    where sm.auth_user_id is null
-      and lower(sm.email) = lower(u.email);
+    set profile_id = ml.profile_id,
+        auth_user_id = ml.profile_id
+    from matched_links ml
+    where sm.id = ml.staff_id
+      and (sm.profile_id is distinct from ml.profile_id or sm.auth_user_id is distinct from ml.profile_id);
+
+    -- Pastikan setiap baris di public.profiles memiliki data staf 1-ke-1 di public.staff_members
+    perform set_config('app.syncing_staff_profile', '1', true);
+    perform public.sync_profile_row_to_staff_internal(p.id)
+    from public.profiles p
+    order by p.created_at asc;
+    perform set_config('app.syncing_staff_profile', '0', true);
   end if;
 end;
 $$;

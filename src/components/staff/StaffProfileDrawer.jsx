@@ -41,6 +41,7 @@ export default function StaffProfileDrawer({
   onEditProfile,
   onChangeShift,
   onManagePermissions,
+  canManagePermissions = false,
   hasContactPermission,
   lang,
 }) {
@@ -782,17 +783,19 @@ export default function StaffProfileDrawer({
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onManagePermissions(staffMember);
-            }}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-4 py-1.5 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
-          >
-            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{isId ? 'Atur Hak Akses' : 'Manage Access'}</span>
-          </button>
+          {canManagePermissions && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onManagePermissions(staffMember);
+              }}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-4 py-1.5 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
+            >
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{isId ? 'Atur Hak Akses' : 'Manage Access'}</span>
+            </button>
+          )}
         </div>
       </aside>
     </div>

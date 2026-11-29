@@ -194,6 +194,46 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: upsertErr.message }, 400);
     }
 
+    // Pastikan row operasional di staff_members tersinkron dengan profil baru
+    let syncedStaff = null;
+    const { data: existingStaff } = await supabaseAdmin
+      .from('staff_members')
+      .select('*')
+      .or(`profile_id.eq.${authUid},auth_user_id.eq.${authUid},email.ilike.${email}`)
+      .limit(1)
+      .maybeSingle();
+
+    if (existingStaff?.id) {
+      const staffPatch: Record<string, unknown> = {
+        profile_id: authUid,
+        auth_user_id: authUid,
+        outlet_id: outletId,
+        name: fullName,
+        initials: deriveInitials(fullName),
+        email,
+        phone: phone || existingStaff.phone || null,
+        permission_role: roleId,
+        status,
+      };
+      if (position) staffPatch.position = position;
+      if (body.department) staffPatch.department = String(body.department);
+      if (body.defaultShiftId) staffPatch.default_shift_id = String(body.defaultShiftId);
+      if (body.shiftStartTime) staffPatch.shift_start_time = String(body.shiftStartTime);
+      if (body.shiftEndTime) staffPatch.shift_end_time = String(body.shiftEndTime);
+      if (Array.isArray(body.workDays)) staffPatch.work_days = body.workDays;
+      if (typeof body.isFlexibleShift === 'boolean') staffPatch.is_flexible_shift = body.isFlexibleShift;
+      if (body.drawerCode) staffPatch.drawer_code = String(body.drawerCode);
+
+      const { data: updatedStaff } = await supabaseAdmin
+        .from('staff_members')
+        .update(staffPatch)
+        .eq('id', existingStaff.id)
+        .select('*')
+        .maybeSingle();
+
+      syncedStaff = updatedStaff || existingStaff;
+    }
+
     await supabaseAdmin.from('access_audit_logs').insert({
       id: `ACC-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
       outlet_id: outletId,
@@ -211,6 +251,7 @@ Deno.serve(async (req: Request) => {
       ok: true,
       user: { id: authUid, email },
       profile: upsertedProfile,
+      staff: syncedStaff,
     });
   }
 

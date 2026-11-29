@@ -10,6 +10,7 @@ import {
   validateStaffPayload,
 } from '../../services/staffService';
 import { getTodayWibKey } from '../../utils/dateFormatter';
+import { validatePasswordChange } from '../../utils/userAccessValidation';
 
 const WORKDAY_OPTIONS = [
   { id: 'Sen', labelId: 'Sen', labelEn: 'Mon' },
@@ -26,6 +27,7 @@ export default function AddStaffModal({
   existingStaff,
   outlets,
   shiftTemplates,
+  canCreateAuthAccount = false,
   onSave,
   onClose,
   lang,
@@ -82,6 +84,8 @@ export default function AddStaffModal({
       isFlexibleShift: false,
       drawerCode: 'Laci #01',
       permissionRole: 'cashier',
+      newPassword: '',
+      confirmPassword: '',
     };
   });
 
@@ -137,8 +141,29 @@ export default function AddStaffModal({
       isEdit ? editingStaff.id : null,
       lang,
     );
-    if (!validation.isValid) {
-      setErrors(validation.errors);
+    const mergedErrors = { ...validation.errors };
+    const wantsLoginAccount =
+      !isEdit &&
+      canCreateAuthAccount &&
+      Boolean(String(form.newPassword || '').trim() || String(form.confirmPassword || '').trim());
+
+    if (wantsLoginAccount) {
+      if (!String(form.email || '').trim()) {
+        mergedErrors.email = isId
+          ? 'Email login wajib diisi jika membuat password akun.'
+          : 'Login email is required when setting an initial password.';
+      }
+      const pwdCheck = validatePasswordChange(
+        { newPassword: form.newPassword, confirmPassword: form.confirmPassword },
+        lang,
+      );
+      if (!pwdCheck.isValid) {
+        Object.assign(mergedErrors, pwdCheck.errors);
+      }
+    }
+
+    if (Object.keys(mergedErrors).length > 0) {
+      setErrors(mergedErrors);
       return;
     }
 
@@ -584,9 +609,71 @@ export default function AddStaffModal({
               </select>
             </div>
           </div>
+          {!isEdit && canCreateAuthAccount && (
+            <div className="mt-3 grid grid-cols-1 gap-3 border-t border-[var(--app-divider)] pt-3 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="staff-form-password"
+                  className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
+                >
+                  {isId ? 'Password Login Awal (Opsional)' : 'Initial Login Password (Optional)'}
+                </label>
+                <input
+                  id="staff-form-password"
+                  type="password"
+                  autoComplete="new-password"
+                  value={form.newPassword || ''}
+                  onChange={(e) => {
+                    setForm((p) => ({ ...p, newPassword: e.target.value }));
+                    if (errors.newPassword) {
+                      setErrors((er) => ({ ...er, newPassword: '' }));
+                    }
+                  }}
+                  placeholder={isId ? 'Isi untuk buat akun login aktif' : 'Fill to create Auth login'}
+                  className={inputCls}
+                />
+                {errors.newPassword && (
+                  <p className="mt-1 text-[11px] font-semibold text-[var(--app-danger-text)]">
+                    {errors.newPassword}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="staff-form-confirm-password"
+                  className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
+                >
+                  {isId ? 'Konfirmasi Password' : 'Confirm Password'}
+                </label>
+                <input
+                  id="staff-form-confirm-password"
+                  type="password"
+                  autoComplete="new-password"
+                  value={form.confirmPassword || ''}
+                  onChange={(e) => {
+                    setForm((p) => ({ ...p, confirmPassword: e.target.value }));
+                    if (errors.confirmPassword) {
+                      setErrors((er) => ({ ...er, confirmPassword: '' }));
+                    }
+                  }}
+                  placeholder={isId ? 'Ulangi password awal' : 'Repeat initial password'}
+                  className={inputCls}
+                />
+                {errors.confirmPassword && (
+                  <p className="mt-1 text-[11px] font-semibold text-[var(--app-danger-text)]">
+                    {errors.confirmPassword}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
           <p className="mt-2 text-[11px] text-[var(--app-text-secondary)]">
             {isId
-              ? 'Password login dan izin detail akun email dikelola melalui menu Kelola Hak Akses.'
+              ? !isEdit && canCreateAuthAccount
+                ? 'Jika Email dan Password diisi, akun login langsung dibuat di Supabase Auth & muncul di Hak Akses Akun.'
+                : 'Password login dan izin detail akun email dikelola melalui menu Kelola Hak Akses.'
               : 'Login password and granular permissions for email accounts are managed under Access Control.'}
           </p>
         </section>

@@ -119,7 +119,8 @@ export function mapStaffFromDb(row) {
   if (!row) return null;
   return {
     id: row.id,
-    authUserId: row.auth_user_id || null,
+    profileId: row.profile_id || row.auth_user_id || null,
+    authUserId: row.auth_user_id || row.profile_id || null,
     userId: row.user_code || row.id,
     outletId: row.outlet_id,
     assignedOutletIds: Array.isArray(row.assigned_outlet_ids)

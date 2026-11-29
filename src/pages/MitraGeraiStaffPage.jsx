@@ -33,8 +33,10 @@ import {
   markAllSharedNotificationsRead,
   markSharedNotificationRead,
 } from '../services/transactionService';
+import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
 import {
   createStaffMember,
+  createSystemUserAccount,
   exportStaffRecapCsv,
   fetchStaffDirectory,
   getOutlets,
@@ -183,10 +185,10 @@ export default function MitraGeraiStaffPage({
     getSharedNotifications(),
   );
 
-  const { session, userIdentity, permissions: authPermissions } = useAuth();
+  const { session, userIdentity, permissions: authPermissions, activeOutlet } = useAuth();
   // Domain State
-  const [outlets] = useState(() => getOutlets());
-  const activeOutletId = session?.outletId || outlets[0]?.id || 'OUTLET-001';
+  const [outlets, setOutlets] = useState(() => getOutlets());
+  const activeOutletId = activeOutlet?.id || session?.outletId || outlets[0]?.id || 'OUTLET-001';
   const [staffList, setStaffList] = useState(() => getStaffMembers());
   const [shiftTemplates, setShiftTemplates] = useState(() => getShiftTemplates());
   const [shiftAssignments, setShiftAssignments] = useState(() =>
@@ -281,6 +283,7 @@ export default function MitraGeraiStaffPage({
 
   const syncAll = useCallback(() => {
     const latestTrx = getRecentTransactions();
+    setOutlets(getOutlets());
     setStaffList(getStaffMembers());
     setShiftTemplates(getShiftTemplates());
     setShiftAssignments(getShiftAssignments());
@@ -300,6 +303,16 @@ export default function MitraGeraiStaffPage({
     } catch {
       setUiState('error');
     }
+  }, [activeOutletId, syncAll]);
+
+  useEffect(() => {
+    void fetchStaffDirectory({ outletId: activeOutletId })
+      .then(() => syncAll())
+      .catch(() => {});
+
+    const handleSync = () => syncAll();
+    window.addEventListener(DATA_SYNC_EVENT, handleSync);
+    return () => window.removeEventListener(DATA_SYNC_EVENT, handleSync);
   }, [activeOutletId, syncAll]);
 
   const effectiveStaffList = useMemo(
@@ -323,6 +336,7 @@ export default function MitraGeraiStaffPage({
   const outletScopedStaff = useMemo(() => {
     return effectiveStaffList.filter((m) => {
       if (activeOutletId === 'all') return true;
+      if (m.permissionRole === 'owner' || m.role === 'owner') return true;
       return (
         m.outletId === activeOutletId ||
         (Array.isArray(m.assignedOutletIds) &&
@@ -445,14 +459,19 @@ export default function MitraGeraiStaffPage({
         // In the table under "Semua Status", showing active members (or deactivated with clear badge) is fine; let's show active unless deactivated was toggled during session or filter is All, wait: if user deactivates a staff member, seeing them marked "Nonaktif" in the table confirms deactivation worked! Let's show all in `all` status, while keeping tabCounts & KPI strictly counting active members!
       }
 
-      if (roleFilter !== 'all' && member.role !== roleFilter) {
-        return false;
+      if (roleFilter !== 'all') {
+        const matchesRole =
+          member.role === roleFilter ||
+          member.permissionRole === roleFilter ||
+          (roleFilter === 'supervisor' && member.permissionRole === 'manager');
+        if (!matchesRole) return false;
       }
 
       if (q) {
         const outletLabel = outletsMap[member.outletId]?.name || '';
         const haystack = [
           member.name,
+          member.email,
           member.id,
           member.phone,
           member.position,
@@ -581,15 +600,28 @@ export default function MitraGeraiStaffPage({
 
   const handleSaveStaff = async (payload, isEdit) => {
     if (isEdit) {
-      const res = await updateStaffMember(payload.id, payload, actorStaff?.name);
+      const res = await updateStaffMember(payload.id, payload, actorName);
       syncAll();
       showToast(
         isId
           ? `Perubahan profil ${res.staff.name} berhasil disimpan.`
           : `Profile updated for ${res.staff.name}.`,
       );
+    } else if (
+      actorPermissions.staff_management &&
+      String(payload.email || '').trim() &&
+      String(payload.newPassword || '')
+    ) {
+      const res = await createSystemUserAccount(payload, actorName, lang);
+      syncAll();
+      setUiState('ready');
+      showToast(
+        isId
+          ? `Akun staf & login ${res.staff.name} (${res.staff.email}) berhasil dibuat di database.`
+          : `Staff & login account ${res.staff.name} (${res.staff.email}) created.`,
+      );
     } else {
-      const res = await createStaffMember(payload, actorStaff?.name);
+      const res = await createStaffMember(payload, actorName);
       syncAll();
       setUiState('ready');
       showToast(
@@ -1057,8 +1089,12 @@ export default function MitraGeraiStaffPage({
                   setAttendanceModalState({ staff: member })
                 }
                 onManagePermission={(member) =>
-                  navigate('/kelola-hak-akses', {
-                    state: { editUserId: member.id, editorTab: 'permissions' },
+                  navigate('/hak-akses', {
+                    state: {
+                      searchQuery: member.email || member.name,
+                      editUserId: member.id,
+                      editorTab: 'permissions',
+                    },
                   })
                 }
                 onToggleStatus={handleToggleStaffStatus}
@@ -1103,10 +1139,12 @@ export default function MitraGeraiStaffPage({
                 copy={copy}
               />
 
-              <SopSecurityCard
-                onOpenPermissions={() => navigate('/kelola-hak-akses')}
-                copy={copy}
-              />
+              {actorPermissions.staff_management && (
+                <SopSecurityCard
+                  onOpenPermissions={() => navigate('/hak-akses')}
+                  copy={copy}
+                />
+              )}
             </aside>
           </div>
         </div>
@@ -1153,6 +1191,7 @@ export default function MitraGeraiStaffPage({
           existingStaff={staffList}
           outlets={outlets}
           shiftTemplates={shiftTemplates}
+          canCreateAuthAccount={Boolean(actorPermissions.staff_management)}
           onSave={handleSaveStaff}
           onClose={() => setStaffModalState(null)}
           lang={lang}
@@ -1175,10 +1214,15 @@ export default function MitraGeraiStaffPage({
           onEditProfile={(member) => setStaffModalState({ editing: member })}
           onChangeShift={(member) => setScheduleModalState({ staff: member })}
           onManagePermissions={(member) =>
-            navigate('/kelola-hak-akses', {
-              state: { editUserId: member.id, editorTab: 'permissions' },
+            navigate('/hak-akses', {
+              state: {
+                searchQuery: member.email || member.name,
+                editUserId: member.id,
+                editorTab: 'permissions',
+              },
             })
           }
+          canManagePermissions={Boolean(actorPermissions.staff_management)}
           hasContactPermission={Boolean(actorPermissions.view)}
           lang={lang}
         />
