@@ -1,13 +1,9 @@
 import { dbState } from '../lib/workspaceSync';
+import { normalizeRoleKey } from '../constants/permissions';
 
 const ROLE_LABELS_FALLBACK = {
-  owner: { labelId: 'Owner Toko', labelEn: 'Store Owner' },
-  manager: { labelId: 'Manajer Toko', labelEn: 'Store Manager' },
-  supervisor: { labelId: 'Supervisor Shift', labelEn: 'Shift Supervisor' },
+  owner: { labelId: 'Owner', labelEn: 'Owner' },
   cashier: { labelId: 'Kasir', labelEn: 'Cashier' },
-  kitchen: { labelId: 'Dapur / Produksi', labelEn: 'Kitchen Staff' },
-  logistics: { labelId: 'Gudang & Supplier', labelEn: 'Logistics & Supply' },
-  admin: { labelId: 'Administrator', labelEn: 'Administrator' },
 };
 
 /**
@@ -58,26 +54,18 @@ export function getRoleDisplayLabels(roleId, roleObj = null) {
       labelEn: roleObj.labelEn || roleObj.labelId,
     };
   }
-  const key = String(roleId || 'owner').toLowerCase();
-  return ROLE_LABELS_FALLBACK[key] || {
-    labelId: roleId ? String(roleId) : 'Pengguna Toko',
-    labelEn: roleId ? String(roleId) : 'Store User',
-  };
+  const key = normalizeRoleKey(roleId);
+  return ROLE_LABELS_FALLBACK[key] || ROLE_LABELS_FALLBACK.cashier;
 }
 
 export function resolveActiveUserIdentity({
   user = null,
   profile = null,
-  staffMember = null,
   storeSettings = null,
   outletSettings = null,
   roleInfo = null,
 } = {}) {
-  const email =
-    user?.email ||
-    profile?.email ||
-    staffMember?.email ||
-    '';
+  const email = user?.email || profile?.email || '';
 
   const metadataName = String(
     user?.user_metadata?.full_name || user?.user_metadata?.name || '',
@@ -85,22 +73,17 @@ export function resolveActiveUserIdentity({
 
   const name =
     String(profile?.full_name || '').trim() ||
-    String(staffMember?.name || '').trim() ||
     metadataName ||
     formatDisplayNameFromEmail(email) ||
     'Pengguna';
 
   const initials = deriveUserInitials(name, email);
 
-  const roleId =
-    profile?.role_id ||
-    staffMember?.permissionRole ||
-    staffMember?.role ||
-    'owner';
+  const roleId = normalizeRoleKey(profile?.role_id || user?.user_metadata?.role_id || 'cashier');
 
   const roleLabels = getRoleDisplayLabels(roleId, roleInfo);
-  const roleLabelId = staffMember?.roleId || roleLabels.labelId;
-  const roleLabelEn = staffMember?.roleEn || roleLabels.labelEn;
+  const roleLabelId = roleLabels.labelId;
+  const roleLabelEn = roleLabels.labelEn;
 
   const activeSettings = storeSettings || outletSettings || dbState.storeSettings || {};
   const storeName =
@@ -108,12 +91,10 @@ export function resolveActiveUserIdentity({
     activeSettings?.profile?.name ||
     'PumpkinutFood Khas Cepu';
 
-  const storeAddress =
-    activeSettings?.profile?.address ||
-    '';
+  const storeAddress = activeSettings?.profile?.address || '';
 
   return {
-    userId: profile?.staff_id || staffMember?.id || user?.id || '',
+    userId: profile?.id || user?.id || '',
     authUserId: user?.id || profile?.id || '',
     name,
     email,
@@ -132,8 +113,6 @@ export function resolveActiveUserIdentity({
 export function getActiveActorName() {
   const profileName = String(dbState.profile?.full_name || '').trim();
   if (profileName) return profileName;
-  const staffName = String(dbState.activeStaffMember?.name || '').trim();
-  if (staffName) return staffName;
   const emailName = formatDisplayNameFromEmail(
     dbState.profile?.email || dbState.activeUserEmail || '',
   );

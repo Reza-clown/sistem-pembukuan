@@ -36,12 +36,10 @@ export default function Topbar({
   setSearchQuery,
   transactions,
   menus,
-  staff,
   onOpenMobileSidebar,
   onSelectMenu,
   onInspectTransaction,
   onOpenRecipeModal,
-  onInspectStaff,
   onLogout,
   uiState,
   onChangeUiState,
@@ -49,7 +47,6 @@ export default function Topbar({
   const {
     user,
     profile,
-    staffMember,
     storeSettings: authStoreSettings,
     roleInfo,
     userIdentity,
@@ -94,7 +91,6 @@ export default function Topbar({
       resolveActiveUserIdentity({
         user,
         profile,
-        staffMember,
         storeSettings: activeSettings,
         roleInfo,
       });
@@ -117,7 +113,6 @@ export default function Topbar({
     userIdentity,
     user,
     profile,
-    staffMember,
     authStoreSettings,
     storeSettings,
     roleInfo,
@@ -139,31 +134,22 @@ export default function Topbar({
     () => (Array.isArray(transactions) ? transactions : []),
     [transactions],
   );
-  const safeStaff = useMemo(
-    () => (Array.isArray(staff) ? staff : staff ? [staff] : []),
-    [staff],
-  );
 
   const enrichedMenus = useMemo(() => {
     const byId = new Map();
-    const bySku = new Map();
     for (const prod of catalogProducts) {
       byId.set(prod.id, prod);
-      bySku.set(String(prod.sku ?? '').trim().replace(/^#/, '').toUpperCase(), prod);
     }
     return safeMenus.map((item) => {
       if (item.rawProduct) return item;
-      const matched =
-        byId.get(item.id) ||
-        bySku.get(String(item.sku ?? '').trim().replace(/^#/, '').toUpperCase()) ||
-        null;
+      const matched = byId.get(item.id) || null;
       return matched ? { ...item, rawProduct: matched } : item;
     });
   }, [safeMenus, catalogProducts]);
 
   const searchResults = useMemo(() => {
     const q = String(searchQuery || '').trim().toLowerCase();
-    if (!q) return { trx: [], menu: [], people: [], total: 0 };
+    if (!q) return { trx: [], menu: [], total: 0 };
 
     const trx = safeTransactions
       .filter(
@@ -173,32 +159,22 @@ export default function Topbar({
           String(item.customer || '').toLowerCase().includes(q) ||
           String(item.cashier || '').toLowerCase().includes(q),
       )
-      .slice(0, 3);
+      .slice(0, 4);
 
     const menu = enrichedMenus
       .filter(
         (item) =>
           String(item.name || '').toLowerCase().includes(q) ||
-          String(item.sku || '').toLowerCase().includes(q),
+          String(item.categoryName || '').toLowerCase().includes(q),
       )
-      .slice(0, 3);
-
-    const people = safeStaff
-      .filter(
-        (item) =>
-          String(item.name || '').toLowerCase().includes(q) ||
-          String(item.roleId || '').toLowerCase().includes(q) ||
-          String(item.roleEn || '').toLowerCase().includes(q),
-      )
-      .slice(0, 2);
+      .slice(0, 4);
 
     return {
       trx,
       menu,
-      people,
-      total: trx.length + menu.length + people.length,
+      total: trx.length + menu.length,
     };
-  }, [searchQuery, safeTransactions, enrichedMenus, safeStaff]);
+  }, [searchQuery, safeTransactions, enrichedMenus]);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -361,39 +337,10 @@ export default function Topbar({
                                 <p className="truncate font-semibold text-[var(--app-text-primary)]">
                                   {item.name}
                                 </p>
-                                <p className="text-[11px] text-[var(--app-text-secondary)]">
-                                  {item.sku}
-                                </p>
                               </div>
                             </div>
                             <span className="shrink-0 font-medium text-[var(--app-text-secondary)] tabular-nums">
                               {formatRupiah(item.price)}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-
-                    {searchResults.people.length > 0 && (
-                      <div>
-                        <p className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--app-text-muted)]">
-                          {copy.searchGroupStaff}
-                        </p>
-                        {searchResults.people.map((person) => (
-                          <button
-                            key={person.id}
-                            type="button"
-                            onClick={() => {
-                              onInspectStaff(person);
-                              setSearchOpen(false);
-                            }}
-                            className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition-colors hover:bg-[var(--app-surface-secondary)]"
-                          >
-                            <span className="font-semibold text-[var(--app-text-primary)]">
-                              {person.name}
-                            </span>
-                            <span className="text-[11px] text-[var(--app-text-secondary)]">
-                              {lang === 'ID' ? person.roleId : person.roleEn}
                             </span>
                           </button>
                         ))}

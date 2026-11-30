@@ -14,11 +14,9 @@ import StatCard from '../components/dashboard/StatCard';
 import SalesChart from '../components/dashboard/SalesChart';
 import TopSellingMenu from '../components/dashboard/TopSellingMenu';
 import RecentTransactions from '../components/dashboard/RecentTransactions';
-import BestStaff from '../components/dashboard/BestStaff';
 import {
   RecipeModal,
   RecordSaleModal,
-  StaffDetailModal,
   TransactionDetailModal,
 } from '../components/dashboard/DashboardModals';
 import {
@@ -82,27 +80,13 @@ function DashboardSkeleton() {
   );
 }
 
-function normalizeMenuSku(sku) {
-  return String(sku ?? '')
-    .trim()
-    .replace(/^#/, '')
-    .toUpperCase();
-}
-
 function findCatalogProductForItem(
   catalogProducts,
-  { productId, sku, menuLabel },
+  { productId, menuLabel },
 ) {
   if (productId) {
     const byId = catalogProducts.find((p) => p.id === productId);
     if (byId) return byId;
-  }
-  if (sku) {
-    const normSku = normalizeMenuSku(sku);
-    const bySku = catalogProducts.find(
-      (p) => normalizeMenuSku(p.sku) === normSku,
-    );
-    if (bySku) return bySku;
   }
   if (menuLabel) {
     const normalizedMenu = String(menuLabel).trim().toLowerCase();
@@ -125,34 +109,23 @@ function buildSyncedTopMenus(baseMenus = [], catalogProducts = getProducts()) {
         id: matched.id,
         rank: idx + 1,
         name: matched.name,
-        sku: matched.sku,
         soldDisplay: String(Number(matched.monthlySold) || 0),
         soldCount: Number(matched.monthlySold) || 0,
         price: Number(matched.sellingPrice) || 0,
         hpp: Number(matched.hpp) || 0,
         iconKey: matched.iconKey || 'pie',
-        photoUrl: matched.photoUrl || '',
-        imageId: matched.imageId || null,
-        imagePath: matched.imagePath || '',
-        imageMeta: matched.imageMeta || null,
-        imageSource: matched.imageSource,
         catalogProduct: matched,
       }));
   }
   return sourceList.map((item) => {
     const matched = findCatalogProductForItem(catalogProducts, {
-      sku: item.sku,
+      productId: item.id,
       menuLabel: item.name,
     });
     if (!matched) return item;
     return {
       ...item,
       iconKey: matched.iconKey || item.iconKey,
-      photoUrl: matched.photoUrl || '',
-      imageId: matched.imageId || null,
-      imagePath: matched.imagePath || '',
-      imageMeta: matched.imageMeta || null,
-      imageSource: matched.imageSource,
       catalogProduct: matched,
     };
   });
@@ -238,7 +211,6 @@ export default function DashboardPage({
       : null,
   );
   const [activeTransaction, setActiveTransaction] = useState(null);
-  const [activeStaff, setActiveStaff] = useState(null);
   const [recordSaleOpen, setRecordSaleOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
   const [syncRevision, setSyncRevision] = useState(0);
@@ -405,20 +377,8 @@ export default function DashboardPage({
       navigate('/menu-inventaris');
       return;
     }
-    if (menuId === 'suppliers') {
-      navigate('/manajemen-supplier');
-      return;
-    }
-    if (menuId === 'staff') {
-      navigate('/mitra-gerai-staf');
-      return;
-    }
     if (menuId === 'reports') {
       navigate('/laporan-keuangan');
-      return;
-    }
-    if (menuId === 'reviews') {
-      navigate('/ulasan-kepuasan');
       return;
     }
     if (menuId === 'outlet-settings') {
@@ -588,7 +548,6 @@ export default function DashboardPage({
       setSearchQuery={setSearchQuery}
       transactions={transactions}
       menus={menus}
-      staff={snapshot.staff}
       notifications={notifications}
       onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
       onMarkNotificationRead={handleMarkNotificationRead}
@@ -596,7 +555,6 @@ export default function DashboardPage({
       onOpenRecipeModal={(menu) =>
         setRecipeModalMenuId(menu?.id || menus[0]?.id || 'menu-1')
       }
-      onInspectStaff={(person) => setActiveStaff(person)}
       uiState={uiState}
       onChangeUiState={setUiState}
       disableAutoStagger={true}
@@ -906,30 +864,17 @@ export default function DashboardPage({
             />
           </div>
 
-          {/* SECTION 4 & 5: Recent Activities & Staff Performance */}
-          <div className="anim-stagger-3 grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div className="lg:col-span-8">
-              <RecentTransactions
-                lang={lang}
-                copy={copy}
-                transactions={filteredTransactions}
-                onOpenFullHistory={() => navigate('/riwayat-transaksi')}
-                onRecordTransaction={() => navigate('/catat-transaksi')}
-                onResetFilters={() => setSearchQuery('')}
-                onInspectTransaction={(trx) => setActiveTransaction(trx)}
-              />
-            </div>
-
-            <div className="lg:col-span-4">
-              <BestStaff
-                lang={lang}
-                copy={copy}
-                staff={snapshot.staff}
-                incentive={snapshot.incentive}
-                onInspectStaff={(person) => setActiveStaff(person)}
-                onNavigateStaffPage={() => navigate('/mitra-gerai-staf')}
-              />
-            </div>
+          {/* SECTION 4: Recent Activities */}
+          <div className="anim-stagger-3">
+            <RecentTransactions
+              lang={lang}
+              copy={copy}
+              transactions={filteredTransactions}
+              onOpenFullHistory={() => navigate('/riwayat-transaksi')}
+              onRecordTransaction={() => navigate('/catat-transaksi')}
+              onResetFilters={() => setSearchQuery('')}
+              onInspectTransaction={(trx) => setActiveTransaction(trx)}
+            />
           </div>
         </div>
       )}
@@ -960,17 +905,9 @@ export default function DashboardPage({
         <RecordSaleModal
           lang={lang}
           menus={menus}
-          staff={snapshot.staff}
+          defaultCashierName={actorName}
           onAddSale={handleAddSale}
           onClose={() => setRecordSaleOpen(false)}
-        />
-      )}
-
-      {activeStaff && (
-        <StaffDetailModal
-          lang={lang}
-          staffMember={activeStaff}
-          onClose={() => setActiveStaff(null)}
         />
       )}
     </DashboardLayout>

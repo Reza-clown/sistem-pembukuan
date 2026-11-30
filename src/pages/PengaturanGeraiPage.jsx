@@ -6,8 +6,8 @@ import {
   Bell,
   CheckCircle2,
   FolderOpen,
+  Landmark,
   Loader2,
-  Percent,
   Receipt,
   RefreshCw,
   Save,
@@ -45,14 +45,9 @@ import {
   saveTaxAndBookkeepingSettings,
   sendTestOutletNotification,
 } from '../services/outletSettingsService';
-import { getProfitLossReport } from '../services/profitLossService';
-import { getStaffMembers } from '../services/staffService';
-import { getTaxConfig, fetchTaxData } from '../services/taxService';
 import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
 import { useAuth } from '../context/authStore';
 import { getActiveActorName } from '../utils/userIdentity';
-import { getCurrentMonthPeriodKey } from '../utils/dateFormatter';
-import { getWibDateKey } from '../utils/transactionValidation';
 import {
   fetchTransactionLedger,
   getRecentTransactions,
@@ -72,7 +67,7 @@ import {
 const TAB_ICON_MAP = {
   Store,
   Receipt,
-  Percent,
+  Landmark,
   Bell,
   SlidersHorizontal,
 };
@@ -100,22 +95,7 @@ function SettingsPageSkeleton({ label }) {
   );
 }
 
-function buildTaxFormFromConfig(cfg) {
-  return {
-    schemeId: cfg?.schemeId || 'pbjt_restaurant',
-    taxNameId: cfg?.taxNameId || 'Pajak Restoran Daerah (PB1)',
-    taxNameEn: cfg?.taxNameEn || 'Local Restaurant Tax (PB1)',
-    shortCode: cfg?.shortCode || 'PB1',
-    ratePct: String(cfg?.ratePct ?? 10),
-    taxBaseMode: cfg?.taxBaseMode || 'gross_sales',
-    authorityId: cfg?.authorityId || 'Bapenda Kabupaten Blora',
-    authorityEn: cfg?.authorityEn || 'Blora Regional Revenue Agency',
-    dueDayOfMonth: String(cfg?.dueDayOfMonth ?? 15),
-    npwpd: cfg?.npwpd || '',
-  };
-}
-
-function isTabDirtyCheck(tabId, draftSettings, savedSettings, draftTax, savedTax) {
+function isTabDirtyCheck(tabId, draftSettings, savedSettings) {
   if (tabId === 'profile') {
     return (
       JSON.stringify(draftSettings.profile) !== JSON.stringify(savedSettings.profile) ||
@@ -131,10 +111,8 @@ function isTabDirtyCheck(tabId, draftSettings, savedSettings, draftTax, savedTax
   }
   if (tabId === 'tax_finance') {
     return (
-      JSON.stringify(draftTax) !== JSON.stringify(savedTax) ||
-      JSON.stringify(draftSettings.taxExtras) !== JSON.stringify(savedSettings.taxExtras) ||
       JSON.stringify(draftSettings.bookkeeping) !==
-        JSON.stringify(savedSettings.bookkeeping)
+      JSON.stringify(savedSettings.bookkeeping)
     );
   }
   if (tabId === 'hardware_alerts') {
@@ -180,34 +158,12 @@ export default function PengaturanGeraiPage({
 
   const [savedSettings, setSavedSettings] = useState(() => getOutletSettings());
   const [draftSettings, setDraftSettings] = useState(() => getOutletSettings());
-  const [savedTax, setSavedTax] = useState(() => buildTaxFormFromConfig(getTaxConfig()));
-  const [draftTax, setDraftTax] = useState(() => buildTaxFormFromConfig(getTaxConfig()));
   const [auditLogs, setAuditLogs] = useState(() => getOutletSettingsAuditLogs());
 
   const activeActorName = userIdentity?.name || getActiveActorName();
-  const [staffList] = useState(() => getStaffMembers());
   const [posTransactions, setPosTransactions] = useState(() =>
     getRecentTransactions(),
   );
-  const plSummary = useMemo(() => {
-    void posTransactions;
-    return getProfitLossReport({ period: 'month' }).summary;
-  }, [posTransactions]);
-
-  const monthlyTaxableIncome = useMemo(() => {
-    const currentMonthKey = getCurrentMonthPeriodKey();
-    return (posTransactions || [])
-      .filter((trx) => {
-        if (trx.status !== 'completed' || trx.type !== 'income') return false;
-        if (trx.isTaxable === false) return false;
-        return getWibDateKey(trx.transactionDate).slice(0, 7) === currentMonthKey;
-      })
-      .reduce(
-        (sum, trx) =>
-          sum + Math.max(0, Math.round(Number(trx.totalAmount ?? trx.amount) || 0)),
-        0,
-      );
-  }, [posTransactions]);
 
   const [fieldErrors, setFieldErrors] = useState({});
   const [isSaving, setIsSaving] = useState(false);
@@ -227,9 +183,7 @@ export default function PengaturanGeraiPage({
   useEffect(() => {
     const syncFromDb = () => {
       const nextSettings = getOutletSettings();
-      const nextTax = buildTaxFormFromConfig(getTaxConfig());
       setSavedSettings(nextSettings);
-      setSavedTax(nextTax);
       setAuditLogs(getOutletSettingsAuditLogs());
       setPosTransactions(getRecentTransactions());
       setNotifications(getSharedNotifications());
@@ -239,17 +193,13 @@ export default function PengaturanGeraiPage({
     let active = true;
     Promise.all([
       fetchOutletSettings(),
-      fetchTaxData(),
       fetchTransactionLedger().catch(() => null),
     ])
       .then(() => {
         if (!active) return;
         const freshSettings = getOutletSettings();
-        const freshTax = buildTaxFormFromConfig(getTaxConfig());
         setSavedSettings(freshSettings);
         setDraftSettings(freshSettings);
-        setSavedTax(freshTax);
-        setDraftTax(freshTax);
         setAuditLogs(getOutletSettingsAuditLogs());
         setPosTransactions(getRecentTransactions());
         setNotifications(getSharedNotifications());
@@ -276,16 +226,10 @@ export default function PengaturanGeraiPage({
   const dirtyTabsMap = useMemo(() => {
     const map = {};
     for (const tab of OUTLET_SETTINGS_TABS) {
-      map[tab.id] = isTabDirtyCheck(
-        tab.id,
-        draftSettings,
-        savedSettings,
-        draftTax,
-        savedTax,
-      );
+      map[tab.id] = isTabDirtyCheck(tab.id, draftSettings, savedSettings);
     }
     return map;
-  }, [draftSettings, savedSettings, draftTax, savedTax]);
+  }, [draftSettings, savedSettings]);
 
   const isActiveTabDirty = Boolean(dirtyTabsMap[activeTab]);
 
@@ -295,7 +239,7 @@ export default function PengaturanGeraiPage({
   );
 
   const validateSection = useCallback(
-    (tabId, currentDraft = draftSettings, currentTax = draftTax) => {
+    (tabId, currentDraft = draftSettings) => {
       if (tabId === 'profile') {
         return validateProfileAndHours(
           currentDraft.profile,
@@ -307,12 +251,7 @@ export default function PengaturanGeraiPage({
         return validatePosAndReceipt(currentDraft.pos, currentDraft.receipt, lang);
       }
       if (tabId === 'tax_finance') {
-        return validateTaxAndBookkeeping(
-          currentTax,
-          currentDraft.taxExtras,
-          currentDraft.bookkeeping,
-          lang,
-        );
+        return validateTaxAndBookkeeping(currentDraft.bookkeeping, lang);
       }
       if (tabId === 'hardware_alerts') {
         return validateHardwareAndAlerts(
@@ -323,7 +262,7 @@ export default function PengaturanGeraiPage({
       }
       return validateOwnerAndSystem(currentDraft.owner, lang);
     },
-    [draftSettings, draftTax, lang],
+    [draftSettings, lang],
   );
 
   const handleBlurValidate = useCallback(() => {
@@ -335,11 +274,8 @@ export default function PengaturanGeraiPage({
     setUiState('loading');
     setTimeout(() => {
       const freshSettings = getOutletSettings();
-      const freshTax = buildTaxFormFromConfig(getTaxConfig());
       setSavedSettings(freshSettings);
       setDraftSettings(freshSettings);
-      setSavedTax(freshTax);
-      setDraftTax(freshTax);
       setAuditLogs(getOutletSettingsAuditLogs());
       setFieldErrors({});
       setUiState('ready');
@@ -379,17 +315,10 @@ export default function PengaturanGeraiPage({
         );
       } else if (tabToSave === 'tax_finance') {
         res = await saveTaxAndBookkeepingSettings(
-          {
-            taxConfig: draftTax,
-            taxExtras: draftSettings.taxExtras,
-            bookkeeping: draftSettings.bookkeeping,
-          },
+          { bookkeeping: draftSettings.bookkeeping },
           actor,
           lang,
         );
-        const freshTax = buildTaxFormFromConfig(res.taxConfig);
-        setSavedTax(freshTax);
-        setDraftTax(freshTax);
       } else if (tabToSave === 'hardware_alerts') {
         res = await saveHardwareAndAlertsSettings(
           {
@@ -456,7 +385,6 @@ export default function PengaturanGeraiPage({
       if (tabToReset === 'tax_finance') {
         return {
           ...prev,
-          taxExtras: { ...savedSettings.taxExtras },
           bookkeeping: { ...savedSettings.bookkeeping },
         };
       }
@@ -473,9 +401,6 @@ export default function PengaturanGeraiPage({
         system: { ...savedSettings.system },
       };
     });
-    if (tabToReset === 'tax_finance') {
-      setDraftTax({ ...savedTax });
-    }
   };
 
   const handleRequestTabSwitch = (nextTabId) => {
@@ -535,11 +460,8 @@ export default function PengaturanGeraiPage({
       activeActorName,
       lang,
     );
-    const freshTax = buildTaxFormFromConfig(getTaxConfig());
     setSavedSettings(res.settings);
     setDraftSettings(res.settings);
-    setSavedTax(freshTax);
-    setDraftTax(freshTax);
     setAuditLogs(res.auditLogs);
     setLang(res.settings.system.lang);
     setDarkMode(res.settings.system.darkMode);
@@ -553,11 +475,8 @@ export default function PengaturanGeraiPage({
 
   const handleResetDefaults = async () => {
     const res = await resetOutletSettingsToDefault(activeActorName);
-    const freshTax = buildTaxFormFromConfig(res.taxConfig);
     setSavedSettings(res.settings);
     setDraftSettings(res.settings);
-    setSavedTax(freshTax);
-    setDraftTax(freshTax);
     setAuditLogs(res.auditLogs);
     setFieldErrors({});
     showToast(
@@ -599,20 +518,8 @@ export default function PengaturanGeraiPage({
       navigate('/menu-inventaris');
       return;
     }
-    if (menuId === 'suppliers') {
-      navigate('/manajemen-supplier');
-      return;
-    }
-    if (menuId === 'staff') {
-      navigate('/mitra-gerai-staf');
-      return;
-    }
     if (menuId === 'reports') {
       navigate('/laporan-keuangan');
-      return;
-    }
-    if (menuId === 'reviews') {
-      navigate('/ulasan-kepuasan');
       return;
     }
     if (menuId === 'access-control') {
@@ -667,20 +574,14 @@ export default function PengaturanGeraiPage({
     guide: {
       title: copy.footerGuide,
       body: isId
-        ? 'Setiap perubahan profil, daftar laci kasir, saldo awal default, dan tarif pajak langsung tersinkron ke halaman Catat Transaksi, Laporan Keuangan, dan struk cetak thermal tanpa perlu muat ulang manual.'
-        : 'Changes to outlet profile, cash drawers, default float, and tax rates synchronize automatically across Record Transaction, Financial Reports, and thermal receipts.',
-    },
-    tax: {
-      title: copy.footerTax,
-      body: isId
-        ? 'Tarif pajak daerah PB1 (10%) atau PPh Final UMKM (0,5%) serta tanggal jatuh tempo SPTPD pada menu ini langsung digunakan sebagai dasar perhitungan pada Laporan Laba Rugi.'
-        : 'Regional PB1 tax rates (10%) or SME final tax (0.5%) and SPTPD due dates configured here immediately drive the Profit & Loss tax calculator.',
+        ? 'Setiap perubahan profil, daftar laci kasir, saldo awal default, dan target usaha langsung tersinkron ke seluruh halaman aplikasi tanpa perlu muat ulang manual.'
+        : 'Changes to store profile, cash drawers, default float, and business targets synchronize automatically across the app.',
     },
     privacy: {
       title: copy.footerPrivacy,
       body: isId
-        ? 'Seluruh preferensi gerai pada mode frontend ini disimpan secara lokal di browser (localStorage). File backup JSON hanya berisi data operasional non-rahasia dan tidak mengekspor kredensial atau password mentah.'
-        : 'All outlet preferences in this frontend mode persist locally in browser storage. JSON backup exports operational data only and never includes raw credentials or passwords.',
+        ? 'Preferensi toko tersimpan aman di PostgreSQL. File backup JSON hanya berisi data operasional non-rahasia dan tidak mengekspor kredensial atau password mentah.'
+        : 'Store preferences persist securely in PostgreSQL. JSON backup exports operational data only and never includes raw credentials or passwords.',
     },
   };
 
@@ -698,7 +599,6 @@ export default function PengaturanGeraiPage({
       setSearchQuery={setTopbarSearch}
       transactions={topbarTransactions}
       menus={INITIAL_TOP_MENUS}
-      staff={staffList}
       notifications={notifications}
       onMarkAllNotificationsRead={() =>
         setNotifications(markAllSharedNotificationsRead())
@@ -708,7 +608,6 @@ export default function PengaturanGeraiPage({
       }
       onInspectTransaction={() => navigate('/riwayat-transaksi')}
       onOpenRecipeModal={() => navigate('/menu-inventaris')}
-      onInspectStaff={() => navigate('/mitra-gerai-staf')}
       uiState={uiState}
       onChangeUiState={setUiState}
     >
@@ -981,8 +880,6 @@ export default function PengaturanGeraiPage({
                   owner={draftSettings.owner}
                   pos={draftSettings.pos}
                   receipt={draftSettings.receipt}
-                  taxConfig={draftTax}
-                  taxExtras={draftSettings.taxExtras}
                   errors={fieldErrors}
                   onChangePos={(patch) =>
                     setDraftSettings((prev) => ({
@@ -1003,21 +900,8 @@ export default function PengaturanGeraiPage({
 
               {activeTab === 'tax_finance' && (
                 <TaxBookkeepingSection
-                  taxConfig={draftTax}
-                  taxExtras={draftSettings.taxExtras}
                   bookkeeping={draftSettings.bookkeeping}
-                  plSummary={plSummary}
-                  monthlyTaxableIncome={monthlyTaxableIncome}
                   errors={fieldErrors}
-                  onChangeTaxConfig={(patch) =>
-                    setDraftTax((prev) => ({ ...prev, ...patch }))
-                  }
-                  onChangeTaxExtras={(patch) =>
-                    setDraftSettings((prev) => ({
-                      ...prev,
-                      taxExtras: { ...prev.taxExtras, ...patch },
-                    }))
-                  }
                   onChangeBookkeeping={(patch) =>
                     setDraftSettings((prev) => ({
                       ...prev,
@@ -1025,11 +909,6 @@ export default function PengaturanGeraiPage({
                     }))
                   }
                   onBlurValidate={handleBlurValidate}
-                  onNavigateReports={() =>
-                    navigate('/laporan-keuangan', {
-                      state: { openTaxTab: true },
-                    })
-                  }
                   lang={lang}
                 />
               )}
@@ -1148,13 +1027,6 @@ export default function PengaturanGeraiPage({
             className="font-medium hover:text-[var(--app-primary-accent)] hover:underline"
           >
             {copy.footerGuide}
-          </button>
-          <button
-            type="button"
-            onClick={() => setFooterInfoTopic('tax')}
-            className="font-medium hover:text-[var(--app-primary-accent)] hover:underline"
-          >
-            {copy.footerTax}
           </button>
           <button
             type="button"

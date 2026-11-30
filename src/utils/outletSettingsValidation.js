@@ -1,7 +1,6 @@
 import { WEEKDAY_KEYS } from '../constants/outletSettingsData';
 import { getWibDateParts } from './transactionValidation';
 import { parseTimeToMinutes } from './dateFormatter';
-import { validateTaxConfigForm } from './financialValidation';
 
 const IPV4_REGEX =
   /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
@@ -98,19 +97,6 @@ export function validatePosAndReceipt(pos = {}, receipt = {}, lang = 'ID') {
       : 'Default opening float must be between Rp0 and Rp100,000,000.';
   }
 
-  if (parseTimeToMinutes(pos.shiftCloseTime) === null) {
-    errors.posShiftCloseTime = isId
-      ? 'Jam tutup shift kasir wajib menggunakan format HH:MM.'
-      : 'Cashier shift close time must use HH:MM format.';
-  }
-
-  const threshold = Number(pos.opnameVarianceThreshold);
-  if (!Number.isFinite(threshold) || threshold < 0 || threshold > 5000000) {
-    errors.posVarianceThreshold = isId
-      ? 'Batas toleransi selisih opname harus di antara Rp0 hingga Rp5.000.000.'
-      : 'Opname variance threshold must be between Rp0 and Rp5,000,000.';
-  }
-
   const invPrefix = String(receipt.invoicePrefix ?? '').trim().toUpperCase();
   if (!/^[A-Z0-9]{2,6}$/.test(invPrefix)) {
     errors.receiptInvoicePrefix = isId
@@ -139,21 +125,17 @@ export function validatePosAndReceipt(pos = {}, receipt = {}, lang = 'ID') {
 }
 
 export function validateTaxAndBookkeeping(
-  taxConfig = {},
-  taxExtras = {},
-  bookkeeping = {},
+  bookkeepingOrUnused = {},
+  bookkeepingArg = {},
   lang = 'ID',
 ) {
-  const isId = lang === 'ID';
-  const baseCheck = validateTaxConfigForm(taxConfig, lang);
-  const errors = { ...baseCheck.errors };
-
-  const servicePct = Number(taxExtras.serviceChargePct);
-  if (!Number.isFinite(servicePct) || servicePct < 0 || servicePct > 25) {
-    errors.serviceChargePct = isId
-      ? 'Biaya layanan (service charge) harus antara 0% hingga 25%.'
-      : 'Service charge must be between 0% and 25%.';
-  }
+  const bookkeeping =
+    bookkeepingArg && typeof bookkeepingArg === 'object' && 'dailyRevenueTarget' in bookkeepingArg
+      ? bookkeepingArg
+      : bookkeepingOrUnused;
+  const resolvedLang = typeof lang === 'string' ? lang : 'ID';
+  const isId = resolvedLang === 'ID';
+  const errors = {};
 
   const dailyTarget = Number(bookkeeping.dailyRevenueTarget);
   if (!Number.isFinite(dailyTarget) || dailyTarget < 0) {
@@ -203,7 +185,7 @@ export function validateTaxAndBookkeeping(
   };
 }
 
-export function validateHardwareAndAlerts(hardware = {}, notifications = {}, lang = 'ID') {
+export function validateHardwareAndAlerts(hardware = {}, _notifications = {}, lang = 'ID') {
   const isId = lang === 'ID';
   const errors = {};
 
@@ -219,21 +201,6 @@ export function validateHardwareAndAlerts(hardware = {}, notifications = {}, lan
       errors.printerIp = isId
         ? 'Alamat IP printer jaringan tidak valid (contoh: 192.168.1.120).'
         : 'LAN printer IPv4 address is invalid (e.g. 192.168.1.120).';
-    }
-  }
-
-  if (notifications.dailyClosingSummary) {
-    const target = String(notifications.summaryTarget ?? '').trim();
-    if (notifications.summaryChannel === 'email') {
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target)) {
-        errors.summaryTarget = isId
-          ? 'Masukkan alamat email tujuan ringkasan tutup kasir.'
-          : 'Enter a valid recipient email for daily closing summary.';
-      }
-    } else if (target.replace(/\D/g, '').length < 9) {
-      errors.summaryTarget = isId
-        ? 'Masukkan nomor WhatsApp tujuan yang valid (minimal 9 digit).'
-        : 'Enter a valid WhatsApp recipient number (at least 9 digits).';
     }
   }
 

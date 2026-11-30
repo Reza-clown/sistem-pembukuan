@@ -3,7 +3,7 @@ import { Check, Lock } from 'lucide-react';
 import {
   PERMISSION_CAPABILITIES,
   PERMISSION_ROLES,
-} from '../../constants/staffData';
+} from '../../constants/permissions';
 import { resolvePermissionRoleForStaff } from '../../services/permissionService';
 
 export default function RoleMatrixSection({
@@ -29,8 +29,8 @@ export default function RoleMatrixSection({
       aria-labelledby="role-matrix-heading"
       className="space-y-4"
     >
-      {/* 6-Role Summary Strip */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      {/* 2-Role Summary Strip */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {PERMISSION_ROLES.map((role) => {
           const activeCount = userCountsByRole[role.id] || 0;
           return (
@@ -61,7 +61,7 @@ export default function RoleMatrixSection({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[780px] border-collapse text-left">
+          <table className="w-full min-w-[540px] border-collapse text-left">
             <thead>
               <tr className="border-b border-[var(--app-divider)] bg-[var(--app-surface-secondary)] text-xs font-bold text-[var(--app-text-secondary)]">
                 <th

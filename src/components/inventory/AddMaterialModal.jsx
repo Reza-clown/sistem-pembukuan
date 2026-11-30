@@ -1,9 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { AlertCircle, Loader2 } from 'lucide-react';
-import {
-  INVENTORY_UNITS,
-} from '../../constants/inventoryData';
-import { getSuppliers } from '../../services/supplierService';
+import { INVENTORY_UNITS } from '../../constants/inventoryData';
 import { formatRupiah, parseRupiahInput } from '../../utils/currency';
 import { validateMaterialForm } from '../../utils/stockValidation';
 import { getWibDateKey } from '../../utils/transactionValidation';
@@ -15,7 +12,6 @@ export default function AddMaterialModal({
   existingProducts = [],
   existingInventory = [],
   categories = [],
-  suppliers = null,
   onSave,
   onClose,
   lang,
@@ -23,13 +19,6 @@ export default function AddMaterialModal({
   const isId = lang === 'ID';
   const isEdit = Boolean(editingItem);
   const submitLockRef = useRef(false);
-
-  const supplierOptions = useMemo(() => {
-    const list = Array.isArray(suppliers) ? suppliers : getSuppliers();
-    return list.filter(
-      (s) => s.status === 'active' || s.id === editingItem?.supplierId,
-    );
-  }, [suppliers, editingItem?.supplierId]);
 
   const [itemType, setItemType] = useState(
     editingItem?.type || initialItemType || 'raw_material',
@@ -48,13 +37,10 @@ export default function AddMaterialModal({
   const [formData, setFormData] = useState(() => ({
     id: editingItem?.id || undefined,
     name: editingItem?.name || '',
-    sku: editingItem?.sku || '',
     categoryId:
       editingItem?.categoryId ||
       filteredCategories[0]?.id ||
       (initialItemType === 'packaging' ? 'kemasan_box' : 'bahan_baku_inti'),
-    supplierId:
-      editingItem?.supplierId || supplierOptions[0]?.id || 'SUP-001',
     unit:
       editingItem?.unit ||
       (initialItemType === 'packaging' ? 'pcs' : 'kg'),
@@ -241,34 +227,6 @@ export default function AddMaterialModal({
 
           <div>
             <label
-              htmlFor="mat-sku-input"
-              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
-            >
-              {isId ? 'Kode SKU (Opsional / Otomatis)' : 'SKU Code (Optional / Auto)'}
-            </label>
-            <input
-              id="mat-sku-input"
-              type="text"
-              value={formData.sku}
-              onChange={(e) =>
-                setFormData((prev) => ({ ...prev, sku: e.target.value.toUpperCase() }))
-              }
-              placeholder={
-                isId
-                  ? 'Otomatis dibuat saat disimpan (BHN-XXXX)'
-                  : 'Auto-generated on save (BHN-XXXX)'
-              }
-              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3.5 text-sm font-bold uppercase tabular-nums text-[var(--app-text-primary)] placeholder:font-medium placeholder:normal-case placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
-            />
-            {errors.sku && (
-              <p className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]">
-                {errors.sku}
-              </p>
-            )}
-          </div>
-
-          <div>
-            <label
               htmlFor="mat-cat-select"
               className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
@@ -293,34 +251,6 @@ export default function AddMaterialModal({
                 {errors.categoryId}
               </p>
             )}
-          </div>
-
-          <div>
-            <label
-              htmlFor="mat-supplier-select"
-              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
-            >
-              Vendor / Supplier *
-            </label>
-            <select
-              id="mat-supplier-select"
-              value={formData.supplierId}
-              onChange={(e) =>
-                setFormData((prev) => ({ ...prev, supplierId: e.target.value }))
-              }
-              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-sm font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
-            >
-              {supplierOptions.map((sup) => (
-                <option key={sup.id} value={sup.id}>
-                  {sup.name}
-                  {sup.status === 'inactive'
-                    ? isId
-                      ? ' (Nonaktif)'
-                      : ' (Inactive)'
-                    : ''}
-                </option>
-              ))}
-            </select>
           </div>
 
           <div>

@@ -12,7 +12,6 @@ export const API_ENDPOINTS = {
   SALES: '/api/v1/dashboard/sales',
   TOP_SELLING: '/api/v1/dashboard/top-selling',
   RECENT_TRANSACTIONS: '/api/v1/transactions/recent',
-  TOP_STAFF: '/api/v1/staff/top-performing',
 };
 
 const integerFormatter = new Intl.NumberFormat('id-ID');
@@ -284,7 +283,6 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
               id: p.id,
               rank: idx + 1,
               name: p.name,
-              sku: p.sku,
               soldDisplay: String(soldQty),
               soldCount: soldQty,
               unitId: 'Terjual',
@@ -324,61 +322,10 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
     };
   });
 
-  const activeStaffList = Array.isArray(dbState.staffMembers)
-    ? dbState.staffMembers.filter((s) => s.status !== 'inactive')
-    : [];
-  const staffTones = ['sky', 'emerald', 'indigo'];
-  const formattedStaff = [...activeStaffList]
-    .sort((a, b) => {
-      const scoreA =
-        Number(
-          a.metrics?.transactionsCount ||
-            a.metrics?.weeklyTargetPct ||
-            a.metrics?.cashAccuracyPct ||
-            a.metrics?.attendanceRate ||
-            0,
-        );
-      const scoreB =
-        Number(
-          b.metrics?.transactionsCount ||
-            b.metrics?.weeklyTargetPct ||
-            b.metrics?.cashAccuracyPct ||
-            b.metrics?.attendanceRate ||
-            0,
-        );
-      return scoreB - scoreA;
-    })
-    .slice(0, 6)
-    .map((member, idx) => {
-      const accuracyNum = member.metrics?.cashAccuracyPct;
-      return {
-        id: member.id,
-        rank: idx + 1,
-        name: member.name,
-        initials:
-          member.initials ||
-          (member.name ? member.name.slice(0, 2).toUpperCase() : 'ST'),
-        transactions: Number(member.metrics?.transactionsCount ?? 0),
-        roleId: member.roleId || member.position || member.role || 'Staf',
-        roleEn: member.roleEn || member.position || member.role || 'Staff',
-        shift:
-          member.shiftStartTime && member.shiftEndTime
-            ? `${member.shiftStartTime} - ${member.shiftEndTime}`
-            : '-',
-        salesHandled: Number(member.metrics?.revenueHandled ?? 0),
-        rating: Number(member.metrics?.rating ?? 5),
-        tone: staffTones.includes(member.avatarTone)
-          ? member.avatarTone
-          : staffTones[idx % staffTones.length],
-        accuracy: accuracyNum != null ? `${accuracyNum}%` : '100%',
-      };
-    });
-
   return {
     sourceMode: dbState.hydrated ? 'supabase' : 'loading',
     endpoints: API_ENDPOINTS,
     kpis,
-    incentive: periodDataset.incentive,
     chartSeries: {
       ...baseSeries,
       yMax: adjustedYMax,
@@ -393,7 +340,6 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
     },
     topMenus,
     transactions: dashboardTransactions,
-    staff: formattedStaff,
   };
 }
 
@@ -446,12 +392,11 @@ export function exportDashboardCsv({
   rows.push([]);
 
   rows.push(['MENU TERLARIS']);
-  rows.push(['Peringkat', 'Nama Menu', 'SKU', 'Terjual', 'Harga Jual (IDR)', 'HPP (IDR)']);
+  rows.push(['Peringkat', 'Nama Menu', 'Terjual', 'Harga Jual (IDR)', 'HPP (IDR)']);
   topMenus.forEach((item) => {
     rows.push([
       item.rank,
       item.name,
-      item.sku,
       `${item.soldDisplay} ${lang === 'ID' ? item.unitId : item.unitEn}`,
       item.price,
       item.hpp,

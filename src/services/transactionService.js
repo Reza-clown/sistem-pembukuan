@@ -28,10 +28,6 @@ import {
   consumeInventoryForTransaction,
   reverseInventoryForVoidedTransaction,
 } from './recipeService';
-import {
-  calculateTransactionTaxBreakdown,
-  resolveOutletTaxSettings,
-} from '../utils/taxCalculations';
 
 export const TRANSACTION_API_ENDPOINTS = {
   LIST_TRANSACTIONS: '/api/v1/transactions',
@@ -228,27 +224,9 @@ export async function createTransaction(payload) {
     liveSettings?.owner?.name ||
     OUTLET_CASHIER_SESSION.cashierName;
   const liveCashierId =
-    dbState.profile?.staff_id || OUTLET_CASHIER_SESSION.cashierId;
+    dbState.profile?.id || OUTLET_CASHIER_SESSION.cashierId;
 
-  const baseNumericAmount = Math.max(0, Math.round(Number(payload.amount) || 0));
-  const resolvedTaxCfg = resolveOutletTaxSettings(liveSettings, dbState.taxConfig);
-  const taxSnapshot =
-    payload.type === 'income'
-      ? calculateTransactionTaxBreakdown({
-          baseAmount: baseNumericAmount,
-          isTaxable: payload.isTaxable !== false,
-          ...resolvedTaxCfg,
-        })
-      : {
-          isTaxable: false,
-          subtotalAmount: baseNumericAmount,
-          serviceChargeAmount: 0,
-          taxAmount: 0,
-          totalAmount: baseNumericAmount,
-          taxRateApplied: 0,
-          taxSchemeApplied: 'NON_PAJAK',
-          taxPriceMode: resolvedTaxCfg.taxPriceMode || 'exclusive',
-        };
+  const totalNumericAmount = Math.max(0, Math.round(Number(payload.amount) || 0));
 
   const draft = {
     id: 'AUTO',
@@ -259,15 +237,9 @@ export async function createTransaction(payload) {
     category: payload.category,
     categoryBadgeId: selectedCat?.badgeId || payload.category,
     categoryBadgeEn: selectedCat?.badgeEn || payload.category,
-    amount: taxSnapshot.totalAmount,
-    isTaxable: taxSnapshot.isTaxable,
-    subtotalAmount: taxSnapshot.subtotalAmount,
-    taxSchemeApplied: taxSnapshot.taxSchemeApplied,
-    taxRateApplied: taxSnapshot.taxRateApplied,
-    taxPriceMode: taxSnapshot.taxPriceMode,
-    taxAmount: taxSnapshot.taxAmount,
-    serviceChargeAmount: taxSnapshot.serviceChargeAmount,
-    totalAmount: taxSnapshot.totalAmount,
+    amount: totalNumericAmount,
+    subtotalAmount: totalNumericAmount,
+    totalAmount: totalNumericAmount,
     paymentMethod: payload.paymentMethod,
     paymentAccountId: isNonCash ? payload.paymentAccountId : null,
     paymentChannelId: nonCashMeta?.paymentChannelId || null,
@@ -816,20 +788,14 @@ export function getSharedNotifications() {
 function inferNotificationRoute(notification = {}) {
   if (notification.targetRoute) return notification.targetRoute;
   const text = `${notification.title || notification.titleId || ''} ${notification.id || ''}`.toLowerCase();
-  if (text.includes('trx') || text.includes('transaksi') || text.includes('opname')) {
+  if (text.includes('trx') || text.includes('transaksi')) {
     return '/riwayat-transaksi';
   }
-  if (text.includes('stok') || text.includes('po') || text.includes('menu') || text.includes('supplier')) {
+  if (text.includes('stok') || text.includes('menu')) {
     return '/menu-inventaris';
   }
-  if (text.includes('pajak') || text.includes('tax') || text.includes('jurnal') || text.includes('keuangan')) {
+  if (text.includes('jurnal') || text.includes('keuangan')) {
     return '/laporan-keuangan';
-  }
-  if (text.includes('staf') || text.includes('insentif') || text.includes('shift')) {
-    return '/mitra-gerai-staf';
-  }
-  if (text.includes('ulasan') || text.includes('komplain') || text.includes('webhook')) {
-    return '/ulasan-kepuasan';
   }
   if (text.includes('tiket') || text.includes('bantuan')) {
     return '/pusat-bantuan';

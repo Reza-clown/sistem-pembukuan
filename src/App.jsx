@@ -19,10 +19,7 @@ const routeLoaders = {
   catatTransaksi: () => import('./pages/CatatTransaksiPage'),
   riwayatTransaksi: () => import('./pages/RiwayatTransaksiPage'),
   menuInventaris: () => import('./pages/MenuInventarisPage'),
-  manajemenSupplier: () => import('./pages/ManajemenSupplierPage'),
-  mitraGeraiStaff: () => import('./pages/MitraGeraiStaffPage'),
   laporanKeuangan: () => import('./pages/LaporanKeuanganPage'),
-  ulasanKepuasan: () => import('./pages/UlasanKepuasanPage'),
   pengaturanGerai: () => import('./pages/PengaturanGeraiPage'),
   kelolaHakAkses: () => import('./pages/KelolaHakAksesPage'),
   pusatBantuan: () => import('./pages/PusatBantuanPage'),
@@ -34,10 +31,7 @@ const routeLoaders = {
 const CatatTransaksiPage = lazy(routeLoaders.catatTransaksi);
 const RiwayatTransaksiPage = lazy(routeLoaders.riwayatTransaksi);
 const MenuInventarisPage = lazy(routeLoaders.menuInventaris);
-const ManajemenSupplierPage = lazy(routeLoaders.manajemenSupplier);
-const MitraGeraiStaffPage = lazy(routeLoaders.mitraGeraiStaff);
 const LaporanKeuanganPage = lazy(routeLoaders.laporanKeuangan);
-const UlasanKepuasanPage = lazy(routeLoaders.ulasanKepuasan);
 const PengaturanGeraiPage = lazy(routeLoaders.pengaturanGerai);
 const KelolaHakAksesPage = lazy(routeLoaders.kelolaHakAkses);
 const PusatBantuanPage = lazy(routeLoaders.pusatBantuan);
@@ -253,34 +247,10 @@ function AppRoutes() {
             }
           />
           <Route
-            path="/manajemen-supplier"
-            element={
-              <ProtectedRoute requiredMenu="suppliers" lang={lang}>
-                <ManajemenSupplierPage {...sharedProps} />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/mitra-gerai-staf"
-            element={
-              <ProtectedRoute requiredMenu="staff" lang={lang}>
-                <MitraGeraiStaffPage {...sharedProps} />
-              </ProtectedRoute>
-            }
-          />
-          <Route
             path="/laporan-keuangan"
             element={
               <ProtectedRoute requiredMenu="reports" lang={lang}>
                 <LaporanKeuanganPage {...sharedProps} />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/ulasan-kepuasan"
-            element={
-              <ProtectedRoute requiredMenu="reviews" lang={lang}>
-                <UlasanKepuasanPage {...sharedProps} />
               </ProtectedRoute>
             }
           />

@@ -23,10 +23,9 @@ import RecipeSimulation from '../components/inventory/RecipeSimulation';
 import AddProductModal from '../components/inventory/AddProductModal';
 import AddMaterialModal from '../components/inventory/AddMaterialModal';
 import StockAdjustmentModal from '../components/inventory/StockAdjustmentModal';
-import PurchaseOrderModal from '../components/inventory/PurchaseOrderModal';
 import RecipeManagementModal from '../components/inventory/RecipeManagementModal';
 import InventoryItemModal from '../components/inventory/InventoryItemModal';
-import { BEST_STAFF, DASHBOARD_COPY } from '../constants/dashboardData';
+import { DASHBOARD_COPY } from '../constants/dashboardData';
 import { useAuth } from '../context/authStore';
 import { normalizeRoleKey } from '../constants/permissions';
 import { useOutletSettings } from '../hooks/useOutletSettings';
@@ -58,18 +57,6 @@ import {
   saveRecipe,
   syncProductHppFromRecipe,
 } from '../services/recipeService';
-import {
-  createPurchaseOrder,
-  getPendingPoQuantitiesByItem,
-  getPurchaseOrders,
-  PURCHASE_ORDERS_UPDATED_EVENT,
-  receivePurchaseOrder,
-  updatePurchaseOrderStatus,
-} from '../services/purchaseOrderService';
-import {
-  getSuppliers,
-  SUPPLIERS_UPDATED_EVENT,
-} from '../services/supplierService';
 import {
   getRecentTransactions,
   getSharedNotifications,
@@ -192,7 +179,6 @@ export default function MenuInventarisPage({
       canEditCatalog: Boolean(authPermissions?.update),
       canArchive: Boolean(authPermissions?.archive),
       canAdjustStock: Boolean(authPermissions?.update),
-      canCreatePo: canEditInventory && Boolean(authPermissions?.create),
     }),
     [authPermissions, canEditInventory],
   );
@@ -213,10 +199,6 @@ export default function MenuInventarisPage({
   const [stockMovements, setStockMovements] = useState(() =>
     getStockMovements(),
   );
-  const [purchaseOrders, setPurchaseOrders] = useState(() =>
-    getPurchaseOrders(),
-  );
-  const [suppliers, setSuppliers] = useState(() => getSuppliers());
   const [categories] = useState(() => getAllInventoryCategories());
 
   // Tabs, search, filters, sorting, and pagination
@@ -233,7 +215,6 @@ export default function MenuInventarisPage({
   const [productModalState, setProductModalState] = useState(null);
   const [materialModalState, setMaterialModalState] = useState(null);
   const [stockModalState, setStockModalState] = useState(null);
-  const [poModalState, setPoModalState] = useState(null);
   const [recipeModalProduct, setRecipeModalProduct] = useState(null);
   const [detailModalState, setDetailModalState] = useState(null);
   const [simulatedProductId, setSimulatedProductId] = useState('PRD-001');
@@ -280,27 +261,15 @@ export default function MenuInventarisPage({
     setInventoryItems(getInventoryItems());
     setRecipes(getRecipes());
     setStockMovements(getStockMovements());
-    setPurchaseOrders(getPurchaseOrders());
-    setSuppliers(getSuppliers());
     setNotifications(getSharedNotifications());
   }, []);
 
   useEffect(() => {
-    const syncSuppliers = (event) => {
-      setSuppliers(event?.detail || getSuppliers());
-    };
-    const syncOrders = () => {
-      setPurchaseOrders(getPurchaseOrders());
-    };
     const syncProducts = (event) => {
       setProducts(Array.isArray(event?.detail) ? event.detail : getProducts());
     };
-    window.addEventListener(SUPPLIERS_UPDATED_EVENT, syncSuppliers);
-    window.addEventListener(PURCHASE_ORDERS_UPDATED_EVENT, syncOrders);
     window.addEventListener(PRODUCTS_UPDATED_EVENT, syncProducts);
     return () => {
-      window.removeEventListener(SUPPLIERS_UPDATED_EVENT, syncSuppliers);
-      window.removeEventListener(PURCHASE_ORDERS_UPDATED_EVENT, syncOrders);
       window.removeEventListener(PRODUCTS_UPDATED_EVENT, syncProducts);
     };
   }, []);
@@ -337,17 +306,9 @@ export default function MenuInventarisPage({
     () => Object.fromEntries(effectiveInventory.map((i) => [i.id, i])),
     [effectiveInventory],
   );
-  const supplierMap = useMemo(
-    () => Object.fromEntries(suppliers.map((s) => [s.id, s])),
-    [suppliers],
-  );
   const recipesByProductId = useMemo(
     () => Object.fromEntries(effectiveRecipes.map((r) => [r.productId, r])),
     [effectiveRecipes],
-  );
-  const pendingPoByItem = useMemo(
-    () => getPendingPoQuantitiesByItem(purchaseOrders),
-    [purchaseOrders],
   );
 
   const { settings: outletSettings } = useOutletSettings({ autoFetch: true });
@@ -393,7 +354,6 @@ export default function MenuInventarisPage({
       return {
         id: p.id,
         kind: 'menu',
-        sku: p.sku,
         name: p.name,
         categoryId: p.categoryId,
         categoryLabel: cat ? (isId ? cat.labelId : cat.labelEn) : p.categoryId,
@@ -437,7 +397,6 @@ export default function MenuInventarisPage({
       return {
         id: item.id,
         kind: isPkg ? 'packaging' : 'raw_material',
-        sku: item.sku,
         name: item.name,
         categoryId: item.categoryId,
         categoryLabel: cat ? (isId ? cat.labelId : cat.labelEn) : item.categoryId,
@@ -476,7 +435,6 @@ export default function MenuInventarisPage({
                   : 'Safe Stock',
         salesType: null,
         isActive: item.isActive !== false,
-        vendorName: supplierMap[item.supplierId]?.name || item.supplierName || '-',
         description: item.notes || '',
         monthlySold: 0,
         catalogOrder: item.catalogOrder ?? 999,
@@ -492,7 +450,6 @@ export default function MenuInventarisPage({
     categoryMap,
     recipesByProductId,
     inventoryMap,
-    supplierMap,
     lowStockThreshold,
     isId,
   ]);
@@ -544,9 +501,7 @@ export default function MenuInventarisPage({
       if (q) {
         const haystack = [
           row.name,
-          row.sku,
           row.categoryLabel,
-          row.vendorName,
           row.description,
         ]
           .join(' ')
@@ -753,50 +708,6 @@ export default function MenuInventarisPage({
     );
   };
 
-  const handleCreatePo = async (payload) => {
-    const res = await createPurchaseOrder(
-      payload,
-      INVENTORY_OUTLET_CONTEXT.actorName,
-    );
-    syncAllFromServices();
-    showToast(
-      isId
-        ? `PO ${res.purchaseOrder.poNumber} dibuat (${res.purchaseOrder.supplierName}). Stok akan bertambah setelah barang diterima.`
-        : `PO ${res.purchaseOrder.poNumber} created. Stock increases upon goods receipt.`,
-    );
-  };
-
-  const handleUpdatePoStatus = async (poId, nextStatus) => {
-    const res = await updatePurchaseOrderStatus(
-      poId,
-      nextStatus,
-      INVENTORY_OUTLET_CONTEXT.actorName,
-    );
-    syncAllFromServices();
-    showToast(
-      isId
-        ? `Status ${res.purchaseOrder.poNumber} diperbarui.`
-        : `Status updated for ${res.purchaseOrder.poNumber}.`,
-    );
-  };
-
-  const handleReceivePo = async (poId, quantitiesMap, optionsOrNotes) => {
-    const res = await receivePurchaseOrder(
-      poId,
-      quantitiesMap,
-      optionsOrNotes,
-      INVENTORY_OUTLET_CONTEXT.actorName,
-    );
-    syncAllFromServices();
-    const receiptLabel =
-      res.goodsReceipt?.receiptNumber || res.purchaseOrder.poNumber;
-    showToast(
-      isId
-        ? `Penerimaan ${receiptLabel} (${res.purchaseOrder.poNumber}) berhasil dikonfirmasi & stok diperbarui.`
-        : `${receiptLabel} (${res.purchaseOrder.poNumber}) receipt confirmed & stock updated.`,
-    );
-  };
-
   const handleSaveRecipe = async (payload) => {
     const res = await saveRecipe(payload, INVENTORY_OUTLET_CONTEXT.actorName);
     syncAllFromServices();
@@ -826,10 +737,6 @@ export default function MenuInventarisPage({
       setUiState('ready');
       return;
     }
-    if (menuId === 'suppliers') {
-      navigate('/manajemen-supplier');
-      return;
-    }
     if (menuId === 'pos-entry') {
       navigate('/catat-transaksi');
       return;
@@ -838,16 +745,8 @@ export default function MenuInventarisPage({
       navigate('/riwayat-transaksi');
       return;
     }
-    if (menuId === 'staff') {
-      navigate('/mitra-gerai-staf');
-      return;
-    }
     if (menuId === 'reports') {
       navigate('/laporan-keuangan');
-      return;
-    }
-    if (menuId === 'reviews') {
-      navigate('/ulasan-kepuasan');
       return;
     }
     if (menuId === 'outlet-settings') {
@@ -887,7 +786,6 @@ export default function MenuInventarisPage({
       products.map((p) => ({
         id: p.id,
         name: p.name,
-        sku: `#${p.sku}`,
         price: p.sellingPrice,
         iconKey: p.iconKey,
         rawProduct: p,
@@ -902,17 +800,11 @@ export default function MenuInventarisPage({
         ? 'Setiap produk menu yang terhubung dengan resep akan memotong stok bahan baku dan kemasan secara otomatis saat transaksi penjualan dicatat di menu Catat Transaksi.'
         : 'Menu products linked to active recipes automatically deduct raw materials and packaging when sales are recorded in Record Transaction.',
     },
-    tax: {
-      title: copy.footerTax,
-      body: isId
-        ? 'Valuasi aset stok dihitung murni berdasarkan harga beli bahan baku dan kemasan (HPP), tidak menggunakan harga jual agar laporan neraca persediaan UMKM tetap akurat.'
-        : 'Stock asset valuation strictly uses material and packaging cost rather than retail price to keep SME balance sheet inventory reporting accurate.',
-    },
     privacy: {
       title: copy.footerPrivacy,
       body: isId
-        ? 'Mode demo menyimpan katalog menu, resep HPP, mutasi stok, dan Purchase Order di penyimpanan lokal browser (localStorage) hingga dihubungkan ke backend API.'
-        : 'Demo mode stores menu catalogs, recipes, stock movements, and Purchase Orders in local browser storage until connected to the backend API.',
+        ? 'Katalog menu, resep HPP, dan mutasi stok tersimpan secara real-time di database toko.'
+        : 'Menu catalogs, COGS recipes, and stock movements are synced live in the store database.',
     },
   };
 
@@ -930,7 +822,6 @@ export default function MenuInventarisPage({
       setSearchQuery={setTopbarSearch}
       transactions={topbarTransactions}
       menus={topbarMenus}
-      staff={BEST_STAFF}
       notifications={notifications}
       onMarkAllNotificationsRead={() =>
         setNotifications(markAllSharedNotificationsRead())
@@ -1294,13 +1185,6 @@ export default function MenuInventarisPage({
                     row: { id: item.id, kind: item.type },
                   })
                 }
-                onCreatePoForItem={(item, suggestedQty = 0) =>
-                  setPoModalState({
-                    initialTab: 'create',
-                    prefillItem: item,
-                    prefillSuggestedQty: suggestedQty,
-                  })
-                }
                 onClearFilters={handleResetFilters}
                 onOpenAddMenu={() => setProductModalState({ editing: null })}
                 lang={lang}
@@ -1318,19 +1202,9 @@ export default function MenuInventarisPage({
             >
               <RestockPanel
                 inventoryItems={effectiveInventory}
-                purchaseOrders={purchaseOrders}
-                pendingPoByItem={pendingPoByItem}
-                onCreatePoForItem={(item, suggestedQty) =>
-                  setPoModalState({
-                    initialTab: 'create',
-                    prefillItem: item,
-                    prefillSuggestedQty: suggestedQty,
-                  })
+                onRestockItem={(item) =>
+                  setStockModalState({ item, initialType: 'in' })
                 }
-                onOpenReceivePo={(po) =>
-                  setPoModalState({ initialTab: 'list', focusedPo: po })
-                }
-                onOpenPoList={() => setPoModalState({ initialTab: 'list' })}
                 lang={lang}
                 copy={copy}
               />
@@ -1370,13 +1244,6 @@ export default function MenuInventarisPage({
           </button>
           <button
             type="button"
-            onClick={() => setFooterInfoTopic('tax')}
-            className="font-medium hover:text-[var(--app-primary-accent)] hover:underline"
-          >
-            {copy.footerTax}
-          </button>
-          <button
-            type="button"
             onClick={() => setFooterInfoTopic('privacy')}
             className="font-medium hover:text-[var(--app-primary-accent)] hover:underline"
           >
@@ -1405,7 +1272,6 @@ export default function MenuInventarisPage({
           existingProducts={products}
           existingInventory={inventoryItems}
           categories={categories}
-          suppliers={suppliers}
           onSave={handleSaveMaterial}
           onClose={() => setMaterialModalState(null)}
           lang={lang}
@@ -1418,32 +1284,6 @@ export default function MenuInventarisPage({
           initialType={stockModalState.initialType}
           onSubmitAdjustment={handleSubmitStockAdjustment}
           onClose={() => setStockModalState(null)}
-          lang={lang}
-        />
-      )}
-
-      {poModalState && (
-        <PurchaseOrderModal
-          initialTab={poModalState.initialTab}
-          prefillItem={poModalState.prefillItem}
-          prefillSuggestedQty={poModalState.prefillSuggestedQty}
-          focusedPo={poModalState.focusedPo}
-          suppliers={suppliers}
-          inventoryItems={inventoryItems}
-          purchaseOrders={purchaseOrders}
-          pendingPoByItem={pendingPoByItem}
-          onCreatePurchaseOrder={handleCreatePo}
-          onUpdatePoStatus={handleUpdatePoStatus}
-          onReceivePurchaseOrder={handleReceivePo}
-          onSupplierCreated={(createdSup, nextList) => {
-            setSuppliers(nextList);
-            showToast(
-              isId
-                ? `Supplier baru "${createdSup.name}" (${createdSup.code}) ditambahkan dan siap dipilih.`
-                : `New supplier "${createdSup.name}" (${createdSup.code}) added.`,
-            );
-          }}
-          onClose={() => setPoModalState(null)}
           lang={lang}
         />
       )}
@@ -1467,9 +1307,7 @@ export default function MenuInventarisPage({
           inventoryItems={inventoryItems}
           recipes={recipes}
           stockMovements={stockMovements}
-          purchaseOrders={purchaseOrders}
           categories={categories}
-          suppliers={suppliers}
           onEditItem={(row) => {
             if (row.kind === 'menu') {
               setProductModalState({ editing: row.raw });

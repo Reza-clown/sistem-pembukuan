@@ -228,7 +228,6 @@ export default function RecipeManagementModal({
             <div className="flex items-center gap-2.5">
               <ProductThumbnail
                 iconKey={selectedProduct?.iconKey}
-                product={selectedProduct}
                 size="sm"
               />
               <select
@@ -239,7 +238,7 @@ export default function RecipeManagementModal({
               >
                 {activeProducts.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name} (#{p.sku})
+                    {p.name}
                   </option>
                 ))}
               </select>

@@ -3,9 +3,7 @@ import { INITIAL_CASH_FLOW_BASELINE } from '../constants/financialData';
 export function calculateCashFlowStatement({
   plSummary,
   transactions = [],
-  goodsReceipts = [],
   cashRegisterSummary = null,
-  taxPaidInPeriod = null,
   periodScale = 1,
   isEmptySimulation = false,
 }) {
@@ -17,7 +15,6 @@ export function calculateCashFlowStatement({
         rawMaterialPayments: 0,
         payrollPayments: 0,
         opexPayments: 0,
-        taxPaymentsOutflow: 0,
         netOperatingCashFlow: 0,
       },
       investing: {
@@ -69,18 +66,9 @@ export function calculateCashFlowStatement({
     liveCashIncome +
     liveNonCashIncome;
 
-  const liveGoodsReceiptOutflow = (goodsReceipts || []).reduce(
-    (sum, grn) =>
-      grn.isDemoSeed
-        ? sum
-        : sum + Math.max(0, Math.round(Number(grn.totalAmount) || 0)),
-    0,
-  );
-
   const rawMaterialPayments =
     Math.round(INITIAL_CASH_FLOW_BASELINE.operating.rawMaterialPayments * periodScale) +
-    Math.round((liveCashExpense + liveNonCashExpense) * 0.6) +
-    liveGoodsReceiptOutflow;
+    Math.round((liveCashExpense + liveNonCashExpense) * 0.6);
 
   const payrollPayments = Math.round(
     INITIAL_CASH_FLOW_BASELINE.operating.payrollPayments * periodScale,
@@ -89,17 +77,11 @@ export function calculateCashFlowStatement({
     Math.round(INITIAL_CASH_FLOW_BASELINE.operating.opexPayments * periodScale) +
     Math.round((liveCashExpense + liveNonCashExpense) * 0.4);
 
-  const taxPaymentsOutflow =
-    taxPaidInPeriod !== null && taxPaidInPeriod !== undefined
-      ? Math.round(Number(taxPaidInPeriod) || 0)
-      : Math.round(INITIAL_CASH_FLOW_BASELINE.operating.taxPaymentsOutflow * periodScale);
-
   const netOperatingCashFlow =
     salesCashReceived -
     rawMaterialPayments -
     payrollPayments -
-    opexPayments -
-    taxPaymentsOutflow;
+    opexPayments;
 
   const equipmentPurchases = Math.round(
     INITIAL_CASH_FLOW_BASELINE.investing.equipmentPurchases * periodScale,
@@ -126,7 +108,6 @@ export function calculateCashFlowStatement({
     rawMaterialPayments +
     payrollPayments +
     opexPayments +
-    taxPaymentsOutflow +
     equipmentPurchases +
     outletRenovation +
     loanRepayment +
@@ -190,7 +171,6 @@ export function calculateCashFlowStatement({
       rawMaterialPayments,
       payrollPayments,
       opexPayments,
-      taxPaymentsOutflow,
       netOperatingCashFlow,
     },
     investing: {

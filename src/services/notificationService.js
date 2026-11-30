@@ -71,7 +71,7 @@ export function isNotificationVisibleForRole(notif, roleKey = null) {
   if (!roleKey) return true;
 
   const normRole = normalizeRoleKey(roleKey);
-  if (normRole === 'owner' || normRole === 'manager') return true;
+  if (normRole === 'owner') return true;
   return targetRoles.map((r) => normalizeRoleKey(r)).includes(normRole);
 }
 
@@ -83,17 +83,6 @@ export async function cleanupOldReadNotifications() {
     return Number(data) || 0;
   } catch {
     return 0;
-  }
-}
-
-export async function checkAndTriggerTaxDueNotification() {
-  if (!supabase) return false;
-  try {
-    const { data, error } = await supabase.rpc('check_and_create_tax_due_notification');
-    if (error) return false;
-    return Boolean(data);
-  } catch {
-    return false;
   }
 }
 

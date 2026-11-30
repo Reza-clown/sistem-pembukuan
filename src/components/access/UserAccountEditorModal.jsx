@@ -17,7 +17,7 @@ import InventoryModalShell from '../inventory/InventoryModalShell';
 import {
   PERMISSION_CAPABILITIES,
   PERMISSION_ROLES,
-} from '../../constants/staffData';
+} from '../../constants/permissions';
 import {
   getStaffEffectivePermissions,
   getUserPasswordPolicyState,
@@ -65,8 +65,6 @@ export default function UserAccountEditorModal({
   const [basicForm, setBasicForm] = useState(() => ({
     name: user.name || '',
     email: user.email || '',
-    phone: user.phone || '',
-    position: user.position || '',
     status: user.status === 'inactive' ? 'inactive' : 'active',
   }));
   const [basicErrors, setBasicErrors] = useState({});
@@ -99,7 +97,7 @@ export default function UserAccountEditorModal({
   }, [user, policyVersion]);
 
   const roleMeta = useMemo(
-    () => PERMISSION_ROLES.find((r) => r.id === selectedRole) || PERMISSION_ROLES[3],
+    () => PERMISSION_ROLES.find((r) => r.id === selectedRole) || PERMISSION_ROLES[1],
     [selectedRole],
   );
 
@@ -552,77 +550,6 @@ export default function UserAccountEditorModal({
                   </p>
                 )}
               </div>
-
-              <div>
-                <label
-                  htmlFor="editor-basic-phone"
-                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-primary)]"
-                >
-                  {isId ? 'Nomor Telepon / WhatsApp' : 'Phone / WhatsApp'}
-                </label>
-                <input
-                  id="editor-basic-phone"
-                  type="tel"
-                  value={basicForm.phone}
-                  aria-invalid={Boolean(basicErrors.phone)}
-                  aria-describedby={
-                    basicErrors.phone ? 'editor-basic-phone-err' : undefined
-                  }
-                  onChange={(e) => {
-                    setBasicForm((p) => ({ ...p, phone: e.target.value }));
-                    if (basicErrors.phone) {
-                      setBasicErrors((p) => ({ ...p, phone: '' }));
-                    }
-                  }}
-                  onBlur={() => handleBasicBlur('phone')}
-                  placeholder="08xx-xxxx-xxxx"
-                  className={`${inputCls} tabular-nums`}
-                />
-                {basicErrors.phone && (
-                  <p
-                    id="editor-basic-phone-err"
-                    className="mt-1 text-[11px] font-semibold text-[var(--app-danger-text)]"
-                  >
-                    {basicErrors.phone}
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label
-                  htmlFor="editor-basic-position"
-                  className="mb-1.5 block text-xs font-bold text-[var(--app-text-primary)]"
-                >
-                  {isId ? 'Jabatan / Posisi' : 'Position / Title'}{' '}
-                  <span className="text-[var(--app-danger-text)]">*</span>
-                </label>
-                <input
-                  id="editor-basic-position"
-                  type="text"
-                  value={basicForm.position}
-                  aria-invalid={Boolean(basicErrors.position)}
-                  aria-describedby={
-                    basicErrors.position ? 'editor-basic-position-err' : undefined
-                  }
-                  onChange={(e) => {
-                    setBasicForm((p) => ({ ...p, position: e.target.value }));
-                    if (basicErrors.position) {
-                      setBasicErrors((p) => ({ ...p, position: '' }));
-                    }
-                  }}
-                  onBlur={() => handleBasicBlur('position')}
-                  placeholder={isId ? 'Contoh: Kasir Utama' : 'e.g. Lead Cashier'}
-                  className={inputCls}
-                />
-                {basicErrors.position && (
-                  <p
-                    id="editor-basic-position-err"
-                    className="mt-1 text-[11px] font-semibold text-[var(--app-danger-text)]"
-                  >
-                    {basicErrors.position}
-                  </p>
-                )}
-              </div>
             </div>
 
             {/* Account Status Radio Group */}
@@ -690,7 +617,7 @@ export default function UserAccountEditorModal({
             <dl className="grid grid-cols-1 gap-2 rounded-2xl border border-[var(--app-border)] px-4 py-3 text-xs sm:grid-cols-3">
               <div>
                 <dt className="text-[11px] font-medium text-[var(--app-text-muted)]">
-                  {isId ? 'ID Akun / Staf' : 'Account / Staff ID'}
+                  {isId ? 'ID Akun' : 'Account ID'}
                 </dt>
                 <dd className="mt-0.5 font-bold text-[var(--app-text-primary)] tabular-nums">
                   #{user.id}

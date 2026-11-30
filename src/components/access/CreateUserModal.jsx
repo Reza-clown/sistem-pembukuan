@@ -14,7 +14,7 @@ import InventoryModalShell from '../inventory/InventoryModalShell';
 import {
   PERMISSION_CAPABILITIES,
   PERMISSION_ROLES,
-} from '../../constants/staffData';
+} from '../../constants/permissions';
 import {
   evaluatePasswordStrength,
   validateNewUserAccount,
@@ -31,8 +31,6 @@ export default function CreateUserModal({
   const [form, setForm] = useState({
     name: '',
     email: '',
-    phone: '',
-    position: '',
     status: 'active',
     permissionRole: 'cashier',
     newPassword: '',
@@ -48,7 +46,7 @@ export default function CreateUserModal({
   const selectedRoleMeta = useMemo(
     () =>
       PERMISSION_ROLES.find((r) => r.id === form.permissionRole) ||
-      PERMISSION_ROLES[3],
+      PERMISSION_ROLES[1],
     [form.permissionRole],
   );
 
@@ -184,71 +182,6 @@ export default function CreateUserModal({
                   className="mt-1 text-[11px] font-semibold text-[var(--app-danger-text)]"
                 >
                   {errors.email}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="create-user-phone"
-                className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
-              >
-                {isId ? 'Nomor Telepon / WhatsApp' : 'Phone / WhatsApp'}
-              </label>
-              <input
-                id="create-user-phone"
-                type="tel"
-                value={form.phone}
-                aria-invalid={Boolean(errors.phone)}
-                aria-describedby={errors.phone ? 'create-user-phone-err' : undefined}
-                onChange={(e) => {
-                  setForm((p) => ({ ...p, phone: e.target.value }));
-                  if (errors.phone) setErrors((p) => ({ ...p, phone: '' }));
-                }}
-                onBlur={() => handleFieldBlur('phone')}
-                placeholder="08xx-xxxx-xxxx"
-                className={`${inputCls} tabular-nums`}
-              />
-              {errors.phone && (
-                <p
-                  id="create-user-phone-err"
-                  className="mt-1 text-[11px] font-semibold text-[var(--app-danger-text)]"
-                >
-                  {errors.phone}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="create-user-position"
-                className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
-              >
-                {isId ? 'Jabatan / Posisi' : 'Position / Title'}{' '}
-                <span className="text-[var(--app-danger-text)]">*</span>
-              </label>
-              <input
-                id="create-user-position"
-                type="text"
-                value={form.position}
-                aria-invalid={Boolean(errors.position)}
-                aria-describedby={
-                  errors.position ? 'create-user-position-err' : undefined
-                }
-                onChange={(e) => {
-                  setForm((p) => ({ ...p, position: e.target.value }));
-                  if (errors.position) setErrors((p) => ({ ...p, position: '' }));
-                }}
-                onBlur={() => handleFieldBlur('position')}
-                placeholder={isId ? 'Contoh: Supervisor Toko' : 'e.g. Store Supervisor'}
-                className={inputCls}
-              />
-              {errors.position && (
-                <p
-                  id="create-user-position-err"
-                  className="mt-1 text-[11px] font-semibold text-[var(--app-danger-text)]"
-                >
-                  {errors.position}
                 </p>
               )}
             </div>

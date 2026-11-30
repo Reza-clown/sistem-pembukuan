@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertTriangle, ArrowRight } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import {
   formatRupiah,
   formatThousandDots,
@@ -21,7 +21,6 @@ function formatCompactAmount(value, lang = 'ID') {
 
 export default function CashRegisterSummary({
   summary,
-  onOpenOpname,
   onUpdateOpeningCash,
   lang,
   copy,
@@ -37,15 +36,10 @@ export default function CashRegisterSummary({
         label: copy.shiftUnopenedBadge,
         cls: 'bg-[var(--tx-warning-bg)] text-[var(--tx-warning-text)] border-[var(--tx-warning-border)]',
       }
-    : summary.shiftStatus === 'variance'
-      ? {
-          label: copy.shiftVarianceBadge,
-          cls: 'bg-[var(--tx-warning-bg)] text-[var(--tx-warning-text)] border-[var(--tx-warning-border)]',
-        }
-      : {
-          label: copy.shiftBalancedBadge,
-          cls: 'bg-[var(--tx-success-bg)] text-[var(--tx-success-text)] border-[var(--tx-success-border)]',
-        };
+    : {
+        label: copy.shiftBalancedBadge,
+        cls: 'bg-[var(--tx-success-bg)] text-[var(--tx-success-text)] border-[var(--tx-success-border)]',
+      };
 
   const handleSaveOpeningCash = (event) => {
     event.preventDefault();
@@ -200,29 +194,6 @@ export default function CashRegisterSummary({
             +{formatCompactAmount(summary.nonCashIncomeTotal, lang)}
           </p>
         </div>
-      </div>
-
-      {/* Footer Opname Link */}
-      <div className="mt-3 flex items-center justify-between gap-2">
-        <span className="text-[11px] text-[var(--tx-text-muted)]">
-          {summary.latestOpname
-            ? isId
-              ? summary.latestOpname.difference === 0
-                ? 'Opname: Rp 0'
-                : `Opname: ${formatRupiah(summary.latestOpname.difference, true)}`
-              : `Opname: ${formatRupiah(summary.latestOpname.difference, true)}`
-            : `${copy.closeShiftPrefix} ${summary.shiftCloseTime}`}
-        </span>
-
-        <button
-          type="button"
-          onClick={onOpenOpname}
-          disabled={!summary.isShiftOpened}
-          className="inline-flex items-center gap-1 text-xs font-bold text-[var(--tx-text-primary)] transition-colors hover:text-[var(--tx-primary-accent)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <span>{copy.cashOpnameBtn}</span>
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
       </div>
     </section>
   );

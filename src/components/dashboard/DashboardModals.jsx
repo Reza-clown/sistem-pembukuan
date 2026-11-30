@@ -1,11 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
   CheckCircle2,
-  Clock,
   Layers,
   Receipt,
-  Star,
-  UserCheck,
   X,
 } from 'lucide-react';
 import { formatRupiah } from '../../services/dashboardService';
@@ -136,7 +133,7 @@ export function RecipeModal({
               {activeMenu.name}
             </p>
             <p className="text-xs text-[var(--app-text-muted)]">
-              SKU {activeMenu.sku}
+              {formatRupiah(activeMenu.price)}
             </p>
           </div>
         </div>
@@ -339,17 +336,20 @@ export function TransactionDetailModal({
   );
 }
 
-export function RecordSaleModal({ lang, menus, staff, onAddSale, onClose }) {
+export function RecordSaleModal({
+  lang,
+  menus,
+  defaultCashierName = 'Kasir Toko',
+  onAddSale,
+  onClose,
+}) {
   const safeMenus = Array.isArray(menus) ? menus : [];
-  const safeStaff = Array.isArray(staff) ? staff : [];
   const [menuId, setMenuId] = useState(safeMenus[0]?.id || 'menu-1');
   const [quantity, setQuantity] = useState(1);
   const [customerName, setCustomerName] = useState('');
   const [channel, setChannel] = useState('Dine-in');
   const [paymentMethod, setPaymentMethod] = useState('Tunai Kasir');
-  const [cashierName, setCashierName] = useState(
-    safeStaff[0]?.name || 'Marks Hoverson',
-  );
+  const [cashierName, setCashierName] = useState(defaultCashierName);
   const [errorMsg, setErrorMsg] = useState('');
 
   const selectedMenu = safeMenus.find((item) => item.id === menuId) || safeMenus[0];
@@ -504,23 +504,18 @@ export function RecordSaleModal({ lang, menus, staff, onAddSale, onClose }) {
 
           <div>
             <label
-              htmlFor="pos-cashier-select"
+              htmlFor="pos-cashier-input"
               className="mb-1.5 block text-xs font-semibold text-[var(--app-text-primary)]"
             >
-              {lang === 'ID' ? 'Kasir' : 'Cashier'}
+              {lang === 'ID' ? 'Kasir Pencatat' : 'Cashier'}
             </label>
-            <select
-              id="pos-cashier-select"
+            <input
+              id="pos-cashier-input"
+              type="text"
               value={cashierName}
               onChange={(e) => setCashierName(e.target.value)}
               className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-medium text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
-            >
-              {safeStaff.map((person) => (
-                <option key={person.id} value={person.name}>
-                  {person.name}
-                </option>
-              ))}
-            </select>
+            />
           </div>
         </div>
 
@@ -556,73 +551,6 @@ export function RecordSaleModal({ lang, menus, staff, onAddSale, onClose }) {
           </button>
         </div>
       </form>
-    </ModalShell>
-  );
-}
-
-export function StaffDetailModal({ lang, person, staffMember, onClose }) {
-  const target = person || staffMember;
-  if (!target) return null;
-  const roleLabel = lang === 'ID' ? target.roleId : target.roleEn;
-
-  return (
-    <ModalShell
-      titleId="staff-modal-title"
-      title={target.name}
-      subtitle={`${roleLabel} • Peringkat #${target.rank || 1}`}
-      onClose={onClose}
-    >
-      <div className="grid grid-cols-2 gap-3">
-        <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)]/50 p-3">
-          <p className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--app-text-secondary)]">
-            <Receipt className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{lang === 'ID' ? 'Transaksi Diproses' : 'Orders Processed'}</span>
-          </p>
-          <p className="mt-1 text-base font-extrabold text-[var(--app-text-primary)] tabular-nums">
-            {target.transactions ?? 0}
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)]/50 p-3">
-          <p className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--app-text-secondary)]">
-            <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{lang === 'ID' ? 'Total Omzet Shift' : 'Shift Revenue'}</span>
-          </p>
-          <p className="mt-1 text-base font-extrabold text-[var(--app-primary-accent)] tabular-nums">
-            {formatRupiah(target.salesHandled || 0)}
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)]/50 p-3">
-          <p className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--app-text-secondary)]">
-            <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{lang === 'ID' ? 'Jadwal Shift' : 'Shift Hours'}</span>
-          </p>
-          <p className="mt-1 text-sm font-bold text-[var(--app-text-primary)] tabular-nums">
-            {target.shift || '-'}
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)]/50 p-3">
-          <p className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--app-text-secondary)]">
-            <Star className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{lang === 'ID' ? 'Akurasi & Rating' : 'Accuracy & Rating'}</span>
-          </p>
-          <p className="mt-1 text-sm font-bold text-[var(--app-success-text)] tabular-nums">
-            {target.accuracy || '100%'} • {target.rating ?? 4.9}/5
-          </p>
-        </div>
-      </div>
-
-      <div className="mt-5 flex justify-end">
-        <button
-          type="button"
-          onClick={onClose}
-          className="min-h-[42px] rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--app-primary-hover)]"
-        >
-          {lang === 'ID' ? 'Tutup' : 'Close'}
-        </button>
-      </div>
     </ModalShell>
   );
 }

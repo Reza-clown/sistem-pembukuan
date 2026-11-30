@@ -14,7 +14,6 @@ import {
 } from '../lib/workspaceSync';
 import {
   mapRoleFromDb,
-  mapStaffFromDb,
   mapStoreSettingsFromDb,
 } from '../lib/supabaseMappers';
 import {
@@ -87,7 +86,6 @@ function withAuthTimeout(promise, ms, label) {
 export function AuthProvider({ children }) {
   const [supabaseSession, setSupabaseSession] = useState(null);
   const [profile, setProfile] = useState(null);
-  const [staffMember, setStaffMember] = useState(null);
   const [storeSettings, setStoreSettings] = useState(null);
   const [roleInfo, setRoleInfo] = useState(null);
   const [permissions, setPermissions] = useState(null);
@@ -105,7 +103,6 @@ export function AuthProvider({ children }) {
     contextLoadRef.current = { userId: null, promise: null };
     setSupabaseSession(null);
     setProfile(null);
-    setStaffMember(null);
     setStoreSettings(null);
     setRoleInfo(null);
     setPermissions(null);
@@ -208,50 +205,11 @@ export function AuthProvider({ children }) {
           throw profileErr;
         }
 
-        // Match staff_members by staff_id -> auth_user_id -> email
-        let matchedStaffRow = null;
-        if (profileRow?.staff_id) {
-          const { data: stf } = await withAuthTimeout(
-            supabase
-              .from('staff_members')
-              .select('*')
-              .eq('id', profileRow.staff_id)
-              .maybeSingle(),
-            10000,
-            'memuat data staf',
-          );
-          matchedStaffRow = stf || null;
-        }
-        if (!matchedStaffRow) {
-          const { data: stfByUid } = await withAuthTimeout(
-            supabase
-              .from('staff_members')
-              .select('*')
-              .eq('auth_user_id', authUser.id)
-              .maybeSingle(),
-            10000,
-            'mencocokkan auth_user_id staf',
-          );
-          matchedStaffRow = stfByUid || null;
-        }
-        if (!matchedStaffRow && authUser.email) {
-          const { data: stfByEmail } = await withAuthTimeout(
-            supabase
-              .from('staff_members')
-              .select('*')
-              .ilike('email', authUser.email)
-              .maybeSingle(),
-            10000,
-            'mencocokkan email staf',
-          );
-          matchedStaffRow = stfByEmail || null;
-        }
-
-        const resolvedRoleId =
-          profileRow?.role_id || matchedStaffRow?.permission_role || 'owner';
+        const resolvedRoleId = normalizeRoleKey(
+          profileRow?.role_id || authUser.user_metadata?.role_id || 'cashier',
+        );
 
         const derivedFullName =
-          matchedStaffRow?.name ||
           String(authUser.user_metadata?.full_name || authUser.user_metadata?.name || '').trim() ||
           formatDisplayNameFromEmail(authUser.email) ||
           'Pengguna';
@@ -263,11 +221,11 @@ export function AuthProvider({ children }) {
               .upsert(
                 {
                   id: authUser.id,
-                  staff_id: matchedStaffRow?.id || null,
                   full_name: derivedFullName,
-                  email: authUser.email || matchedStaffRow?.email || null,
+                  email: authUser.email || null,
                   role_id: resolvedRoleId,
-                  is_active: matchedStaffRow ? matchedStaffRow.status !== 'inactive' : true,
+                  status: 'active',
+                  is_active: true,
                   last_login_at: new Date().toISOString(),
                 },
                 { onConflict: 'id' },
@@ -283,14 +241,14 @@ export function AuthProvider({ children }) {
           }
         } else {
           const profilePatch = {};
-          if (!profileRow.staff_id && matchedStaffRow?.id) {
-            profilePatch.staff_id = matchedStaffRow.id;
-          }
           if (authUser.email && profileRow.email !== authUser.email) {
             profilePatch.email = authUser.email;
           }
           if (!String(profileRow.full_name || '').trim()) {
             profilePatch.full_name = derivedFullName;
+          }
+          if (profileRow.role_id !== resolvedRoleId) {
+            profilePatch.role_id = resolvedRoleId;
           }
           if (Object.keys(profilePatch).length > 0) {
             const { data: syncedProfile } = await withAuthTimeout(
@@ -309,25 +267,14 @@ export function AuthProvider({ children }) {
           }
         }
 
-        if (matchedStaffRow?.id && !matchedStaffRow.auth_user_id) {
-          supabase
-            .from('staff_members')
-            .update({ auth_user_id: authUser.id })
-            .eq('id', matchedStaffRow.id)
-            .then(() => {})
-            .catch(() => {});
-        }
-
         // Check active status
         const isAccountInactive =
-          profileRow?.is_active === false ||
-          profileRow?.status === 'inactive' ||
-          matchedStaffRow?.status === 'inactive';
+          profileRow?.is_active === false || profileRow?.status === 'inactive';
 
         if (isAccountInactive) {
           await supabase.auth.signOut();
           clearAuthAndWorkspaceState();
-          setAuthError('Akun Anda berstatus nonaktif. Hubungi Owner/Admin untuk mengaktifkan kembali.');
+          setAuthError('Akun Anda berstatus nonaktif. Hubungi Owner untuk mengaktifkan kembali.');
           return { ok: false, reason: 'inactive' };
         }
 
@@ -343,17 +290,10 @@ export function AuthProvider({ children }) {
           .then(() => {})
           .catch(() => {});
 
-        const [{ data: roleRow }, { data: staffPermRow }, { data: storeSettingsRow }] =
+        const [{ data: roleRow }, { data: storeSettingsRow }] =
           await withAuthTimeout(
             Promise.all([
               supabase.from('roles').select('*').eq('id', resolvedRoleId).maybeSingle(),
-              matchedStaffRow?.id
-                ? supabase
-                    .from('staff_permissions')
-                    .select('*')
-                    .eq('staff_id', matchedStaffRow.id)
-                    .maybeSingle()
-                : Promise.resolve({ data: null }),
               supabase
                 .from('store_settings')
                 .select('*')
@@ -364,7 +304,6 @@ export function AuthProvider({ children }) {
             'memuat hak akses dan pengaturan toko',
           );
 
-        const mappedStaff = mapStaffFromDb(matchedStaffRow);
         const mappedRole = mapRoleFromDb(roleRow);
         const mappedSettings = mapStoreSettingsFromDb(storeSettingsRow);
 
@@ -372,12 +311,10 @@ export function AuthProvider({ children }) {
           roleId: resolvedRoleId,
           roleMatrix: roleRow?.capabilities ? { [resolvedRoleId]: roleRow.capabilities } : null,
           customPermissions: profileRow?.custom_permissions,
-          staffOverrideCapabilities: staffPermRow?.capabilities,
         });
 
         const finalProfile = profileRow || {
           id: authUser.id,
-          staff_id: matchedStaffRow?.id || null,
           full_name: derivedFullName,
           email: authUser.email,
           role_id: resolvedRoleId,
@@ -386,19 +323,9 @@ export function AuthProvider({ children }) {
           last_login_at: nowIso,
         };
 
-        if (mappedStaff?.id) {
-          supabase
-            .from('staff_members')
-            .update({ last_login_at: nowIso, auth_user_id: authUser.id })
-            .eq('id', mappedStaff.id)
-            .then(() => {})
-            .catch(() => {});
-        }
-
         dbState.activeUserId = authUser.id;
         dbState.activeUserEmail = authUser.email || finalProfile.email || null;
         dbState.profile = finalProfile;
-        dbState.activeStaffMember = mappedStaff;
         dbState.activeRole = mappedRole;
         if (mappedSettings) {
           dbState.storeSettings = mappedSettings;
@@ -407,7 +334,6 @@ export function AuthProvider({ children }) {
         activeAuthUserIdRef.current = authUser.id;
         setSupabaseSession(effectiveSession);
         setProfile(finalProfile);
-        setStaffMember(mappedStaff);
         setStoreSettings(mappedSettings);
         setRoleInfo(mappedRole);
         setPermissions(effectivePerms);
@@ -423,7 +349,6 @@ export function AuthProvider({ children }) {
         return {
           ok: true,
           profile: finalProfile,
-          staff: mappedStaff,
           storeSettings: mappedSettings,
           role: mappedRole,
           permissions: effectivePerms,
@@ -549,7 +474,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const syncPermissions = (event) => {
       const scope = event?.detail?.scope;
-      if (scope !== 'permissions' && scope !== 'all' && scope !== 'staff') return;
+      if (scope !== 'permissions' && scope !== 'all') return;
       if (!dbState.profile?.id) return;
 
       const isInactive =
@@ -559,20 +484,16 @@ export function AuthProvider({ children }) {
           void supabase.auth.signOut().catch(() => {});
         }
         clearAuthAndWorkspaceState();
-        setAuthError('Akun Anda telah dinonaktifkan oleh Owner/Admin.');
+        setAuthError('Akun Anda telah dinonaktifkan oleh Owner.');
         return;
       }
 
       const roleId = normalizeRoleKey(dbState.profile.role_id || 'cashier');
-      const staffCaps = dbState.profile.staff_id
-        ? dbState.staffPermissionsMap?.[dbState.profile.staff_id]?.capabilities
-        : null;
       const customCaps = dbState.profile.custom_permissions || {};
       const nextPerms = computeEffectivePermissions({
         roleId,
         roleMatrix: dbState.rolePermissionsMatrix,
         customPermissions: customCaps,
-        staffOverrideCapabilities: staffCaps,
       });
 
       setProfile((prev) => {
@@ -644,16 +565,6 @@ export function AuthProvider({ children }) {
           : {};
 
       dbState.profile = nextProfile;
-      if (nextProfile.staff_id && dbState.staffPermissionsMap) {
-        dbState.staffPermissionsMap = {
-          ...dbState.staffPermissionsMap,
-          [nextProfile.staff_id]: {
-            permissionRole: nextRoleId,
-            capabilities: customCaps,
-            updatedAt: nextProfile.updated_at || new Date().toISOString(),
-          },
-        };
-      }
 
       const nextPerms = computeEffectivePermissions({
         roleId: nextRoleId,
@@ -801,29 +712,22 @@ export function AuthProvider({ children }) {
         }
 
         const nowIso = new Date().toISOString();
-        Promise.allSettled([
-          supabase
-            .from('profiles')
-            .update({ last_login_at: nowIso })
-            .eq('id', data.session.user.id),
-          ctx.staff?.id
-            ? supabase
-                .from('staff_members')
-                .update({ last_login_at: nowIso, auth_user_id: data.session.user.id })
-                .eq('id', ctx.staff.id)
-            : Promise.resolve(),
-        ]).catch(() => {});
+        supabase
+          .from('profiles')
+          .update({ last_login_at: nowIso })
+          .eq('id', data.session.user.id)
+          .then(() => {})
+          .catch(() => {});
 
         const userSummary = {
-          id: ctx.staff?.id || data.session.user.id,
+          id: data.session.user.id,
           authUserId: data.session.user.id,
           name:
             ctx.profile?.full_name ||
-            ctx.staff?.name ||
             formatDisplayNameFromEmail(data.session.user.email || cleanEmail) ||
             cleanEmail,
           email: data.session.user.email || cleanEmail,
-          role: ctx.profile?.role_id || ctx.staff?.permissionRole || 'owner',
+          role: normalizeRoleKey(ctx.profile?.role_id || 'cashier'),
         };
 
         return {
@@ -903,11 +807,11 @@ export function AuthProvider({ children }) {
         });
 
         const userSummary = {
-          id: ctx.staff?.id || data.session.user.id,
+          id: data.session.user.id,
           authUserId: data.session.user.id,
           name: ctx.profile?.full_name || cleanName,
           email: data.session.user.email || cleanEmail,
-          role: ctx.profile?.role_id || roleId || 'cashier',
+          role: normalizeRoleKey(ctx.profile?.role_id || roleId || 'cashier'),
         };
 
         return {
@@ -934,10 +838,9 @@ export function AuthProvider({ children }) {
       setProfile((prev) =>
         prev || {
           id: userObj.authUserId || userObj.id,
-          staff_id: userObj.id,
           full_name: userObj.name || userObj.email,
           email: userObj.email,
-          role_id: userObj.role || 'owner',
+          role_id: normalizeRoleKey(userObj.role || 'cashier'),
           is_active: true,
         },
       );
@@ -999,17 +902,10 @@ export function AuthProvider({ children }) {
     return resolveActiveUserIdentity({
       user: supabaseSession.user,
       profile,
-      staffMember,
       storeSettings,
       roleInfo,
     });
-  }, [
-    supabaseSession,
-    profile,
-    staffMember,
-    storeSettings,
-    roleInfo,
-  ]);
+  }, [supabaseSession, profile, storeSettings, roleInfo]);
 
   const session = useMemo(() => {
     if (!supabaseSession?.user || !userIdentity) return null;
@@ -1035,7 +931,6 @@ export function AuthProvider({ children }) {
       session,
       user: supabaseSession?.user || null,
       profile,
-      staffMember,
       storeSettings,
       roleInfo,
       userIdentity,
@@ -1056,7 +951,6 @@ export function AuthProvider({ children }) {
       session,
       supabaseSession,
       profile,
-      staffMember,
       storeSettings,
       roleInfo,
       userIdentity,

@@ -38,60 +38,6 @@ export function validateAdjustingJournalForm(payload, lang = 'ID') {
   };
 }
 
-export function validateTaxConfigForm(payload, lang = 'ID') {
-  const isId = lang === 'ID';
-  const errors = {};
-
-  const rate = Number(payload?.ratePct);
-  if (!Number.isFinite(rate) || rate < 0 || rate > 50) {
-    errors.ratePct = isId
-      ? 'Tarif pajak harus berada di antara 0% hingga 50%.'
-      : 'Tax rate must be between 0% and 50%.';
-  }
-
-  const dueDay = Number.parseInt(payload?.dueDayOfMonth, 10);
-  if (!Number.isFinite(dueDay) || dueDay < 1 || dueDay > 28) {
-    errors.dueDayOfMonth = isId
-      ? 'Tanggal jatuh tempo bulanan harus antara tanggal 1 sampai 28.'
-      : 'Monthly due day must be between 1 and 28.';
-  }
-
-  if (!String(payload?.taxNameId ?? '').trim()) {
-    errors.taxNameId = isId
-      ? 'Nama jenis pajak wajib diisi.'
-      : 'Tax name is required.';
-  }
-
-  return {
-    isValid: Object.keys(errors).length === 0,
-    errors,
-  };
-}
-
-export function validateTaxPaymentForm(payload, lang = 'ID') {
-  const isId = lang === 'ID';
-  const errors = {};
-
-  const amount = Math.round(Number(payload?.amountPaid) || 0);
-  if (amount <= 0) {
-    errors.amountPaid = isId
-      ? 'Nominal setoran pajak harus lebih besar dari Rp0.'
-      : 'Tax payment amount must be greater than Rp0.';
-  }
-
-  const ref = String(payload?.referenceNumber ?? '').trim();
-  if (ref.length < 4) {
-    errors.referenceNumber = isId
-      ? 'Nomor bukti setor (SSPD / NTPN) wajib diisi minimal 4 karakter.'
-      : 'Payment receipt reference (SSPD / NTPN) is required (min. 4 chars).';
-  }
-
-  return {
-    isValid: Object.keys(errors).length === 0,
-    errors,
-  };
-}
-
 export function validateCustomDateRange(startDate, endDate, lang = 'ID') {
   const isId = lang === 'ID';
   if (!startDate || !endDate) {

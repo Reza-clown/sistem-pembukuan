@@ -1,4 +1,3 @@
-import { TAX_SCHEME_OPTIONS } from '../constants/financialData';
 import {
   INITIAL_OUTLET_SETTINGS,
   OUTLET_SETTINGS_API_ENDPOINTS,
@@ -11,7 +10,6 @@ import {
 import {
   mapStoreSettingsFromDb,
   mapStoreSettingsToDb,
-  mapTaxConfigFromDb,
 } from '../lib/supabaseMappers';
 import {
   appendAuditLog,
@@ -33,7 +31,6 @@ import {
 } from '../utils/outletSettingsValidation';
 import { getShiftConfig, updateShiftDefaults } from './cashRegisterService';
 import { recordAccessAuditLog } from './permissionService';
-import { getTaxConfig, updateTaxConfig } from './taxService';
 import { createStoreNotification } from './notificationService';
 import { getSharedNotifications } from './transactionService';
 import { deriveUserInitials, getActiveActorName } from '../utils/userIdentity';
@@ -79,7 +76,6 @@ function mergeWithDefaults(stored) {
           : base.pos.drawers,
     },
     receipt: { ...base.receipt, ...(src.receipt || {}) },
-    taxExtras: { ...base.taxExtras, ...(src.taxExtras || {}) },
     bookkeeping: { ...base.bookkeeping, ...(src.bookkeeping || {}) },
     hardware: { ...base.hardware, ...(src.hardware || {}) },
     notifications: { ...base.notifications, ...(src.notifications || {}) },
@@ -117,53 +113,6 @@ export function getOutletSettings() {
   }
 
   try {
-    const liveTax = getTaxConfig();
-    if (liveTax && typeof liveTax === 'object') {
-      const schemeOpt = TAX_SCHEME_OPTIONS.find((opt) => opt.id === liveTax.schemeId);
-      const rateNum = Number(liveTax.ratePct);
-      const resolvedRate = Number.isFinite(rateNum)
-        ? rateNum
-        : Number(merged.taxExtras?.taxRate ?? 10);
-      const resolvedScheme =
-        merged.taxExtras?.taxScheme || schemeOpt?.dbScheme || 'PBJT';
-      const resolvedLabel =
-        liveTax.shortCode || merged.taxExtras?.taxLabel || 'PB1';
-      const resolvedDueDay = Number.parseInt(
-        liveTax.dueDayOfMonth ?? merged.taxExtras?.taxDueDay ?? 15,
-        10,
-      ) || 15;
-      const resolvedNpwpd = String(
-        liveTax.npwpd ?? merged.taxExtras?.npwpd ?? '',
-      ).trim();
-
-      merged.taxExtras.taxScheme = resolvedScheme;
-      merged.taxExtras.taxLabel = resolvedLabel;
-      merged.taxExtras.taxRate = resolvedRate;
-      merged.taxExtras.taxDueDay = resolvedDueDay;
-      merged.taxExtras.npwpd = resolvedNpwpd;
-      if (merged.taxExtras.taxEnabled === undefined) {
-        merged.taxExtras.taxEnabled = resolvedScheme !== 'NON_PAJAK';
-      }
-      if (liveTax.taxMode) {
-        merged.taxExtras.taxMode = liveTax.taxMode;
-      }
-      if (liveTax.serviceChargePct !== undefined) {
-        merged.taxExtras.serviceChargePct = Number(liveTax.serviceChargePct) || 0;
-      }
-      if (liveTax.roundingMode) {
-        merged.taxExtras.roundingMode = liveTax.roundingMode;
-      }
-
-      merged.taxEnabled = Boolean(merged.taxExtras.taxEnabled);
-      merged.taxScheme = resolvedScheme;
-      merged.taxLabel = resolvedLabel;
-      merged.taxRate = resolvedRate;
-      merged.taxDueDay = resolvedDueDay;
-      merged.npwpd = resolvedNpwpd;
-      merged.taxPriceMode = merged.taxExtras.taxMode || 'exclusive';
-      merged.serviceChargeRate = Number(merged.taxExtras.serviceChargePct) || 0;
-    }
-
     merged.dailyRevenueTarget = Number(merged.bookkeeping?.dailyRevenueTarget ?? 8000000);
     merged.netMarginTarget = Number(merged.bookkeeping?.netMarginTargetPct ?? 32);
     merged.bookClosingDay = Number(merged.bookkeeping?.closingDayOfMonth ?? 28);
@@ -182,9 +131,6 @@ export function getOutletSettings() {
       ) {
         merged.pos.defaultOpeningCash = shiftConfig.openingCashBalance;
       }
-      if (shiftConfig.shiftCloseTime && !stored?.pos?.shiftCloseTime) {
-        merged.pos.shiftCloseTime = shiftConfig.shiftCloseTime;
-      }
     }
   } catch {
     // Keep stored defaults if coupled readers fail.
@@ -195,10 +141,11 @@ export function getOutletSettings() {
 
 export async function fetchOutletSettings() {
   const client = requireSupabaseClient();
-  const [settingsRes, taxCfgRes] = await Promise.all([
-    client.from('store_settings').select('*').eq('id', 1).maybeSingle(),
-    client.from('tax_configs').select('*').limit(1).maybeSingle(),
-  ]);
+  const settingsRes = await client
+    .from('store_settings')
+    .select('*')
+    .eq('id', 1)
+    .maybeSingle();
 
   if (settingsRes.error) {
     throw new Error(
@@ -210,16 +157,10 @@ export async function fetchOutletSettings() {
     );
   }
 
-  if (taxCfgRes.data) {
-    dbState.taxConfig = mapTaxConfigFromDb(taxCfgRes.data);
-  }
-
   if (settingsRes.data) {
     const mapped = mergeWithDefaults(mapStoreSettingsFromDb(settingsRes.data));
     dbState.storeSettings = mapped;
     dispatchSettingsUpdated(mapped);
-  } else {
-    emitDataSync('tax');
   }
   return getOutletSettings();
 }
@@ -364,7 +305,6 @@ export async function savePosAndReceiptSettings(
       ...pos,
       drawers: cleanDrawers,
       defaultOpeningCash: cleanOpeningCash,
-      opnameVarianceThreshold: Math.max(0, Math.round(Number(pos.opnameVarianceThreshold) || 0)),
       stationBadgeId: String(pos.stationBadgeId || current.pos.stationBadgeId).trim(),
       stationBadgeEn: String(pos.stationBadgeEn || current.pos.stationBadgeEn).trim(),
     },
@@ -384,7 +324,6 @@ export async function savePosAndReceiptSettings(
 
   updateShiftDefaults({
     openingCashBalance: cleanOpeningCash,
-    shiftCloseTime: nextSettings.pos.shiftCloseTime,
   });
 
   const auditLogs = await appendSettingsAudit({
@@ -403,14 +342,14 @@ export async function savePosAndReceiptSettings(
 }
 
 export async function saveTaxAndBookkeepingSettings(
-  { taxConfig, taxExtras, bookkeeping },
+  { bookkeeping },
   actorName,
   lang = 'ID',
 ) {
-  const check = validateTaxAndBookkeeping(taxConfig, taxExtras, bookkeeping, lang);
+  const check = validateTaxAndBookkeeping(bookkeeping, lang);
   if (!check.isValid) {
     const firstMsg = Object.values(check.errors)[0];
-    const err = new Error(firstMsg || 'Pengaturan pajak atau pembukuan belum valid.');
+    const err = new Error(firstMsg || 'Pengaturan target & pembukuan belum valid.');
     err.fieldErrors = check.errors;
     throw err;
   }
@@ -418,30 +357,6 @@ export async function saveTaxAndBookkeepingSettings(
   const current = getOutletSettings();
   const actor = actorName || getActiveActorName();
 
-  const schemeOpt =
-    TAX_SCHEME_OPTIONS.find((opt) => opt.id === taxConfig?.schemeId) ||
-    TAX_SCHEME_OPTIONS[0];
-  const resolvedTaxScheme = schemeOpt?.dbScheme || 'PBJT';
-  const resolvedTaxLabel =
-    String(taxConfig?.shortCode || schemeOpt?.shortCode || 'PB1')
-      .trim()
-      .toUpperCase();
-  const resolvedRate = Math.max(0, Number(taxConfig?.ratePct ?? 0) || 0);
-  const resolvedTaxEnabled =
-    taxConfig?.schemeId !== 'non_taxable' &&
-    resolvedTaxScheme !== 'NON_PAJAK' &&
-    resolvedRate >= 0;
-  const resolvedDueDay = Math.max(
-    1,
-    Math.min(28, Number.parseInt(taxConfig?.dueDayOfMonth, 10) || 15),
-  );
-  const resolvedNpwpd = String(taxConfig?.npwpd ?? '').trim();
-  const resolvedTaxMode =
-    taxExtras?.taxMode === 'inclusive' ? 'inclusive' : 'exclusive';
-  const resolvedServiceCharge = Math.max(
-    0,
-    Number(taxExtras?.serviceChargePct) || 0,
-  );
   const resolvedDailyTarget = Math.max(
     0,
     Math.round(Number(bookkeeping?.dailyRevenueTarget) || 0),
@@ -464,31 +379,8 @@ export async function saveTaxAndBookkeepingSettings(
   );
   const resolvedShuDistribution = 100 - resolvedShuReserve;
 
-  const taxResult = await updateTaxConfig(
-    {
-      ...taxConfig,
-      shortCode: resolvedTaxLabel,
-      ratePct: taxConfig?.schemeId === 'non_taxable' ? 0 : resolvedRate,
-      dueDayOfMonth: resolvedDueDay,
-      npwpd: resolvedNpwpd,
-      taxMode: resolvedTaxMode,
-      serviceChargePct: resolvedServiceCharge,
-      roundingMode: taxExtras?.roundingMode || 'none',
-      lang,
-    },
-    actor,
-  );
-
   const draft = {
     ...current,
-    taxEnabled: resolvedTaxEnabled,
-    taxScheme: resolvedTaxScheme,
-    taxLabel: resolvedTaxLabel,
-    taxRate: taxResult.config.ratePct,
-    taxDueDay: resolvedDueDay,
-    npwpd: resolvedNpwpd,
-    taxPriceMode: resolvedTaxMode,
-    serviceChargeRate: resolvedServiceCharge,
     dailyRevenueTarget: resolvedDailyTarget,
     netMarginTarget: resolvedMarginTarget,
     bookClosingDay: resolvedClosingDay,
@@ -496,18 +388,6 @@ export async function saveTaxAndBookkeepingSettings(
     shuConfig: {
       reservePct: resolvedShuReserve,
       distributionPct: resolvedShuDistribution,
-    },
-    taxExtras: {
-      ...current.taxExtras,
-      taxEnabled: resolvedTaxEnabled,
-      taxScheme: resolvedTaxScheme,
-      taxLabel: resolvedTaxLabel,
-      taxRate: taxResult.config.ratePct,
-      taxDueDay: resolvedDueDay,
-      npwpd: resolvedNpwpd,
-      taxMode: resolvedTaxMode,
-      serviceChargePct: resolvedServiceCharge,
-      roundingMode: taxExtras?.roundingMode || 'none',
     },
     bookkeeping: {
       ...current.bookkeeping,
@@ -524,8 +404,8 @@ export async function saveTaxAndBookkeepingSettings(
 
   const nextSettings = await persistSettingsToDb(draft);
 
-  const summaryId = `Pajak ${taxResult.config.shortCode} (${taxResult.config.ratePct}%, ${resolvedTaxMode}) • Target Rp ${resolvedDailyTarget.toLocaleString('id-ID')}/hr & Margin ${resolvedMarginTarget}% disimpan.`;
-  const summaryEn = `Tax ${taxResult.config.shortCode} (${taxResult.config.ratePct}%, ${resolvedTaxMode}) • Daily target & ${resolvedMarginTarget}% margin saved.`;
+  const summaryId = `Target Omzet Rp ${resolvedDailyTarget.toLocaleString('id-ID')}/hr & Margin ${resolvedMarginTarget}% disimpan.`;
+  const summaryEn = `Daily revenue target & ${resolvedMarginTarget}% margin target saved.`;
 
   const auditLogs = await appendSettingsAudit({
     section: 'tax_finance',
@@ -540,16 +420,14 @@ export async function saveTaxAndBookkeepingSettings(
     targetLabel: current?.profile?.displayName || current?.profile?.name || 'Toko Utama',
     entityId: 'STORE-001',
     category: 'settings',
-    action: 'tax_targets_updated',
+    action: 'targets_updated',
     summaryId,
     summaryEn,
   }).catch(() => {});
 
   dispatchSettingsUpdated(nextSettings);
-  emitDataSync('tax');
   return {
     settings: nextSettings,
-    taxConfig: taxResult.config,
     auditLogs,
     endpoint: OUTLET_SETTINGS_API_ENDPOINTS.UPDATE_TAX_FINANCE,
   };
@@ -582,11 +460,6 @@ export async function saveHardwareAndAlertsSettings(
     notifications: {
       ...current.notifications,
       ...notifications,
-      taxReminderDaysBefore: Math.max(
-        1,
-        Math.min(14, Number.parseInt(notifications.taxReminderDaysBefore, 10) || 3),
-      ),
-      summaryTarget: String(notifications.summaryTarget ?? '').trim(),
     },
     updatedAt: getCurrentIsoNowWib(),
     updatedBy: actor,
@@ -729,7 +602,6 @@ export function exportLocalBackupSnapshot(actorName) {
   const actor = actorName || getActiveActorName();
   const entries = {
     [OUTLET_SETTINGS_STORAGE_KEY]: JSON.stringify(current),
-    taxConfig: JSON.stringify(getTaxConfig()),
   };
 
   const exportedAt = getCurrentIsoNowWib();
@@ -793,7 +665,6 @@ export async function restoreLocalBackupSnapshot(parsedJson, actorName, lang = '
 
   updateShiftDefaults({
     openingCashBalance: restoredSettings.pos.defaultOpeningCash,
-    shiftCloseTime: restoredSettings.pos.shiftCloseTime,
   });
 
   const keys = Object.keys(parsedJson.entries);
@@ -833,27 +704,7 @@ export async function resetOutletSettingsToDefault(actorName) {
 
   updateShiftDefaults({
     openingCashBalance: resetSettings.pos.defaultOpeningCash,
-    shiftCloseTime: resetSettings.pos.shiftCloseTime,
   });
-
-  await updateTaxConfig(
-    {
-      schemeId: 'pbjt_restaurant',
-      taxNameId: 'Pajak Restoran Daerah (PB1)',
-      taxNameEn: 'Local Restaurant Tax (PB1)',
-      shortCode: 'PB1',
-      ratePct: 10,
-      taxBaseMode: 'gross_sales',
-      authorityId: 'Bapenda Kabupaten Blora',
-      authorityEn: 'Blora Regional Revenue Agency',
-      dueDayOfMonth: 15,
-      npwpd: 'P.2.0041928.11.04',
-      taxMode: 'exclusive',
-      serviceChargePct: 0,
-      roundingMode: 'none',
-    },
-    actor,
-  );
 
   const auditLogs = await appendSettingsAudit({
     section: 'system_backup',
@@ -865,7 +716,6 @@ export async function resetOutletSettingsToDefault(actorName) {
   dispatchSettingsUpdated(resetSettings);
   return {
     settings: resetSettings,
-    taxConfig: getTaxConfig(),
     auditLogs,
     endpoint: OUTLET_SETTINGS_API_ENDPOINTS.RESET,
   };

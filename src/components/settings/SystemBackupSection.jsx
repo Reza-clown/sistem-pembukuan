@@ -12,8 +12,10 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { SESSION_TIMEOUT_OPTIONS } from '../../constants/outletSettingsData';
-import { getRolePermissionsMatrix } from '../../services/permissionService';
-import { getStaffMembers } from '../../services/staffService';
+import {
+  getAccessControlUsers,
+  getRolePermissionsMatrix,
+} from '../../services/permissionService';
 import { formatWibDateTime } from '../../utils/dateFormatter';
 import { validateBackupPayload } from '../../utils/outletSettingsValidation';
 import InventoryModalShell from '../inventory/InventoryModalShell';
@@ -51,9 +53,9 @@ export default function SystemBackupSection({
   const [resetting, setResetting] = useState(false);
 
   const securityStats = useMemo(() => {
-    const staff = getStaffMembers();
-    const activeStaff = staff.filter((m) => m.status === 'active').length;
-    const emailConfiguredCount = staff.filter(
+    const users = getAccessControlUsers();
+    const activeStaff = users.filter((m) => m.status === 'active').length;
+    const emailConfiguredCount = users.filter(
       (m) => String(m.email || '').trim().length > 0,
     ).length;
     const roleMatrix = getRolePermissionsMatrix();

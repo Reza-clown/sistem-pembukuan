@@ -23,10 +23,7 @@ import {
 
 const ROLE_SIGNUP_OPTIONS = [
   { id: 'cashier', labelId: 'Kasir (Operasional POS)', labelEn: 'Cashier (POS Operations)' },
-  { id: 'kitchen', labelId: 'Kitchen / Produksi', labelEn: 'Kitchen / Production' },
-  { id: 'logistics', labelId: 'Inventory / Logistics', labelEn: 'Inventory / Logistics' },
-  { id: 'supervisor', labelId: 'Supervisor / Finance', labelEn: 'Supervisor / Finance' },
-  { id: 'manager', labelId: 'Manager / Admin', labelEn: 'Manager / Admin' },
+  { id: 'owner', labelId: 'Owner Toko', labelEn: 'Store Owner' },
 ];
 
 export default function RegisterPage({

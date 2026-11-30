@@ -9,7 +9,6 @@ import {
   Info,
   Landmark,
   ReceiptText,
-  ShieldCheck,
   TrendingDown,
   TrendingUp,
   Wallet,
@@ -48,11 +47,9 @@ function TermTooltip({ label, explanation }) {
 
 export default function FinancialSummaryCards({
   summary,
-  taxSummary,
   cashFlowStatement,
   periodShortLabel,
   comparisonLabel,
-  onOpenTaxModal,
   onOpenCashFlow,
   lang,
 }) {
@@ -68,26 +65,6 @@ export default function FinancialSummaryCards({
 
   const revDelta = summary.revenueDeltaPct;
   const isRevUp = revDelta === null || revDelta >= 0;
-
-  const isTaxCompliant = taxSummary.complianceStatus === 'compliant';
-  const isTaxPartial = taxSummary.complianceStatus === 'partial';
-
-  const taxBadgeLabel =
-    taxSummary.complianceStatus === 'empty'
-      ? isId
-        ? 'Belum Ada Data'
-        : 'No Data'
-      : isTaxCompliant
-        ? isId
-          ? 'Lunas / Taat'
-          : 'Settled'
-        : isTaxPartial
-          ? isId
-            ? 'Sebagian Disetor'
-            : 'Partially Paid'
-          : isId
-            ? 'Menunggu Setor'
-            : 'Pending';
 
   const ob = summary.opexBreakdown || {};
   const otherOpex =
@@ -274,8 +251,8 @@ export default function FinancialSummaryCards({
               label={isId ? 'Penjelasan Laba Bersih' : 'About Net Profit'}
               explanation={
                 isId
-                  ? 'Keuntungan bersih akhir milik gerai setelah pendapatan dikurangi modal bahan (HPP), beban operasional, dan pajak.'
-                  : 'Final bottom-line profit after subtracting COGS, operating expenses, and tax from net revenue.'
+                  ? 'Keuntungan bersih akhir milik toko setelah pendapatan dikurangi modal bahan (HPP) dan beban operasional.'
+                  : 'Final bottom-line profit after subtracting COGS and operating expenses from net revenue.'
               }
             />
           </div>
@@ -286,8 +263,8 @@ export default function FinancialSummaryCards({
             </p>
             <p className="mt-1 text-[11px] font-medium text-[var(--app-text-secondary)] tabular-nums">
               {isId
-                ? `Sebelum pajak: ${formatRupiah(summary.operatingProfitBeforeTax, true)}`
-                : `Pre-tax: ${formatRupiah(summary.operatingProfitBeforeTax, true)}`}
+                ? `Laba Kotor: ${formatRupiah(summary.grossProfit, true)}`
+                : `Gross Profit: ${formatRupiah(summary.grossProfit, true)}`}
             </p>
 
             <div className="mt-2.5 flex items-center gap-2">
@@ -308,7 +285,7 @@ export default function FinancialSummaryCards({
           </div>
         </article>
 
-        {/* 4. Pajak */}
+        {/* 4. Laba Kotor (Gross Profit) */}
         <article className="surface-card-interactive flex flex-col justify-between rounded-2xl p-5">
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-1.5">
@@ -316,55 +293,36 @@ export default function FinancialSummaryCards({
                 aria-hidden="true"
                 className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]"
               >
-                <ShieldCheck className="h-3.5 w-3.5" />
+                <Wallet className="h-3.5 w-3.5" />
               </div>
               <h2 className="text-xs font-bold text-[var(--app-text-secondary)]">
-                {isId
-                  ? `Pajak (${taxSummary.config?.shortCode || 'PB1'})`
-                  : `Tax (${taxSummary.config?.shortCode || 'PB1'})`}
+                {isId ? 'Laba Kotor' : 'Gross Profit'}
               </h2>
             </div>
             <TermTooltip
-              label={isId ? 'Penjelasan Pajak Usaha' : 'About Store Tax'}
+              label={isId ? 'Penjelasan Laba Kotor' : 'About Gross Profit'}
               explanation={
                 isId
-                  ? 'Estimasi kewajiban Pajak Restoran Daerah (PB1) atau PPh Final UMKM sesuai tarif di Pengaturan Toko.'
-                  : 'Estimated local restaurant tax (PB1) or SME final tax based on your configured store rate.'
+                  ? 'Pendapatan bersih dikurangi modal bahan baku resep (HPP) sebelum biaya operasional.'
+                  : 'Net revenue minus recipe ingredient cost (COGS) before operating expenses.'
               }
             />
           </div>
 
           <div className="mt-3">
             <p className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] tabular-nums">
-              {formatRupiah(taxSummary.estimatedTax, true)}
+              {formatRupiah(summary.grossProfit, true)}
             </p>
             <p className="mt-1 text-xs font-medium text-[var(--app-text-secondary)] tabular-nums">
               {isId
-                ? `Tarif ${fmtPct(taxSummary.ratePct, taxSummary.ratePct % 1 === 0 ? 0 : 1)}% • ${taxSummary.compliancePct}%`
-                : `Rate ${taxSummary.ratePct}% • ${taxSummary.compliancePct}%`}
+                ? `HPP Bahan: ${formatRupiah(summary.totalCogs, true)}`
+                : `COGS: ${formatRupiah(summary.totalCogs, true)}`}
             </p>
 
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={onOpenTaxModal}
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold transition-opacity hover:opacity-90 ${
-                  isTaxCompliant
-                    ? 'bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
-                    : isTaxPartial
-                      ? 'bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]'
-                      : 'bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
-                }`}
-              >
-                <span>{taxBadgeLabel}</span>
-              </button>
-              <button
-                type="button"
-                onClick={onOpenTaxModal}
-                className="text-[11px] font-bold text-[var(--app-primary-accent)] hover:underline"
-              >
-                {isId ? 'Kelola' : 'Manage'}
-              </button>
+            <div className="mt-2.5 flex items-center gap-2">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--app-warning-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--app-warning-text)] tabular-nums">
+                <span>Gross Margin {fmtPct(summary.grossMarginPct, 1)}%</span>
+              </span>
             </div>
           </div>
         </article>
@@ -381,11 +339,11 @@ export default function FinancialSummaryCards({
                   : 'Cash Flow & Balances'}
               </h3>
               <TermTooltip
-                label={isId ? 'Perbedaan Kas Fisik, Transfer & Laba' : 'Cash vs Bank vs Profit'}
+                label={isId ? 'Perbedaan Kas Fisik & Transfer' : 'Cash vs Bank Balances'}
                 explanation={
                   isId
-                    ? 'Memisahkan uang tunai di laci kasir dari saldo rekening bank agar kasir mudah mencocokkan uang fisik saat tutup shift.'
-                    : 'Separates physical drawer cash from bank transfers so cashiers can reconcile shift cash accurately.'
+                    ? 'Memisahkan uang tunai di laci kasir dari saldo rekening bank agar pencatatan kas toko tetap rapi.'
+                    : 'Separates physical drawer cash from bank transfer balances for cleaner store bookkeeping.'
                 }
               />
             </div>
@@ -478,8 +436,8 @@ export default function FinancialSummaryCards({
               </p>
               <p className="text-[11px] leading-relaxed text-[var(--app-text-secondary)] tabular-nums">
                 {isId
-                  ? `Pendapatan Bersih ${formatRupiah(summary.netRevenue, true)} dikurangi Modal Bahan (HPP) ${formatRupiah(summary.totalCogs, true)} = Laba Kotor ${formatRupiah(summary.grossProfit, true)} (${fmtPct(summary.grossMarginPct, 1)}%). Dikurangi Beban Operasional ${formatRupiah(summary.totalOpex, true)} = Laba Operasional ${formatRupiah(summary.operatingProfitBeforeTax, true)}. Dikurangi Pajak ${formatRupiah(summary.estimatedTaxAmount, true)} = Laba Bersih Akhir ${formatRupiah(summary.netProfitAfterTax, true)} (${fmtPct(summary.netProfitMarginPct, 2)}%).`
-                  : `Net Revenue ${formatRupiah(summary.netRevenue, true)} minus COGS ${formatRupiah(summary.totalCogs, true)} = Gross Profit ${formatRupiah(summary.grossProfit, true)}. Minus OPEX ${formatRupiah(summary.totalOpex, true)} = Operating Profit ${formatRupiah(summary.operatingProfitBeforeTax, true)}. Minus Tax ${formatRupiah(summary.estimatedTaxAmount, true)} = Net Profit ${formatRupiah(summary.netProfitAfterTax, true)}.`}
+                  ? `Pendapatan Bersih ${formatRupiah(summary.netRevenue, true)} dikurangi Modal Bahan (HPP) ${formatRupiah(summary.totalCogs, true)} = Laba Kotor ${formatRupiah(summary.grossProfit, true)} (${fmtPct(summary.grossMarginPct, 1)}%). Dikurangi Beban Operasional ${formatRupiah(summary.totalOpex, true)} = Laba Bersih ${formatRupiah(summary.netProfitAfterTax, true)} (${fmtPct(summary.netProfitMarginPct, 2)}%).`
+                  : `Net Revenue ${formatRupiah(summary.netRevenue, true)} minus COGS ${formatRupiah(summary.totalCogs, true)} = Gross Profit ${formatRupiah(summary.grossProfit, true)}. Minus OPEX ${formatRupiah(summary.totalOpex, true)} = Net Profit ${formatRupiah(summary.netProfitAfterTax, true)}.`}
               </p>
             </div>
           </div>

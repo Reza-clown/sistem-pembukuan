@@ -19,15 +19,17 @@ import SecurityAuditSection from '../components/access/SecurityAuditSection';
 import UserAccountEditorModal from '../components/access/UserAccountEditorModal';
 import CreateUserModal from '../components/access/CreateUserModal';
 import { DASHBOARD_COPY, INITIAL_TOP_MENUS } from '../constants/dashboardData';
-import { PERMISSION_ROLES } from '../constants/staffData';
+import { PERMISSION_ROLES } from '../constants/permissions';
 import { useAuth } from '../context/authStore';
 import { getActiveActorName } from '../utils/userIdentity';
 import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
 import {
+  createSystemUserAccount,
   fetchAccessControlDirectory,
   getAccessControlUsers,
   getPermissionAuditLogs,
   getRolePermissionsMatrix,
+  getStoreProfileSummary,
   getUserPasswordPolicyState,
   hasCustomPermissionOverrides,
   resetStaffPermissionsToRoleDefault,
@@ -35,14 +37,9 @@ import {
   sendUserPasswordResetEmail,
   updateRolePermissionMatrix,
   updateStaffPermissions,
+  updateUserBasicInfo,
   updateUserPassword,
 } from '../services/permissionService';
-import {
-  createSystemUserAccount,
-  getStoreProfile,
-  syncStaffPermissionRole,
-  updateUserBasicInfo,
-} from '../services/staffService';
 import {
   getRecentTransactions,
   getSharedNotifications,
@@ -72,10 +69,7 @@ const ROUTE_BY_MENU = {
   'pos-entry': '/catat-transaksi',
   transactions: '/riwayat-transaksi',
   inventory: '/menu-inventaris',
-  suppliers: '/manajemen-supplier',
-  staff: '/mitra-gerai-staf',
   reports: '/laporan-keuangan',
-  reviews: '/ulasan-kepuasan',
   'outlet-settings': '/pengaturan-gerai',
   'help-center': '/pusat-bantuan',
 };
@@ -97,7 +91,7 @@ export default function KelolaHakAksesPage({
     getSharedNotifications(),
   );
   const [transactions] = useState(() => getRecentTransactions());
-  const [storeProfile, setStoreProfile] = useState(() => getStoreProfile());
+  const [storeProfile, setStoreProfile] = useState(() => getStoreProfileSummary());
   const [staffList, setStaffList] = useState(() => getAccessControlUsers());
   const [dataVersion, setDataVersion] = useState(0);
 
@@ -167,7 +161,7 @@ export default function KelolaHakAksesPage({
   }, [userIdentity, staffList]);
 
   const syncAll = useCallback(() => {
-    setStoreProfile(getStoreProfile());
+    setStoreProfile(getStoreProfileSummary());
     setStaffList(getAccessControlUsers());
     setNotifications(getSharedNotifications());
     setDataVersion((v) => v + 1);
@@ -333,24 +327,23 @@ export default function KelolaHakAksesPage({
     setPage(1);
     showToast(
       isId
-        ? `Akun ${res.staff.name} (${res.staff.email}) berhasil dibuat.`
-        : `Account ${res.staff.name} (${res.staff.email}) created.`,
+        ? `Akun ${res.user.name} (${res.user.email}) berhasil dibuat.`
+        : `Account ${res.user.name} (${res.user.email}) created.`,
     );
   };
 
-  const handleSaveBasicInfo = async (staffId, payload) => {
-    const res = await updateUserBasicInfo(staffId, payload, actorName, lang);
+  const handleSaveBasicInfo = async (userId, payload) => {
+    const res = await updateUserBasicInfo(userId, payload, actorName, lang);
     syncAll();
     showToast(
       isId
-        ? `Informasi dasar akun ${res.staff.name} berhasil diperbarui.`
-        : `Basic info updated for ${res.staff.name}.`,
+        ? `Informasi dasar akun ${res.user.name} berhasil diperbarui.`
+        : `Basic info updated for ${res.user.name}.`,
     );
   };
 
   const handleSavePermissions = async (args) => {
     await updateStaffPermissions({ ...args, actorName });
-    syncStaffPermissionRole(args.staffId, args.permissionRole);
     syncAll();
     showToast(
       isId
@@ -370,7 +363,6 @@ export default function KelolaHakAksesPage({
       permissionRole,
       actorName,
     );
-    syncStaffPermissionRole(staffId, permissionRole);
     syncAll();
     showToast(
       isId

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   AlertTriangle,
@@ -20,11 +20,7 @@ import FinancialDetailDrawer, {
   AdjustingJournalModal,
 } from '../components/finance/FinancialDetailDrawer';
 import CashReconciliationCard from '../components/finance/CashReconciliationCard';
-import CashReconciliationModal from '../components/finance/CashReconciliationModal';
 import PerformanceMarginCard from '../components/finance/PerformanceMarginCard';
-import TaxSummaryCard, {
-  TaxManagementModal,
-} from '../components/finance/TaxSummaryCard';
 import FinancialExportModal from '../components/finance/FinancialExportModal';
 import { DASHBOARD_COPY, INITIAL_TOP_MENUS } from '../constants/dashboardData';
 import { FINANCIAL_COPY } from '../constants/financialData';
@@ -35,23 +31,13 @@ import {
 } from '../services/financialService';
 import { getProfitLossReport } from '../services/profitLossService';
 import { getCashFlowReport } from '../services/cashFlowService';
-import {
-  getTaxSummary,
-  recordTaxPayment,
-} from '../services/taxService';
-import { saveTaxAndBookkeepingSettings } from '../services/outletSettingsService';
 import { useOutletSettings } from '../hooks/useOutletSettings';
 import {
   exportAccountDetailCsv,
   exportFinancialReport,
 } from '../services/exportService';
-import {
-  getActiveCashierShiftState,
-  reconcileAndCloseCashierShift,
-} from '../services/shiftService';
-import { getStaffMembers, getStoreProfile } from '../services/staffService';
-import { getStaffEffectivePermissions } from '../services/permissionService';
-import { formatRupiah } from '../utils/currency';
+import { getCashRegisterSummary } from '../services/cashRegisterService';
+import { getStoreProfileSummary } from '../services/permissionService';
 import {
   getRecentTransactions,
   getSharedNotifications,
@@ -60,7 +46,7 @@ import {
 } from '../services/transactionService';
 import { getFinancialPeriodOptions } from '../utils/profitLossCalculator';
 import { validateCustomDateRange } from '../utils/financialValidation';
-import { getCurrentMonthPeriodKey, getTodayWibKey } from '../utils/dateFormatter';
+import { getTodayWibKey } from '../utils/dateFormatter';
 import { useAuth } from '../context/authStore';
 import { getActiveActorName } from '../utils/userIdentity';
 
@@ -156,7 +142,6 @@ export default function LaporanKeuanganPage({
   setDarkMode,
 }) {
   const navigate = useNavigate();
-  const location = useLocation();
   const isId = lang === 'ID';
   const shellCopy = DASHBOARD_COPY[lang] || DASHBOARD_COPY.ID;
   const copy = FINANCIAL_COPY[lang] || FINANCIAL_COPY.ID;
@@ -169,19 +154,15 @@ export default function LaporanKeuanganPage({
   const [referenceDate] = useState(() => new Date());
 
   const {
-    session,
     userIdentity,
     permissions: authPermissions,
   } = useAuth();
   const { settings: outletSettings } = useOutletSettings({ autoFetch: true });
-  const [storeProfile] = useState(() => getStoreProfile());
-  const [staffList] = useState(() => getStaffMembers());
+  const [storeProfile] = useState(() => getStoreProfileSummary());
   const [dataRevision, setDataRevision] = useState(0);
 
   // Filters, Tabs, View Mode & Pagination
-  const [activeTab, setActiveTab] = useState(() =>
-    location.state?.openTaxTab ? 'tax_shu' : 'all',
-  );
+  const [activeTab, setActiveTab] = useState('all');
   const [activeViewMode, setActiveViewMode] = useState('ledger'); // 'ledger' | 'pnl_statement' | 'cash_flow'
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -196,8 +177,6 @@ export default function LaporanKeuanganPage({
   // Modals & Drawers
   const [detailState, setDetailState] = useState(null);
   const [adjustmentModalAccountId, setAdjustmentModalAccountId] = useState(null);
-  const [zReportModalOpen, setZReportModalOpen] = useState(false);
-  const [taxModalOpen, setTaxModalOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [isQuickExporting, setIsQuickExporting] = useState(false);
   const [footerInfoTopic, setFooterInfoTopic] = useState(null);
@@ -227,28 +206,14 @@ export default function LaporanKeuanganPage({
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  const actorStaff = useMemo(
-    () =>
-      staffList.find(
-        (m) =>
-          (session?.userId && m.id === session.userId) ||
-          (session?.authUserId && m.authUserId === session.authUserId) ||
-          (session?.email && m.email?.toLowerCase() === session.email.toLowerCase()),
-      ) ||
-      staffList.find((m) => m.role === 'owner') ||
-      staffList[0],
-    [staffList, session],
-  );
-  const actorName = userIdentity?.name || actorStaff?.name || getActiveActorName();
+  const actorName = userIdentity?.name || getActiveActorName();
   const actorPermissions = useMemo(
-    () => authPermissions || getStaffEffectivePermissions(actorStaff),
-    [authPermissions, actorStaff],
+    () => authPermissions || {},
+    [authPermissions],
   );
 
   const canExport = Boolean(actorPermissions.export);
   const canAdjust = Boolean(actorPermissions.financial_access && actorPermissions.update);
-  const canAuditShift = Boolean(actorPermissions.shift_management);
-  const canEditTax = Boolean(actorPermissions.financial_access);
 
   const periodOptions = useMemo(
     () => getFinancialPeriodOptions(lang, referenceDate),
@@ -285,27 +250,14 @@ export default function LaporanKeuanganPage({
     isEmptySimulation,
   ]);
 
-  const currentMonthKey = getCurrentMonthPeriodKey(referenceDate);
-
-  const taxSummary = useMemo(() => {
-    void dataRevision;
-    return getTaxSummary({
-      plSummary: plReport.summary,
-      periodKey: currentMonthKey,
-      period,
-      isEmptySimulation,
-    });
-  }, [dataRevision, plReport.summary, currentMonthKey, period, isEmptySimulation]);
-
   const cashFlowReport = useMemo(() => {
     void dataRevision;
     return getCashFlowReport({
       plSummary: plReport.summary,
-      taxPaidInPeriod: taxSummary.paidAmount,
       period,
       isEmptySimulation,
     });
-  }, [dataRevision, plReport.summary, taxSummary.paidAmount, period, isEmptySimulation]);
+  }, [dataRevision, plReport.summary, period, isEmptySimulation]);
 
   const cashierShift = useMemo(() => {
     void dataRevision;
@@ -313,15 +265,13 @@ export default function LaporanKeuanganPage({
       return {
         isShiftOpened: false,
         drawerCode: 'Laci #01',
-        cashierName: 'Siti Aminah',
         cashIncomeTotal: 0,
         cashExpenseTotal: 0,
         nonCashIncomeTotal: 0,
         totalTransactionCount: 0,
-        history: [],
       };
     }
-    return getActiveCashierShiftState(getRecentTransactions());
+    return getCashRegisterSummary(getRecentTransactions());
   }, [dataRevision, isEmptySimulation]);
 
   const reloadReports = useCallback(async () => {
@@ -344,7 +294,7 @@ export default function LaporanKeuanganPage({
       revenue: accs.filter((a) => a.categoryGroup === 'revenue').length,
       cogs: accs.filter((a) => a.categoryGroup === 'cogs').length,
       opex: accs.filter((a) => a.categoryGroup === 'opex').length,
-      tax_shu: accs.filter((a) => a.categoryGroup === 'tax_shu').length,
+      shu: accs.filter((a) => a.categoryGroup === 'shu').length,
     };
   }, [plReport.accounts]);
 
@@ -447,7 +397,6 @@ export default function LaporanKeuanganPage({
         summary: plReport.summary,
         cashFlowStatement: cashFlowReport.statement,
         cogsBreakdown: plReport.cogsBreakdown,
-        taxSummary,
         cashRegisterSummary: cashierShift,
         permissions: actorPermissions,
         lang,
@@ -475,7 +424,6 @@ export default function LaporanKeuanganPage({
       summary: plReport.summary,
       cashFlowStatement: cashFlowReport.statement,
       cogsBreakdown: plReport.cogsBreakdown,
-      taxSummary,
       cashRegisterSummary: cashierShift,
       permissions: actorPermissions,
       lang,
@@ -527,58 +475,6 @@ export default function LaporanKeuanganPage({
     );
   };
 
-  const handleSaveCashReconciliation = async (payload) => {
-    const res = await reconcileAndCloseCashierShift(
-      { mode: 'reconcile', ...payload },
-      actorName,
-    );
-    setDataRevision((v) => v + 1);
-    showToast(
-      isId
-        ? `Rekonsiliasi kas fisik (${res.opname.id}) berhasil disimpan.`
-        : `Cash reconciliation (${res.opname.id}) saved.`,
-    );
-  };
-
-  const handleCloseShiftZReport = async (payload) => {
-    await reconcileAndCloseCashierShift({ mode: 'close', ...payload }, actorName);
-    setDataRevision((v) => v + 1);
-    showToast(
-      isId
-        ? 'Shift kasir ditutup & Z-Report berhasil diarsipkan.'
-        : 'Cashier shift closed & Z-Report archived.',
-    );
-  };
-
-  const handleSaveTaxConfig = async (payload) => {
-    await saveTaxAndBookkeepingSettings(
-      {
-        taxConfig: payload,
-        taxExtras: outletSettings?.taxExtras || {},
-        bookkeeping: outletSettings?.bookkeeping || {},
-      },
-      actorName,
-      lang,
-    );
-    setDataRevision((v) => v + 1);
-    showToast(
-      isId
-        ? 'Konfigurasi tarif dan dasar pengenaan pajak diperbarui.'
-        : 'Tax rate and taxable base configuration updated.',
-    );
-  };
-
-  const handleRecordTaxPayment = async (payload) => {
-    const res = await recordTaxPayment(payload, actorName);
-    setDataRevision((v) => v + 1);
-    setNotifications(getSharedNotifications());
-    showToast(
-      isId
-        ? `Pembayaran pajak (${res.payment.referenceNumber}) berhasil dicatat.`
-        : `Tax payment (${res.payment.referenceNumber}) recorded.`,
-    );
-  };
-
   const handleSidebarNavigation = (menuId) => {
     if (menuId === 'reports') {
       setUiState('ready');
@@ -598,18 +494,6 @@ export default function LaporanKeuanganPage({
     }
     if (menuId === 'inventory') {
       navigate('/menu-inventaris');
-      return;
-    }
-    if (menuId === 'suppliers') {
-      navigate('/manajemen-supplier');
-      return;
-    }
-    if (menuId === 'staff') {
-      navigate('/mitra-gerai-staf');
-      return;
-    }
-    if (menuId === 'reviews') {
-      navigate('/ulasan-kepuasan');
       return;
     }
     if (menuId === 'outlet-settings') {
@@ -644,20 +528,14 @@ export default function LaporanKeuanganPage({
     guide: {
       title: copy.footerGuide,
       body: isId
-        ? 'Rekonsiliasi kas laci memisahkan kas fisik tunai dari transaksi non-tunai (Transfer Bank). Saldo sistem tidak berubah otomatis ketika terjadi selisih agar jejak audit tutup buku tetap terjaga.'
-        : 'Drawer reconciliation separates physical cash from bank transfers. System balances never auto-adjust on variance to preserve audit integrity.',
-    },
-    tax: {
-      title: copy.footerTax,
-      body: isId
-        ? 'Tarif Pajak Restoran (PB1) atau PPh Final UMKM (0,5%) dapat disesuaikan melalui menu Rekap Faktur Pajak. Status kepatuhan hanya ditandai Taat apabila setoran didukung bukti bayar terverifikasi.'
-        : 'Restaurant Tax (PB1) or SME Final Tax (0.5%) rates are configurable in the Tax Recap modal. Compliance reflects verified payment receipts.',
+        ? 'Ringkasan kas laci memisahkan kas fisik tunai dari transaksi non-tunai (Transfer Bank) agar pembukuan toko tetap akurat dan rapi.'
+        : 'Drawer cash summary separates physical cash from bank transfers so store bookkeeping stays clear and accurate.',
     },
     privacy: {
       title: copy.footerPrivacy,
       body: isId
-        ? 'Pada mode simulasi lokal ini, pembukuan terhubung dengan Catat Transaksi, Menu & Inventaris, serta Mitra Gerai & Staf melalui penyimpanan browser dan siap dihubungkan ke REST API Node.js.'
-        : 'In local simulation mode, reports synchronize live with Transaction Entry, Menu & Inventory, and Staff modules via browser storage, ready for REST API integration.',
+        ? 'Laporan keuangan terhubung langsung dengan database Supabase toko tunggal untuk mencatat pemasukan, HPP resep, dan beban operasional secara real-time.'
+        : 'Financial reports sync directly with the single-store Supabase database for real-time income, recipe COGS, and operating expenses.',
     },
   };
 
@@ -675,7 +553,6 @@ export default function LaporanKeuanganPage({
       setSearchQuery={setTopbarSearch}
       transactions={topbarTransactions}
       menus={INITIAL_TOP_MENUS}
-      staff={staffList}
       notifications={notifications}
       onMarkAllNotificationsRead={() =>
         setNotifications(markAllSharedNotificationsRead())
@@ -685,7 +562,6 @@ export default function LaporanKeuanganPage({
       }
       onInspectTransaction={() => navigate('/riwayat-transaksi')}
       onOpenRecipeModal={() => navigate('/menu-inventaris')}
-      onInspectStaff={() => navigate('/mitra-gerai-staf')}
       uiState={uiState}
       onChangeUiState={setUiState}
     >
@@ -840,11 +716,9 @@ export default function LaporanKeuanganPage({
           {/* 4 Financial KPI Cards + Cash Flow Summary */}
           <FinancialSummaryCards
             summary={plReport.summary}
-            taxSummary={taxSummary}
             cashFlowStatement={cashFlowReport.statement}
             periodShortLabel={activePeriodMeta.shortLabel}
             comparisonLabel={activePeriodMeta.comparisonLabel}
-            onOpenTaxModal={() => setTaxModalOpen(true)}
             onOpenCashFlow={() => setActiveViewMode('cash_flow')}
             lang={lang}
             copy={copy}
@@ -919,7 +793,6 @@ export default function LaporanKeuanganPage({
                 onChangeViewMode={setActiveViewMode}
                 summary={plReport.summary}
                 cashFlowStatement={cashFlowReport.statement}
-                taxSummary={taxSummary}
                 onViewDetail={(acc) =>
                   setDetailState({ account: acc, initialTab: 'overview' })
                 }
@@ -943,13 +816,11 @@ export default function LaporanKeuanganPage({
 
             {/* Right Sidebar */}
             <aside
-              aria-label={isId ? 'Ringkasan Kas, Margin & Pajak' : 'Cash, Margin & Tax Panel'}
+              aria-label={isId ? 'Ringkasan Kas & Margin' : 'Cash & Margin Panel'}
               className="space-y-5 lg:col-span-4"
             >
               <CashReconciliationCard
                 cashierShift={cashierShift}
-                canAuditShift={canAuditShift}
-                onOpenZReportModal={() => setZReportModalOpen(true)}
                 lang={lang}
                 copy={copy}
               />
@@ -966,77 +837,6 @@ export default function LaporanKeuanganPage({
                 lang={lang}
                 copy={copy}
               />
-
-              <TaxSummaryCard
-                taxSummary={taxSummary}
-                onOpenTaxModal={() => setTaxModalOpen(true)}
-                lang={lang}
-                copy={copy}
-              />
-
-              <section
-                aria-label={isId ? 'Rekap Pembelian Supplier' : 'Supplier Purchase Summary'}
-                className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-xs"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-sm font-extrabold text-[var(--app-text-primary)]">
-                    {isId ? 'Pembelian Supplier (PO)' : 'Supplier Purchases (PO)'}
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/manajemen-supplier')}
-                    className="text-[11px] font-bold text-[var(--app-primary-accent)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
-                  >
-                    {isId ? 'Kelola Supplier' : 'Manage Suppliers'}
-                  </button>
-                </div>
-                <p className="mt-1 text-[11px] text-[var(--app-text-secondary)]">
-                  {isId
-                    ? 'Tersinkronisasi dengan Master Supplier, PO aktif, dan penerimaan barang masuk ke gudang.'
-                    : 'Synced live with Master Supplier, active POs, and confirmed warehouse goods receipts.'}
-                </p>
-                <dl className="mt-3 space-y-2 text-xs">
-                  <div className="flex items-center justify-between">
-                    <dt className="text-[var(--app-text-secondary)]">
-                      {isId ? 'Supplier Aktif' : 'Active Suppliers'}
-                    </dt>
-                    <dd className="font-bold text-[var(--app-text-primary)] tabular-nums">
-                      {plReport.supplierPurchaseSummary?.activeSuppliers ?? 0} /{' '}
-                      {plReport.supplierPurchaseSummary?.totalSuppliers ?? 0}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <dt className="text-[var(--app-text-secondary)]">
-                      {isId ? 'PO Berjalan' : 'Open POs'}
-                    </dt>
-                    <dd className="font-bold text-[var(--app-info-text)] tabular-nums">
-                      {plReport.supplierPurchaseSummary?.activePoCount ?? 0} PO
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <dt className="text-[var(--app-text-secondary)]">
-                      {isId ? 'Total Nilai PO' : 'Total PO Value'}
-                    </dt>
-                    <dd className="font-extrabold text-[var(--app-primary-accent)] tabular-nums">
-                      {formatRupiah(
-                        plReport.supplierPurchaseSummary?.totalPurchaseValue ?? 0,
-                        true,
-                      )}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between border-t border-[var(--app-divider)] pt-2">
-                    <dt className="text-[var(--app-text-secondary)]">
-                      {isId ? 'Nilai Barang Diterima' : 'Confirmed Receipts'}
-                    </dt>
-                    <dd className="font-extrabold text-[var(--app-success-text)] tabular-nums">
-                      {formatRupiah(
-                        plReport.supplierPurchaseSummary?.totalReceivedValue ?? 0,
-                        true,
-                      )}
-                    </dd>
-                  </div>
-                </dl>
-              </section>
             </aside>
           </div>
         </div>
@@ -1061,13 +861,6 @@ export default function LaporanKeuanganPage({
           </button>
           <button
             type="button"
-            onClick={() => setFooterInfoTopic('tax')}
-            className="font-medium hover:text-[var(--app-primary-accent)] hover:underline"
-          >
-            {copy.footerTax}
-          </button>
-          <button
-            type="button"
             onClick={() => setFooterInfoTopic('privacy')}
             className="font-medium hover:text-[var(--app-primary-accent)] hover:underline"
           >
@@ -1087,7 +880,6 @@ export default function LaporanKeuanganPage({
           periodLabel={activePeriodMeta.label}
           allTransactions={plReport.transactions}
           stockMovements={plReport.stockMovements}
-          goodsReceipts={plReport.goodsReceipts}
           adjustments={plReport.adjustments}
           canAdjust={canAdjust}
           onOpenAdjustmentForAccount={(accountId) => {
@@ -1112,33 +904,6 @@ export default function LaporanKeuanganPage({
           initialAccountId={adjustmentModalAccountId}
           onSubmitJournal={handleCreateAdjustment}
           onClose={() => setAdjustmentModalAccountId(null)}
-          lang={lang}
-        />
-      )}
-
-      {/* Cash Reconciliation & Z-Report Modal */}
-      {zReportModalOpen && (
-        <CashReconciliationModal
-          cashierShift={cashierShift}
-          canAuditShift={canAuditShift}
-          onSaveReconciliation={handleSaveCashReconciliation}
-          onCloseShiftZReport={handleCloseShiftZReport}
-          onClose={() => setZReportModalOpen(false)}
-          lang={lang}
-        />
-      )}
-
-      {/* Tax Management & Payment Modal */}
-      {taxModalOpen && (
-        <TaxManagementModal
-          taxSummary={taxSummary}
-          canEditConfig={canEditTax}
-          onSaveTaxConfig={handleSaveTaxConfig}
-          onRecordPayment={handleRecordTaxPayment}
-          onDownloadTaxRecap={() =>
-            handleRunModalExport({ reportType: 'tax', format: 'xlsx' })
-          }
-          onClose={() => setTaxModalOpen(false)}
           lang={lang}
         />
       )}

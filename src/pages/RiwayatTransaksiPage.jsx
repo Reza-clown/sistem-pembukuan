@@ -21,7 +21,6 @@ import {
   TransactionVoidModal,
 } from '../components/transactions/TransactionHistoryModals';
 import {
-  BEST_STAFF,
   DASHBOARD_COPY,
   INITIAL_TOP_MENUS,
 } from '../constants/dashboardData';
@@ -375,20 +374,8 @@ export default function RiwayatTransaksiPage({
       navigate('/menu-inventaris');
       return;
     }
-    if (menuId === 'suppliers') {
-      navigate('/manajemen-supplier');
-      return;
-    }
-    if (menuId === 'staff') {
-      navigate('/mitra-gerai-staf');
-      return;
-    }
     if (menuId === 'reports') {
       navigate('/laporan-keuangan');
-      return;
-    }
-    if (menuId === 'reviews') {
-      navigate('/ulasan-kepuasan');
       return;
     }
     if (menuId === 'outlet-settings') {
@@ -506,14 +493,8 @@ export default function RiwayatTransaksiPage({
     guide: {
       title: copy.footerGuide,
       body: isId
-        ? 'Gunakan filter Periode, Jenis Arus Kas, dan Metode Pembayaran untuk menelusuri mutasi kas gerai. Gunakan aksi Batalkan (Void) jika terjadi kesalahan input agar jejak audit tetap tersimpan tanpa menghapus catatan keuangan.'
+        ? 'Gunakan filter Periode, Jenis Arus Kas, dan Metode Pembayaran untuk menelusuri mutasi kas toko. Gunakan aksi Batalkan (Void) jika terjadi kesalahan input agar jejak audit tetap tersimpan tanpa menghapus catatan keuangan.'
         : 'Use the Period, Cash Flow Type, and Payment Method filters to audit store ledger entries. Use Void instead of hard deletion so financial audit trails remain intact.',
-    },
-    tax: {
-      title: copy.footerTax,
-      body: isId
-        ? 'Ekspor CSV menyertakan seluruh transaksi sesuai filter aktif beserta pemisahan kategori pemasukan dan beban operasional untuk mempermudah rekap pajak UMKM bulanan.'
-        : 'CSV exports include every transaction matching your active filters with clear income and operating expense categories for monthly SME tax filing.',
     },
     privacy: {
       title: copy.footerPrivacy,
@@ -537,7 +518,6 @@ export default function RiwayatTransaksiPage({
       setSearchQuery={setTopbarSearch}
       transactions={topbarTransactions}
       menus={INITIAL_TOP_MENUS}
-      staff={BEST_STAFF}
       notifications={notifications}
       onMarkAllNotificationsRead={() =>
         setNotifications(markAllSharedNotificationsRead())
@@ -796,13 +776,6 @@ export default function RiwayatTransaksiPage({
             className="font-medium hover:text-[var(--app-primary-accent)] hover:underline"
           >
             {copy.footerGuide}
-          </button>
-          <button
-            type="button"
-            onClick={() => setFooterInfoTopic('tax')}
-            className="font-medium hover:text-[var(--app-primary-accent)] hover:underline"
-          >
-            {copy.footerTax}
           </button>
           <button
             type="button"

@@ -1,4 +1,4 @@
-﻿export const INVENTORY_OUTLET_CONTEXT = {
+export const INVENTORY_OUTLET_CONTEXT = {
   outletName: 'PumpkinutFood Khas Cepu',
   outletAddress: 'Jl. Giyanti 40, Kali Gagakan, Ngroto, Kec. Cepu, Kabupaten Blora, Jawa Tengah',
   actorId: 'USER-001',
@@ -9,7 +9,6 @@
     canEditCatalog: true,
     canAdjustStock: true,
     canManageRecipes: true,
-    canManagePurchaseOrders: true,
     canExportReport: true,
   },
 };
@@ -24,8 +23,6 @@ export const INVENTORY_UNITS = [
   { id: 'Kaleng', labelId: 'Kaleng', labelEn: 'Can / Tin', family: 'count' },
   { id: 'Box', labelId: 'Box', labelEn: 'Box', family: 'count' },
 ];
-
-export { INITIAL_SUPPLIERS } from './supplierData';
 
 export const INVENTORY_CATEGORIES = [
   {

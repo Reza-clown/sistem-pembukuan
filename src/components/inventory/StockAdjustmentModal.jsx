@@ -96,7 +96,7 @@ export default function StockAdjustmentModal({
           ? `Kelola & Mutasi Stok: ${item.name}`
           : `Stock Adjustment: ${item.name}`
       }
-      subtitle={`SKU #${item.sku} • ${isId ? 'Stok saat ini' : 'Current stock'}: ${item.quantity} ${item.unit} (${isId ? 'Batas aman' : 'Min'}: ${item.minStock} ${item.unit})`}
+      subtitle={`${isId ? 'Stok saat ini' : 'Current stock'}: ${item.quantity} ${item.unit} (${isId ? 'Batas aman' : 'Min'}: ${item.minStock} ${item.unit})`}
       maxWidthClass="max-w-lg"
       onClose={onClose}
     >

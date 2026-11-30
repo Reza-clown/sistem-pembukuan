@@ -25,9 +25,7 @@ import { computeTodayScheduleSummary } from '../utils/outletSettingsValidation';
 import { getShiftConfig } from './cashRegisterService';
 import { getInventoryItems } from './inventoryService';
 import { getOutletSettings } from './outletSettingsService';
-import { getReviewIntegrations } from './reviewIntegrationService';
-import { getStaffMembers } from './staffService';
-import { getTaxConfig } from './taxService';
+import { getAccessControlUsers } from './permissionService';
 import { addSharedNotification, getRecentTransactions } from './transactionService';
 
 export const HELP_TICKETS_STORAGE_KEY = 'pumpkinut_help_tickets_v2';
@@ -554,10 +552,8 @@ export function runOutletDiagnostics(lang = 'ID') {
   );
   const shiftConfig = getShiftConfig();
   const transactions = getRecentTransactions();
-  const taxConfig = getTaxConfig();
-  const staff = getStaffMembers();
+  const users = getAccessControlUsers();
   const inventoryItems = getInventoryItems();
-  const reviewIntegrations = getReviewIntegrations();
 
   const hasCompleteIdentity =
     String(settings.profile.name || '').trim().length >= 3 &&
@@ -579,16 +575,15 @@ export function runOutletDiagnostics(lang = 'ID') {
   const shuSum =
     Math.round(Number(settings.bookkeeping.shuReservePct || 0)) +
     Math.round(Number(settings.bookkeeping.shuDistributionPct || 0));
-  const hasNpwpd = String(taxConfig?.npwpd || '').trim().length > 0;
-  const taxStatus = shuSum !== 100 ? 'error' : !hasNpwpd ? 'warn' : 'ok';
+  const bookkeepingStatus = shuSum !== 100 ? 'error' : 'ok';
 
-  const activeStaff = staff.filter((m) => m.status === 'active');
-  const emailConfiguredCount = activeStaff.filter(
+  const activeUsers = users.filter((m) => m.status === 'active');
+  const emailConfiguredCount = activeUsers.filter(
     (m) => String(m.email || '').trim().length > 0,
   ).length;
-  const missingEmailCount = activeStaff.length - emailConfiguredCount;
-  const staffStatus =
-    activeStaff.length === 0 || missingEmailCount > 0 ? 'warn' : 'ok';
+  const missingEmailCount = activeUsers.length - emailConfiguredCount;
+  const accessStatus =
+    activeUsers.length === 0 || missingEmailCount > 0 ? 'warn' : 'ok';
 
   let lowStockCount = 0;
   let emptyStockCount = 0;
@@ -597,11 +592,8 @@ export function runOutletDiagnostics(lang = 'ID') {
     if (st === 'empty') emptyStockCount += 1;
     else if (st === 'low') lowStockCount += 1;
   }
-  const webhookErrorCount = reviewIntegrations.filter(
-    (r) => r.isActive && r.status === 'error',
-  ).length;
   const storageInventoryStatus =
-    emptyStockCount > 0 || lowStockCount > 0 || webhookErrorCount > 0 ? 'warn' : 'ok';
+    emptyStockCount > 0 || lowStockCount > 0 ? 'warn' : 'ok';
 
   const checks = [
     {
@@ -616,7 +608,7 @@ export function runOutletDiagnostics(lang = 'ID') {
       actionState: { initialTab: 'profile' },
     },
     {
-      id: 'pos_shift',
+      id: 'pos_drawer',
       status: posStatus,
       title: isId ? 'Laci Kasir & Transaksi Pending' : 'Cash Drawers & Pending Orders',
       detail: isId
@@ -628,29 +620,29 @@ export function runOutletDiagnostics(lang = 'ID') {
             ? 'Periksa Transaksi Pending'
             : 'Inspect Pending Orders'
           : isId
-            ? 'Atur Laci & Shift'
+            ? 'Atur Laci & Struk'
             : 'Configure Drawers',
       actionRoute: pendingTrxCount > 0 ? '/riwayat-transaksi' : '/pengaturan-gerai',
       actionState: pendingTrxCount > 0 ? undefined : { initialTab: 'pos_receipt' },
     },
     {
-      id: 'tax_bookkeeping',
-      status: taxStatus,
-      title: isId ? 'Konfigurasi Pajak & Rasio SHU' : 'Tax Configuration & SHU Split',
+      id: 'target_bookkeeping',
+      status: bookkeepingStatus,
+      title: isId ? 'Target Usaha & Rasio SHU' : 'Store Targets & SHU Split',
       detail: isId
-        ? `Skema ${taxConfig.shortCode} ${taxConfig.ratePct}% (jatuh tempo tgl ${taxConfig.dueDayOfMonth}), NPWPD ${hasNpwpd ? taxConfig.npwpd : 'belum diisi'}, rasio SHU ${settings.bookkeeping.shuReservePct}% / ${settings.bookkeeping.shuDistributionPct}% (total ${shuSum}%).`
-        : `Scheme ${taxConfig.shortCode} ${taxConfig.ratePct}% (due day ${taxConfig.dueDayOfMonth}), NPWPD ${hasNpwpd ? taxConfig.npwpd : 'missing'}, SHU split ${settings.bookkeeping.shuReservePct}% / ${settings.bookkeeping.shuDistributionPct}% (total ${shuSum}%).`,
-      actionLabel: isId ? 'Atur Pajak & SHU' : 'Configure Tax & SHU',
+        ? `Target omzet harian ${formatRupiah(settings.bookkeeping.dailyRevenueTarget || 0, true)}, rasio SHU ${settings.bookkeeping.shuReservePct}% / ${settings.bookkeeping.shuDistributionPct}% (total ${shuSum}%).`
+        : `Daily revenue target ${formatRupiah(settings.bookkeeping.dailyRevenueTarget || 0, true)}, SHU split ${settings.bookkeeping.shuReservePct}% / ${settings.bookkeeping.shuDistributionPct}% (total ${shuSum}%).`,
+      actionLabel: isId ? 'Atur Target & Pembukuan' : 'Configure Targets & SHU',
       actionRoute: '/pengaturan-gerai',
       actionState: { initialTab: 'tax_finance' },
     },
     {
-      id: 'staff_access',
-      status: staffStatus,
-      title: isId ? 'Akun User Aktif & Login Email' : 'Active Users & Email Login',
+      id: 'user_access',
+      status: accessStatus,
+      title: isId ? 'Akun Pengguna Aktif & Login Email' : 'Active Users & Email Login',
       detail: isId
-        ? `${activeStaff.length} user aktif, ${emailConfiguredCount}/${activeStaff.length} memiliki email login terdaftar (${missingEmailCount} belum diatur).`
-        : `${activeStaff.length} active users, ${emailConfiguredCount}/${activeStaff.length} have login email configured (${missingEmailCount} missing).`,
+        ? `${activeUsers.length} user aktif (${emailConfiguredCount} siap login email).`
+        : `${activeUsers.length} active users (${emailConfiguredCount} email login ready).`,
       actionLabel: isId ? 'Buka Kelola Hak Akses' : 'Open Access Control',
       actionRoute: '/kelola-hak-akses',
       actionState: { activeTab: 'users' },
@@ -659,11 +651,11 @@ export function runOutletDiagnostics(lang = 'ID') {
       id: 'storage_inventory',
       status: storageInventoryStatus,
       title: isId
-        ? 'Stok Gudang, Webhook & Database Supabase'
-        : 'Inventory Stock, Webhooks & Supabase DB',
+        ? 'Stok Gudang & Database Supabase'
+        : 'Inventory Stock & Supabase DB',
       detail: isId
-        ? `${inventoryItems.length} bahan terpantau (${emptyStockCount} habis, ${lowStockCount} menipis), ${webhookErrorCount} webhook error, status sinkronisasi ${dbState.hydrated ? 'Terhubung' : 'Siaga'}.`
-        : `${inventoryItems.length} materials tracked (${emptyStockCount} empty, ${lowStockCount} low), ${webhookErrorCount} webhook errors, DB sync ${dbState.hydrated ? 'Connected' : 'Standby'}.`,
+        ? `${inventoryItems.length} bahan terpantau (${emptyStockCount} habis, ${lowStockCount} menipis), status sinkronisasi ${dbState.hydrated ? 'Terhubung' : 'Siaga'}.`
+        : `${inventoryItems.length} materials tracked (${emptyStockCount} empty, ${lowStockCount} low), DB sync ${dbState.hydrated ? 'Connected' : 'Standby'}.`,
       actionLabel: isId ? 'Tinjau Stok Gudang' : 'Review Warehouse Stock',
       actionRoute: '/menu-inventaris',
       supportsBackupExport: true,

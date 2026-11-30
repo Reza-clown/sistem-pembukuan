@@ -12,7 +12,6 @@ import { useAuth } from './authStore';
 import { NotificationContext } from './notificationStore';
 import { normalizeRoleKey } from '../constants/permissions';
 import {
-  checkAndTriggerTaxDueNotification,
   cleanupOldReadNotifications,
   fetchStoreNotifications,
   formatRelativeTime,
@@ -222,9 +221,6 @@ export function NotificationProvider({ children }) {
       if (initUserIdRef.current !== user.id) {
         initUserIdRef.current = user.id;
         await cleanupOldReadNotifications();
-        if (['owner', 'manager', 'supervisor'].includes(roleKey)) {
-          await checkAndTriggerTaxDueNotification();
-        }
       }
       if (!isCancelled) {
         await refreshNotifications();

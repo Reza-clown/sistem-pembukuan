@@ -14,7 +14,6 @@ import {
   mapStockMovementToDb,
 } from '../lib/supabaseMappers';
 import { dbState, emitDataSync } from '../lib/workspaceSync';
-import { getSupplierById } from './supplierService';
 import { formatRupiah } from '../utils/currency';
 import { calculateItemAssetValue } from '../utils/inventoryCalculations';
 import {
@@ -190,16 +189,13 @@ export async function createInventoryItem(
     throw new Error(firstMsg || 'Data bahan baku belum lengkap.');
   }
 
-  const supplierObj = getSupplierById(payload.supplierId);
   const nowIso = toWibIsoString();
   const initialQty = Math.max(0, Number(payload.quantity) || 0);
   const itemType =
     payload.type === 'packaging' ? 'packaging' : 'raw_material';
 
-  const manualSku = String(payload.sku ?? '').trim().toUpperCase();
   const draft = {
     id: 'AUTO',
-    sku: manualSku || 'AUTO',
     name: String(payload.name).trim(),
     type: itemType,
     categoryId: payload.categoryId,
@@ -212,9 +208,6 @@ export async function createInventoryItem(
     ),
     costPerUnit: Math.max(0, Math.round(Number(payload.costPerUnit) || 0)),
     packMassGrams: Number(payload.packMassGrams) || null,
-    supplierId: payload.supplierId || null,
-    supplierName:
-      supplierObj?.name || String(payload.supplierName ?? '').trim() || '-',
     receivedDate: payload.receivedDate || getWibDateKey(new Date()),
     expiryDate: payload.expiryDate || '',
     storageLocation: String(payload.storageLocation ?? '').trim() || 'Gudang Utama',
@@ -252,14 +245,13 @@ export async function createInventoryItem(
       id: generateMovementId(nextMovements, nowIso),
       inventoryItemId: created.id,
       itemName: created.name,
-      itemSku: created.sku,
       type: 'in',
       quantity: initialQty,
       unit: created.unit,
       stockBefore: 0,
       stockAfter: initialQty,
       reason: 'Saldo stok awal pendaftaran item inventaris',
-      referenceId: `INIT-${created.sku}`,
+      referenceId: `INIT-${created.id}`,
       createdBy: actor,
       createdAt: nowIso,
     };
@@ -270,8 +262,8 @@ export async function createInventoryItem(
     id: `notif-inv-${created.id}`,
     titleId: `Item Inventaris Baru: ${created.name}`,
     titleEn: `New Inventory Item: ${created.name}`,
-    descId: `${created.sku} • Stok awal ${initialQty} ${created.unit} (${formatRupiah(calculateItemAssetValue(created), true)}).`,
-    descEn: `${created.sku} • Opening stock ${initialQty} ${created.unit} (${formatRupiah(calculateItemAssetValue(created), true)}).`,
+    descId: `${created.name} • Stok awal ${initialQty} ${created.unit} (${formatRupiah(calculateItemAssetValue(created), true)}).`,
+    descEn: `${created.name} • Opening stock ${initialQty} ${created.unit} (${formatRupiah(calculateItemAssetValue(created), true)}).`,
     timeId: `Baru saja (${formatWibTimeOnly(nowIso)})`,
     timeEn: `Just now (${formatWibTimeOnly(nowIso)})`,
     unread: true,
@@ -317,10 +309,8 @@ export async function updateInventoryItem(
     throw new Error(firstMsg || 'Perubahan data bahan tidak valid.');
   }
 
-  const supplierObj = getSupplierById(mergedForValidation.supplierId);
   const draft = {
     ...target,
-    sku: String(mergedForValidation.sku).trim().toUpperCase(),
     name: String(mergedForValidation.name).trim(),
     type: mergedForValidation.type === 'packaging' ? 'packaging' : 'raw_material',
     categoryId: mergedForValidation.categoryId,
@@ -331,10 +321,6 @@ export async function updateInventoryItem(
       Number(mergedForValidation.minStock) || 0,
     ),
     costPerUnit: Math.max(0, Math.round(Number(mergedForValidation.costPerUnit) || 0)),
-    supplierId: mergedForValidation.supplierId || null,
-    supplierName:
-      supplierObj?.name ||
-      String(mergedForValidation.supplierName ?? target.supplierName).trim(),
     receivedDate: mergedForValidation.receivedDate || target.receivedDate,
     expiryDate: mergedForValidation.expiryDate ?? target.expiryDate ?? '',
     storageLocation:
@@ -449,7 +435,6 @@ export async function recordStockAdjustment(
     id: generateMovementId(movements, nowIso),
     inventoryItemId: target.id,
     itemName: target.name,
-    itemSku: target.sku,
     type: adjustmentPayload.type,
     quantity: computed.convertedQty,
     unit: target.unit,
@@ -457,21 +442,6 @@ export async function recordStockAdjustment(
     stockAfter: computed.stockAfter,
     reason: String(adjustmentPayload.reason).trim(),
     referenceId: String(adjustmentPayload.referenceId ?? '').trim() || '-',
-    ...(adjustmentPayload.purchaseOrderId
-      ? { purchaseOrderId: adjustmentPayload.purchaseOrderId }
-      : {}),
-    ...(adjustmentPayload.poNumber
-      ? { poNumber: adjustmentPayload.poNumber }
-      : {}),
-    ...(adjustmentPayload.goodsReceiptId
-      ? { goodsReceiptId: adjustmentPayload.goodsReceiptId }
-      : {}),
-    ...(adjustmentPayload.receiptNumber
-      ? { receiptNumber: adjustmentPayload.receiptNumber }
-      : {}),
-    ...(adjustmentPayload.supplierId
-      ? { supplierId: adjustmentPayload.supplierId }
-      : {}),
     createdBy: actor,
     createdAt: nowIso,
   };
@@ -555,7 +525,6 @@ export function exportInventoryCsv({
   const headers = isId
     ? [
         'Nama Item',
-        'SKU',
         'Kategori',
         'Jenis Item',
         'Jumlah Stok',
@@ -565,11 +534,9 @@ export function exportInventoryCsv({
         'Nilai Aset Stok',
         'Minimum Stok',
         'Status Stok',
-        'Vendor',
       ]
     : [
         'Item Name',
-        'SKU',
         'Category',
         'Item Type',
         'Stock Quantity',
@@ -579,14 +546,12 @@ export function exportInventoryCsv({
         'Stock Asset Value',
         'Minimum Stock',
         'Stock Status',
-        'Vendor',
       ];
 
   const csvRows = [headers];
   for (const row of rows) {
     csvRows.push([
       row.name,
-      row.sku,
       row.categoryLabel,
       row.itemTypeLabel,
       row.stockDisplayValue,
@@ -596,7 +561,6 @@ export function exportInventoryCsv({
       row.assetValue,
       row.minStockValue ?? '-',
       row.statusLabel,
-      row.vendorName || '-',
     ]);
   }
 

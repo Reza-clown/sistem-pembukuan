@@ -1,4 +1,4 @@
-import { PERMISSION_ROLES } from '../constants/staffData';
+import { PERMISSION_ROLES } from '../constants/permissions';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -84,8 +84,6 @@ export function validateBasicUserInfo(
   const errors = {};
   const cleanName = String(payload.name ?? '').trim();
   const cleanEmail = String(payload.email ?? '').trim().toLowerCase();
-  const cleanPhone = String(payload.phone ?? '').trim();
-  const cleanPosition = String(payload.position ?? '').trim();
   const status = payload.status === 'inactive' ? 'inactive' : 'active';
 
   if (cleanName.length < 2 || cleanName.length > 80) {
@@ -113,32 +111,6 @@ export function validateBasicUserInfo(
         ? 'Email tersebut sudah terdaftar pada akun pengguna lain.'
         : 'This email is already registered to another user account.';
     }
-  }
-
-  if (cleanPhone) {
-    const digitsOnly = cleanPhone.replace(/\D/g, '');
-    if (digitsOnly.length < 9 || digitsOnly.length > 15) {
-      errors.phone = isId
-        ? 'Nomor telepon harus berisi 9 hingga 15 digit angka.'
-        : 'Phone number must contain 9 to 15 digits.';
-    } else {
-      const dupPhone = existingUsers.some(
-        (item) =>
-          item.id !== editingUserId &&
-          String(item.phone || '').replace(/\D/g, '') === digitsOnly,
-      );
-      if (dupPhone) {
-        errors.phone = isId
-          ? 'Nomor telepon sudah digunakan pengguna lain.'
-          : 'Phone number is already assigned to another user.';
-      }
-    }
-  }
-
-  if (cleanPosition.length < 2 || cleanPosition.length > 80) {
-    errors.position = isId
-      ? 'Jabatan atau posisi tugas wajib diisi antara 2 hingga 80 karakter.'
-      : 'Job position must be between 2 and 80 characters.';
   }
 
   const targetUser = editingUserId

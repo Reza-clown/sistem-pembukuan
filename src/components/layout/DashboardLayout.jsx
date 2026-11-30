@@ -28,10 +28,8 @@ export default function DashboardLayout({
   setSearchQuery,
   transactions,
   menus,
-  staff,
   onInspectTransaction,
   onOpenRecipeModal,
-  onInspectStaff,
   uiState,
   onChangeUiState,
   userPermissions = null,
@@ -75,8 +73,6 @@ export default function DashboardLayout({
 
   const resolvedMenus =
     Array.isArray(menus) && menus.length > 0 ? menus : dbState.products || [];
-  const resolvedStaff =
-    Array.isArray(staff) && staff.length > 0 ? staff : dbState.staffMembers || [];
   const resolvedTransactions =
     Array.isArray(transactions) && transactions.length > 0
       ? transactions
@@ -115,12 +111,10 @@ export default function DashboardLayout({
           setSearchQuery={setSearchQuery}
           transactions={resolvedTransactions}
           menus={resolvedMenus}
-          staff={resolvedStaff}
           onOpenMobileSidebar={() => setMobileMenuOpen(true)}
           onSelectMenu={onSelectMenu}
           onInspectTransaction={onInspectTransaction}
           onOpenRecipeModal={onOpenRecipeModal}
-          onInspectStaff={onInspectStaff}
           onLogout={handleLogout}
           uiState={uiState}
           onChangeUiState={onChangeUiState}

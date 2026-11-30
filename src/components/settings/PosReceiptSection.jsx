@@ -19,8 +19,6 @@ export default function PosReceiptSection({
   owner,
   pos,
   receipt,
-  taxConfig,
-  taxExtras,
   errors = {},
   onChangePos,
   onChangeReceipt,
@@ -78,17 +76,7 @@ export default function PosReceiptSection({
   };
 
   const sampleSubtotal = 130000;
-  const serviceAmt = Math.round(
-    (sampleSubtotal * (Number(taxExtras?.serviceChargePct) || 0)) / 100,
-  );
-  const taxRate = Number(taxConfig?.ratePct ?? 10);
-  const isInclusiveTax = taxExtras?.taxMode === 'inclusive';
-  const taxAmt = isInclusiveTax
-    ? Math.round((sampleSubtotal * taxRate) / (100 + taxRate))
-    : Math.round(((sampleSubtotal + serviceAmt) * taxRate) / 100);
-  const sampleGrandTotal = isInclusiveTax
-    ? sampleSubtotal + serviceAmt
-    : sampleSubtotal + serviceAmt + taxAmt;
+  const sampleGrandTotal = sampleSubtotal;
 
   const isNarrowRoll = receipt.paperWidth === '58mm';
 
@@ -103,11 +91,11 @@ export default function PosReceiptSection({
     <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
       {/* Left 7 Cols: POS Drawer & Receipt Settings */}
       <div className="space-y-5 xl:col-span-7">
-        {/* Card 1: Cashier Drawer & Shift Policies */}
+        {/* Card 1: Cashier Drawer & Policies */}
         <SettingsSectionCard
           id="settings-card-pos"
           icon={Wallet}
-          title={isId ? 'Laci Kasir & Shift' : 'Cash Drawers & Shift'}
+          title={isId ? 'Laci & Aturan Kasir' : 'Cash Drawers & POS Rules'}
         >
           <div className="space-y-5">
             <div>
@@ -176,7 +164,7 @@ export default function PosReceiptSection({
                   htmlFor="settings-pos-opening-cash"
                   className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
                 >
-                  {isId ? 'Modal Awal Shift (IDR)' : 'Default Opening Float'}
+                  {isId ? 'Modal Awal Kas Default (IDR)' : 'Default Opening Float'}
                 </label>
                 <div
                   className={`flex h-11 items-center gap-2 rounded-xl border bg-[var(--app-input-bg)] px-3.5 ${
@@ -207,26 +195,24 @@ export default function PosReceiptSection({
 
               <div>
                 <label
-                  htmlFor="settings-pos-shift-close"
+                  htmlFor="settings-pos-station-badge"
                   className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
                 >
-                  {isId ? 'Jam Tutup Shift' : 'Shift Closing Time'}
+                  {isId ? 'Label Terminal Kasir' : 'Station Label'}
                 </label>
                 <input
-                  id="settings-pos-shift-close"
-                  type="time"
-                  value={pos.shiftCloseTime}
-                  onChange={(e) => onChangePos({ shiftCloseTime: e.target.value })}
-                  onBlur={onBlurValidate}
-                  aria-invalid={Boolean(errors.posShiftCloseTime)}
-                  aria-describedby={
-                    errors.posShiftCloseTime ? 'err-pos-shift-close' : undefined
+                  id="settings-pos-station-badge"
+                  type="text"
+                  value={isId ? pos.stationBadgeId : pos.stationBadgeEn}
+                  onChange={(e) =>
+                    onChangePos(
+                      isId
+                        ? { stationBadgeId: e.target.value }
+                        : { stationBadgeEn: e.target.value },
+                    )
                   }
-                  className={`${inputClass(Boolean(errors.posShiftCloseTime))} tabular-nums`}
-                />
-                <FieldError
-                  id="err-pos-shift-close"
-                  message={errors.posShiftCloseTime}
+                  placeholder={isId ? 'KASIR AKTIF #01' : 'ACTIVE CASHIER #01'}
+                  className={inputClass(false)}
                 />
               </div>
             </div>
@@ -246,94 +232,32 @@ export default function PosReceiptSection({
               id="accordion-pos-advanced"
               title={
                 isId
-                  ? 'Otorisasi Void & Batas Selisih Kas'
-                  : 'Void Rules & Opname Variance'
+                  ? 'Otorisasi Pembatalan Nota (Void)'
+                  : 'Void Authorization Rules'
               }
-              hasError={Boolean(errors.posVarianceThreshold)}
+              hasError={false}
             >
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div>
-                    <label
-                      htmlFor="settings-pos-variance-threshold"
-                      className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
-                    >
-                      {isId ? 'Toleransi Selisih Kas (IDR)' : 'Variance Tolerance (IDR)'}
-                    </label>
-                    <div
-                      className={`flex h-11 items-center gap-2 rounded-xl border bg-[var(--app-input-bg)] px-3.5 ${
-                        errors.posVarianceThreshold
-                          ? 'border-[var(--app-danger-border)]'
-                          : 'border-[var(--app-border)]'
-                      }`}
-                    >
-                      <span className="text-xs font-bold text-[var(--app-text-muted)]">Rp</span>
-                      <input
-                        id="settings-pos-variance-threshold"
-                        type="text"
-                        inputMode="numeric"
-                        value={formatThousandDots(pos.opnameVarianceThreshold, true)}
-                        onChange={(e) =>
-                          onChangePos({
-                            opnameVarianceThreshold: parseRupiahInput(e.target.value),
-                          })
-                        }
-                        onBlur={onBlurValidate}
-                        className="w-full bg-transparent text-sm font-extrabold text-[var(--app-text-primary)] tabular-nums focus:outline-none"
-                      />
-                    </div>
-                    <FieldError
-                      id="err-pos-variance"
-                      message={errors.posVarianceThreshold}
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="settings-pos-station-badge"
-                      className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
-                    >
-                      {isId ? 'Label Terminal Kasir' : 'Station Label'}
-                    </label>
-                    <input
-                      id="settings-pos-station-badge"
-                      type="text"
-                      value={isId ? pos.stationBadgeId : pos.stationBadgeEn}
-                      onChange={(e) =>
-                        onChangePos(
-                          isId
-                            ? { stationBadgeId: e.target.value }
-                            : { stationBadgeEn: e.target.value },
-                        )
-                      }
-                      placeholder={isId ? 'KASIR AKTIF #01' : 'ACTIVE CASHIER #01'}
-                      className={inputClass(false)}
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <SettingsToggleSwitch
-                    id="settings-pos-pin-void"
-                    label={
-                      isId
-                        ? 'Wajib persetujuan Owner saat void nota'
-                        : 'Require Owner approval for void'
-                    }
-                    checked={pos.requirePinForVoid}
-                    onChange={(val) => onChangePos({ requirePinForVoid: val })}
-                  />
-                  <SettingsToggleSwitch
-                    id="settings-pos-void-reason"
-                    label={
-                      isId
-                        ? 'Wajib isi alasan pembatalan nota'
-                        : 'Require void reason note'
-                    }
-                    checked={pos.requireVoidReason}
-                    onChange={(val) => onChangePos({ requireVoidReason: val })}
-                  />
-                </div>
+              <div className="space-y-2">
+                <SettingsToggleSwitch
+                  id="settings-pos-pin-void"
+                  label={
+                    isId
+                      ? 'Wajib persetujuan Owner saat void nota'
+                      : 'Require Owner approval for void'
+                  }
+                  checked={pos.requirePinForVoid}
+                  onChange={(val) => onChangePos({ requirePinForVoid: val })}
+                />
+                <SettingsToggleSwitch
+                  id="settings-pos-void-reason"
+                  label={
+                    isId
+                      ? 'Wajib isi alasan pembatalan nota'
+                      : 'Require void reason note'
+                  }
+                  checked={pos.requireVoidReason}
+                  onChange={(val) => onChangePos({ requireVoidReason: val })}
+                />
               </div>
             </SettingsAccordion>
           </div>
@@ -512,12 +436,6 @@ export default function PosReceiptSection({
                     onChange={(val) => onChangeReceipt({ showCashierName: val })}
                   />
                   <SettingsToggleSwitch
-                    id="settings-receipt-show-tax"
-                    label={isId ? 'Rincian pajak & service' : 'Tax & service line'}
-                    checked={receipt.showTaxLine}
-                    onChange={(val) => onChangeReceipt({ showTaxLine: val })}
-                  />
-                  <SettingsToggleSwitch
                     id="settings-receipt-show-social"
                     label={isId ? 'Akun Instagram di bawah struk' : 'Instagram footer'}
                     checked={receipt.showSocialHandle}
@@ -622,21 +540,6 @@ export default function PosReceiptSection({
                   <span>Pie Labu Keju Melt x2</span>
                   <span className="tabular-nums">{formatRupiah(130000, true)}</span>
                 </div>
-                {serviceAmt > 0 && (
-                  <div className="flex justify-between gap-2 text-[var(--app-text-secondary)]">
-                    <span>Service ({taxExtras.serviceChargePct}%)</span>
-                    <span className="tabular-nums">{formatRupiah(serviceAmt, true)}</span>
-                  </div>
-                )}
-                {receipt.showTaxLine && (
-                  <div className="flex justify-between gap-2 text-[var(--app-text-secondary)]">
-                    <span>
-                      {taxConfig?.shortCode || 'PB1'} ({taxRate}%
-                      {isInclusiveTax ? (isId ? ', Inklusif' : ', Incl.') : ''})
-                    </span>
-                    <span className="tabular-nums">{formatRupiah(taxAmt, true)}</span>
-                  </div>
-                )}
               </div>
 
               <div className="mt-3 flex items-center justify-between text-xs font-extrabold">

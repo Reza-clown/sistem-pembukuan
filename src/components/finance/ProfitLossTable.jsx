@@ -28,7 +28,7 @@ const TAG_STYLES = {
   revenue: 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]',
   cogs: 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]',
   opex: 'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]',
-  tax_shu: 'border-[var(--app-info-border)] bg-[var(--app-info-bg)] text-[var(--app-info-text)]',
+  shu: 'border-[var(--app-info-border)] bg-[var(--app-info-bg)] text-[var(--app-info-text)]',
 };
 
 function getPageNumbers(currentPage, totalPages) {
@@ -46,7 +46,7 @@ function getPageNumbers(currentPage, totalPages) {
   return pages;
 }
 
-function ProfitLossStatementView({ summary, taxSummary, onReturnToLedger, lang }) {
+function ProfitLossStatementView({ summary, onReturnToLedger, lang }) {
   const isId = lang === 'ID';
   const fmtPct = (n, d = 1) =>
     new Intl.NumberFormat(isId ? 'id-ID' : 'en-US', {
@@ -101,23 +101,7 @@ function ProfitLossStatementView({ summary, taxSummary, onReturnToLedger, lang }
     },
     {
       step: 'G',
-      label: isId ? 'Laba Operasional Sebelum Pajak' : 'Operating Profit Before Tax',
-      value: summary.operatingProfitBeforeTax,
-      isSubtotal: true,
-      note: `Operating Margin ${fmtPct(summary.operatingMarginPct, 2)}%`,
-    },
-    {
-      step: 'H',
-      label: isId
-        ? `Estimasi Pajak (${taxSummary?.config?.shortCode || 'PB1'} ${summary.taxRatePct}%)`
-        : `Estimated Tax (${summary.taxRatePct}%)`,
-      value: -summary.estimatedTaxAmount,
-      isIncome: false,
-      note: `DPP ${formatRupiah(summary.taxBaseAmount, true)}`,
-    },
-    {
-      step: 'I',
-      label: isId ? 'Laba Bersih Setelah Pajak' : 'Net Profit After Tax',
+      label: isId ? 'Laba Bersih Toko' : 'Store Net Profit',
       value: summary.netProfitAfterTax,
       isHighlight: true,
       note: `Net Profit Margin ${fmtPct(summary.netProfitMarginPct, 2)}%`,
@@ -142,7 +126,7 @@ function ProfitLossStatementView({ summary, taxSummary, onReturnToLedger, lang }
           onClick={onReturnToLedger}
           className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 py-1.5 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-card-bg)]"
         >
-          {isId ? 'Kembali ke Tabel 18 Akun' : 'Back to 18 Accounts Table'}
+          {isId ? 'Kembali ke Tabel Pos Keuangan' : 'Back to Accounts Table'}
         </button>
       </div>
 
@@ -300,12 +284,6 @@ function CashFlowStatementView({ cashFlow, onReturnToLedger, lang }) {
                 -{formatRupiah(cf.operating.opexPayments, true)}
               </dd>
             </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-[var(--app-text-secondary)]">{isId ? 'Pembayaran Pajak' : 'Tax Paid'}</dt>
-              <dd className="font-bold text-[var(--app-danger-text)]">
-                -{formatRupiah(cf.operating.taxPaymentsOutflow, true)}
-              </dd>
-            </div>
             <div className="flex justify-between gap-2 border-t border-[var(--app-divider)] pt-1.5 font-extrabold">
               <dt className="text-[var(--app-text-primary)]">{isId ? 'Kas Bersih Operasi' : 'Net Operating'}</dt>
               <dd className="text-[var(--app-success-text)]">
@@ -457,7 +435,6 @@ export default function ProfitLossTable({
   onChangeViewMode,
   summary,
   cashFlowStatement,
-  taxSummary,
   onViewDetail,
   onViewSourceTransactions,
   onViewHistory,
@@ -544,7 +521,6 @@ export default function ProfitLossTable({
       {activeViewMode === 'pnl_statement' ? (
         <ProfitLossStatementView
           summary={summary}
-          taxSummary={taxSummary}
           onReturnToLedger={() => onChangeViewMode('ledger')}
           lang={lang}
         />

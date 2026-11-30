@@ -15,12 +15,8 @@ import DashboardLayout from '../components/layout/DashboardLayout';
 import TransactionForm from '../components/transactions/TransactionForm';
 import CashRegisterSummary from '../components/transactions/CashRegisterSummary';
 import RecentTransactions from '../components/transactions/RecentTransactions';
-import CashOpnameModal from '../components/transactions/CashOpnameModal';
 import ReceiptPreview from '../components/transactions/ReceiptPreview';
-import {
-  BEST_STAFF,
-  DASHBOARD_COPY,
-} from '../constants/dashboardData';
+import { DASHBOARD_COPY } from '../constants/dashboardData';
 import { getProducts, PRODUCTS_UPDATED_EVENT } from '../services/productService';
 import {
   CASHIER_SOP_ITEMS,
@@ -43,17 +39,11 @@ import {
 import {
   fetchCashRegisterData,
   getCashRegisterSummary,
-  getLatestOpnameRecord,
   getShiftConfig,
-  submitCashOpname,
   updateOpeningCashBalance,
 } from '../services/cashRegisterService';
 import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
 import { useOutletSettings } from '../hooks/useOutletSettings';
-import {
-  calculateTransactionTaxBreakdown,
-  resolveOutletTaxSettings,
-} from '../utils/taxCalculations';
 import { formatRupiah } from '../utils/currency';
 import { getCurrentWibDateTimeLocal } from '../utils/transactionValidation';
 
@@ -73,7 +63,6 @@ function createInitialFormState(initialType = 'income') {
     customerName: '',
     notes: '',
     menuItems: [],
-    isTaxable: true,
   };
 }
 
@@ -93,7 +82,6 @@ function createClearedFormState(flowType = 'income') {
     customerName: '',
     notes: '',
     menuItems: [],
-    isTaxable: true,
   };
 }
 
@@ -167,13 +155,9 @@ export default function CatatTransaksiPage({
   const location = useLocation();
   const shellCopy = DASHBOARD_COPY[lang] || DASHBOARD_COPY.ID;
   const copy = TRANSACTION_COPY[lang] || TRANSACTION_COPY.ID;
-  const { settings: liveSettings, taxConfig } = useOutletSettings({
+  const { settings: liveSettings } = useOutletSettings({
     autoFetch: true,
   });
-  const activeTaxSettings = useMemo(
-    () => resolveOutletTaxSettings(liveSettings, taxConfig),
-    [liveSettings, taxConfig],
-  );
 
   const [uiState, setUiState] = useState('ready');
   const [searchQuery, setSearchQuery] = useState('');
@@ -184,7 +168,6 @@ export default function CatatTransaksiPage({
   const [transactions, setTransactions] = useState(() => getRecentTransactions());
   const [catalogProducts, setCatalogProducts] = useState(() => getProducts());
   const [shiftConfig, setShiftConfig] = useState(() => getShiftConfig());
-  const [latestOpname, setLatestOpname] = useState(() => getLatestOpnameRecord());
 
   const [customCategories, setCustomCategories] = useState(() =>
     getCustomCategories(),
@@ -198,7 +181,6 @@ export default function CatatTransaksiPage({
   const [submitError, setSubmitError] = useState('');
   const [toastState, setToastState] = useState(null);
 
-  const [opnameModalOpen, setOpnameModalOpen] = useState(false);
   const [receiptModalState, setReceiptModalState] = useState(null);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
@@ -225,7 +207,6 @@ export default function CatatTransaksiPage({
       setTransactions(getRecentTransactions());
       setCatalogProducts(getProducts());
       setShiftConfig(getShiftConfig());
-      setLatestOpname(getLatestOpnameRecord());
       setCustomCategories(getCustomCategories());
       setNotifications(getSharedNotifications());
     };
@@ -266,7 +247,6 @@ export default function CatatTransaksiPage({
       catalogProducts.map((p) => ({
         id: p.id,
         name: p.name,
-        sku: `#${p.sku}`,
         price: p.sellingPrice,
         iconKey: p.iconKey,
         rawProduct: p,
@@ -310,13 +290,8 @@ export default function CatatTransaksiPage({
   );
 
   const cashSummary = useMemo(
-    () =>
-      getCashRegisterSummary(
-        effectiveTransactions,
-        effectiveShiftConfig,
-        latestOpname,
-      ),
-    [effectiveTransactions, effectiveShiftConfig, latestOpname],
+    () => getCashRegisterSummary(effectiveTransactions, effectiveShiftConfig),
+    [effectiveTransactions, effectiveShiftConfig],
   );
 
   const topbarTransactions = useMemo(
@@ -457,20 +432,8 @@ export default function CatatTransaksiPage({
       navigate('/menu-inventaris');
       return;
     }
-    if (menuId === 'suppliers') {
-      navigate('/manajemen-supplier');
-      return;
-    }
-    if (menuId === 'staff') {
-      navigate('/mitra-gerai-staf');
-      return;
-    }
     if (menuId === 'reports') {
       navigate('/laporan-keuangan');
-      return;
-    }
-    if (menuId === 'reviews') {
-      navigate('/ulasan-kepuasan');
       return;
     }
     if (menuId === 'outlet-settings') {
@@ -506,23 +469,7 @@ export default function CatatTransaksiPage({
           : 'Transfer Bank';
 
     const catObj = allCategoriesMap[formData.category];
-    const draftBreakdown =
-      formData.type === 'income'
-        ? calculateTransactionTaxBreakdown({
-            baseAmount: formData.amount,
-            isTaxable: formData.isTaxable !== false,
-            ...activeTaxSettings,
-          })
-        : {
-            isTaxable: false,
-            subtotalAmount: Number(formData.amount) || 0,
-            serviceChargeAmount: 0,
-            taxAmount: 0,
-            totalAmount: Number(formData.amount) || 0,
-            taxRateApplied: 0,
-            taxSchemeApplied: 'NON_PAJAK',
-            taxPriceMode: activeTaxSettings.taxPriceMode,
-          };
+    const numericAmount = Math.max(0, Math.round(Number(formData.amount) || 0));
 
     setReceiptModalState({
       isDraft: true,
@@ -533,8 +480,9 @@ export default function CatatTransaksiPage({
         : '-',
       data: {
         ...formData,
-        ...draftBreakdown,
-        amount: draftBreakdown.totalAmount,
+        subtotalAmount: numericAmount,
+        totalAmount: numericAmount,
+        amount: numericAmount,
         transactionDate: getCurrentWibDateTimeLocal(),
         paymentLabel,
         cashierName: liveSettings?.owner?.name || OUTLET_CASHIER_SESSION.cashierName,
@@ -559,16 +507,6 @@ export default function CatatTransaksiPage({
     });
   };
 
-  const handleSubmitOpname = async (payload) => {
-    const { opname } = await submitCashOpname(payload);
-    setLatestOpname(opname);
-    showToast(
-      lang === 'ID'
-        ? `Audit Kas Opname (${opname.id}) tersimpan. Saldo sistem tetap terjaga.`
-        : `Cash Opname audit (${opname.id}) saved. System balance remains intact.`,
-    );
-  };
-
   const handleUpdateOpeningCash = (amountOrNull) => {
     const updated = updateOpeningCashBalance(amountOrNull);
     setShiftConfig(updated);
@@ -578,8 +516,8 @@ export default function CatatTransaksiPage({
     showToast(
       amountOrNull === null
         ? lang === 'ID'
-          ? 'Status shift ditandai belum dibuka.'
-          : 'Shift marked as not opened yet.'
+          ? 'Laci kas ditandai belum dibuka.'
+          : 'Drawer marked as not opened yet.'
         : lang === 'ID'
           ? `Saldo awal kas laci diatur ke ${formatRupiah(amountOrNull, true)}.`
           : `Opening drawer cash set to ${formatRupiah(amountOrNull, true)}.`,
@@ -592,14 +530,7 @@ export default function CatatTransaksiPage({
       body:
         lang === 'ID'
           ? 'Gunakan menu Pemasukan untuk setiap penjualan di meja kasir, dan menu Pengeluaran untuk kas keluar operasional seperti bahan baku mendadak. Periksa ulang metode pembayaran agar transaksi transfer bank tidak masuk ke perhitungan kas fisik laci.'
-          : 'Use Income for all outlet sales and Expense for operational costs such as urgent ingredient purchases. Verify payment methods so bank transfers never mix with physical drawer cash.',
-    },
-    tax: {
-      title: copy.footerTax,
-      body:
-        lang === 'ID'
-          ? 'Setiap transaksi penjualan yang tercatat otomatis dikelompokkan per kategori untuk mempermudah rekap omzet bulanan dan perhitungan PPh Final UMKM (0,5%) maupun PB1 daerah sesuai pengaturan toko.'
-          : 'Recorded sales are categorized automatically to streamline monthly gross revenue tracking and SME final income tax or local restaurant tax reporting.',
+          : 'Use Income for all store sales and Expense for operational costs such as urgent ingredient purchases. Verify payment methods so bank transfers never mix with physical drawer cash.',
     },
     privacy: {
       title: copy.footerPrivacy,
@@ -624,7 +555,6 @@ export default function CatatTransaksiPage({
       setSearchQuery={setSearchQuery}
       transactions={topbarTransactions}
       menus={topbarMenus}
-      staff={BEST_STAFF}
       notifications={notifications}
       onMarkAllNotificationsRead={() =>
         setNotifications(markAllSharedNotificationsRead())
@@ -764,8 +694,8 @@ export default function CatatTransaksiPage({
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--tx-warning-border)] bg-[var(--tx-warning-bg)] px-4 py-3 text-xs font-semibold text-[var(--tx-warning-text)]">
               <span>
                 {lang === 'ID'
-                  ? 'Mode Simulasi Kosong aktif: shift laci kasir belum dibuka dan riwayat transaksi masih kosong.'
-                  : 'Empty Simulation Mode active: drawer shift is unopened and recent history is empty.'}
+                  ? 'Mode Simulasi Kosong aktif: laci kasir belum dibuka dan riwayat transaksi masih kosong.'
+                  : 'Empty Simulation Mode active: drawer is unopened and recent history is empty.'}
               </span>
               <button
                 type="button"
@@ -793,7 +723,6 @@ export default function CatatTransaksiPage({
                 isSubmitting={isSubmitting}
                 submitError={submitError}
                 onClearSubmitError={() => setSubmitError('')}
-                taxSettings={activeTaxSettings}
                 lang={lang}
                 copy={copy}
               />
@@ -810,7 +739,6 @@ export default function CatatTransaksiPage({
             >
               <CashRegisterSummary
                 summary={cashSummary}
-                onOpenOpname={() => setOpnameModalOpen(true)}
                 onUpdateOpeningCash={handleUpdateOpeningCash}
                 lang={lang}
                 copy={copy}
@@ -846,13 +774,6 @@ export default function CatatTransaksiPage({
           </button>
           <button
             type="button"
-            onClick={() => setFooterInfoTopic('tax')}
-            className="font-medium transition-colors hover:text-[var(--tx-primary-accent)] hover:underline"
-          >
-            {copy.footerTax}
-          </button>
-          <button
-            type="button"
             onClick={() => setFooterInfoTopic('privacy')}
             className="font-medium transition-colors hover:text-[var(--tx-primary-accent)] hover:underline"
           >
@@ -860,16 +781,6 @@ export default function CatatTransaksiPage({
           </button>
         </div>
       </footer>
-
-      {/* Cash Opname Modal */}
-      {opnameModalOpen && (
-        <CashOpnameModal
-          systemBalance={cashSummary.physicalCashBalance || 0}
-          onSubmitOpname={handleSubmitOpname}
-          onClose={() => setOpnameModalOpen(false)}
-          lang={lang}
-        />
-      )}
 
       {/* Receipt Preview & Print Modal */}
       {receiptModalState && (

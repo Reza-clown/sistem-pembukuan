@@ -7,15 +7,15 @@ const REPORT_TYPES = [
     id: 'full_recap',
     labelId: 'Laporan Rekapitulasi Keuangan Lengkap',
     labelEn: 'Full Financial Recapitulation Report',
-    descId: 'Gabungan Laba Rugi, 18 Pos Akun, HPP, Beban Operasional, Arus Kas, dan Pajak.',
-    descEn: 'Combined P&L, 18 Accounts, COGS, OPEX, Cash Flow, and Tax schedules.',
+    descId: 'Gabungan Laba Rugi, Rincian Pos Keuangan, HPP, Beban Operasional, dan Arus Kas.',
+    descEn: 'Combined P&L, Financial Accounts, COGS, OPEX, and Cash Flow schedules.',
   },
   {
     id: 'profit_loss',
     labelId: 'Laporan Laba Rugi (Profit & Loss)',
     labelEn: 'Profit & Loss Statement',
-    descId: 'Pendapatan, diskon/retur, HPP, Laba Kotor, Beban Operasional, Pajak, dan Laba Bersih.',
-    descEn: 'Revenue, returns, COGS, Gross Profit, OPEX, Tax, and Net Profit.',
+    descId: 'Pendapatan, diskon/retur, HPP, Laba Kotor, Beban Operasional, dan Laba Bersih.',
+    descEn: 'Revenue, returns, COGS, Gross Profit, OPEX, and Net Profit.',
   },
   {
     id: 'cash_flow',
@@ -35,15 +35,8 @@ const REPORT_TYPES = [
     id: 'opex',
     labelId: 'Laporan Beban Operasional',
     labelEn: 'Operating Expense Report',
-    descId: 'Gaji tim, listrik, sewa ruko, transportasi kurir, pemeliharaan, dan admin bank.',
+    descId: 'Gaji karyawan, listrik, sewa ruko, transportasi kurir, pemeliharaan, dan admin bank.',
     descEn: 'Payroll, utilities, rent, courier logistics, maintenance, and admin fees.',
-  },
-  {
-    id: 'tax',
-    labelId: 'Laporan Pajak Restoran & Histori Setoran',
-    labelEn: 'Tax Compliance & Payment History',
-    descId: 'Dasar pengenaan pajak (DPP), tarif aktif, kewajiban, dan bukti SSPD/NTPN.',
-    descEn: 'Taxable base, configured rate, liability, and verified payment receipts.',
   },
 ];
 

@@ -1,5 +1,4 @@
-import React, { useState } from 'react';
-import { useProductImageSrc } from '../../hooks/useProductImage';
+import React from 'react';
 
 export function PumpkinBrandIcon({ className = 'w-5 h-5' }) {
   return (
@@ -91,39 +90,12 @@ const THUMB_SIZE_CONFIG = {
 export function ProductThumbnail({
   iconKey = 'box',
   size = 'md',
-  product = null,
-  imageSrc = '',
-  alt = '',
   className = '',
 }) {
   const theme = THUMB_CONFIG[iconKey] || THUMB_CONFIG.box;
   const dims = THUMB_SIZE_CONFIG[size] || THUMB_SIZE_CONFIG.md;
   const sizeClass = dims.box;
   const svgSize = dims.svg;
-
-  const { src: productImageSrc } = useProductImageSrc(product);
-  const resolvedSrc = imageSrc || productImageSrc;
-  const [failedSrc, setFailedSrc] = useState('');
-
-  if (resolvedSrc && failedSrc !== resolvedSrc) {
-    return (
-      <div
-        className={`${sizeClass} relative shrink-0 overflow-hidden border border-[var(--app-border)] bg-[var(--app-surface-secondary)] ${className}`}
-        aria-hidden={alt ? undefined : 'true'}
-      >
-        <img
-          src={resolvedSrc}
-          alt={alt}
-          width={dims.px}
-          height={dims.px}
-          loading="lazy"
-          decoding="async"
-          onError={() => setFailedSrc(resolvedSrc)}
-          className="h-full w-full object-cover"
-        />
-      </div>
-    );
-  }
 
   return (
     <div

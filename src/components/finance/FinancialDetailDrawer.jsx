@@ -15,7 +15,7 @@ import {
   formatThousandDots,
   parseRupiahInput,
 } from '../../utils/currency';
-import { formatWibDate, formatWibDateTime } from '../../utils/dateFormatter';
+import { formatWibDate } from '../../utils/dateFormatter';
 import { getFinancialAuditLogs } from '../../services/financialService';
 import { getAccountSourceTransactions } from '../../services/profitLossService';
 
@@ -42,13 +42,6 @@ const ACCOUNT_OPTGROUPS = [
     shortEn: 'Store Operating Expenses',
   },
   {
-    key: '7',
-    labelId: 'Pajak',
-    labelEn: 'Tax',
-    shortId: 'Pajak',
-    shortEn: 'Tax',
-  },
-  {
     key: '8',
     labelId: 'Laba & Cadangan Kas',
     labelEn: 'Profit & Cash Reserves',
@@ -59,7 +52,7 @@ const ACCOUNT_OPTGROUPS = [
 
 function resolveAccountGroupKey(account) {
   const firstDigit = String(account?.code ?? '').trim().charAt(0);
-  if (['4', '5', '6', '7', '8'].includes(firstDigit)) {
+  if (['4', '5', '6', '8'].includes(firstDigit)) {
     return firstDigit;
   }
   if (account?.categoryGroup === 'revenue' || account?.accountType === 'income') {
@@ -71,10 +64,7 @@ function resolveAccountGroupKey(account) {
   if (account?.categoryGroup === 'opex') {
     return '6';
   }
-  if (account?.accountType === 'tax') {
-    return '7';
-  }
-  if (account?.accountType === 'shu' || account?.categoryGroup === 'tax_shu') {
+  if (account?.accountType === 'shu' || account?.categoryGroup === 'shu') {
     return '8';
   }
   return 'other';
@@ -334,7 +324,6 @@ export default function FinancialDetailDrawer({
   periodLabel,
   allTransactions,
   stockMovements,
-  goodsReceipts = [],
   adjustments,
   canAdjust,
   onOpenAdjustmentForAccount,
@@ -359,7 +348,6 @@ export default function FinancialDetailDrawer({
     allTransactions,
     stockMovements,
     adjustments,
-    goodsReceipts,
   );
   const auditLogs = getFinancialAuditLogs(account.id);
   const isIncome = account.accountType === 'income';
@@ -400,7 +388,6 @@ export default function FinancialDetailDrawer({
               label: `${isId ? 'Transaksi Sumber' : 'Source Records'} (${
                 sourceData.transactions.length +
                 sourceData.stockMovements.length +
-                (sourceData.goodsReceipts?.length || 0) +
                 sourceData.adjustments.length
               })`,
             },
@@ -523,7 +510,6 @@ export default function FinancialDetailDrawer({
           <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
             {sourceData.transactions.length === 0 &&
             sourceData.stockMovements.length === 0 &&
-            (sourceData.goodsReceipts?.length || 0) === 0 &&
             sourceData.adjustments.length === 0 ? (
               <p className="rounded-xl border border-dashed border-[var(--app-border)] py-8 text-center text-xs text-[var(--app-text-secondary)]">
                 {isId
@@ -584,25 +570,6 @@ export default function FinancialDetailDrawer({
                     </div>
                     <span className="rounded-md bg-[var(--app-primary-light)] px-2 py-0.5 text-[10px] font-bold text-[var(--app-primary-accent)]">
                       {isId ? 'Pemakaian Produksi' : 'Production Usage'}
-                    </span>
-                  </div>
-                ))}
-
-                {(sourceData.goodsReceipts || []).map((grn) => (
-                  <div
-                    key={grn.id}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-[var(--app-success-border)] bg-[var(--app-success-bg)] p-3 text-xs"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate font-bold text-[var(--app-text-primary)]">
-                        {grn.receiptNumber} ({grn.poNumber}) • {grn.supplierName}
-                      </p>
-                      <p className="text-[11px] text-[var(--app-text-secondary)]">
-                        {formatWibDateTime(grn.receivedAt, lang)} • {grn.actor}
-                      </p>
-                    </div>
-                    <span className="shrink-0 font-extrabold text-[var(--app-success-text)] tabular-nums">
-                      {formatRupiah(grn.totalAmount, true)}
                     </span>
                   </div>
                 ))}

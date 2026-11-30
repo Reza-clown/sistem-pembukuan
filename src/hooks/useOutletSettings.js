@@ -5,20 +5,17 @@ import {
   getOutletSettings,
   OUTLET_SETTINGS_UPDATED_EVENT,
 } from '../services/outletSettingsService';
-import { getTaxConfig } from '../services/taxService';
 
 /**
- * Subscribes components to single-store settings & tax config and reloads
- * automatically whenever settings or tax configuration are updated.
+ * Subscribes components to single-store settings and reloads
+ * automatically whenever settings are updated.
  */
 export function useOutletSettings({ autoFetch = false } = {}) {
   const [settings, setSettings] = useState(() => getOutletSettings());
-  const [taxConfig, setTaxConfig] = useState(() => getTaxConfig());
   const [isLoading, setIsLoading] = useState(false);
 
   const syncLocal = useCallback(() => {
     setSettings(getOutletSettings());
-    setTaxConfig(getTaxConfig());
   }, []);
 
   const refresh = useCallback(async () => {
@@ -26,7 +23,6 @@ export function useOutletSettings({ autoFetch = false } = {}) {
     try {
       const fresh = await fetchOutletSettings();
       setSettings(fresh);
-      setTaxConfig(getTaxConfig());
       return fresh;
     } finally {
       setIsLoading(false);
@@ -40,7 +36,6 @@ export function useOutletSettings({ autoFetch = false } = {}) {
       } else {
         setSettings(getOutletSettings());
       }
-      setTaxConfig(getTaxConfig());
     };
     const handleDataSync = () => syncLocal();
 
@@ -63,7 +58,6 @@ export function useOutletSettings({ autoFetch = false } = {}) {
       .then((fresh) => {
         if (!active) return;
         setSettings(fresh);
-        setTaxConfig(getTaxConfig());
       })
       .catch(() => {});
 
@@ -74,7 +68,6 @@ export function useOutletSettings({ autoFetch = false } = {}) {
 
   return {
     settings,
-    taxConfig,
     isLoading,
     refresh,
   };

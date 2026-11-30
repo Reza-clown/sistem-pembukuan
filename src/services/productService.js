@@ -11,21 +11,10 @@ import {
 } from '../lib/supabaseMappers';
 import { dbState, emitDataSync } from '../lib/workspaceSync';
 import { calculateRecipeHpp } from '../utils/inventoryCalculations';
-import {
-  getProductImageSource,
-  IDB_IMAGE_PATH_PREFIX,
-  validateProductImageUrl,
-} from '../utils/productImageValidation';
 import { validateProductForm } from '../utils/stockValidation';
 import { formatWibTimeOnly, toWibIsoString } from '../utils/transactionValidation';
 import { getInventoryItems } from './inventoryService';
 import { pushSharedNotification } from './inventoryStorage';
-import {
-  cloneStoredImage,
-  deleteImage,
-  deleteImageIfUnreferenced,
-  saveImageFile,
-} from './productImageStorage';
 
 export const PRODUCT_API_ENDPOINTS = {
   LIST: '/api/v1/products',
@@ -44,81 +33,6 @@ function dispatchProductsUpdated(products) {
   window.dispatchEvent(
     new CustomEvent(PRODUCTS_UPDATED_EVENT, { detail: products }),
   );
-}
-
-function buildEmptyImageFields() {
-  return {
-    imageSource: 'none',
-    imageId: null,
-    imagePath: '',
-    imageMeta: null,
-    photoUrl: '',
-  };
-}
-
-function buildUrlImageFields(rawUrl, lang = 'ID') {
-  const check = validateProductImageUrl(rawUrl, lang);
-  if (!check.isValid) {
-    throw new Error(check.error);
-  }
-  if (!check.normalizedUrl) {
-    return buildEmptyImageFields();
-  }
-  return {
-    imageSource: 'url',
-    imageId: null,
-    imagePath: check.normalizedUrl,
-    imageMeta: null,
-    photoUrl: check.normalizedUrl,
-  };
-}
-
-function buildUploadedImageFields(saved) {
-  return {
-    imageSource: 'upload',
-    imageId: saved.imageId,
-    imagePath: saved.imagePath || `${IDB_IMAGE_PATH_PREFIX}${saved.imageId}`,
-    imageMeta: {
-      fileName: saved.fileName,
-      safeFileName: saved.safeFileName,
-      mimeType: saved.mimeType,
-      size: saved.size,
-    },
-    photoUrl: '',
-  };
-}
-
-function preserveExistingImageFields(target) {
-  const source = getProductImageSource(target);
-  if (source.mode === 'upload') {
-    return {
-      imageSource: 'upload',
-      imageId: source.imageId,
-      imagePath: source.imagePath,
-      imageMeta: source.meta || null,
-      photoUrl: '',
-    };
-  }
-  if (source.mode === 'url') {
-    return {
-      imageSource: 'url',
-      imageId: null,
-      imagePath: source.url,
-      imageMeta: null,
-      photoUrl: source.url,
-    };
-  }
-  return buildEmptyImageFields();
-}
-
-function getImageSignature(fields) {
-  if (fields.imageSource === 'upload' && fields.imageId) {
-    return `upload:${fields.imageId}`;
-  }
-  if (fields.imageSource === 'url' && fields.photoUrl) {
-    return `url:${fields.photoUrl}`;
-  }
-  return 'none';
 }
 
 export function getProducts() {
@@ -151,21 +65,6 @@ export function getProductById(productId) {
   return getProducts().find((p) => p.id === productId) || null;
 }
 
-function generateUniqueCopySku(baseSku, existingProducts, existingInventory) {
-  const used = new Set(
-    [...existingProducts, ...existingInventory].map((item) =>
-      String(item.sku ?? '').trim().toUpperCase(),
-    ),
-  );
-  let counter = 1;
-  let candidate = `${baseSku}-COPY`;
-  while (used.has(candidate.toUpperCase())) {
-    counter += 1;
-    candidate = `${baseSku}-C${counter}`;
-  }
-  return candidate;
-}
-
 export async function createProduct(
   payload,
   actor = INVENTORY_OUTLET_CONTEXT.actorName,
@@ -175,16 +74,8 @@ export async function createProduct(
   const inventoryItems = getInventoryItems();
   const lang = payload.lang || 'ID';
 
-  const normalizedForValidation = {
-    ...payload,
-    photoUrl:
-      payload.imageSource === 'upload' || payload.imageSource === 'none'
-        ? ''
-        : payload.photoUrl,
-  };
-
   const validation = validateProductForm(
-    normalizedForValidation,
+    payload,
     currentProducts,
     inventoryItems,
     lang,
@@ -192,22 +83,6 @@ export async function createProduct(
   if (!validation.isValid) {
     const firstMsg = Object.values(validation.errors)[0];
     throw new Error(firstMsg || 'Data produk belum valid.');
-  }
-
-  let savedImageId = null;
-  let imageFields;
-
-  if (payload.imageSource === 'upload' && payload.imageFile) {
-    const saved = await saveImageFile(payload.imageFile, { lang });
-    savedImageId = saved.imageId;
-    imageFields = buildUploadedImageFields(saved);
-  } else if (
-    payload.imageSource === 'url' ||
-    (!payload.imageSource && String(payload.photoUrl ?? '').trim().length > 0)
-  ) {
-    imageFields = buildUrlImageFields(payload.photoUrl, lang);
-  } else {
-    imageFields = buildEmptyImageFields();
   }
 
   const nowIso = toWibIsoString();
@@ -225,16 +100,12 @@ export async function createProduct(
       )
     : Math.max(0, Math.round(Number(payload.hpp) || 0));
 
-  const manualSku = String(payload.sku ?? '').trim().toUpperCase();
-
   const draft = {
     id: 'AUTO',
-    sku: manualSku || 'AUTO',
     name: String(payload.name).trim(),
     type: 'menu',
     categoryId: payload.categoryId,
     description: String(payload.description ?? '').trim(),
-    ...imageFields,
     sellingPrice: Math.max(0, Math.round(Number(payload.sellingPrice))),
     hpp: calculatedHpp,
     previousHpp: calculatedHpp,
@@ -251,95 +122,87 @@ export async function createProduct(
         id: `HIS-${Date.now()}`,
         at: nowIso,
         actor,
-        noteId: 'Produk menu baru ditambahkan ke katalog gerai.',
-        noteEn: 'New menu product added to outlet catalog.',
+        noteId: 'Produk menu baru ditambahkan ke katalog toko.',
+        noteEn: 'New menu product added to store catalog.',
       },
     ],
   };
 
-  let created;
-  try {
-    const { data, error } = await client
-      .from('menu_items')
-      .insert(mapProductToDb(draft))
+  const { data, error } = await client
+    .from('menu_items')
+    .insert(mapProductToDb(draft))
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal menambahkan produk menu ke database.',
+        'Failed to create menu product in database.',
+      ),
+    );
+  }
+
+  let created = mapProductFromDb(data);
+
+  if (hasIngredients) {
+    const assignedRecipeId = `RCP-${created.id.replace(/^MNU-/, '')}`;
+    const recipeDraft = {
+      id: assignedRecipeId,
+      productId: created.id,
+      name: created.name,
+      yieldQuantity: Math.max(1, Number(payload.yieldQuantity) || 1),
+      yieldUnit: payload.yieldUnit || 'Porsi',
+      isActive: true,
+      ingredients: payload.recipeIngredients.map((ing, idx) => {
+        const invItem = invMap[ing.inventoryItemId];
+        return {
+          id: `ING-${created.id}-${idx + 1}`,
+          inventoryItemId: ing.inventoryItemId,
+          displayName: invItem?.name || ing.displayName || 'Bahan',
+          groupKey: `g-${idx + 1}`,
+          groupLabelId: invItem?.name || 'Bahan Resep',
+          groupLabelEn: invItem?.name || 'Recipe Ingredient',
+          quantity: Number(ing.quantity),
+          unit: ing.unit || invItem?.unit || 'g',
+        };
+      }),
+      revisionHistory: [
+        {
+          id: `REV-${Date.now()}`,
+          changedAt: nowIso,
+          actor,
+          previousHpp: 0,
+          newHpp: calculatedHpp,
+          noteId: 'Resep awal dibuat saat pendaftaran menu baru.',
+          noteEn: 'Initial recipe created with new menu product.',
+        },
+      ],
+    };
+
+    const { data: recipeRow, error: recipeErr } = await client
+      .from('recipes')
+      .insert(mapRecipeToDb(recipeDraft))
       .select('*')
       .single();
 
-    if (error) {
+    if (recipeErr) {
       throw new Error(
         formatSupabaseError(
-          error,
-          'Gagal menambahkan produk menu ke database.',
-          'Failed to create menu product in database.',
+          recipeErr,
+          'Produk tersimpan, namun gagal menyimpan resep HPP ke database.',
+          'Product saved, but failed to save COGS recipe to database.',
         ),
       );
     }
-
-    created = mapProductFromDb(data);
-
-    if (hasIngredients) {
-      const assignedRecipeId = `RCP-${created.id.replace(/^MNU-/, '')}`;
-      const recipeDraft = {
-        id: assignedRecipeId,
-        productId: created.id,
-        name: created.name,
-        yieldQuantity: Math.max(1, Number(payload.yieldQuantity) || 1),
-        yieldUnit: payload.yieldUnit || 'Porsi',
-        isActive: true,
-        ingredients: payload.recipeIngredients.map((ing, idx) => {
-          const invItem = invMap[ing.inventoryItemId];
-          return {
-            id: `ING-${created.id}-${idx + 1}`,
-            inventoryItemId: ing.inventoryItemId,
-            displayName: invItem?.name || ing.displayName || 'Bahan',
-            groupKey: `g-${idx + 1}`,
-            groupLabelId: invItem?.name || 'Bahan Resep',
-            groupLabelEn: invItem?.name || 'Recipe Ingredient',
-            quantity: Number(ing.quantity),
-            unit: ing.unit || invItem?.unit || 'g',
-          };
-        }),
-        revisionHistory: [
-          {
-            id: `REV-${Date.now()}`,
-            changedAt: nowIso,
-            actor,
-            previousHpp: 0,
-            newHpp: calculatedHpp,
-            noteId: 'Resep awal dibuat saat pendaftaran menu baru.',
-            noteEn: 'Initial recipe created with new menu product.',
-          },
-        ],
-      };
-
-      const { data: recipeRow, error: recipeErr } = await client
-        .from('recipes')
-        .insert(mapRecipeToDb(recipeDraft))
-        .select('*')
-        .single();
-
-      if (recipeErr) {
-        throw new Error(
-          formatSupabaseError(
-            recipeErr,
-            'Produk tersimpan, namun gagal menyimpan resep HPP ke database.',
-            'Product saved, but failed to save COGS recipe to database.',
-          ),
-        );
-      }
-      await client
-        .from('menu_items')
-        .update({ recipe_id: recipeRow.id })
-        .eq('id', created.id);
-      created = { ...created, recipeId: recipeRow.id };
-      dbState.recipes = [mapRecipeFromDb(recipeRow), ...(dbState.recipes || [])];
-      emitDataSync('recipes');
-    }
-  } catch (err) {
-    if (savedImageId) {
-      await deleteImage(savedImageId).catch(() => {});
-    }
-    throw err;
+    await client
+      .from('menu_items')
+      .update({ recipe_id: recipeRow.id })
+      .eq('id', created.id);
+    created = { ...created, recipeId: recipeRow.id };
+    dbState.recipes = [mapRecipeFromDb(recipeRow), ...(dbState.recipes || [])];
+    emitDataSync('recipes');
   }
 
   const nextProducts = [created, ...currentProducts];
@@ -349,8 +212,8 @@ export async function createProduct(
     id: `notif-prd-${created.id}`,
     titleId: `Menu Baru Ditambahkan: ${created.name}`,
     titleEn: `New Menu Added: ${created.name}`,
-    descId: `${created.sku} siap digunakan di kasir dan katalog gerai.`,
-    descEn: `${created.sku} is now available in the outlet catalog and POS.`,
+    descId: `${created.name} siap digunakan di kasir dan katalog toko.`,
+    descEn: `${created.name} is now available in the store catalog and POS.`,
     timeId: `Baru saja (${formatWibTimeOnly(nowIso)})`,
     timeEn: `Just now (${formatWibTimeOnly(nowIso)})`,
     unread: true,
@@ -378,19 +241,11 @@ export async function updateProduct(
 
   const inventoryItems = getInventoryItems();
   const lang = payload.lang || 'ID';
-  const prevSource = getProductImageSource(target);
-  const previousImageId = prevSource.mode === 'upload' ? prevSource.imageId : null;
 
   const merged = {
     ...target,
     ...payload,
     id: target.id,
-    photoUrl:
-      payload.imageSource === 'upload' || payload.imageSource === 'none'
-        ? ''
-        : payload.photoUrl !== undefined
-          ? payload.photoUrl
-          : target.photoUrl,
   };
 
   const validation = validateProductForm(
@@ -402,36 +257,6 @@ export async function updateProduct(
   if (!validation.isValid) {
     const firstMsg = Object.values(validation.errors)[0];
     throw new Error(firstMsg || 'Data perubahan produk tidak valid.');
-  }
-
-  let newSavedImageId = null;
-  let nextImageFields;
-
-  if (payload.imageSource === 'upload' && payload.imageFile) {
-    const saved = await saveImageFile(payload.imageFile, { lang });
-    newSavedImageId = saved.imageId;
-    nextImageFields = buildUploadedImageFields(saved);
-  } else if (
-    payload.imageSource === 'upload' &&
-    (payload.imageId || previousImageId)
-  ) {
-    const keepId = payload.imageId || previousImageId;
-    nextImageFields = {
-      imageSource: 'upload',
-      imageId: keepId,
-      imagePath: target.imagePath || `${IDB_IMAGE_PATH_PREFIX}${keepId}`,
-      imageMeta: target.imageMeta || null,
-      photoUrl: '',
-    };
-  } else if (
-    payload.imageSource === 'url' ||
-    (!payload.imageSource && payload.photoUrl !== undefined)
-  ) {
-    nextImageFields = buildUrlImageFields(merged.photoUrl, lang);
-  } else if (payload.imageSource === 'none') {
-    nextImageFields = buildEmptyImageFields();
-  } else {
-    nextImageFields = preserveExistingImageFields(target);
   }
 
   const nowIso = toWibIsoString();
@@ -452,17 +277,6 @@ export async function updateProduct(
     changeNotesEn.push(`COGS updated (${target.hpp} -> ${nextHpp})`);
   }
 
-  const prevFields = preserveExistingImageFields(target);
-  if (getImageSignature(prevFields) !== getImageSignature(nextImageFields)) {
-    if (nextImageFields.imageSource === 'none') {
-      changeNotesId.push('Foto produk dihapus');
-      changeNotesEn.push('Product photo removed');
-    } else {
-      changeNotesId.push('Foto produk diperbarui');
-      changeNotesEn.push('Product photo updated');
-    }
-  }
-
   const historyEntry = {
     id: `HIS-${Date.now()}`,
     at: nowIso,
@@ -479,11 +293,9 @@ export async function updateProduct(
 
   const draft = {
     ...target,
-    sku: String(merged.sku).trim().toUpperCase(),
     name: String(merged.name).trim(),
     categoryId: merged.categoryId,
     description: String(merged.description ?? '').trim(),
-    ...nextImageFields,
     sellingPrice: nextPrice,
     previousHpp: target.hpp !== nextHpp ? target.hpp : target.previousHpp,
     hpp: nextHpp,
@@ -497,39 +309,27 @@ export async function updateProduct(
   const dbRow = mapProductToDb(draft);
   delete dbRow.id;
 
-  let updated;
-  try {
-    const { data, error } = await client
-      .from('menu_items')
-      .update(dbRow)
-      .eq('id', productId)
-      .select('*')
-      .single();
+  const { data, error } = await client
+    .from('menu_items')
+    .update(dbRow)
+    .eq('id', productId)
+    .select('*')
+    .single();
 
-    if (error) {
-      throw new Error(
-        formatSupabaseError(
-          error,
-          'Gagal memperbarui data produk menu di database.',
-          'Failed to update menu product in database.',
-        ),
-      );
-    }
-    updated = mapProductFromDb(data);
-  } catch (err) {
-    if (newSavedImageId) {
-      await deleteImage(newSavedImageId).catch(() => {});
-    }
-    throw err;
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal memperbarui data produk menu di database.',
+        'Failed to update menu product in database.',
+      ),
+    );
   }
+  const updated = mapProductFromDb(data);
 
   const nextProducts = currentProducts.map((p) =>
     p.id === productId ? updated : p,
   );
-
-  if (previousImageId && previousImageId !== nextImageFields.imageId) {
-    await deleteImageIfUnreferenced(previousImageId, nextProducts).catch(() => {});
-  }
 
   dispatchProductsUpdated(nextProducts);
 
@@ -551,50 +351,28 @@ export async function duplicateProduct(
     throw new Error('Produk menu yang akan diduplikasi tidak ditemukan.');
   }
 
-  const inventoryItems = getInventoryItems();
   const nowIso = toWibIsoString();
-  const newId = generateProductId(currentProducts);
-  const newSku = generateUniqueCopySku(
-    target.sku,
-    currentProducts,
-    inventoryItems,
-  );
-
-  let dupImageFields;
-  const sourceImage = getProductImageSource(target);
-  if (sourceImage.mode === 'upload' && sourceImage.imageId) {
-    const cloned = await cloneStoredImage(sourceImage.imageId).catch(() => null);
-    dupImageFields = cloned
-      ? buildUploadedImageFields(cloned)
-      : buildEmptyImageFields();
-  } else {
-    dupImageFields = preserveExistingImageFields(target);
-  }
-
   const sourceRecipe = target.recipeId
     ? (dbState.recipes || []).find(
         (r) => r.id === target.recipeId || r.productId === target.id,
       )
     : null;
-  const clonedRecipeId = sourceRecipe ? `RCP-${newId.slice(4)}` : null;
 
   const draft = {
     ...target,
-    ...dupImageFields,
-    id: newId,
-    sku: newSku,
+    id: 'AUTO',
     name: `${target.name} (Salinan)`,
     isNewThisMonth: true,
     monthlySold: 0,
-    recipeId: clonedRecipeId,
+    recipeId: null,
     createdBy: actor,
     history: [
       {
         id: `HIS-${Date.now()}`,
         at: nowIso,
         actor,
-        noteId: `Duplikasi dari produk ${target.name} (${target.sku}).`,
-        noteEn: `Duplicated from ${target.name} (${target.sku}).`,
+        noteId: `Duplikasi dari produk ${target.name}.`,
+        noteEn: `Duplicated from ${target.name}.`,
       },
     ],
   };
@@ -615,9 +393,10 @@ export async function duplicateProduct(
     );
   }
 
-  const duplicated = mapProductFromDb(data);
+  let duplicated = mapProductFromDb(data);
 
-  if (sourceRecipe && clonedRecipeId) {
+  if (sourceRecipe) {
+    const clonedRecipeId = `RCP-${duplicated.id.replace(/^MNU-/, '')}`;
     const clonedRecipeDraft = {
       ...sourceRecipe,
       id: clonedRecipeId,
@@ -630,6 +409,11 @@ export async function duplicateProduct(
       .select('*')
       .single();
     if (rcpRow) {
+      await client
+        .from('menu_items')
+        .update({ recipe_id: rcpRow.id })
+        .eq('id', duplicated.id);
+      duplicated = { ...duplicated, recipeId: rcpRow.id };
       dbState.recipes = [mapRecipeFromDb(rcpRow), ...(dbState.recipes || [])];
       emitDataSync('recipes');
     }
@@ -737,14 +521,8 @@ export async function deleteProduct(productId) {
     );
   }
 
-  const source = getProductImageSource(target);
-  const targetImageId = source.mode === 'upload' ? source.imageId : null;
   const nextProducts = currentProducts.filter((p) => p.id !== productId);
   dbState.recipes = (dbState.recipes || []).filter((r) => r.productId !== productId);
-
-  if (targetImageId) {
-    await deleteImageIfUnreferenced(targetImageId, nextProducts).catch(() => {});
-  }
 
   dispatchProductsUpdated(nextProducts);
 

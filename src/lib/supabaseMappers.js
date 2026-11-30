@@ -12,25 +12,30 @@ const nullableNum = (value) => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
-export const TAX_DISCLAIMER_ID =
-  'Kalkulasi pajak bersifat estimasi pembukuan toko. Validasi akhir pelaporan SPTPD tetap mengacu pada akuntan atau konsultan pajak resmi.';
-export const TAX_DISCLAIMER_EN =
-  'Tax figures represent store bookkeeping estimates. Final SPTPD filing validation should be confirmed by a certified accountant or tax advisor.';
-
 // ─── Store Profile & Single-Store Settings ───────────────────────────────────
 export function mapStoreSettingsFromDb(row) {
   if (!row) return null;
-  const rawTaxExtras = row.tax_extras && typeof row.tax_extras === 'object' ? row.tax_extras : {};
-  const rawBookkeeping = row.bookkeeping && typeof row.bookkeeping === 'object' ? row.bookkeeping : {};
-  const rawShu = row.shu_config && typeof row.shu_config === 'object' ? row.shu_config : {};
-  const rawProfile = row.profile && typeof row.profile === 'object' ? row.profile : {};
+  const rawBookkeeping =
+    row.bookkeeping && typeof row.bookkeeping === 'object' ? row.bookkeeping : {};
+  const rawShu =
+    row.shu_config && typeof row.shu_config === 'object' ? row.shu_config : {};
+  const rawProfile =
+    row.profile && typeof row.profile === 'object' ? row.profile : {};
   const rawPos = row.pos && typeof row.pos === 'object' ? row.pos : {};
 
   const mergedProfile = {
     ...rawProfile,
     code: rawProfile.code || row.store_code || 'CPU-01',
-    name: rawProfile.name || row.store_name || row.display_name || 'PumpkinutFood Khas Cepu',
-    displayName: rawProfile.displayName || row.display_name || row.store_name || 'PumpkinutFood Khas Cepu',
+    name:
+      rawProfile.name ||
+      row.store_name ||
+      row.display_name ||
+      'PumpkinutFood Khas Cepu',
+    displayName:
+      rawProfile.displayName ||
+      row.display_name ||
+      row.store_name ||
+      'PumpkinutFood Khas Cepu',
     shortName: rawProfile.shortName || row.short_name || 'Khas Cepu',
     address: rawProfile.address || row.address || '',
     city: rawProfile.city || row.city || '',
@@ -39,7 +44,8 @@ export function mapStoreSettingsFromDb(row) {
     email: rawProfile.email ?? row.email ?? '',
     instagram: rawProfile.instagram ?? row.instagram ?? '',
     category: rawProfile.category || row.category || 'bakery_coffee',
-    operationalStatus: rawProfile.operationalStatus || row.operational_status || 'open',
+    operationalStatus:
+      rawProfile.operationalStatus || row.operational_status || 'open',
     timezone: rawProfile.timezone || row.timezone || 'Asia/Jakarta',
   };
 
@@ -49,29 +55,6 @@ export function mapStoreSettingsFromDb(row) {
       : Array.isArray(row.drawers) && row.drawers.length > 0
         ? row.drawers
         : ['Laci #01', 'Laci #02'];
-
-  const taxEnabled =
-    row.tax_enabled !== undefined
-      ? Boolean(row.tax_enabled)
-      : rawTaxExtras.taxEnabled !== undefined
-        ? Boolean(rawTaxExtras.taxEnabled)
-        : row.tax_scheme !== 'NON_PAJAK';
-  const taxScheme = row.tax_scheme || rawTaxExtras.taxScheme || 'PBJT';
-  const taxLabel = row.tax_label || rawTaxExtras.taxLabel || 'PB1';
-  const taxRate =
-    row.tax_rate !== undefined && row.tax_rate !== null
-      ? num(row.tax_rate, 10)
-      : num(rawTaxExtras.taxRate, 10);
-  const taxDueDay =
-    row.tax_due_day !== undefined && row.tax_due_day !== null
-      ? num(row.tax_due_day, 15)
-      : num(rawTaxExtras.taxDueDay, 15);
-  const npwpd = row.npwpd ?? rawTaxExtras.npwpd ?? '';
-  const taxPriceMode = row.tax_price_mode || rawTaxExtras.taxMode || 'exclusive';
-  const serviceChargeRate =
-    row.service_charge_rate !== undefined && row.service_charge_rate !== null
-      ? num(row.service_charge_rate, 0)
-      : num(rawTaxExtras.serviceChargePct, 0);
 
   const dailyRevenueTarget =
     row.daily_revenue_target !== undefined && row.daily_revenue_target !== null
@@ -89,7 +72,10 @@ export function mapStoreSettingsFromDb(row) {
     row.low_stock_threshold !== undefined && row.low_stock_threshold !== null
       ? num(row.low_stock_threshold, 10)
       : num(rawBookkeeping.lowStockThresholdPct, 10);
-  const shuReservePct = num(rawShu.reservePct ?? rawBookkeeping.shuReservePct, 30);
+  const shuReservePct = num(
+    rawShu.reservePct ?? rawBookkeeping.shuReservePct,
+    30,
+  );
   const shuDistributionPct = num(
     rawShu.distributionPct ?? rawBookkeeping.shuDistributionPct,
     100 - shuReservePct,
@@ -97,14 +83,6 @@ export function mapStoreSettingsFromDb(row) {
 
   return {
     id: row.id ?? 1,
-    taxEnabled,
-    taxScheme,
-    taxLabel,
-    taxRate,
-    taxDueDay,
-    npwpd,
-    taxPriceMode,
-    serviceChargeRate,
     dailyRevenueTarget,
     netMarginTarget,
     bookClosingDay,
@@ -120,17 +98,6 @@ export function mapStoreSettingsFromDb(row) {
       drawers,
     },
     receipt: row.receipt || {},
-    taxExtras: {
-      ...rawTaxExtras,
-      taxEnabled,
-      taxScheme,
-      taxLabel,
-      taxRate,
-      taxDueDay,
-      npwpd,
-      taxMode: taxPriceMode,
-      serviceChargePct: serviceChargeRate,
-    },
     bookkeeping: {
       ...rawBookkeeping,
       dailyRevenueTarget,
@@ -150,40 +117,22 @@ export function mapStoreSettingsFromDb(row) {
 }
 
 export function mapStoreSettingsToDb(settings) {
-  const taxExtras = settings.taxExtras || {};
   const bookkeeping = settings.bookkeeping || {};
   const profile = settings.profile || {};
   const pos = settings.pos || {};
   const shuReserve = Math.max(
     0,
-    Math.min(100, Math.round(num(bookkeeping.shuReservePct ?? settings.shuConfig?.reservePct, 30))),
+    Math.min(
+      100,
+      Math.round(num(bookkeeping.shuReservePct ?? settings.shuConfig?.reservePct, 30)),
+    ),
   );
   const shuDistribution = Math.max(0, 100 - shuReserve);
-  const taxEnabled =
-    settings.taxEnabled !== undefined
-      ? Boolean(settings.taxEnabled)
-      : taxExtras.taxEnabled !== undefined
-        ? Boolean(taxExtras.taxEnabled)
-        : true;
-  const taxScheme = settings.taxScheme || taxExtras.taxScheme || 'PBJT';
-  const taxLabel = settings.taxLabel || taxExtras.taxLabel || 'PB1';
-  const taxRate = num(settings.taxRate ?? taxExtras.taxRate, 10);
-  const taxDueDay = Math.max(
-    1,
-    Math.min(28, Math.round(num(settings.taxDueDay ?? taxExtras.taxDueDay, 15))),
-  );
-  const npwpd = String(settings.npwpd ?? taxExtras.npwpd ?? '').trim() || null;
-  const taxPriceMode =
-    (settings.taxPriceMode || taxExtras.taxMode) === 'inclusive'
-      ? 'inclusive'
-      : 'exclusive';
-  const serviceChargeRate = Math.max(
-    0,
-    num(settings.serviceChargeRate ?? taxExtras.serviceChargePct, 0),
-  );
   const dailyRevenueTarget = Math.max(
     0,
-    Math.round(num(bookkeeping.dailyRevenueTarget ?? settings.dailyRevenueTarget, 8000000)),
+    Math.round(
+      num(bookkeeping.dailyRevenueTarget ?? settings.dailyRevenueTarget, 8000000),
+    ),
   );
   const netMarginTarget = Math.max(
     0,
@@ -191,11 +140,17 @@ export function mapStoreSettingsToDb(settings) {
   );
   const bookClosingDay = Math.max(
     1,
-    Math.min(28, Math.round(num(bookkeeping.closingDayOfMonth ?? settings.bookClosingDay, 28))),
+    Math.min(
+      28,
+      Math.round(num(bookkeeping.closingDayOfMonth ?? settings.bookClosingDay, 28)),
+    ),
   );
   const lowStockThreshold = Math.max(
     1,
-    Math.min(100, Math.round(num(bookkeeping.lowStockThresholdPct ?? settings.lowStockThreshold, 10))),
+    Math.min(
+      100,
+      Math.round(num(bookkeeping.lowStockThresholdPct ?? settings.lowStockThreshold, 10)),
+    ),
   );
 
   const drawers =
@@ -206,8 +161,12 @@ export function mapStoreSettingsToDb(settings) {
   return {
     id: 1,
     store_code: String(profile.code || 'CPU-01').trim().toUpperCase(),
-    store_name: String(profile.name || profile.displayName || 'PumpkinutFood Khas Cepu').trim(),
-    display_name: String(profile.displayName || profile.name || 'PumpkinutFood Khas Cepu').trim(),
+    store_name: String(
+      profile.name || profile.displayName || 'PumpkinutFood Khas Cepu',
+    ).trim(),
+    display_name: String(
+      profile.displayName || profile.name || 'PumpkinutFood Khas Cepu',
+    ).trim(),
     short_name: String(profile.shortName || profile.name || 'Khas Cepu').trim(),
     address: String(profile.address || '').trim(),
     city: String(profile.city || '').trim(),
@@ -219,14 +178,6 @@ export function mapStoreSettingsToDb(settings) {
     operational_status: profile.operationalStatus || 'open',
     timezone: profile.timezone || 'Asia/Jakarta',
     drawers,
-    tax_enabled: taxEnabled,
-    tax_scheme: taxScheme,
-    tax_label: taxLabel,
-    tax_rate: taxRate,
-    tax_due_day: taxDueDay,
-    npwpd,
-    tax_price_mode: taxPriceMode,
-    service_charge_rate: serviceChargeRate,
     daily_revenue_target: dailyRevenueTarget,
     net_margin_target: netMarginTarget,
     book_closing_day: bookClosingDay,
@@ -242,17 +193,6 @@ export function mapStoreSettingsToDb(settings) {
       drawers,
     },
     receipt: settings.receipt || {},
-    tax_extras: {
-      ...taxExtras,
-      taxEnabled,
-      taxScheme,
-      taxLabel,
-      taxRate,
-      taxDueDay,
-      npwpd: npwpd || '',
-      taxMode: taxPriceMode,
-      serviceChargePct: serviceChargeRate,
-    },
     bookkeeping: {
       ...bookkeeping,
       dailyRevenueTarget,
@@ -270,7 +210,7 @@ export function mapStoreSettingsToDb(settings) {
   };
 }
 
-// ─── Staff & Permissions ─────────────────────────────────────────────────────
+// ─── RBAC Roles ──────────────────────────────────────────────────────────────
 export function mapRoleFromDb(row) {
   if (!row) return null;
   return {
@@ -285,164 +225,15 @@ export function mapRoleFromDb(row) {
   };
 }
 
-export function mapStaffFromDb(row) {
-  if (!row) return null;
-  return {
-    id: row.id,
-    profileId: row.profile_id || row.auth_user_id || null,
-    authUserId: row.auth_user_id || row.profile_id || null,
-    userId: row.user_code || row.id,
-    name: row.name,
-    initials: row.initials || row.name?.slice(0, 1)?.toUpperCase() || 'S',
-    avatarTone: row.avatar_tone || 'amber',
-    phone: row.phone || '',
-    email: row.email || '',
-    role: row.role || row.permission_role || 'cashier',
-    roleId: row.role_id || row.role || 'Staff',
-    roleEn: row.role_en || row.role || 'Staff',
-    permissionRole: row.permission_role || row.role || 'cashier',
-    position: row.position || '',
-    responsibilityId: row.responsibility_id || '',
-    responsibilityEn: row.responsibility_en || '',
-    department: row.department || 'cashier',
-    status: row.status || 'active',
-    operationalStatus: row.operational_status || 'on_duty',
-    statusBadgeId: row.status_badge_id || '',
-    statusBadgeEn: row.status_badge_en || '',
-    joinedAt: row.joined_at || null,
-    defaultShiftId: row.default_shift_id || 'SHIFT-FLEX',
-    shiftLabelId: row.shift_label_id || '',
-    shiftLabelEn: row.shift_label_en || '',
-    workDays: Array.isArray(row.work_days) ? row.work_days : [],
-    shiftStartTime: row.shift_start_time || '08:00',
-    shiftEndTime: row.shift_end_time || '17:00',
-    isFlexibleShift: Boolean(row.is_flexible_shift),
-    drawerCode: row.drawer_code || '-',
-    hasHistory: Boolean(row.has_history),
-    lastLoginAt: row.last_login_at || null,
-    metrics: row.metrics || {
-      transactionsCount: 0,
-      transactionsTarget: 150,
-      revenueHandled: 0,
-      cashAccuracyPct: 100,
-      serviceTimeMin: 0,
-      attendanceRate: 100,
-      weeklyTargetPct: 100,
-    },
-    passwordMeta: row.password_meta || {},
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  };
-}
-
-export function mapStaffToDb(staff) {
-  return {
-    id: staff.id || 'AUTO',
-    auth_user_id: staff.authUserId || null,
-    user_code: staff.userId || null,
-    name: staff.name,
-    initials: staff.initials || staff.name?.slice(0, 1)?.toUpperCase() || 'S',
-    avatar_tone: staff.avatarTone || 'amber',
-    phone: staff.phone || null,
-    email: staff.email || null,
-    role: staff.role || staff.permissionRole || 'cashier',
-    role_id: staff.roleId || null,
-    role_en: staff.roleEn || null,
-    permission_role: staff.permissionRole || staff.role || 'cashier',
-    position: staff.position || null,
-    responsibility_id: staff.responsibilityId || null,
-    responsibility_en: staff.responsibilityEn || null,
-    department: staff.department || 'cashier',
-    status: staff.status || 'active',
-    operational_status: staff.operationalStatus || 'on_duty',
-    status_badge_id: staff.statusBadgeId || null,
-    status_badge_en: staff.statusBadgeEn || null,
-    joined_at: staff.joinedAt || null,
-    default_shift_id: staff.defaultShiftId || null,
-    shift_label_id: staff.shiftLabelId || null,
-    shift_label_en: staff.shiftLabelEn || null,
-    work_days: Array.isArray(staff.workDays) ? staff.workDays : [],
-    shift_start_time: staff.shiftStartTime || null,
-    shift_end_time: staff.shiftEndTime || null,
-    is_flexible_shift: Boolean(staff.isFlexibleShift),
-    drawer_code: staff.drawerCode || '-',
-    has_history: Boolean(staff.hasHistory),
-    last_login_at: staff.lastLoginAt || null,
-    metrics: staff.metrics || {},
-    password_meta: staff.passwordMeta || {},
-  };
-}
-
-// ─── Suppliers, Products, Inventory, Recipes, Stock Movements, POs ──────────
-export function mapSupplierFromDb(row) {
-  if (!row) return null;
-  return {
-    id: row.id,
-    code: row.code,
-    name: row.name,
-    category: row.category || 'raw_material',
-    specialtyId: row.specialty_id || '',
-    specialtyEn: row.specialty_en || '',
-    contactPerson: row.contact_person || '',
-    phone: row.phone || '',
-    email: row.email || '',
-    address: row.address || '',
-    city: row.city || '',
-    province: row.province || '',
-    npwp: row.npwp || '',
-    bankName: row.bank_name || '',
-    bankAccountNumber: row.bank_account_number || '',
-    bankAccountHolder: row.bank_account_holder || '',
-    notes: row.notes || '',
-    status: row.status || 'active',
-    leadTimeDays: num(row.lead_time_days, 2),
-    createdBy: row.created_by || 'Owner',
-    updatedBy: row.updated_by || null,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  };
-}
-
-export function mapSupplierToDb(sup) {
-  return {
-    id: sup.id || 'AUTO',
-    code: sup.code || 'AUTO',
-    name: sup.name,
-    category: sup.category || 'raw_material',
-    specialty_id: sup.specialtyId || null,
-    specialty_en: sup.specialtyEn || null,
-    contact_person: sup.contactPerson || null,
-    phone: sup.phone || null,
-    email: sup.email || null,
-    address: sup.address || null,
-    city: sup.city || null,
-    province: sup.province || null,
-    npwp: sup.npwp || null,
-    bank_name: sup.bankName || null,
-    bank_account_number: sup.bankAccountNumber || null,
-    bank_account_holder: sup.bankAccountHolder || null,
-    notes: sup.notes || null,
-    status: sup.status || 'active',
-    lead_time_days: num(sup.leadTimeDays, 2),
-    created_by: sup.createdBy || null,
-    updated_by: sup.updatedBy || null,
-  };
-}
-
+// ─── Products, Inventory, Recipes, Stock Movements ───────────────────────────
 export function mapProductFromDb(row) {
   if (!row) return null;
   return {
     id: row.id,
-    sku: row.sku,
     name: row.name,
     type: row.type || 'menu',
     categoryId: row.category_id,
     description: row.description || '',
-    imageSource: row.image_source || 'none',
-    imageId: row.image_id || null,
-    imagePath: row.image_path || null,
-    imageMeta: row.image_meta || null,
-    photoUrl: row.photo_url || null,
     sellingPrice: num(row.selling_price, 0),
     hpp: num(row.hpp, 0),
     previousHpp: num(row.previous_hpp, 0),
@@ -464,16 +255,10 @@ export function mapProductFromDb(row) {
 export function mapProductToDb(prd) {
   return {
     id: prd.id || 'AUTO',
-    sku: prd.sku || 'AUTO',
     name: prd.name,
     type: prd.type || 'menu',
     category_id: prd.categoryId || 'kue_pastry',
     description: prd.description || null,
-    image_source: prd.imageSource || 'none',
-    image_id: prd.imageId || null,
-    image_path: prd.imagePath || null,
-    image_meta: prd.imageMeta || null,
-    photo_url: prd.photoUrl || null,
     selling_price: Math.max(0, Math.round(num(prd.sellingPrice, 0))),
     hpp: Math.max(0, Math.round(num(prd.hpp, 0))),
     previous_hpp: Math.max(0, Math.round(num(prd.previousHpp, 0))),
@@ -494,7 +279,6 @@ export function mapInventoryItemFromDb(row) {
   if (!row) return null;
   return {
     id: row.id,
-    sku: row.sku,
     name: row.name,
     type: row.type || 'raw_material',
     categoryId: row.category_id,
@@ -504,8 +288,6 @@ export function mapInventoryItemFromDb(row) {
     maxStock: num(row.max_stock, 0),
     costPerUnit: num(row.cost_per_unit, 0),
     packMassGrams: nullableNum(row.pack_mass_grams),
-    supplierId: row.supplier_id || null,
-    supplierName: row.supplier_name || '',
     receivedDate: row.received_date || '',
     expiryDate: row.expiry_date || '',
     storageLocation: row.storage_location || '',
@@ -522,7 +304,6 @@ export function mapInventoryItemFromDb(row) {
 export function mapInventoryItemToDb(item) {
   return {
     id: item.id || 'AUTO',
-    sku: item.sku || 'AUTO',
     name: item.name,
     type: item.type === 'packaging' ? 'packaging' : 'raw_material',
     category_id: item.categoryId || 'bahan_baku_inti',
@@ -532,8 +313,6 @@ export function mapInventoryItemToDb(item) {
     max_stock: Math.max(0, num(item.maxStock, 0)),
     cost_per_unit: Math.max(0, Math.round(num(item.costPerUnit, 0))),
     pack_mass_grams: nullableNum(item.packMassGrams),
-    supplier_id: item.supplierId || null,
-    supplier_name: item.supplierName || null,
     received_date: item.receivedDate || null,
     expiry_date: item.expiryDate || null,
     storage_location: item.storageLocation || null,
@@ -570,7 +349,9 @@ export function mapRecipeToDb(recipe) {
     yield_unit: recipe.yieldUnit || 'Porsi',
     is_active: recipe.isActive !== false,
     ingredients: Array.isArray(recipe.ingredients) ? recipe.ingredients : [],
-    revision_history: Array.isArray(recipe.revisionHistory) ? recipe.revisionHistory : [],
+    revision_history: Array.isArray(recipe.revisionHistory)
+      ? recipe.revisionHistory
+      : [],
   };
 }
 
@@ -580,7 +361,6 @@ export function mapStockMovementFromDb(row) {
     id: row.id,
     inventoryItemId: row.inventory_item_id,
     itemName: row.item_name,
-    itemSku: row.item_sku || '',
     type: row.type,
     quantity: num(row.quantity, 0),
     unit: row.unit,
@@ -588,11 +368,6 @@ export function mapStockMovementFromDb(row) {
     stockAfter: num(row.stock_after, 0),
     reason: row.reason || '',
     referenceId: row.reference_id || null,
-    purchaseOrderId: row.purchase_order_id || null,
-    poNumber: row.po_number || null,
-    goodsReceiptId: row.goods_receipt_id || null,
-    receiptNumber: row.receipt_number || null,
-    supplierId: row.supplier_id || null,
     createdBy: row.created_by || 'System',
     createdAt: row.created_at,
   };
@@ -603,7 +378,6 @@ export function mapStockMovementToDb(mov) {
     id: mov.id,
     inventory_item_id: mov.inventoryItemId,
     item_name: mov.itemName,
-    item_sku: mov.itemSku || null,
     type: mov.type,
     quantity: num(mov.quantity, 0),
     unit: mov.unit || 'pcs',
@@ -611,104 +385,15 @@ export function mapStockMovementToDb(mov) {
     stock_after: num(mov.stockAfter, 0),
     reason: mov.reason || null,
     reference_id: mov.referenceId || null,
-    purchase_order_id: mov.purchaseOrderId || null,
-    po_number: mov.poNumber || null,
-    goods_receipt_id: mov.goodsReceiptId || null,
-    receipt_number: mov.receiptNumber || null,
-    supplier_id: mov.supplierId || null,
     created_by: mov.createdBy || null,
     created_at: mov.createdAt || new Date().toISOString(),
   };
 }
 
-export function mapPurchaseOrderFromDb(row) {
-  if (!row) return null;
-  return {
-    id: row.id,
-    poNumber: row.po_number,
-    supplierId: row.supplier_id,
-    supplierName: row.supplier_name,
-    supplierSnapshot: row.supplier_snapshot || {},
-    orderDate: row.order_date,
-    expectedDate: row.expected_date || null,
-    status: row.status || 'ordered',
-    notes: row.notes || '',
-    items: Array.isArray(row.items) ? row.items : [],
-    totalCost: num(row.total_cost, 0),
-    receiptHistory: Array.isArray(row.receipt_history) ? row.receipt_history : [],
-    createdBy: row.created_by || null,
-    updatedBy: row.updated_by || null,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  };
-}
-
-export function mapPurchaseOrderToDb(po) {
-  return {
-    id: po.id,
-    po_number: po.poNumber || po.id,
-    supplier_id: po.supplierId || null,
-    supplier_name: po.supplierName,
-    supplier_snapshot: po.supplierSnapshot || {},
-    order_date: po.orderDate,
-    expected_date: po.expectedDate || null,
-    status: po.status || 'ordered',
-    notes: po.notes || null,
-    items: Array.isArray(po.items) ? po.items : [],
-    total_cost: Math.round(num(po.totalCost, 0)),
-    receipt_history: Array.isArray(po.receiptHistory) ? po.receiptHistory : [],
-    created_by: po.createdBy || null,
-    updated_by: po.updatedBy || null,
-  };
-}
-
-export function mapGoodsReceiptFromDb(row) {
-  if (!row) return null;
-  return {
-    id: row.id,
-    receiptNumber: row.receipt_number,
-    idempotencyKey: row.idempotency_key || null,
-    purchaseOrderId: row.purchase_order_id,
-    poNumber: row.po_number,
-    supplierId: row.supplier_id,
-    supplierName: row.supplier_name,
-    supplierSnapshot: row.supplier_snapshot || {},
-    receivedDate: row.received_date,
-    receivedAt: row.received_at,
-    actor: row.actor || null,
-    notes: row.notes || '',
-    items: Array.isArray(row.items) ? row.items : [],
-    totalQuantity: num(row.total_quantity, 0),
-    totalAmount: num(row.total_amount, 0),
-    isDemoSeed: Boolean(row.is_demo_seed),
-    createdAt: row.created_at,
-  };
-}
-
-export function mapGoodsReceiptToDb(gr) {
-  return {
-    id: gr.id,
-    receipt_number: gr.receiptNumber,
-    idempotency_key: gr.idempotencyKey || null,
-    purchase_order_id: gr.purchaseOrderId,
-    po_number: gr.poNumber,
-    supplier_id: gr.supplierId || null,
-    supplier_name: gr.supplierName,
-    supplier_snapshot: gr.supplierSnapshot || {},
-    received_date: gr.receivedDate,
-    received_at: gr.receivedAt || new Date().toISOString(),
-    actor: gr.actor || null,
-    notes: gr.notes || null,
-    items: Array.isArray(gr.items) ? gr.items : [],
-    total_quantity: num(gr.totalQuantity, 0),
-    total_amount: Math.round(num(gr.totalAmount, 0)),
-    is_demo_seed: Boolean(gr.isDemoSeed),
-  };
-}
-
-// ─── Transactions, Cash Register & Financial ─────────────────────────────────
+// ─── Transactions ────────────────────────────────────────────────────────────
 export function mapTransactionFromDb(row) {
   if (!row) return null;
+  const finalAmount = num(row.total_amount, num(row.amount, 0));
   return {
     id: row.id,
     userId: row.user_id || null,
@@ -718,7 +403,7 @@ export function mapTransactionFromDb(row) {
     category: row.category,
     categoryBadgeId: row.category_badge_id || '',
     categoryBadgeEn: row.category_badge_en || '',
-    amount: num(row.amount, 0),
+    amount: finalAmount,
     paymentMethod: row.payment_method,
     paymentAccountId: row.payment_account_id || null,
     paymentChannelId: row.payment_channel_id || null,
@@ -729,9 +414,12 @@ export function mapTransactionFromDb(row) {
     paymentLabel: row.payment_label || '',
     transactionDate: row.transaction_date,
     description: row.description,
-    receiptNumber: row.receipt_number || row.invoice_number || row.transaction_code || row.id,
-    transactionCode: row.transaction_code || row.invoice_number || row.receipt_number || row.id,
-    invoiceNumber: row.invoice_number || row.transaction_code || row.receipt_number || row.id,
+    receiptNumber:
+      row.receipt_number || row.invoice_number || row.transaction_code || row.id,
+    transactionCode:
+      row.transaction_code || row.invoice_number || row.receipt_number || row.id,
+    invoiceNumber:
+      row.invoice_number || row.transaction_code || row.receipt_number || row.id,
     customerName: row.customer_name || '',
     notes: row.notes || '',
     menuItems: Array.isArray(row.menu_items) ? row.menu_items : [],
@@ -742,15 +430,8 @@ export function mapTransactionFromDb(row) {
     auditTrail: Array.isArray(row.audit_trail) ? row.audit_trail : [],
     inventoryConsumed: row.inventory_consumed || null,
     isDemoSeed: Boolean(row.is_demo_seed),
-    excludeFromShiftDrawer: Boolean(row.exclude_from_shift_drawer),
-    isTaxable: row.is_taxable !== false,
-    subtotalAmount: num(row.subtotal_amount, num(row.amount, 0)),
-    taxSchemeApplied: row.tax_scheme_applied || null,
-    taxRateApplied: num(row.tax_rate_applied, 0),
-    taxPriceMode: row.tax_price_mode || 'exclusive',
-    taxAmount: num(row.tax_amount, 0),
-    serviceChargeAmount: num(row.service_charge_amount, 0),
-    totalAmount: num(row.total_amount, num(row.amount, 0)),
+    subtotalAmount: num(row.subtotal_amount, finalAmount),
+    totalAmount: finalAmount,
     updatedBy: row.updated_by || null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -793,472 +474,13 @@ export function mapTransactionToDb(trx) {
     audit_trail: Array.isArray(trx.auditTrail) ? trx.auditTrail : [],
     inventory_consumed: trx.inventoryConsumed || null,
     is_demo_seed: Boolean(trx.isDemoSeed),
-    exclude_from_shift_drawer: Boolean(trx.excludeFromShiftDrawer),
-    is_taxable: trx.isTaxable !== false,
     subtotal_amount: subtotalAmount,
-    tax_scheme_applied: trx.taxSchemeApplied || null,
-    tax_rate_applied: num(trx.taxRateApplied, 0),
-    tax_price_mode: trx.taxPriceMode || 'exclusive',
-    tax_amount: Math.max(0, Math.round(num(trx.taxAmount, 0))),
-    service_charge_amount: Math.max(0, Math.round(num(trx.serviceChargeAmount, 0))),
     total_amount: finalAmount,
     updated_by: trx.updatedBy || null,
   };
 }
 
-export function mapTaxConfigFromDb(row) {
-  if (!row) return null;
-  return {
-    id: row.id ?? 1,
-    schemeId: row.scheme_id,
-    taxNameId: row.tax_name_id,
-    taxNameEn: row.tax_name_en,
-    shortCode: row.short_code,
-    ratePct: num(row.rate_pct, 10),
-    taxBaseMode: row.tax_base_mode,
-    authorityId: row.authority_id || '',
-    authorityEn: row.authority_en || '',
-    dueDayOfMonth: num(row.due_day_of_month, 15),
-    npwpd: row.npwpd || '',
-    taxMode: row.tax_mode || 'exclusive',
-    serviceChargePct: num(row.service_charge_pct, 0),
-    roundingMode: row.rounding_mode || 'none',
-    disclaimerId: TAX_DISCLAIMER_ID,
-    disclaimerEn: TAX_DISCLAIMER_EN,
-    updatedBy: row.updated_by || null,
-    updatedAt: row.updated_at,
-  };
-}
-
-export function mapTaxConfigToDb(cfg) {
-  return {
-    id: 1,
-    scheme_id: cfg.schemeId,
-    tax_name_id: cfg.taxNameId,
-    tax_name_en: cfg.taxNameEn,
-    short_code: cfg.shortCode,
-    rate_pct: num(cfg.ratePct, 10),
-    tax_base_mode: cfg.taxBaseMode || 'gross_sales',
-    authority_id: cfg.authorityId || null,
-    authority_en: cfg.authorityEn || null,
-    due_day_of_month: Math.round(num(cfg.dueDayOfMonth, 15)),
-    npwpd: cfg.npwpd || null,
-    tax_mode: cfg.taxMode || 'exclusive',
-    service_charge_pct: num(cfg.serviceChargePct, 0),
-    rounding_mode: cfg.roundingMode || 'none',
-    updated_by: cfg.updatedBy || null,
-  };
-}
-
-export function mapTaxPaymentFromDb(row) {
-  if (!row) return null;
-  return {
-    id: row.id,
-    period: row.period,
-    schemeId: row.scheme_id,
-    taxTypeId: row.tax_type_id || '',
-    taxTypeEn: row.tax_type_en || '',
-    taxBaseAmount: num(row.tax_base_amount, 0),
-    ratePct: num(row.rate_pct, 10),
-    amountPaid: num(row.amount_paid, 0),
-    paymentDate: row.payment_date,
-    paymentMethodId: row.payment_method_id || '',
-    paymentMethodEn: row.payment_method_en || '',
-    referenceNumber: row.reference_number,
-    reportingRef: row.reporting_ref || '',
-    status: row.status || 'verified',
-    recordedBy: row.recorded_by || '',
-    notesId: row.notes_id || '',
-    notesEn: row.notes_en || '',
-    createdAt: row.created_at,
-  };
-}
-
-export function mapTaxPaymentToDb(p) {
-  return {
-    id: p.id,
-    period: p.period,
-    scheme_id: p.schemeId,
-    tax_type_id: p.taxTypeId || null,
-    tax_type_en: p.taxTypeEn || null,
-    tax_base_amount: Math.round(num(p.taxBaseAmount, 0)),
-    rate_pct: num(p.ratePct, 10),
-    amount_paid: Math.round(num(p.amountPaid, 0)),
-    payment_date: p.paymentDate || new Date().toISOString(),
-    payment_method_id: p.paymentMethodId || null,
-    payment_method_en: p.paymentMethodEn || null,
-    reference_number: p.referenceNumber,
-    reporting_ref: p.reportingRef || null,
-    status: p.status || 'verified',
-    recorded_by: p.recordedBy || null,
-    notes_id: p.notesId || null,
-    notes_en: p.notesEn || null,
-  };
-}
-
-// ─── Shifts, Attendance, Incentives ──────────────────────────────────────────
-export function mapShiftTemplateFromDb(row) {
-  if (!row) return null;
-  return {
-    id: row.id,
-    nameId: row.name_id,
-    nameEn: row.name_en,
-    shiftType: row.shift_type,
-    startTime: row.start_time,
-    endTime: row.end_time,
-    breakMinutes: num(row.break_minutes, 45),
-    requiredRoles: Array.isArray(row.required_roles) ? row.required_roles : [],
-    minStaff: num(row.min_staff, 1),
-    status: row.status || 'active',
-    hasHistory: Boolean(row.has_history),
-  };
-}
-
-export function mapShiftTemplateToDb(tpl) {
-  return {
-    id: tpl.id,
-    name_id: tpl.nameId,
-    name_en: tpl.nameEn,
-    shift_type: tpl.shiftType,
-    start_time: tpl.startTime,
-    end_time: tpl.endTime,
-    break_minutes: Math.round(num(tpl.breakMinutes, 45)),
-    required_roles: Array.isArray(tpl.requiredRoles) ? tpl.requiredRoles : [],
-    min_staff: Math.round(num(tpl.minStaff, 1)),
-    status: tpl.status || 'active',
-    has_history: Boolean(tpl.hasHistory),
-  };
-}
-
-export function mapShiftAssignmentFromDb(row) {
-  if (!row) return null;
-  return {
-    id: row.id,
-    staffId: row.staff_id,
-    templateId: row.template_id,
-    shiftType: row.shift_type,
-    shiftNameId: row.shift_name_id,
-    shiftNameEn: row.shift_name_en,
-    startTime: row.start_time,
-    endTime: row.end_time,
-    breakMinutes: num(row.break_minutes, 45),
-    workDate: row.work_date,
-    status: row.status || 'scheduled',
-  };
-}
-
-export function mapShiftAssignmentToDb(sa) {
-  return {
-    id: sa.id,
-    staff_id: sa.staffId,
-    template_id: sa.templateId || null,
-    shift_type: sa.shiftType || null,
-    shift_name_id: sa.shiftNameId || null,
-    shift_name_en: sa.shiftNameEn || null,
-    start_time: sa.startTime,
-    end_time: sa.endTime,
-    break_minutes: Math.round(num(sa.breakMinutes, 45)),
-    work_date: sa.workDate,
-    status: sa.status || 'scheduled',
-  };
-}
-
-export function mapAttendanceLogFromDb(row) {
-  if (!row) return null;
-  return {
-    id: row.id,
-    staffId: row.staff_id,
-    shiftId: row.shift_id || null,
-    workDate: row.work_date,
-    checkInAt: row.check_in_at || null,
-    breakStartAt: row.break_start_at || null,
-    breakEndAt: row.break_end_at || null,
-    checkOutAt: row.check_out_at || null,
-    lateMinutes: num(row.late_minutes, 0),
-    status: row.status || 'present',
-    notes: row.notes || '',
-    source: row.source || 'Sistem',
-  };
-}
-
-export function mapAttendanceLogToDb(att) {
-  return {
-    id: att.id,
-    staff_id: att.staffId,
-    shift_id: att.shiftId || null,
-    work_date: att.workDate,
-    check_in_at: att.checkInAt || null,
-    break_start_at: att.breakStartAt || null,
-    break_end_at: att.breakEndAt || null,
-    check_out_at: att.checkOutAt || null,
-    late_minutes: Math.round(num(att.lateMinutes, 0)),
-    status: att.status || 'present',
-    notes: att.notes || null,
-    source: att.source || null,
-  };
-}
-
-export function mapIncentiveSchemeFromDb(row) {
-  if (!row) return null;
-  return {
-    id: row.id,
-    type: row.type,
-    nameId: row.name_id,
-    nameEn: row.name_en,
-    targetLabelId: row.target_label_id || '',
-    targetLabelEn: row.target_label_en || '',
-    periodType: row.period_type || 'monthly',
-    defaultAmount: num(row.default_amount, 0),
-    eligibilityId: row.eligibility_id || '',
-    eligibilityEn: row.eligibility_en || '',
-    isActive: row.is_active !== false,
-  };
-}
-
-export function mapIncentiveSchemeToDb(sch) {
-  return {
-    id: sch.id,
-    type: sch.type,
-    name_id: sch.nameId,
-    name_en: sch.nameEn,
-    target_label_id: sch.targetLabelId || null,
-    target_label_en: sch.targetLabelEn || null,
-    period_type: sch.periodType || 'monthly',
-    default_amount: Math.round(num(sch.defaultAmount, 0)),
-    eligibility_id: sch.eligibilityId || null,
-    eligibility_en: sch.eligibilityEn || null,
-    is_active: sch.isActive !== false,
-  };
-}
-
-export function mapIncentiveRecordFromDb(row) {
-  if (!row) return null;
-  return {
-    id: row.id,
-    staffId: row.staff_id,
-    incentiveType: row.incentive_type,
-    titleId: row.title_id,
-    titleEn: row.title_en,
-    period: row.period,
-    weekLabelId: row.week_label_id || '',
-    weekLabelEn: row.week_label_en || '',
-    metricSummaryId: row.metric_summary_id || '',
-    metricSummaryEn: row.metric_summary_en || '',
-    amount: num(row.amount, 0),
-    status: row.status || 'pending',
-    isWeeklyHighlight: Boolean(row.is_weekly_highlight),
-    weeklyHighlightLabelId: row.weekly_highlight_label_id || '',
-    weeklyHighlightLabelEn: row.weekly_highlight_label_en || '',
-    approvedBy: row.approved_by || null,
-    approvedAt: row.approved_at || null,
-    paidBy: row.paid_by || null,
-    paidAt: row.paid_at || null,
-    rejectedBy: row.rejected_by || null,
-    rejectedAt: row.rejected_at || null,
-    rejectedReason: row.rejected_reason || null,
-    createdAt: row.created_at,
-  };
-}
-
-export function mapIncentiveRecordToDb(rec) {
-  return {
-    id: rec.id,
-    staff_id: rec.staffId,
-    incentive_type: rec.incentiveType,
-    title_id: rec.titleId,
-    title_en: rec.titleEn,
-    period: rec.period,
-    week_label_id: rec.weekLabelId || null,
-    week_label_en: rec.weekLabelEn || null,
-    metric_summary_id: rec.metricSummaryId || null,
-    metric_summary_en: rec.metricSummaryEn || null,
-    amount: Math.round(num(rec.amount, 0)),
-    status: rec.status || 'pending',
-    is_weekly_highlight: Boolean(rec.isWeeklyHighlight),
-    weekly_highlight_label_id: rec.weeklyHighlightLabelId || null,
-    weekly_highlight_label_en: rec.weeklyHighlightLabelEn || null,
-    approved_by: rec.approvedBy || null,
-    approved_at: rec.approvedAt || null,
-    paid_by: rec.paidBy || null,
-    paid_at: rec.paidAt || null,
-    rejected_by: rec.rejectedBy || null,
-    rejected_at: rec.rejectedAt || null,
-    rejected_reason: rec.rejectedReason || null,
-  };
-}
-
-// ─── Reviews, Integrations, Webhooks, Complaints, Support Tickets ───────────
-export function mapReviewFromDb(row) {
-  if (!row) return null;
-  return {
-    id: row.id,
-    platform: row.platform,
-    externalReviewId: row.external_review_id || null,
-    reviewerName: row.reviewer_name,
-    reviewerInitials: row.reviewer_initials || '',
-    reviewerType: row.reviewer_type || 'Pelanggan',
-    rating: num(row.rating, 5),
-    ratingScale: num(row.rating_scale, 5),
-    originalRating: nullableNum(row.original_rating),
-    originalScale: nullableNum(row.original_scale),
-    productId: row.product_id || null,
-    productName: row.product_name || '',
-    transactionId: row.transaction_id || null,
-    receiptNumber: row.receipt_number || '',
-    reviewText: row.review_text,
-    validationStatus: row.validation_status || 'verified',
-    flaggedForInspection: Boolean(row.flagged_for_inspection),
-    isArchived: Boolean(row.is_archived),
-    isDemoSeed: Boolean(row.is_demo_seed),
-    sentiment: row.sentiment || {},
-    response: row.response || {},
-    sourceCreatedAt: row.source_created_at || row.created_at,
-    auditLog: Array.isArray(row.audit_log) ? row.audit_log : [],
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  };
-}
-
-export function mapReviewToDb(rev) {
-  return {
-    id: rev.id,
-    platform: rev.platform,
-    external_review_id: rev.externalReviewId || null,
-    reviewer_name: rev.reviewerName,
-    reviewer_initials: rev.reviewerInitials || null,
-    reviewer_type: rev.reviewerType || null,
-    rating: num(rev.rating, 5),
-    rating_scale: Math.round(num(rev.ratingScale, 5)),
-    original_rating: nullableNum(rev.originalRating),
-    original_scale: nullableNum(rev.originalScale),
-    product_id: rev.productId || null,
-    product_name: rev.productName || null,
-    transaction_id: rev.transactionId || null,
-    receipt_number: rev.receiptNumber || null,
-    review_text: rev.reviewText,
-    validation_status: rev.validationStatus || 'verified',
-    flagged_for_inspection: Boolean(rev.flaggedForInspection),
-    is_archived: Boolean(rev.isArchived),
-    is_demo_seed: Boolean(rev.isDemoSeed),
-    sentiment: rev.sentiment || {},
-    response: rev.response || {},
-    source_created_at: rev.sourceCreatedAt || rev.createdAt || new Date().toISOString(),
-    audit_log: Array.isArray(rev.auditLog) ? rev.auditLog : [],
-  };
-}
-
-export function mapReviewIntegrationFromDb(row) {
-  if (!row) return null;
-  return {
-    id: row.id,
-    name: row.name,
-    platform: row.platform,
-    connectionMode: row.connection_mode,
-    webhookUrl: row.webhook_url || '',
-    status: row.status,
-    authStatus: row.auth_status || '',
-    isActive: row.is_active !== false,
-    hasSecretConfigured: Boolean(row.has_secret_configured),
-    secretLast4: row.secret_last4 || '',
-    lastSyncedAt: row.last_synced_at || null,
-    receivedCount: num(row.received_count, 0),
-    failedCount: num(row.failed_count, 0),
-    lastLatencyMs: nullableNum(row.last_latency_ms),
-    lastErrorSafe: row.last_error_safe || null,
-  };
-}
-
-export function mapReviewIntegrationToDb(intg) {
-  return {
-    id: intg.id,
-    name: intg.name,
-    platform: intg.platform,
-    connection_mode: intg.connectionMode || 'official_api',
-    webhook_url: intg.webhookUrl || null,
-    status: intg.status || 'simulated',
-    auth_status: intg.authStatus || null,
-    is_active: intg.isActive !== false,
-    has_secret_configured: Boolean(intg.hasSecretConfigured),
-    secret_last4: intg.secretLast4 || null,
-    last_synced_at: intg.lastSyncedAt || null,
-    received_count: Math.round(num(intg.receivedCount, 0)),
-    failed_count: Math.round(num(intg.failedCount, 0)),
-    last_latency_ms: nullableNum(intg.lastLatencyMs),
-    last_error_safe: intg.lastErrorSafe || null,
-  };
-}
-
-export function mapWebhookLogFromDb(row) {
-  if (!row) return null;
-  return {
-    id: row.id,
-    integrationId: row.integration_id || null,
-    platform: row.platform,
-    eventType: row.event_type,
-    externalReviewId: row.external_review_id || null,
-    reviewId: row.review_id || null,
-    status: row.status,
-    isSimulated: Boolean(row.is_simulated),
-    httpStatus: nullableNum(row.http_status),
-    latencyMs: nullableNum(row.latency_ms),
-    messageId: row.message_id || '',
-    messageEn: row.message_en || '',
-    receivedAt: row.received_at,
-  };
-}
-
-export function mapWebhookLogToDb(log) {
-  return {
-    id: log.id,
-    integration_id: log.integrationId || null,
-    platform: log.platform,
-    event_type: log.eventType,
-    external_review_id: log.externalReviewId || null,
-    review_id: log.reviewId || null,
-    status: log.status,
-    is_simulated: Boolean(log.isSimulated),
-    http_status: nullableNum(log.httpStatus),
-    latency_ms: nullableNum(log.latencyMs),
-    message_id: log.messageId || null,
-    message_en: log.messageEn || null,
-    received_at: log.receivedAt || new Date().toISOString(),
-  };
-}
-
-export function mapComplaintFromDb(row) {
-  if (!row) return null;
-  return {
-    id: row.id,
-    reviewId: row.review_id || null,
-    category: row.category,
-    priority: row.priority || 'medium',
-    assignedStaffId: row.assigned_staff_id || null,
-    assignedStaffName: row.assigned_staff_name || '',
-    status: row.status || 'new',
-    summaryId: row.summary_id,
-    summaryEn: row.summary_en || '',
-    internalNotes: Array.isArray(row.internal_notes) ? row.internal_notes : [],
-    createdAt: row.created_at,
-    resolvedAt: row.resolved_at || null,
-  };
-}
-
-export function mapComplaintToDb(cmp) {
-  return {
-    id: cmp.id,
-    review_id: cmp.reviewId || null,
-    category: cmp.category,
-    priority: cmp.priority || 'medium',
-    assigned_staff_id: cmp.assignedStaffId || null,
-    assigned_staff_name: cmp.assignedStaffName || null,
-    status: cmp.status || 'new',
-    summary_id: cmp.summaryId,
-    summary_en: cmp.summaryEn || null,
-    internal_notes: Array.isArray(cmp.internalNotes) ? cmp.internalNotes : [],
-    resolved_at: cmp.resolvedAt || null,
-  };
-}
-
+// ─── Support Tickets, Notifications, Audit Logs ─────────────────────────────
 export function mapSupportTicketFromDb(row) {
   if (!row) return null;
   return {
@@ -1304,7 +526,7 @@ export function mapNotificationFromDb(row) {
   if (!row) return null;
   const title = row.title || row.title_id || 'Notifikasi Toko';
   const message = row.message || row.desc_id || '';
-  const isRead = Boolean(row.is_read ?? (row.unread === false));
+  const isRead = Boolean(row.is_read ?? row.unread === false);
   return {
     id: row.id,
     title,

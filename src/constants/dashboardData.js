@@ -48,11 +48,10 @@ export const DASHBOARD_COPY = {
     expandSidebar: 'Bentangkan sidebar',
     openMenu: 'Buka navigasi',
     closeMenu: 'Tutup navigasi',
-    searchPlaceholder: 'Cari transaksi, menu, SKU, mutasi...',
-    searchEmpty: 'Tidak ditemukan transaksi, menu, atau staf yang cocok.',
+    searchPlaceholder: 'Cari transaksi, menu, mutasi...',
+    searchEmpty: 'Tidak ditemukan transaksi atau menu yang cocok.',
     searchGroupTransactions: 'Transaksi Kasir',
-    searchGroupMenus: 'Menu & SKU',
-    searchGroupStaff: 'Kasir & Staf',
+    searchGroupMenus: 'Menu Katalog',
     notificationsTitle: 'Notifikasi Toko',
     markAllRead: 'Tandai dibaca',
     noNotifications: 'Semua notifikasi toko telah dibaca.',
@@ -88,10 +87,6 @@ export const DASHBOARD_COPY = {
     emptyTransactionsSub:
       'Ubah kata kunci pencarian atau pilih status pembayaran lainnya.',
     resetFiltersBtn: 'Reset Filter',
-    bestStaffTitle: 'Performa Tim Shift',
-    viewStaffBtn: 'Detail',
-    incentiveTitle: 'Bonus Target Harian Tim',
-    incentiveTargetPrefix: 'Pencapaian target',
     loadingText: 'Memuat ringkasan data pembukuan...',
     errorTitle: 'Gagal memuat ringkasan data toko',
     errorSub:
@@ -113,11 +108,10 @@ export const DASHBOARD_COPY = {
     expandSidebar: 'Expand sidebar',
     openMenu: 'Open navigation',
     closeMenu: 'Close navigation',
-    searchPlaceholder: 'Search transactions, menu, SKU, ledger...',
-    searchEmpty: 'No matching transactions, menus, or staff found.',
+    searchPlaceholder: 'Search transactions, menu, ledger...',
+    searchEmpty: 'No matching transactions or menus found.',
     searchGroupTransactions: 'Cashier Transactions',
-    searchGroupMenus: 'Menu & SKU',
-    searchGroupStaff: 'Cashiers & Staff',
+    searchGroupMenus: 'Menu Catalog',
     notificationsTitle: 'Store Notifications',
     markAllRead: 'Mark all read',
     noNotifications: 'All store notifications are up to date.',
@@ -153,10 +147,6 @@ export const DASHBOARD_COPY = {
     emptyTransactionsSub:
       'Try adjusting your search keywords or payment status filter.',
     resetFiltersBtn: 'Reset Filters',
-    bestStaffTitle: 'Shift Team Performance',
-    viewStaffBtn: 'Details',
-    incentiveTitle: 'Team Daily Bonus',
-    incentiveTargetPrefix: 'Daily target reached',
     loadingText: 'Loading bookkeeping summary...',
     errorTitle: 'Unable to load store summary',
     errorSub:
@@ -448,8 +438,8 @@ export const DASHBOARD_DATASETS = {
         change: '0%',
         changeEn: '0%',
         isPositive: true,
-        secondaryId: 'Shift Pagi & Siang',
-        secondaryEn: 'Morning & Day Shift',
+        secondaryId: 'Kasir Toko',
+        secondaryEn: 'Store POS',
         tone: 'orange',
         tooltipId: 'Total omzet kasir gerai yang tercatat hari ini.',
         tooltipEn: 'Total outlet cashier revenue recorded today.',
@@ -579,8 +569,6 @@ export const INITIAL_TOP_MENUS = [];
 
 export const INITIAL_TRANSACTIONS = [];
 
-export const BEST_STAFF = [];
-
 export const MODULE_CONTEXT_INFO = {
   'pos-entry': {
     titleId: 'Catat Transaksi Kasir (POS)',
@@ -606,22 +594,6 @@ export const MODULE_CONTEXT_INFO = {
     descEn:
       'Monitor culinary ingredient COGS, portion margins, and active store stock.',
   },
-  suppliers: {
-    titleId: 'Manajemen Supplier & Pemasok',
-    titleEn: 'Supplier & Vendor Management',
-    descId:
-      'Kelola master supplier bahan baku dan kemasan yang terhubung ke Purchase Order, penerimaan barang, inventaris, dan keuangan.',
-    descEn:
-      'Manage ingredient and packaging suppliers integrated with Purchase Orders, goods receipt, stock, and financial reports.',
-  },
-  staff: {
-    titleId: 'Tim Toko & Performa Staf',
-    titleEn: 'Store Team & Staff Performance',
-    descId:
-      'Tinjau pencapaian transaksi per shift kasir, akurasi kas, dan distribusi insentif harian.',
-    descEn:
-      'Review per-shift cashier volume, cash accuracy, and daily incentive distribution.',
-  },
   reports: {
     titleId: 'Laporan Keuangan & Laba-Rugi',
     titleEn: 'Financial & Profit-Loss Reports',
@@ -630,21 +602,13 @@ export const MODULE_CONTEXT_INFO = {
     descEn:
       'Consolidated store revenue, COGS, and net margin ready for CSV bookkeeping export.',
   },
-  reviews: {
-    titleId: 'Ulasan & Kepuasan Pelanggan',
-    titleEn: 'Customer Reviews & Satisfaction',
-    descId:
-      'Indeks kepuasan layanan toko saat ini berada pada skor rata-rata 4,9/5 dari pelanggan kasir dan GoFood.',
-    descEn:
-      'Current store satisfaction score averages 4.9/5 across dine-in and delivery channels.',
-  },
   'outlet-settings': {
     titleId: 'Pengaturan Toko Khas Cepu',
     titleEn: 'Khas Cepu Store Settings',
     descId:
-      'Lokasi produksi: Jl. Giyanti 40, Kali Gagakan, Ngroto, Kec. Cepu, Kab. Blora, Jawa Tengah. Jam operasional 07:00 - 22:00 WIB, pajak PB1 10%.',
+      'Lokasi produksi: Jl. Giyanti 40, Kali Gagakan, Ngroto, Kec. Cepu, Kab. Blora, Jawa Tengah. Jam operasional 07:00 - 22:00 WIB.',
     descEn:
-      'Production location: Jl. Giyanti 40, Kali Gagakan, Ngroto, Kec. Cepu, Blora, Central Java. Hours 07:00 - 22:00 WIB, 10% PB1 tax.',
+      'Production location: Jl. Giyanti 40, Kali Gagakan, Ngroto, Kec. Cepu, Blora, Central Java. Hours 07:00 - 22:00 WIB.',
   },
   'access-control': {
     titleId: 'Kelola Hak Akses & Manajemen User',

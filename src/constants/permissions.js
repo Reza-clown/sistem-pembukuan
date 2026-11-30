@@ -1,4 +1,103 @@
-import { INITIAL_ROLE_PERMISSIONS } from './staffData';
+export const PERMISSION_CAPABILITIES = [
+  {
+    id: 'view',
+    group: 'data',
+    labelId: 'Lihat Data',
+    labelEn: 'View',
+    descId: 'Membaca daftar transaksi, stok menu & bahan, serta ringkasan operasional toko.',
+    descEn: 'Read transactions, menu inventory, and store operational summaries.',
+  },
+  {
+    id: 'create',
+    group: 'data',
+    labelId: 'Tambah Data',
+    labelEn: 'Create',
+    descId: 'Mencatat transaksi kasir, pemasukan, pengeluaran, serta entri menu & bahan.',
+    descEn: 'Create POS transactions, income/expense entries, and menu or stock items.',
+  },
+  {
+    id: 'update',
+    group: 'data',
+    labelId: 'Ubah Data',
+    labelEn: 'Update',
+    descId: 'Memperbarui entri transaksi, harga menu, resep, atau penyesuaian stok.',
+    descEn: 'Edit existing transactions, menu prices, recipes, or stock adjustments.',
+  },
+  {
+    id: 'archive',
+    group: 'data',
+    labelId: 'Arsip / Nonaktifkan',
+    labelEn: 'Archive / Deactivate',
+    descId: 'Menonaktifkan item menu, akun pengguna, atau mengarsipkan catatan lama.',
+    descEn: 'Deactivate menu items, user accounts, or archive historical records.',
+  },
+  {
+    id: 'export',
+    group: 'management',
+    labelId: 'Ekspor Rekap',
+    labelEn: 'Export',
+    descId: 'Mengunduh laporan CSV/Excel/PDF untuk transaksi dan pembukuan toko.',
+    descEn: 'Download CSV/Excel/PDF exports for transactions and store bookkeeping.',
+  },
+  {
+    id: 'financial_access',
+    group: 'management',
+    labelId: 'Akses Finansial & Kas',
+    labelEn: 'Financial Access',
+    descId: 'Membuka ringkasan usaha, laporan laba rugi, rekonsiliasi bank, dan arus kas toko.',
+    descEn: 'Access business overview, profit/loss reports, bank reconciliation, and cash flow.',
+  },
+  {
+    id: 'staff_management',
+    group: 'management',
+    labelId: 'Kelola Anggota & Izin',
+    labelEn: 'Access & Account Management',
+    descId: 'Mengelola pengaturan toko, akun pengguna email, role RBAC, dan reset password.',
+    descEn: 'Manage store settings, email user accounts, RBAC roles, and password resets.',
+  },
+];
+
+export const PERMISSION_ROLES = [
+  {
+    id: 'owner',
+    labelId: 'Owner',
+    labelEn: 'Owner',
+    descId: 'Akses penuh ke seluruh operasional toko, pengaturan, akun pengguna, dan laporan keuangan.',
+    descEn: 'Full access across store operations, settings, user accounts, and financial reports.',
+    scopeId: 'Toko Utama (Penuh)',
+    scopeEn: 'Main Store (Full)',
+  },
+  {
+    id: 'cashier',
+    labelId: 'Kasir',
+    labelEn: 'Cashier',
+    descId: 'Mencatat transaksi kasir, melihat riwayat transaksi, dan membaca stok menu & bahan.',
+    descEn: 'Records POS transactions, views transaction history, and reads menu & stock inventory.',
+    scopeId: 'Kasir & Operasional Harian',
+    scopeEn: 'Cashier & Daily Operations',
+  },
+];
+
+export const INITIAL_ROLE_PERMISSIONS = {
+  owner: {
+    view: true,
+    create: true,
+    update: true,
+    archive: true,
+    export: true,
+    financial_access: true,
+    staff_management: true,
+  },
+  cashier: {
+    view: true,
+    create: true,
+    update: false,
+    archive: false,
+    export: false,
+    financial_access: false,
+    staff_management: false,
+  },
+};
 
 export const ROLE_DEFAULT_MENUS = {
   owner: [
@@ -7,49 +106,16 @@ export const ROLE_DEFAULT_MENUS = {
     'transactions',
     'reports',
     'inventory',
-    'suppliers',
-    'staff',
-    'reviews',
     'outlet-settings',
     'access-control',
     'help-center',
   ],
-  manager: [
-    'dashboard',
-    'pos-entry',
-    'transactions',
-    'reports',
-    'inventory',
-    'suppliers',
-    'staff',
-    'reviews',
-    'outlet-settings',
-    'access-control',
-    'help-center',
-  ],
-  supervisor: [
-    'dashboard',
-    'pos-entry',
-    'transactions',
-    'reports',
-    'inventory',
-    'suppliers',
-    'staff',
-    'reviews',
-    'help-center',
-  ],
-  cashier: ['pos-entry', 'transactions', 'inventory', 'staff', 'reviews', 'help-center'],
-  kitchen: ['inventory', 'staff', 'help-center'],
-  logistics: ['inventory', 'suppliers', 'staff', 'help-center'],
+  cashier: ['pos-entry', 'transactions', 'inventory', 'help-center'],
 };
 
 export const ROLE_DEFAULT_LANDING_ROUTE = {
   owner: '/dashboard',
-  manager: '/dashboard',
-  supervisor: '/dashboard',
   cashier: '/catat-transaksi',
-  kitchen: '/menu-inventaris',
-  logistics: '/menu-inventaris',
 };
 
 export const ROUTE_TO_MENU_MAP = {
@@ -58,9 +124,6 @@ export const ROUTE_TO_MENU_MAP = {
   '/riwayat-transaksi': 'transactions',
   '/laporan-keuangan': 'reports',
   '/menu-inventaris': 'inventory',
-  '/manajemen-supplier': 'suppliers',
-  '/mitra-gerai-staf': 'staff',
-  '/ulasan-kepuasan': 'reviews',
   '/pengaturan-gerai': 'outlet-settings',
   '/kelola-hak-akses': 'access-control',
   '/hak-akses': 'access-control',
@@ -69,11 +132,7 @@ export const ROUTE_TO_MENU_MAP = {
 
 export function normalizeRoleKey(roleId) {
   const raw = String(roleId || 'cashier').trim().toLowerCase();
-  if (raw === 'admin') return 'manager';
-  if (raw === 'kasir') return 'cashier';
-  if (raw === 'finance' || raw === 'accounting') return 'supervisor';
-  if (raw === 'inventory') return 'logistics';
-  if (ROLE_DEFAULT_MENUS[raw]) return raw;
+  if (raw === 'owner') return 'owner';
   return 'cashier';
 }
 
@@ -81,7 +140,6 @@ export function computeEffectivePermissions({
   roleId = 'cashier',
   roleMatrix = null,
   customPermissions = null,
-  staffOverrideCapabilities = null,
 } = {}) {
   const normRole = normalizeRoleKey(roleId);
   const defaultRoleCaps =
@@ -94,17 +152,24 @@ export function computeEffectivePermissions({
     customPermissions && typeof customPermissions === 'object'
       ? customPermissions
       : {};
-  const staffCaps =
-    staffOverrideCapabilities && typeof staffOverrideCapabilities === 'object'
-      ? staffOverrideCapabilities
-      : {};
 
-  const merged = {
+  const rawMerged = {
     ...defaultRoleCaps,
     ...dbRoleCaps,
     ...customCaps,
-    ...staffCaps,
   };
+
+  const merged = PERMISSION_CAPABILITIES.reduce((acc, cap) => {
+    acc[cap.id] = Boolean(rawMerged[cap.id]);
+    return acc;
+  }, {});
+
+  // Keep any explicit menu_* boolean overrides intact
+  for (const [key, value] of Object.entries(rawMerged)) {
+    if (key.startsWith('menu_') && typeof value === 'boolean') {
+      merged[key] = value;
+    }
+  }
 
   if (normRole === 'owner') {
     return {
@@ -113,10 +178,8 @@ export function computeEffectivePermissions({
       create: true,
       update: true,
       archive: true,
-      approve: true,
       export: true,
       financial_access: true,
-      shift_management: true,
       staff_management: true,
     };
   }
@@ -135,7 +198,6 @@ export function canAccessMenu(menuId, roleId = 'owner', permissions = null) {
       ? permissions
       : INITIAL_ROLE_PERMISSIONS[normRole] || INITIAL_ROLE_PERMISSIONS.cashier;
 
-  // Explicit per-menu override key inside custom_permissions / role capabilities
   const explicitKey = `menu_${menuId.replace(/-/g, '_')}`;
   if (typeof perms[explicitKey] === 'boolean') {
     return perms[explicitKey];
@@ -150,31 +212,14 @@ export function canAccessMenu(menuId, roleId = 'owner', permissions = null) {
     return false;
   }
 
-  // Capability-driven dynamic unlocks & restrictions from Matriks Role / Kelola
-  if (menuId === 'access-control') {
+  if (menuId === 'access-control' || menuId === 'outlet-settings') {
     return Boolean(perms.staff_management);
   }
-  if (menuId === 'reports') {
+  if (menuId === 'reports' || menuId === 'dashboard') {
     return Boolean(perms.financial_access);
   }
-  if (menuId === 'outlet-settings') {
-    return normRole === 'manager' || Boolean(perms.staff_management);
-  }
   if (menuId === 'pos-entry') {
-    if (normRole === 'kitchen' || normRole === 'logistics') {
-      return Boolean(perms.shift_management && perms.create);
-    }
     return Boolean(perms.create);
-  }
-  if (menuId === 'staff') {
-    if (normRole === 'cashier') {
-      return Boolean(perms.shift_management || perms.staff_management);
-    }
-    return Boolean(
-      ROLE_DEFAULT_MENUS[normRole]?.includes('staff') ||
-        perms.shift_management ||
-        perms.staff_management,
-    );
   }
 
   const allowedByRole = ROLE_DEFAULT_MENUS[normRole] || ROLE_DEFAULT_MENUS.cashier;
@@ -190,7 +235,7 @@ export function canAccessRoute(pathname, roleId = 'owner', permissions = null) {
 
 export function getDefaultLandingRoute(roleId = 'owner', permissions = null) {
   const normRole = normalizeRoleKey(roleId);
-  const preferred = ROLE_DEFAULT_LANDING_ROUTE[normRole] || '/dashboard';
+  const preferred = ROLE_DEFAULT_LANDING_ROUTE[normRole] || '/catat-transaksi';
   if (canAccessRoute(preferred, normRole, permissions)) {
     return preferred;
   }
@@ -200,8 +245,6 @@ export function getDefaultLandingRoute(roleId = 'owner', permissions = null) {
     '/catat-transaksi',
     '/riwayat-transaksi',
     '/menu-inventaris',
-    '/manajemen-supplier',
-    '/mitra-gerai-staf',
     '/laporan-keuangan',
     '/pusat-bantuan',
   ];

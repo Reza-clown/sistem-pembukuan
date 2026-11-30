@@ -4,31 +4,16 @@ import {
   supabase,
 } from './supabaseClient';
 import {
-  mapAttendanceLogFromDb,
   mapAuditLogFromDb,
-  mapComplaintFromDb,
-  mapGoodsReceiptFromDb,
-  mapIncentiveRecordFromDb,
-  mapIncentiveSchemeFromDb,
   mapInventoryItemFromDb,
   mapNotificationFromDb,
   mapProductFromDb,
-  mapPurchaseOrderFromDb,
   mapRecipeFromDb,
-  mapReviewFromDb,
-  mapReviewIntegrationFromDb,
   mapRoleFromDb,
-  mapShiftAssignmentFromDb,
-  mapShiftTemplateFromDb,
-  mapStaffFromDb,
   mapStockMovementFromDb,
   mapStoreSettingsFromDb,
-  mapSupplierFromDb,
   mapSupportTicketFromDb,
-  mapTaxConfigFromDb,
-  mapTaxPaymentFromDb,
   mapTransactionFromDb,
-  mapWebhookLogFromDb,
 } from './supabaseMappers';
 
 export const DATA_SYNC_EVENT = 'pumpkinut:data-synced';
@@ -42,40 +27,22 @@ function createInitialDbState() {
     activeUserId: null,
     activeUserEmail: null,
     profile: null,
-    activeStaffMember: null,
     activeRole: null,
     profiles: [],
     storeSettings: null,
     roles: [],
     rolePermissionsMatrix: {},
-    staffMembers: [],
-    staffPermissionsMap: {},
     accessAuditLogs: [],
-    suppliers: [],
     products: [],
     inventoryItems: [],
     inventoryCustomCategories: [],
     recipes: [],
     stockMovements: [],
-    purchaseOrders: [],
-    goodsReceipts: [],
     transactionCategories: [],
     transactions: [],
     cashRegisterShift: null,
-    cashOpnameRecords: [],
     financialAdjustments: [],
     financialAccountOverrides: {},
-    taxConfig: null,
-    taxPayments: [],
-    shiftTemplates: [],
-    shiftAssignments: [],
-    attendanceLogs: [],
-    incentiveSchemes: [],
-    incentiveRecords: [],
-    reviews: [],
-    reviewIntegrations: [],
-    webhookLogs: [],
-    complaints: [],
     supportTickets: [],
     helpPreferences: { bookmarkedIds: [], feedbackVotes: {} },
     dailyChecklist: { date: '', completedIds: [] },
@@ -93,7 +60,11 @@ function withSyncTimeout(promise, ms, label) {
   let timerId = null;
   const timeoutPromise = new Promise((_, reject) => {
     timerId = setTimeout(() => {
-      reject(new Error(`Timeout saat ${label} (${Math.round(ms / 1000)} detik). Periksa koneksi ke server Supabase.`));
+      reject(
+        new Error(
+          `Timeout saat ${label} (${Math.round(ms / 1000)} detik). Periksa koneksi ke server Supabase.`,
+        ),
+      );
     }, ms);
   });
   return Promise.race([promise, timeoutPromise]).finally(() => {
@@ -138,7 +109,9 @@ export async function appendAuditLog({
 }) {
   const client = requireSupabaseClient();
   const entry = {
-    id: id || `AUD-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+    id:
+      id ||
+      `AUD-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
     module,
     entity_id: entityId,
     category,
@@ -176,8 +149,12 @@ export async function persistNotificationToDb(notification) {
   const client = supabase;
   if (!client || !dbState.activeUserId || !notification) return null;
 
-  const title = String(notification.title || notification.titleId || 'Notifikasi Toko').trim();
-  const message = String(notification.message || notification.descId || title).trim();
+  const title = String(
+    notification.title || notification.titleId || 'Notifikasi Toko',
+  ).trim();
+  const message = String(
+    notification.message || notification.descId || title,
+  ).trim();
   if (!title) return null;
 
   const payload = {
@@ -187,7 +164,8 @@ export async function persistNotificationToDb(notification) {
     reference_id: notification.referenceId || null,
     target_route: notification.targetRoute || null,
     target_roles:
-      Array.isArray(notification.targetRoles) && notification.targetRoles.length > 0
+      Array.isArray(notification.targetRoles) &&
+      notification.targetRoles.length > 0
         ? notification.targetRoles
         : null,
     dedup_key: notification.dedupKey || null,
@@ -252,33 +230,16 @@ export async function hydrateWorkspaceData({
       const [
         storeSettingsRes,
         rolesRes,
-        staffRes,
-        staffPermsRes,
-        suppliersRes,
         productsRes,
         inventoryRes,
         invCatsRes,
         recipesRes,
         movementsRes,
-        poRes,
-        grRes,
         trxCatsRes,
         trxRes,
         shiftStateRes,
-        opnameRes,
         adjRes,
         accOverrideRes,
-        taxCfgRes,
-        taxPayRes,
-        shiftTplRes,
-        shiftAssignRes,
-        attendanceRes,
-        incSchemeRes,
-        incRecRes,
-        reviewsRes,
-        integrationsRes,
-        webhooksRes,
-        complaintsRes,
         ticketsRes,
         helpPrefRes,
         checklistRes,
@@ -290,36 +251,50 @@ export async function hydrateWorkspaceData({
         Promise.all([
           client.from('store_settings').select('*').eq('id', 1).maybeSingle(),
           client.from('roles').select('*').order('id', { ascending: true }),
-          client.from('staff_members').select('*').order('created_at', { ascending: true }),
-          client.from('staff_permissions').select('*'),
-          client.from('suppliers').select('*').order('created_at', { ascending: true }),
-          client.from('menu_items').select('*').order('catalog_order', { ascending: true }),
-          client.from('inventory_items').select('*').order('catalog_order', { ascending: true }),
-          client.from('inventory_custom_categories').select('*').order('created_at', { ascending: true }),
+          client
+            .from('menu_items')
+            .select('*')
+            .order('catalog_order', { ascending: true }),
+          client
+            .from('inventory_items')
+            .select('*')
+            .order('catalog_order', { ascending: true }),
+          client
+            .from('inventory_custom_categories')
+            .select('*')
+            .order('created_at', { ascending: true }),
           client.from('recipes').select('*').order('created_at', { ascending: true }),
-          client.from('stock_movements').select('*').order('created_at', { ascending: false }).limit(500),
-          client.from('purchase_orders').select('*').order('created_at', { ascending: false }).limit(250),
-          client.from('goods_receipts').select('*').order('received_at', { ascending: false }).limit(250),
-          client.from('transaction_categories').select('*').order('created_at', { ascending: true }),
-          client.from('transactions').select('*').order('transaction_date', { ascending: false }).limit(500),
+          client
+            .from('stock_movements')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .limit(500),
+          client
+            .from('transaction_categories')
+            .select('*')
+            .order('created_at', { ascending: true }),
+          client
+            .from('transactions')
+            .select('*')
+            .order('transaction_date', { ascending: false })
+            .limit(500),
           client.from('cash_register_shifts').select('*').limit(1).maybeSingle(),
-          client.from('cash_opname_records').select('*').order('recorded_at', { ascending: false }).limit(100),
-          client.from('financial_adjustments').select('*').order('created_at', { ascending: false }),
+          client
+            .from('financial_adjustments')
+            .select('*')
+            .order('created_at', { ascending: false }),
           client.from('financial_account_overrides').select('*'),
-          client.from('tax_configs').select('*').limit(1).maybeSingle(),
-          client.from('tax_payments').select('*').order('payment_date', { ascending: false }),
-          client.from('shift_templates').select('*').order('start_time', { ascending: true }),
-          client.from('shift_assignments').select('*').order('work_date', { ascending: false }).limit(300),
-          client.from('attendance_logs').select('*').order('work_date', { ascending: false }).limit(300),
-          client.from('incentive_schemes').select('*').order('id', { ascending: true }),
-          client.from('incentive_records').select('*').order('created_at', { ascending: false }).limit(250),
-          client.from('reviews').select('*').order('source_created_at', { ascending: false }).limit(300),
-          client.from('review_integrations').select('*').order('id', { ascending: true }),
-          client.from('webhook_logs').select('*').order('received_at', { ascending: false }).limit(200),
-          client.from('complaints').select('*').order('created_at', { ascending: false }).limit(200),
-          client.from('support_tickets').select('*').order('updated_at', { ascending: false }).limit(200),
+          client
+            .from('support_tickets')
+            .select('*')
+            .order('updated_at', { ascending: false })
+            .limit(200),
           targetUserId
-            ? client.from('help_preferences').select('*').eq('user_id', targetUserId).maybeSingle()
+            ? client
+                .from('help_preferences')
+                .select('*')
+                .eq('user_id', targetUserId)
+                .maybeSingle()
             : Promise.resolve({ data: null, error: null }),
           client
             .from('daily_checklists')
@@ -333,7 +308,11 @@ export async function hydrateWorkspaceData({
             .order('created_at', { ascending: false })
             .limit(50)
             .then((res) => (res.error ? { data: [], error: null } : res)),
-          client.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(250),
+          client
+            .from('audit_logs')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .limit(250),
           client
             .from('profiles')
             .select('*')
@@ -353,9 +332,6 @@ export async function hydrateWorkspaceData({
       const firstError = [
         storeSettingsRes,
         rolesRes,
-        staffRes,
-        staffPermsRes,
-        suppliersRes,
         productsRes,
         inventoryRes,
         recipesRes,
@@ -375,7 +351,9 @@ export async function hydrateWorkspaceData({
       dbState.storeSettings = storeSettingsRes.data
         ? mapStoreSettingsFromDb(storeSettingsRes.data)
         : null;
-      dbState.roles = (rolesRes.data || []).map(mapRoleFromDb);
+      dbState.roles = (rolesRes.data || [])
+        .map(mapRoleFromDb)
+        .filter((r) => r.id === 'owner' || r.id === 'cashier');
 
       const matrix = {};
       dbState.roles.forEach((role) => {
@@ -383,19 +361,6 @@ export async function hydrateWorkspaceData({
       });
       dbState.rolePermissionsMatrix = matrix;
 
-      dbState.staffMembers = (staffRes.data || []).map(mapStaffFromDb);
-
-      const permMap = {};
-      (staffPermsRes.data || []).forEach((row) => {
-        permMap[row.staff_id] = {
-          permissionRole: row.permission_role,
-          capabilities: row.capabilities || {},
-          updatedAt: row.updated_at,
-        };
-      });
-      dbState.staffPermissionsMap = permMap;
-
-      dbState.suppliers = (suppliersRes.data || []).map(mapSupplierFromDb);
       dbState.products = (productsRes.data || []).map(mapProductFromDb);
       dbState.inventoryItems = (inventoryRes.data || []).map(mapInventoryItemFromDb);
       dbState.inventoryCustomCategories = (invCatsRes.data || []).map((row) => ({
@@ -407,8 +372,6 @@ export async function hydrateWorkspaceData({
       }));
       dbState.recipes = (recipesRes.data || []).map(mapRecipeFromDb);
       dbState.stockMovements = (movementsRes.data || []).map(mapStockMovementFromDb);
-      dbState.purchaseOrders = (poRes.data || []).map(mapPurchaseOrderFromDb);
-      dbState.goodsReceipts = (grRes.data || []).map(mapGoodsReceiptFromDb);
       dbState.transactionCategories = (trxCatsRes.data || []).map((row) => ({
         id: row.id,
         type: row.type,
@@ -425,32 +388,18 @@ export async function hydrateWorkspaceData({
       dbState.cashRegisterShift = sr
         ? {
             id: sr.id ?? 1,
-            shiftId: sr.shift_id,
-            openingCashBalance: sr.opening_cash_balance != null ? Number(sr.opening_cash_balance) : null,
+            openingCashBalance:
+              sr.opening_cash_balance != null
+                ? Number(sr.opening_cash_balance)
+                : null,
             includePriorBaseline: sr.include_prior_baseline !== false,
-            shiftCloseTime: sr.shift_close_time || '21:00',
-            cashierId: sr.cashier_id || null,
-            cashierName: sr.cashier_name || null,
             drawerCode: sr.drawer_code || 'Laci #01',
-            shiftScheduleLabel: sr.shift_schedule_label || null,
             openedAt: sr.opened_at || null,
             openingNote: sr.opening_note || '',
             history: Array.isArray(sr.history) ? sr.history : [],
             updatedAt: sr.updated_at,
           }
         : null;
-
-      dbState.cashOpnameRecords = (opnameRes.data || []).map((row) => ({
-        id: row.id,
-        cashierId: row.cashier_id,
-        cashierName: row.cashier_name,
-        systemBalance: Number(row.system_balance || 0),
-        countedAmount: Number(row.counted_amount || 0),
-        difference: Number(row.difference || 0),
-        status: row.status,
-        notes: row.notes || '',
-        recordedAt: row.recorded_at,
-      }));
 
       dbState.financialAdjustments = (adjRes.data || []).map((row) => ({
         id: row.id,
@@ -478,17 +427,6 @@ export async function hydrateWorkspaceData({
       });
       dbState.financialAccountOverrides = overridesMap;
 
-      dbState.taxConfig = taxCfgRes.data ? mapTaxConfigFromDb(taxCfgRes.data) : null;
-      dbState.taxPayments = (taxPayRes.data || []).map(mapTaxPaymentFromDb);
-      dbState.shiftTemplates = (shiftTplRes.data || []).map(mapShiftTemplateFromDb);
-      dbState.shiftAssignments = (shiftAssignRes.data || []).map(mapShiftAssignmentFromDb);
-      dbState.attendanceLogs = (attendanceRes.data || []).map(mapAttendanceLogFromDb);
-      dbState.incentiveSchemes = (incSchemeRes.data || []).map(mapIncentiveSchemeFromDb);
-      dbState.incentiveRecords = (incRecRes.data || []).map(mapIncentiveRecordFromDb);
-      dbState.reviews = (reviewsRes.data || []).map(mapReviewFromDb);
-      dbState.reviewIntegrations = (integrationsRes.data || []).map(mapReviewIntegrationFromDb);
-      dbState.webhookLogs = (webhooksRes.data || []).map(mapWebhookLogFromDb);
-      dbState.complaints = (complaintsRes.data || []).map(mapComplaintFromDb);
       dbState.supportTickets = (ticketsRes.data || []).map(mapSupportTicketFromDb);
 
       dbState.helpPreferences = helpPrefRes.data
@@ -527,12 +465,11 @@ export async function hydrateWorkspaceData({
 
       dbState.hydrated = true;
       dbState.lastHydratedAt = new Date().toISOString();
-      dbState.lastError = null;
       emitDataSync('all');
       return dbState;
-    } catch (error) {
-      dbState.lastError = error?.message || 'Gagal memuat data workspace.';
-      throw error;
+    } catch (err) {
+      dbState.lastError = err?.message || 'Gagal memuat data workspace.';
+      throw err;
     } finally {
       dbState.hydrating = false;
       inFlightHydration = null;

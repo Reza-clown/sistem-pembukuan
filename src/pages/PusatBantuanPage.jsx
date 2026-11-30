@@ -52,7 +52,6 @@ import {
   getOutletSettings,
   OUTLET_SETTINGS_UPDATED_EVENT,
 } from '../services/outletSettingsService';
-import { getStaffMembers } from '../services/staffService';
 import {
   getRecentTransactions,
   getSharedNotifications,
@@ -137,7 +136,6 @@ export default function PusatBantuanPage({
 
   const [outletSettings, setOutletSettings] = useState(() => getOutletSettings());
   const [notifications, setNotifications] = useState(() => getSharedNotifications());
-  const [staffList] = useState(() => getStaffMembers());
   const [posTransactions] = useState(() => getRecentTransactions());
 
   const [helpPrefs, setHelpPrefs] = useState(() => getHelpPreferences());
@@ -345,20 +343,8 @@ export default function PusatBantuanPage({
       navigate('/menu-inventaris');
       return;
     }
-    if (menuId === 'suppliers') {
-      navigate('/manajemen-supplier');
-      return;
-    }
-    if (menuId === 'staff') {
-      navigate('/mitra-gerai-staf');
-      return;
-    }
     if (menuId === 'reports') {
       navigate('/laporan-keuangan');
-      return;
-    }
-    if (menuId === 'reviews') {
-      navigate('/ulasan-kepuasan');
       return;
     }
     if (menuId === 'outlet-settings') {
@@ -552,14 +538,14 @@ export default function PusatBantuanPage({
     usage: {
       title: copy.footerUsage,
       body: isId
-        ? 'Pusat Bantuan memuat panduan operasional Pumpkinut Finance, checklist tutup shift harian kasir, pemeriksaan diagnostik langsung, dan pelacakan tiket dukungan untuk Toko Khas Cepu.'
-        : 'This Help Center combines Pumpkinut Finance operational guides, daily shift-closing checklists, live diagnostics, and support ticket tracking.',
+        ? 'Pusat Bantuan memuat panduan operasional Pumpkinut Finance, checklist tutup harian, pemeriksaan diagnostik langsung, dan pelacakan tiket dukungan untuk Toko Khas Cepu.'
+        : 'This Help Center combines Pumpkinut Finance operational guides, daily closing checklists, live diagnostics, and support ticket tracking.',
     },
     privacy: {
       title: copy.footerPrivacy,
       body: isId
-        ? 'Lampiran diagnostik hanya menyertakan status modul, jumlah laci, persentase pajak, dan ukuran penyimpanan lokal dalam KB. Password akun dan kredensial rahasia tidak pernah disertakan.'
-        : 'Diagnostic attachments include module readiness, drawer counts, tax rates, and local storage footprint only. Account passwords and secret keys are never included.',
+        ? 'Lampiran diagnostik hanya menyertakan status modul, jumlah laci, dan ukuran penyimpanan lokal dalam KB. Password akun dan kredensial rahasia tidak pernah disertakan.'
+        : 'Diagnostic attachments include module readiness, drawer counts, and local storage footprint only. Account passwords and secret keys are never included.',
     },
   };
 
@@ -577,7 +563,6 @@ export default function PusatBantuanPage({
       setSearchQuery={setTopbarSearch}
       transactions={topbarTransactions}
       menus={INITIAL_TOP_MENUS}
-      staff={staffList}
       notifications={notifications}
       onMarkAllNotificationsRead={() =>
         setNotifications(markAllSharedNotificationsRead())
@@ -587,7 +572,6 @@ export default function PusatBantuanPage({
       }
       onInspectTransaction={() => navigate('/riwayat-transaksi')}
       onOpenRecipeModal={() => navigate('/menu-inventaris')}
-      onInspectStaff={() => navigate('/mitra-gerai-staf')}
       uiState={uiState}
       onChangeUiState={setUiState}
     >

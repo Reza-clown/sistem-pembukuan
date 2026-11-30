@@ -1,19 +1,14 @@
-import { normalizeRoleKey } from '../constants/permissions';
 import {
   INITIAL_ROLE_PERMISSIONS,
   PERMISSION_CAPABILITIES,
   PERMISSION_ROLES,
-  STAFF_ROLES,
-} from '../constants/staffData';
+  normalizeRoleKey,
+} from '../constants/permissions';
 import {
   formatSupabaseError,
   requireSupabaseClient,
 } from '../lib/supabaseClient';
-import {
-  mapAuditLogFromDb,
-  mapRoleFromDb,
-  mapStaffFromDb,
-} from '../lib/supabaseMappers';
+import { mapAuditLogFromDb, mapRoleFromDb } from '../lib/supabaseMappers';
 import {
   appendAuditLog,
   dbState,
@@ -21,7 +16,11 @@ import {
   getAuditLogsByModule,
 } from '../lib/workspaceSync';
 import { getCurrentIsoNowWib } from '../utils/dateFormatter';
-import { validatePasswordChange } from '../utils/userAccessValidation';
+import {
+  validateBasicUserInfo,
+  validateNewUserAccount,
+  validatePasswordChange,
+} from '../utils/userAccessValidation';
 import {
   deriveUserInitials,
   formatDisplayNameFromEmail,
@@ -31,128 +30,110 @@ import {
 export const PERMISSION_API_ENDPOINTS = {
   GET_PERMISSIONS: '/api/v1/permissions',
   GET_ROLES: '/api/v1/roles',
-  UPDATE_STAFF_PERMISSIONS: '/api/v1/staff/:id/permissions',
+  CREATE_USER: '/api/v1/users',
+  UPDATE_USER: '/api/v1/users/:id',
+  UPDATE_STAFF_PERMISSIONS: '/api/v1/users/:id/permissions',
   UPDATE_USER_PASSWORD: '/api/v1/users/:id/password',
 };
 
 const sessionPasswordDigestStore = new Map();
+
+export function getStoreProfileSummary() {
+  const settings = dbState.storeSettings || {};
+  const profile = settings.profile || {};
+  return {
+    id: 'STORE-001',
+    code: profile.code || 'CPU-01',
+    name: profile.name || profile.displayName || 'PumpkinutFood Khas Cepu',
+    displayName: profile.displayName || profile.name || 'PumpkinutFood Khas Cepu',
+    shortName: profile.shortName || 'Khas Cepu',
+    address:
+      profile.address ||
+      'Jl. Giyanti 40, Kali Gagakan, Ngroto, Kec. Cepu, Kabupaten Blora, Jawa Tengah',
+    status: profile.operationalStatus === 'temp_closed' ? 'inactive' : 'active',
+  };
+}
 
 export function getRolePermissionsMatrix() {
   const matrix =
     dbState.rolePermissionsMatrix && typeof dbState.rolePermissionsMatrix === 'object'
       ? dbState.rolePermissionsMatrix
       : {};
-  return { ...INITIAL_ROLE_PERMISSIONS, ...matrix };
+  return {
+    owner: { ...INITIAL_ROLE_PERMISSIONS.owner, ...(matrix.owner || {}) },
+    cashier: { ...INITIAL_ROLE_PERMISSIONS.cashier, ...(matrix.cashier || {}) },
+  };
 }
 
 export function getStaffPermissionOverrides() {
-  return dbState.staffPermissionsMap && typeof dbState.staffPermissionsMap === 'object'
-    ? dbState.staffPermissionsMap
-    : {};
+  const profiles = Array.isArray(dbState.profiles) ? dbState.profiles : [];
+  const map = {};
+  for (const profile of profiles) {
+    if (!profile?.id) continue;
+    map[profile.id] = {
+      permissionRole: normalizeRoleKey(profile.role_id || 'cashier'),
+      capabilities:
+        profile.custom_permissions && typeof profile.custom_permissions === 'object'
+          ? profile.custom_permissions
+          : {},
+      updatedAt: profile.updated_at || null,
+    };
+  }
+  return map;
 }
 
 export function getAccessControlUsers() {
   const profiles = Array.isArray(dbState.profiles) ? dbState.profiles : [];
-  const staffMembers = Array.isArray(dbState.staffMembers) ? dbState.staffMembers : [];
-  const overrides = getStaffPermissionOverrides();
-  const matchedStaffIds = new Set();
 
-  const findLinkedStaff = (profile) => {
-    const pEmail = String(profile?.email || '').trim().toLowerCase();
-    return (
-      staffMembers.find(
-        (s) =>
-          (profile?.staff_id && s.id === profile.staff_id) ||
-          (s.authUserId && s.authUserId === profile.id) ||
-          (pEmail && s.email && String(s.email).trim().toLowerCase() === pEmail),
-      ) || null
-    );
-  };
-
-  const mapUnifiedUser = (profile, staff) => {
-    const id = staff?.id || profile?.id;
-    const profileId = profile?.id || staff?.authUserId || null;
-    const email = profile?.email || staff?.email || '';
-    const cleanName =
-      profile?.full_name ||
-      staff?.name ||
-      formatDisplayNameFromEmail(email) ||
-      'Pengguna';
-    const overrideEntry = overrides[id] || (profileId ? overrides[profileId] : null);
-    const rawRole =
-      overrideEntry?.permissionRole ||
-      profile?.role_id ||
-      staff?.permissionRole ||
-      staff?.role ||
-      'cashier';
-    const permissionRole = normalizeRoleKey(rawRole);
-    const roleMeta =
-      PERMISSION_ROLES.find((r) => r.id === permissionRole) || PERMISSION_ROLES[3];
-    const isInactive =
-      profile?.status === 'inactive' ||
-      profile?.is_active === false ||
-      staff?.status === 'inactive';
-    const customPermissions =
-      profile?.custom_permissions &&
-      typeof profile.custom_permissions === 'object' &&
-      Object.keys(profile.custom_permissions).length > 0
-        ? profile.custom_permissions
-        : overrideEntry?.capabilities && typeof overrideEntry.capabilities === 'object'
-          ? overrideEntry.capabilities
+  const merged = profiles
+    .filter((profile) => Boolean(profile?.id))
+    .map((profile) => {
+      const email = profile.email || '';
+      const cleanName =
+        String(profile.full_name || '').trim() ||
+        formatDisplayNameFromEmail(email) ||
+        'Pengguna';
+      const permissionRole = normalizeRoleKey(profile.role_id || 'cashier');
+      const roleMeta =
+        PERMISSION_ROLES.find((r) => r.id === permissionRole) || PERMISSION_ROLES[1];
+      const isInactive =
+        profile.status === 'inactive' || profile.is_active === false;
+      const customPermissions =
+        profile.custom_permissions &&
+        typeof profile.custom_permissions === 'object' &&
+        Object.keys(profile.custom_permissions).length > 0
+          ? profile.custom_permissions
           : {};
 
-    return {
-      id,
-      profileId,
-      authUserId: profile?.id || staff?.authUserId || null,
-      staffId: staff?.id || profile?.staff_id || null,
-      name: cleanName,
-      initials: deriveUserInitials(cleanName, email),
-      avatarTone: staff?.avatarTone || (permissionRole === 'owner' ? 'amber' : 'teal'),
-      phone: staff?.phone || '',
-      email,
-      role: staff?.role || permissionRole,
-      permissionRole,
-      position: staff?.position || roleMeta.labelId,
-      status: isInactive ? 'inactive' : 'active',
-      hasAuthAccount: Boolean(profile?.id || staff?.authUserId),
-      lastLoginAt: profile?.last_login_at || staff?.lastLoginAt || null,
-      customPermissions,
-      passwordMeta:
-        staff?.passwordMeta ||
-        (profile?.id
-          ? {
-              passwordConfigured: true,
-              passwordSet: true,
-              updatedAt: profile.updated_at || null,
-            }
-          : null),
-    };
-  };
-
-  const merged = [];
-  for (const profile of profiles) {
-    const linked = findLinkedStaff(profile);
-    if (linked) matchedStaffIds.add(linked.id);
-    merged.push(mapUnifiedUser(profile, linked));
-  }
-  for (const staff of staffMembers) {
-    if (!matchedStaffIds.has(staff.id)) {
-      merged.push(mapUnifiedUser(null, staff));
-    }
-  }
+      return {
+        id: profile.id,
+        profileId: profile.id,
+        authUserId: profile.id,
+        name: cleanName,
+        initials: deriveUserInitials(cleanName, email),
+        avatarTone: permissionRole === 'owner' ? 'amber' : 'teal',
+        email,
+        role: permissionRole,
+        permissionRole,
+        position: roleMeta.labelId,
+        status: isInactive ? 'inactive' : 'active',
+        hasAuthAccount: true,
+        lastLoginAt: profile.last_login_at || null,
+        customPermissions,
+        passwordMeta: {
+          passwordConfigured: true,
+          passwordSet: true,
+          updatedAt: profile.updated_at || null,
+        },
+      };
+    });
 
   const rolePriority = {
     owner: 0,
-    manager: 1,
-    supervisor: 2,
-    cashier: 3,
-    kitchen: 4,
-    logistics: 5,
+    cashier: 1,
   };
 
   return merged.sort((a, b) => {
-    if (a.hasAuthAccount !== b.hasAuthAccount) return a.hasAuthAccount ? -1 : 1;
     const pa = rolePriority[a.permissionRole] ?? 9;
     const pb = rolePriority[b.permissionRole] ?? 9;
     if (pa !== pb) return pa - pb;
@@ -160,43 +141,47 @@ export function getAccessControlUsers() {
   });
 }
 
-export function resolvePermissionRoleForStaff(staffMember) {
-  if (!staffMember) return 'cashier';
-  const overrides = getStaffPermissionOverrides();
-  const overrideRole =
-    overrides[staffMember.id]?.permissionRole ||
-    (staffMember.profileId ? overrides[staffMember.profileId]?.permissionRole : null);
-  if (overrideRole) return normalizeRoleKey(overrideRole);
-  if (staffMember.permissionRole) return normalizeRoleKey(staffMember.permissionRole);
-  if (staffMember.role_id) return normalizeRoleKey(staffMember.role_id);
-  const roleMeta = STAFF_ROLES.find((r) => r.id === staffMember.role);
-  return roleMeta ? normalizeRoleKey(roleMeta.permissionRole) : normalizeRoleKey(staffMember.role);
+export function resolvePermissionRoleForStaff(userObj) {
+  if (!userObj) return 'cashier';
+  if (userObj.permissionRole) return normalizeRoleKey(userObj.permissionRole);
+  if (userObj.role_id) return normalizeRoleKey(userObj.role_id);
+  return normalizeRoleKey(userObj.role);
 }
 
-export function getStaffEffectivePermissions(staffMember) {
-  if (!staffMember) {
+export function getStaffEffectivePermissions(userObj) {
+  if (!userObj) {
     return { ...INITIAL_ROLE_PERMISSIONS.cashier };
   }
   const matrix = getRolePermissionsMatrix();
-  const overrides = getStaffPermissionOverrides();
-  const permRole = resolvePermissionRoleForStaff(staffMember);
+  const permRole = resolvePermissionRoleForStaff(userObj);
   const roleBase = matrix[permRole] || INITIAL_ROLE_PERMISSIONS.cashier;
   const profileCustom =
-    staffMember.customPermissions && typeof staffMember.customPermissions === 'object'
-      ? staffMember.customPermissions
-      : {};
-  const staffOverride =
-    overrides[staffMember.id]?.capabilities ||
-    (staffMember.profileId ? overrides[staffMember.profileId]?.capabilities : null) ||
-    {};
-  return { ...roleBase, ...profileCustom, ...staffOverride };
+    userObj.customPermissions && typeof userObj.customPermissions === 'object'
+      ? userObj.customPermissions
+      : userObj.custom_permissions && typeof userObj.custom_permissions === 'object'
+        ? userObj.custom_permissions
+        : {};
+  const merged = { ...roleBase, ...profileCustom };
+  if (permRole === 'owner') {
+    return {
+      ...merged,
+      view: true,
+      create: true,
+      update: true,
+      archive: true,
+      export: true,
+      financial_access: true,
+      staff_management: true,
+    };
+  }
+  return merged;
 }
 
-export function hasCustomPermissionOverrides(staffMember) {
+export function hasCustomPermissionOverrides(userObj) {
   const matrix = getRolePermissionsMatrix();
-  const permRole = resolvePermissionRoleForStaff(staffMember);
+  const permRole = resolvePermissionRoleForStaff(userObj);
   const roleDefaults = matrix[permRole] || INITIAL_ROLE_PERMISSIONS.cashier;
-  const effective = getStaffEffectivePermissions(staffMember);
+  const effective = getStaffEffectivePermissions(userObj);
   let addedCount = 0;
   let removedCount = 0;
 
@@ -217,13 +202,13 @@ export function hasCustomPermissionOverrides(staffMember) {
   };
 }
 
-export function hasStaffCapability(staffMember, capability) {
-  const perms = getStaffEffectivePermissions(staffMember);
+export function hasStaffCapability(userObj, capability) {
+  const perms = getStaffEffectivePermissions(userObj);
   return Boolean(perms[capability]);
 }
 
-export function assertPermission(actorStaff, capability) {
-  if (!hasStaffCapability(actorStaff, capability)) {
+export function assertPermission(actorUser, capability) {
+  if (!hasStaffCapability(actorUser, capability)) {
     throw new Error(
       `Akses ditolak: peran Anda tidak memiliki izin "${capability}" untuk fitur ini.`,
     );
@@ -352,17 +337,29 @@ export function logUserAccessAudit({
 
 export async function updateRolePermissionMatrix(roleId, capabilitiesPatch, actorName) {
   const client = requireSupabaseClient();
+  const normalizedRole = normalizeRoleKey(roleId);
   const current = getRolePermissionsMatrix();
-  const existingRole = current[roleId];
+  const existingRole = current[normalizedRole];
   if (!existingRole) {
     throw new Error('Role akses tidak ditemukan.');
   }
 
-  const nextCapabilities = { ...existingRole, ...capabilitiesPatch };
+  const nextCapabilities = {};
+  for (const cap of PERMISSION_CAPABILITIES) {
+    nextCapabilities[cap.id] = Boolean(
+      capabilitiesPatch?.[cap.id] ?? existingRole[cap.id],
+    );
+  }
+
+  if (normalizedRole === 'owner') {
+    nextCapabilities.view = true;
+    nextCapabilities.staff_management = true;
+  }
+
   const { error } = await client
     .from('roles')
     .update({ capabilities: nextCapabilities })
-    .eq('id', roleId);
+    .eq('id', normalizedRole);
 
   if (error) {
     throw new Error(
@@ -376,25 +373,226 @@ export async function updateRolePermissionMatrix(roleId, capabilitiesPatch, acto
 
   const updated = {
     ...current,
-    [roleId]: nextCapabilities,
+    [normalizedRole]: nextCapabilities,
   };
   dbState.rolePermissionsMatrix = updated;
   emitDataSync('permissions');
 
-  const roleInfo = PERMISSION_ROLES.find((r) => r.id === roleId);
+  const roleInfo = PERMISSION_ROLES.find((r) => r.id === normalizedRole);
   await recordAccessAuditLog({
-    entityId: roleId,
+    entityId: normalizedRole,
     category: 'role',
     action: 'role_updated',
     actorName: actorName || getActiveActorName(),
-    targetLabel: roleInfo?.labelId || roleId,
-    summaryId: `Izin default role "${roleInfo?.labelId || roleId}" diperbarui.`,
-    summaryEn: `Default permissions updated for role "${roleInfo?.labelEn || roleId}".`,
+    targetLabel: roleInfo?.labelId || normalizedRole,
+    summaryId: `Izin default role "${roleInfo?.labelId || normalizedRole}" diperbarui.`,
+    summaryEn: `Default permissions updated for role "${roleInfo?.labelEn || normalizedRole}".`,
   }).catch(() => {});
 
   return {
     matrix: updated,
     endpoint: PERMISSION_API_ENDPOINTS.GET_ROLES,
+  };
+}
+
+export async function createSystemUserAccount(
+  payload,
+  actorName = getActiveActorName(),
+  lang = 'ID',
+) {
+  const client = requireSupabaseClient();
+  const allAccessUsers = getAccessControlUsers();
+  const validation = validateNewUserAccount(payload, allAccessUsers, lang);
+  if (!validation.isValid) {
+    const firstErr = Object.values(validation.errors)[0];
+    const err = new Error(firstErr || 'Data akun pengguna belum valid.');
+    err.fieldErrors = validation.errors;
+    throw err;
+  }
+
+  const permRole = normalizeRoleKey(payload.permissionRole || 'cashier');
+  const cleanEmail = String(payload.email).trim().toLowerCase();
+  const cleanName = String(payload.name).trim();
+  const status = payload.status === 'inactive' ? 'inactive' : 'active';
+
+  const { data: fnData, error: fnError } = await client.functions.invoke(
+    'admin-manage-users',
+    {
+      body: {
+        action: 'create_user',
+        email: cleanEmail,
+        password: payload.newPassword,
+        fullName: cleanName,
+        roleId: permRole,
+        status,
+        customPermissions:
+          payload.capabilities && typeof payload.capabilities === 'object'
+            ? payload.capabilities
+            : {},
+      },
+    },
+  );
+
+  if (fnError || !fnData?.ok || !fnData?.user?.id) {
+    const rawMsg =
+      fnData?.error ||
+      fnError?.message ||
+      'Gagal membuat user melalui Edge Function admin-manage-users.';
+    const isDeployMissing =
+      /failed to send|not found|404|fetch|relay|edge function/i.test(String(rawMsg));
+    const err = new Error(
+      isDeployMissing
+        ? lang === 'EN'
+          ? 'Edge Function "admin-manage-users" is not deployed yet. Deploy the function to add confirmed users directly, or ask the user to register via /register.'
+          : 'Edge Function "admin-manage-users" belum di-deploy ke Supabase. Deploy Edge Function terlebih dahulu untuk membuat akun langsung oleh Owner, atau arahkan pengguna mendaftar via halaman /register.'
+        : rawMsg,
+    );
+    err.isEdgeFunctionMissing = isDeployMissing;
+    throw err;
+  }
+
+  const authUid = fnData.user.id;
+  const fallbackProfile = {
+    id: authUid,
+    full_name: cleanName,
+    email: cleanEmail,
+    role_id: permRole,
+    status,
+    is_active: status !== 'inactive',
+    custom_permissions:
+      payload.capabilities && typeof payload.capabilities === 'object'
+        ? payload.capabilities
+        : {},
+    created_at: getCurrentIsoNowWib(),
+    updated_at: getCurrentIsoNowWib(),
+  };
+
+  const nextProfile = fnData.profile || fallbackProfile;
+  dbState.profiles = [
+    nextProfile,
+    ...(Array.isArray(dbState.profiles) ? dbState.profiles : []).filter(
+      (p) => p.id !== authUid,
+    ),
+  ];
+
+  emitDataSync('permissions');
+
+  return {
+    user: {
+      id: authUid,
+      name: cleanName,
+      email: cleanEmail,
+      role: permRole,
+      status,
+    },
+    profile: nextProfile,
+    endpoint: PERMISSION_API_ENDPOINTS.CREATE_USER,
+  };
+}
+
+export async function updateUserBasicInfo(
+  userId,
+  payload,
+  actorName = getActiveActorName(),
+  lang = 'ID',
+) {
+  const client = requireSupabaseClient();
+  const allAccessUsers = getAccessControlUsers();
+  const target = allAccessUsers.find(
+    (u) => u.id === userId || u.profileId === userId || u.authUserId === userId,
+  );
+  if (!target) {
+    throw new Error('Akun pengguna tidak ditemukan.');
+  }
+
+  const validation = validateBasicUserInfo(payload, allAccessUsers, target.id, lang);
+  if (!validation.isValid) {
+    const firstErr = Object.values(validation.errors)[0];
+    const err = new Error(firstErr || 'Informasi dasar pengguna tidak valid.');
+    err.fieldErrors = validation.errors;
+    throw err;
+  }
+
+  const nextStatus = payload.status === 'inactive' ? 'inactive' : 'active';
+  if (
+    nextStatus === 'inactive' &&
+    (target.permissionRole === 'owner' || target.role === 'owner')
+  ) {
+    throw new Error(
+      'Akun Owner utama tidak dapat dinonaktifkan untuk menjaga otorisasi sistem.',
+    );
+  }
+
+  const statusChanged = nextStatus !== target.status;
+  const cleanName = String(payload.name).trim();
+  const cleanEmail = String(payload.email).trim().toLowerCase();
+  const realProfileId = target.profileId || target.id;
+
+  const { data: profData, error: profErr } = await client
+    .from('profiles')
+    .update({
+      full_name: cleanName,
+      email: cleanEmail,
+      status: nextStatus,
+      is_active: nextStatus !== 'inactive',
+    })
+    .eq('id', realProfileId)
+    .select('*')
+    .single();
+
+  if (profErr) {
+    throw new Error(
+      formatSupabaseError(
+        profErr,
+        'Gagal memperbarui informasi profil pengguna di database.',
+        'Failed to update user profile info in database.',
+      ),
+    );
+  }
+
+  if (profData) {
+    dbState.profiles = (dbState.profiles || []).map((p) =>
+      p.id === realProfileId ? profData : p,
+    );
+    if (dbState.activeUserId && realProfileId === dbState.activeUserId) {
+      dbState.profile = profData;
+    }
+  }
+
+  emitDataSync('permissions');
+
+  await recordAccessAuditLog({
+    actorName,
+    targetUserId: realProfileId,
+    entityId: realProfileId,
+    targetLabel: `${cleanName} (${cleanEmail})`,
+    category: statusChanged ? 'status' : 'user',
+    action: statusChanged
+      ? nextStatus === 'inactive'
+        ? 'deactivated'
+        : 'reactivated'
+      : 'user_updated',
+    summaryId: statusChanged
+      ? nextStatus === 'inactive'
+        ? `Akun ${cleanName} (${cleanEmail}) dinonaktifkan.`
+        : `Akun ${cleanName} (${cleanEmail}) diaktifkan kembali.`
+      : `Informasi dasar akun ${cleanName} (${cleanEmail}) diperbarui.`,
+    summaryEn: statusChanged
+      ? nextStatus === 'inactive'
+        ? `Account ${cleanName} (${cleanEmail}) deactivated.`
+        : `Account ${cleanName} (${cleanEmail}) reactivated.`
+      : `Basic account info updated for ${cleanName} (${cleanEmail}).`,
+  }).catch(() => {});
+
+  return {
+    user: {
+      ...target,
+      name: cleanName,
+      email: cleanEmail,
+      status: nextStatus,
+    },
+    profile: profData,
+    endpoint: PERMISSION_API_ENDPOINTS.UPDATE_USER,
   };
 }
 
@@ -428,102 +626,37 @@ export async function updateStaffPermissions({
   const effectiveCapabilities = matchesRoleDefault ? {} : normalizedCaps;
 
   const targetUser = getAccessControlUsers().find(
-    (u) => u.id === staffId || u.profileId === staffId || u.staffId === staffId,
+    (u) => u.id === staffId || u.profileId === staffId || u.authUserId === staffId,
   );
-  const realStaffId =
-    targetUser?.staffId ||
-    (String(staffId || '').startsWith('STF-') ? staffId : null);
   const realProfileId =
-    profileId ||
-    authUserId ||
-    targetUser?.profileId ||
-    (!realStaffId ? staffId : null);
+    profileId || authUserId || targetUser?.profileId || staffId;
 
-  let savedRowUpdatedAt = getCurrentIsoNowWib();
+  const { data: profData, error: profError } = await client
+    .from('profiles')
+    .update({
+      role_id: normalizedRole,
+      custom_permissions: effectiveCapabilities,
+    })
+    .eq('id', realProfileId)
+    .select('*')
+    .single();
 
-  if (realProfileId) {
-    const { data: profData, error: profError } = await client
-      .from('profiles')
-      .update({
-        role_id: normalizedRole,
-        custom_permissions: effectiveCapabilities,
-      })
-      .eq('id', realProfileId)
-      .select('*')
-      .single();
-
-    if (profError) {
-      throw new Error(
-        formatSupabaseError(
-          profError,
-          'Gagal memperbarui role dan izin profil akun di database.',
-          'Failed to update account profile role and permissions in database.',
-        ),
-      );
-    }
-
-    if (profData) {
-      savedRowUpdatedAt = profData.updated_at || savedRowUpdatedAt;
-      dbState.profiles = (dbState.profiles || []).map((p) =>
-        p.id === realProfileId ? profData : p,
-      );
-    }
-  }
-
-  if (realStaffId) {
-    const { data, error } = await client
-      .from('staff_permissions')
-      .upsert(
-        {
-          staff_id: realStaffId,
-          permission_role: normalizedRole,
-          capabilities: effectiveCapabilities,
-        },
-        { onConflict: 'staff_id' },
-      )
-      .select('*')
-      .single();
-
-    if (error) {
-      throw new Error(
-        formatSupabaseError(
-          error,
-          'Gagal menyimpan hak akses staf ke database.',
-          'Failed to save staff permissions to database.',
-        ),
-      );
-    }
-
-    savedRowUpdatedAt = data?.updated_at || savedRowUpdatedAt;
-
-    await client
-      .from('staff_members')
-      .update({
-        permission_role: normalizedRole,
-      })
-      .eq('id', realStaffId);
-  }
-
-  const overrideKey = realStaffId || realProfileId || staffId;
-  const nextOverrides = {
-    ...getStaffPermissionOverrides(),
-    [overrideKey]: {
-      permissionRole: normalizedRole,
-      capabilities: effectiveCapabilities,
-      updatedAt: savedRowUpdatedAt,
-    },
-  };
-  dbState.staffPermissionsMap = nextOverrides;
-  if (realStaffId) {
-    dbState.staffMembers = (dbState.staffMembers || []).map((m) =>
-      m.id === realStaffId
-        ? {
-            ...m,
-            permissionRole: normalizedRole,
-          }
-        : m,
+  if (profError) {
+    throw new Error(
+      formatSupabaseError(
+        profError,
+        'Gagal memperbarui role dan izin profil akun di database.',
+        'Failed to update account profile role and permissions in database.',
+      ),
     );
   }
+
+  if (profData) {
+    dbState.profiles = (dbState.profiles || []).map((p) =>
+      p.id === realProfileId ? profData : p,
+    );
+  }
+
   if (dbState.activeUserId && realProfileId === dbState.activeUserId && dbState.profile) {
     dbState.profile = {
       ...dbState.profile,
@@ -535,111 +668,63 @@ export async function updateStaffPermissions({
 
   const roleInfo = PERMISSION_ROLES.find((r) => r.id === normalizedRole);
   await recordAccessAuditLog({
-    entityId: overrideKey,
+    entityId: realProfileId,
     targetUserId: realProfileId,
     category: 'permission',
     action: 'staff_permission_updated',
     actorName: actorName || getActiveActorName(),
-    targetLabel: `${staffName} (${targetUser?.email || overrideKey})`,
+    targetLabel: `${staffName} (${targetUser?.email || realProfileId})`,
     summaryId: `Role (${roleInfo?.labelId || normalizedRole}) & izin spesifik ${staffName} diperbarui.`,
     summaryEn: `Role (${roleInfo?.labelEn || normalizedRole}) & permissions updated for ${staffName}.`,
   }).catch(() => {});
 
   return {
-    overrides: nextOverrides,
+    overrides: getStaffPermissionOverrides(),
     endpoint: PERMISSION_API_ENDPOINTS.UPDATE_STAFF_PERMISSIONS,
   };
 }
 
 export async function resetStaffPermissionsToRoleDefault(
-  staffId,
-  staffName,
+  userId,
+  userName,
   permissionRole,
   actorName,
 ) {
   const client = requireSupabaseClient();
-  const overrides = getStaffPermissionOverrides();
   const targetUser = getAccessControlUsers().find(
-    (u) => u.id === staffId || u.profileId === staffId || u.staffId === staffId,
+    (u) => u.id === userId || u.profileId === userId || u.authUserId === userId,
   );
-  const realStaffId =
-    targetUser?.staffId ||
-    (String(staffId || '').startsWith('STF-') ? staffId : null);
-  const realProfileId =
-    targetUser?.profileId || (!realStaffId ? staffId : null);
+  const realProfileId = targetUser?.profileId || userId;
   const resolvedRole = normalizeRoleKey(
-    permissionRole ||
-      targetUser?.permissionRole ||
-      overrides[staffId]?.permissionRole ||
-      'cashier',
+    permissionRole || targetUser?.permissionRole || 'cashier',
   );
 
-  let updatedAt = getCurrentIsoNowWib();
+  const { data: profData, error: profErr } = await client
+    .from('profiles')
+    .update({
+      role_id: resolvedRole,
+      custom_permissions: {},
+    })
+    .eq('id', realProfileId)
+    .select('*')
+    .single();
 
-  if (realProfileId) {
-    const { data: profData, error: profErr } = await client
-      .from('profiles')
-      .update({
-        role_id: resolvedRole,
-        custom_permissions: {},
-      })
-      .eq('id', realProfileId)
-      .select('*')
-      .single();
-
-    if (profErr) {
-      throw new Error(
-        formatSupabaseError(
-          profErr,
-          'Gagal mereset izin profil akun ke default role.',
-          'Failed to reset profile permissions to role defaults.',
-        ),
-      );
-    }
-    if (profData) {
-      updatedAt = profData.updated_at || updatedAt;
-      dbState.profiles = (dbState.profiles || []).map((p) =>
-        p.id === realProfileId ? profData : p,
-      );
-    }
+  if (profErr) {
+    throw new Error(
+      formatSupabaseError(
+        profErr,
+        'Gagal mereset izin profil akun ke default role.',
+        'Failed to reset profile permissions to role defaults.',
+      ),
+    );
   }
 
-  if (realStaffId) {
-    const { data, error } = await client
-      .from('staff_permissions')
-      .upsert(
-        {
-          staff_id: realStaffId,
-          permission_role: resolvedRole,
-          capabilities: {},
-        },
-        { onConflict: 'staff_id' },
-      )
-      .select('*')
-      .single();
-
-    if (error) {
-      throw new Error(
-        formatSupabaseError(
-          error,
-          'Gagal mereset hak akses staf ke default role di database.',
-          'Failed to reset staff permissions in database.',
-        ),
-      );
-    }
-    updatedAt = data?.updated_at || updatedAt;
+  if (profData) {
+    dbState.profiles = (dbState.profiles || []).map((p) =>
+      p.id === realProfileId ? profData : p,
+    );
   }
 
-  const overrideKey = realStaffId || realProfileId || staffId;
-  const nextOverrides = {
-    ...overrides,
-    [overrideKey]: {
-      permissionRole: resolvedRole,
-      capabilities: {},
-      updatedAt,
-    },
-  };
-  dbState.staffPermissionsMap = nextOverrides;
   if (dbState.activeUserId && realProfileId === dbState.activeUserId && dbState.profile) {
     dbState.profile = {
       ...dbState.profile,
@@ -651,18 +736,18 @@ export async function resetStaffPermissionsToRoleDefault(
 
   const roleInfo = PERMISSION_ROLES.find((r) => r.id === resolvedRole);
   await recordAccessAuditLog({
-    entityId: overrideKey,
+    entityId: realProfileId,
     targetUserId: realProfileId,
     category: 'permission',
     action: 'permission_reset',
     actorName: actorName || getActiveActorName(),
-    targetLabel: `${staffName} (${targetUser?.email || overrideKey})`,
-    summaryId: `Izin ${staffName} dikembalikan ke default role "${roleInfo?.labelId || resolvedRole}".`,
-    summaryEn: `Permissions for ${staffName} reset to "${roleInfo?.labelEn || resolvedRole}" role defaults.`,
+    targetLabel: `${userName} (${targetUser?.email || realProfileId})`,
+    summaryId: `Izin ${userName} dikembalikan ke default role "${roleInfo?.labelId || resolvedRole}".`,
+    summaryEn: `Permissions for ${userName} reset to "${roleInfo?.labelEn || resolvedRole}" role defaults.`,
   }).catch(() => {});
 
   return {
-    overrides: nextOverrides,
+    overrides: getStaffPermissionOverrides(),
     permissionRole: resolvedRole,
   };
 }
@@ -672,21 +757,20 @@ export function getPasswordMetadataMap() {
   for (const member of getAccessControlUsers()) {
     if (member.passwordMeta && typeof member.passwordMeta === 'object') {
       map[member.id] = member.passwordMeta;
-      if (member.profileId) map[member.profileId] = member.passwordMeta;
     }
   }
   return map;
 }
 
-export function getUserPasswordPolicyState(staffMember) {
+export function getUserPasswordPolicyState(userObj) {
   const metaMap = getPasswordMetadataMap();
-  const entry = metaMap[staffMember?.id] || (staffMember?.profileId ? metaMap[staffMember.profileId] : null);
+  const entry = metaMap[userObj?.id] || (userObj?.profileId ? metaMap[userObj.profileId] : null);
   return {
     passwordConfigured: Boolean(
-      entry?.passwordConfigured ?? entry?.passwordSet ?? Boolean(staffMember?.email),
+      entry?.passwordConfigured ?? entry?.passwordSet ?? Boolean(userObj?.email),
     ),
     hasSessionDigest: Boolean(
-      (staffMember?.id && sessionPasswordDigestStore.has(staffMember.id)) ||
+      (userObj?.id && sessionPasswordDigestStore.has(userObj.id)) ||
         entry?.passwordConfigured,
     ),
     updatedAt: entry?.updatedAt || null,
@@ -717,12 +801,10 @@ export async function updateUserPassword({
   }
 
   const targetUser = getAccessControlUsers().find(
-    (u) => u.id === staffId || u.profileId === staffId || u.staffId === staffId,
+    (u) => u.id === staffId || u.profileId === staffId || u.authUserId === staffId,
   );
   const resolvedEmail = String(email || targetUser?.email || '').trim().toLowerCase();
-  const targetAuthUserId =
-    targetUser?.authUserId ||
-    (!String(staffId || '').startsWith('STF-') ? staffId : null);
+  const targetAuthUserId = targetUser?.authUserId || targetUser?.id || staffId;
 
   const isSelf =
     Boolean(dbState.activeUserId) &&
@@ -748,8 +830,8 @@ export async function updateUserPassword({
     if (!targetAuthUserId) {
       const noAuthErr = new Error(
         lang === 'EN'
-          ? 'This user does not have a linked Supabase Auth account yet. Create an Auth account or send a password setup email.'
-          : 'Akun ini belum terhubung ke Supabase Auth. Buat akun Auth terlebih dahulu.',
+          ? 'This user does not have a linked Supabase Auth account yet.'
+          : 'Akun ini belum terhubung ke Supabase Auth.',
       );
       noAuthErr.canFallbackResetEmail = Boolean(resolvedEmail);
       noAuthErr.targetEmail = resolvedEmail;
@@ -792,40 +874,16 @@ export async function updateUserPassword({
 
   const nowIso = getCurrentIsoNowWib();
   const actor = actorName || getActiveActorName();
-  const nextPasswordMeta = {
-    passwordConfigured: true,
-    passwordSet: true,
-    updatedAt: nowIso,
-    mustChangeOnNextLogin: Boolean(mustChangeOnNextLogin),
-    requireReset: Boolean(mustChangeOnNextLogin),
-    updatedBy: actor,
-    strengthLevel: validation.strength.level,
-  };
-
-  const realStaffId =
-    targetUser?.staffId ||
-    (String(staffId || '').startsWith('STF-') ? staffId : null);
-
-  if (realStaffId) {
-    await client
-      .from('staff_members')
-      .update({ password_meta: nextPasswordMeta })
-      .eq('id', realStaffId);
-
-    dbState.staffMembers = (dbState.staffMembers || []).map((m) =>
-      m.id === realStaffId ? { ...m, passwordMeta: nextPasswordMeta } : m,
-    );
-  }
-
+  sessionPasswordDigestStore.set(targetAuthUserId, nowIso);
   emitDataSync('permissions');
 
   await recordAccessAuditLog({
-    entityId: realStaffId || targetAuthUserId || staffId,
+    entityId: targetAuthUserId,
     targetUserId: targetAuthUserId,
     category: 'password',
     action: 'password_updated',
     actorName: actor,
-    targetLabel: `${staffName} (${resolvedEmail || staffId})`,
+    targetLabel: `${staffName} (${resolvedEmail || targetAuthUserId})`,
     summaryId: isSelf
       ? `Password akun ${staffName} diperbarui langsung di Supabase Auth.`
       : `Password akun ${staffName} diperbarui ke Supabase Auth oleh ${actor}.`,
@@ -927,9 +985,8 @@ export async function verifyUserLoginCredentials({
 
 export async function fetchPermissionCatalog() {
   const client = requireSupabaseClient();
-  const [rolesRes, permRes, profilesRes, accessAuditRes, auditRes] = await Promise.all([
+  const [rolesRes, profilesRes, accessAuditRes, auditRes] = await Promise.all([
     client.from('roles').select('*').order('id', { ascending: true }),
-    client.from('staff_permissions').select('*'),
     client
       .from('profiles')
       .select('*')
@@ -949,7 +1006,7 @@ export async function fetchPermissionCatalog() {
       .limit(80),
   ]);
 
-  const err = rolesRes.error || permRes.error || auditRes.error;
+  const err = rolesRes.error || auditRes.error;
   if (err) {
     throw new Error(
       formatSupabaseError(
@@ -960,22 +1017,15 @@ export async function fetchPermissionCatalog() {
     );
   }
 
-  dbState.roles = (rolesRes.data || []).map(mapRoleFromDb);
+  const allowedRoleIds = new Set(PERMISSION_ROLES.map((r) => r.id));
+  dbState.roles = (rolesRes.data || [])
+    .map(mapRoleFromDb)
+    .filter((r) => allowedRoleIds.has(r.id));
   const matrix = {};
   dbState.roles.forEach((role) => {
     matrix[role.id] = { ...(role.capabilities || {}) };
   });
   dbState.rolePermissionsMatrix = matrix;
-
-  const permMap = {};
-  (permRes.data || []).forEach((row) => {
-    permMap[row.staff_id] = {
-      permissionRole: row.permission_role,
-      capabilities: row.capabilities || {},
-      updatedAt: row.updated_at,
-    };
-  });
-  dbState.staffPermissionsMap = permMap;
 
   if (Array.isArray(profilesRes?.data)) {
     dbState.profiles = profilesRes.data;
@@ -1012,16 +1062,6 @@ export async function fetchPermissionCatalog() {
 }
 
 export async function fetchAccessControlDirectory() {
-  const client = requireSupabaseClient();
-  const staffRes = await client
-    .from('staff_members')
-    .select('*')
-    .order('created_at', { ascending: true });
-
-  if (!staffRes.error && Array.isArray(staffRes.data)) {
-    dbState.staffMembers = staffRes.data.map(mapStaffFromDb);
-  }
-
   const catalog = await fetchPermissionCatalog();
   const allUsers = catalog.users;
 

@@ -6,14 +6,7 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
-const ALLOWED_ROLES = new Set([
-  'owner',
-  'manager',
-  'supervisor',
-  'cashier',
-  'kitchen',
-  'logistics',
-]);
+const ALLOWED_ROLES = new Set(['owner', 'cashier']);
 
 function jsonResponse(body: Record<string, unknown>, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -24,18 +17,9 @@ function jsonResponse(body: Record<string, unknown>, status = 200) {
 
 function normalizeRoleId(role: unknown): string {
   const raw = String(role ?? 'cashier').trim().toLowerCase();
-  if (raw === 'admin') return 'manager';
-  if (raw === 'kasir') return 'cashier';
-  if (raw === 'finance' || raw === 'accounting') return 'supervisor';
-  if (raw === 'inventory') return 'logistics';
+  if (raw === 'owner') return 'owner';
+  if (raw === 'kasir' || raw === 'cashier') return 'cashier';
   return ALLOWED_ROLES.has(raw) ? raw : 'cashier';
-}
-
-function deriveInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return 'US';
 }
 
 Deno.serve(async (req: Request) => {
@@ -91,10 +75,10 @@ Deno.serve(async (req: Request) => {
     !callerProfile ||
     callerProfile.is_active === false ||
     callerProfile.status === 'inactive' ||
-    !['owner', 'manager'].includes(callerProfile.role_id)
+    callerProfile.role_id !== 'owner'
   ) {
     return jsonResponse(
-      { error: 'Akses ditolak: hanya Owner atau Admin aktif yang diizinkan.' },
+      { error: 'Akses ditolak: hanya Owner aktif yang diizinkan.' },
       403,
     );
   }
@@ -115,8 +99,6 @@ Deno.serve(async (req: Request) => {
     const fullName = String(body.fullName ?? '').trim();
     const roleId = normalizeRoleId(body.roleId ?? 'cashier');
     const status = body.status === 'inactive' ? 'inactive' : 'active';
-    const position = String(body.position ?? '').trim();
-    const phone = String(body.phone ?? '').trim();
     const customPermissions =
       body.customPermissions && typeof body.customPermissions === 'object'
         ? body.customPermissions
@@ -151,30 +133,12 @@ Deno.serve(async (req: Request) => {
     }
 
     const authUid = createdAuth.user.id;
-    const staffId = String(body.staffId ?? '').trim() || null;
-
-    if (staffId) {
-      await supabaseAdmin
-        .from('staff_members')
-        .update({
-          auth_user_id: authUid,
-          name: fullName,
-          initials: deriveInitials(fullName),
-          email,
-          phone: phone || null,
-          position: position || undefined,
-          permission_role: roleId,
-          status,
-        })
-        .eq('id', staffId);
-    }
 
     const { data: upsertedProfile, error: upsertErr } = await supabaseAdmin
       .from('profiles')
       .upsert(
         {
           id: authUid,
-          staff_id: staffId,
           full_name: fullName,
           email,
           role_id: roleId,
@@ -191,45 +155,6 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: upsertErr.message }, 400);
     }
 
-    // Pastikan row operasional di staff_members tersinkron dengan profil baru
-    let syncedStaff = null;
-    const { data: existingStaff } = await supabaseAdmin
-      .from('staff_members')
-      .select('*')
-      .or(`profile_id.eq.${authUid},auth_user_id.eq.${authUid},email.ilike.${email}`)
-      .limit(1)
-      .maybeSingle();
-
-    if (existingStaff?.id) {
-      const staffPatch: Record<string, unknown> = {
-        profile_id: authUid,
-        auth_user_id: authUid,
-        name: fullName,
-        initials: deriveInitials(fullName),
-        email,
-        phone: phone || existingStaff.phone || null,
-        permission_role: roleId,
-        status,
-      };
-      if (position) staffPatch.position = position;
-      if (body.department) staffPatch.department = String(body.department);
-      if (body.defaultShiftId) staffPatch.default_shift_id = String(body.defaultShiftId);
-      if (body.shiftStartTime) staffPatch.shift_start_time = String(body.shiftStartTime);
-      if (body.shiftEndTime) staffPatch.shift_end_time = String(body.shiftEndTime);
-      if (Array.isArray(body.workDays)) staffPatch.work_days = body.workDays;
-      if (typeof body.isFlexibleShift === 'boolean') staffPatch.is_flexible_shift = body.isFlexibleShift;
-      if (body.drawerCode) staffPatch.drawer_code = String(body.drawerCode);
-
-      const { data: updatedStaff } = await supabaseAdmin
-        .from('staff_members')
-        .update(staffPatch)
-        .eq('id', existingStaff.id)
-        .select('*')
-        .maybeSingle();
-
-      syncedStaff = updatedStaff || existingStaff;
-    }
-
     await supabaseAdmin.from('access_audit_logs').insert({
       id: `ACC-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
       actor_user_id: callerUser.id,
@@ -238,7 +163,7 @@ Deno.serve(async (req: Request) => {
       target_label: `${fullName} (${email})`,
       category: 'user',
       action: 'created',
-      summary_id: `Akun ${fullName} (${email}) dibuat oleh ${actorName} dengan role ${roleId}.`,
+      summary_id: `Akun ${fullName} (${email}) dibuat oleh ${actorName} dengan role ${roleId === 'owner' ? 'Owner' : 'Kasir'}.`,
       summary_en: `Account ${fullName} (${email}) created by ${actorName} with role ${roleId}.`,
     });
 
@@ -246,7 +171,6 @@ Deno.serve(async (req: Request) => {
       ok: true,
       user: { id: authUid, email },
       profile: upsertedProfile,
-      staff: syncedStaff,
     });
   }
 
@@ -274,7 +198,7 @@ Deno.serve(async (req: Request) => {
       return jsonResponse(
         {
           error:
-            'Akun Auth user target belum terdaftar di Supabase Auth. Buat akun Auth terlebih dahulu atau gunakan reset email.',
+            'Akun Auth user target belum terdaftar di Supabase Auth. Buat akun Auth terlebih dahulu.',
         },
         404,
       );

@@ -11,7 +11,6 @@ export const OUTLET_CASHIER_SESSION = {
   },
   cashierStationBadgeId: 'KASIR AKTIF #01',
   cashierStationBadgeEn: 'ACTIVE CASHIER #01',
-  shiftCloseTime: '21:00',
 };
 
 export const TRANSACTION_CATEGORIES = {
@@ -193,7 +192,7 @@ export const NON_CASH_ACCOUNTS = [
 // Baseline shift aggregates prior to the 3 most recent demo transactions so that
 // Opening Cash (500.000) + Cash Income (4.525.000 + 215.000) - Cash Expense (240.000 + 180.000) = 4.820.000.
 export const INITIAL_SHIFT_BASELINE = {
-  shiftId: 'SHIFT-INIT',
+  shiftId: 'KAS-HARIAN',
   openingCashBalance: 0,
   priorCashIncome: 0,
   priorCashIncomeCount: 0,
@@ -203,7 +202,6 @@ export const INITIAL_SHIFT_BASELINE = {
   priorNonCashIncomeCount: 0,
   priorNonCashExpense: 0,
   priorNonCashExpenseCount: 0,
-  shiftCloseTime: '21:00',
 };
 
 export const INITIAL_RECENT_POS_TRANSACTIONS = [];
@@ -296,8 +294,8 @@ export const QUICK_TRANSACTION_TEMPLATES = {
       labelEn: 'Kitchen Crew Overtime Pay',
       category: 'staff_salary',
       amount: 150000,
-      descriptionId: 'Insentif lembur produksi dapur shift sore',
-      descriptionEn: 'Afternoon shift kitchen production overtime pay',
+      descriptionId: 'Upah lembur produksi dapur harian',
+      descriptionEn: 'Daily kitchen production overtime pay',
       customerNameId: 'Kru Dapur Khas Cepu',
       customerNameEn: 'Khas Cepu Kitchen Crew',
       paymentMethod: 'cash',
@@ -318,11 +316,7 @@ export const CASHIER_SOP_ITEMS = {
     },
     {
       title: '3. Pemisahan Saldo Kas Fisik vs Transfer Bank',
-      body: 'Pembayaran transfer bank masuk langsung ke rekening gerai dan tidak pernah dihitung ke dalam saldo kas fisik laci.',
-    },
-    {
-      title: '4. Kas Opname Tutup Shift (21:00 WIB)',
-      body: 'Lakukan penghitungan uang fisik laci menjelang tutup shift menggunakan fitur Hitung Fisik (Kas Opname) dan catat alasan jika terdapat selisih.',
+      body: 'Pembayaran transfer bank masuk langsung ke rekening toko dan tidak pernah dihitung ke dalam saldo kas fisik laci.',
     },
   ],
   EN: [
@@ -332,15 +326,11 @@ export const CASHIER_SOP_ITEMS = {
     },
     {
       title: '2. Petty Cash Expenses & Physical Receipts',
-      body: 'Log every urgent ingredient purchase or outlet expense under Expenses and file the paper receipt in drawer compartment B3.',
+      body: 'Log every urgent ingredient purchase or store expense under Expenses and file the paper receipt in drawer compartment B3.',
     },
     {
       title: '3. Separating Physical Cash vs Bank Transfer',
-      body: 'Bank transfers settle directly to outlet bank accounts and never alter the physical cashier drawer balance.',
-    },
-    {
-      title: '4. End-of-Shift Cash Count (21:00 WIB)',
-      body: 'Perform a physical drawer count before shift closing via Physical Count (Cash Opname) and document any variance in the audit notes.',
+      body: 'Bank transfers settle directly to store bank accounts and never alter the physical cashier drawer balance.',
     },
   ],
 };
@@ -394,22 +384,19 @@ export const TRANSACTION_COPY = {
     quickTemplateLabelExpense: 'Rekomendasi Pengeluaran Beban Toko:',
     savingBtn: 'Menyimpan...',
     cashRegisterTitle: 'Kas Fisik Laci',
-    shiftBalancedBadge: 'Seimbang',
-    shiftVarianceBadge: 'Selisih',
+    shiftBalancedBadge: 'Aktif',
     shiftUnopenedBadge: 'Belum Buka',
     verifiedCashLabel: 'Kas Fisik Laci',
-    openingCashPrefix: 'Sesuai hitungan kas awal',
+    openingCashPrefix: 'Sesuai modal awal kasir',
     openingCashUnset: 'Kas awal belum diatur',
     setOpeningCashBtn: 'Atur Kas Awal',
     incomeLabel: 'Masuk',
     expenseLabel: 'Keluar',
     nonCashSummaryLabel: 'Transfer',
-    closeShiftPrefix: 'Tutup shift',
-    cashOpnameBtn: 'Kas Opname',
     recentTitle: 'Transaksi Terakhir',
     recentSubtitle: 'Baru saja dicatat kasir',
     seeAllLink: 'Lihat Semua',
-    sessionTotalLabel: 'Akumulasi sesi kasir ini:',
+    sessionTotalLabel: 'Akumulasi kasir hari ini:',
     transactionsUnit: 'Transaksi',
     emptyRecentTitle: 'Belum ada transaksi tercatat',
     emptyRecentDesc:
@@ -423,7 +410,6 @@ export const TRANSACTION_COPY = {
     footerBrand: 'PumpkinutFood Finance',
     footerCopyright: 'Â© 2026. Khusus Mitra UMKM Kuliner Indonesia.',
     footerGuide: 'Panduan Kasir',
-    footerTax: 'Bantuan Pajak UMKM',
     footerPrivacy: 'Privasi Data',
   },
   EN: {
@@ -477,8 +463,7 @@ export const TRANSACTION_COPY = {
     quickTemplateLabelExpense: 'Quick Store Expense Recommendations:',
     savingBtn: 'Saving...',
     cashRegisterTitle: 'Physical Drawer Cash',
-    shiftBalancedBadge: 'Balanced',
-    shiftVarianceBadge: 'Variance',
+    shiftBalancedBadge: 'Active',
     shiftUnopenedBadge: 'Closed',
     verifiedCashLabel: 'Physical Drawer Cash',
     openingCashPrefix: 'Matches opening float',
@@ -487,12 +472,10 @@ export const TRANSACTION_COPY = {
     incomeLabel: 'Inflow',
     expenseLabel: 'Outflow',
     nonCashSummaryLabel: 'Transfer',
-    closeShiftPrefix: 'Closes',
-    cashOpnameBtn: 'Cash Opname',
     recentTitle: 'Recent Transactions',
     recentSubtitle: 'Just recorded by cashier',
     seeAllLink: 'View All',
-    sessionTotalLabel: 'Current cashier session total:',
+    sessionTotalLabel: 'Current cashier total:',
     transactionsUnit: 'Transactions',
     emptyRecentTitle: 'No transactions recorded yet',
     emptyRecentDesc:
@@ -507,7 +490,6 @@ export const TRANSACTION_COPY = {
     footerBrand: 'PumpkinutFood Finance',
     footerCopyright: 'Â© 2026. Built for Indonesian Culinary SMEs.',
     footerGuide: 'Cashier Guide',
-    footerTax: 'SME Tax Help',
     footerPrivacy: 'Data Privacy',
   },
 };
@@ -585,7 +567,6 @@ export const TRANSACTION_HISTORY_COPY = {
     footerBrand: 'PumpkinutFood Finance',
     footerCopyright: 'Â© 2026. Khusus Mitra UMKM Kuliner Indonesia.',
     footerGuide: 'Panduan Kasir',
-    footerTax: 'Bantuan Pajak UMKM',
     footerPrivacy: 'Privasi Data',
   },
   EN: {
@@ -660,7 +641,6 @@ export const TRANSACTION_HISTORY_COPY = {
     footerBrand: 'PumpkinutFood Finance',
     footerCopyright: 'Â© 2026. Built for Indonesian Culinary SMEs.',
     footerGuide: 'Cashier Guide',
-    footerTax: 'SME Tax Help',
     footerPrivacy: 'Data Privacy',
   },
 };

@@ -1,7 +1,4 @@
-import {
-  INITIAL_TAX_CONFIG,
-  PERIOD_HISTORICAL_BENCHMARKS,
-} from '../constants/financialData';
+import { PERIOD_HISTORICAL_BENCHMARKS } from '../constants/financialData';
 import {
   getPeriodBounds,
   getTransactionTimestampMs,
@@ -183,8 +180,6 @@ export function calculateProfitLossStatement({
   transactions = [],
   adjustments = [],
   accountOverrides = {},
-  taxConfig = INITIAL_TAX_CONFIG,
-  goodsReceipts = [],
   period = 'month',
   customStartDate = '',
   customEndDate = '',
@@ -223,9 +218,6 @@ export function calculateProfitLossStatement({
         costToRevenueRatioPct: 0,
         operatingProfitBeforeTax: 0,
         operatingMarginPct: 0,
-        taxBaseAmount: 0,
-        taxRatePct: Number(taxConfig?.ratePct ?? 10),
-        estimatedTaxAmount: 0,
         netProfitAfterTax: 0,
         netProfitMarginPct: 0,
         shuAllocationsTotal: 0,
@@ -336,21 +328,10 @@ export function calculateProfitLossStatement({
   const totalCogsAndOpex = totalCogs + totalOpex;
   const costToRevenueRatioPct = safePercent(totalCogsAndOpex, netRevenue, 1);
 
-  // Tax calculation driven by active Tax Configuration (never hardcoded universally).
-  const taxRatePct = Math.max(0, Number(taxConfig?.ratePct ?? 10));
-  const taxBaseAmount =
-    taxConfig?.taxBaseMode === 'operating_profit'
-      ? Math.max(0, operatingProfitBeforeTax)
-      : netRevenue;
-  const estimatedTaxAmount = Math.round((taxBaseAmount * taxRatePct) / 100);
-
-  const netProfitAfterTax = operatingProfitBeforeTax - estimatedTaxAmount;
+  const netProfitAfterTax = operatingProfitBeforeTax;
   const netProfitMarginPct = safePercent(netProfitAfterTax, netRevenue, 2);
 
-  // Recompute tax & SHU accounts dynamically so everything reconciles to the exact Rupiah.
-  const posShare = netRevenue > 0 ? posRevenue / netRevenue : 0.685;
-  const taxPosAmount = Math.round(estimatedTaxAmount * posShare);
-  const taxOnlineAmount = Math.max(0, estimatedTaxAmount - taxPosAmount);
+  // Recompute SHU accounts dynamically so everything reconciles to the exact Rupiah.
   const shuReserveAmount = Math.max(0, Math.round(netProfitAfterTax * 0.3));
   const shuDistributionAmount = Math.max(0, Math.max(0, netProfitAfterTax) - shuReserveAmount);
 
@@ -382,20 +363,6 @@ export function calculateProfitLossStatement({
       ratioPct = safePercent(finalAmount, netRevenue, 1);
       ratioSuffixId = `${ratioPct.toFixed(1).replace('.', ',')}% dr Omzet`;
       ratioSuffixEn = `${ratioPct.toFixed(1)}% of Rev`;
-    } else if (acc.id === 'ACC-015') {
-      finalAmount = taxPosAmount + (accountAmountDeltas['ACC-015'] || 0);
-      ratioPct = safePercent(posRevenue, netRevenue, 1);
-      ratioSuffixId = `Tarif ${taxRatePct.toString().replace('.', ',')}% DPP`;
-      ratioSuffixEn = `${taxRatePct}% Tax Rate`;
-      freqId = `DPP Rp${Math.round(posRevenue / 100000) / 10}jt`;
-      freqEn = `Base Rp${(posRevenue / 1000000).toFixed(1)}M`;
-    } else if (acc.id === 'ACC-016') {
-      finalAmount = taxOnlineAmount + (accountAmountDeltas['ACC-016'] || 0);
-      ratioPct = safePercent(onlineRevenue, netRevenue, 1);
-      ratioSuffixId = `Tarif ${taxRatePct.toString().replace('.', ',')}% DPP`;
-      ratioSuffixEn = `${taxRatePct}% Tax Rate`;
-      freqId = `DPP Rp${Math.round(onlineRevenue / 100000) / 10}jt`;
-      freqEn = `Base Rp${(onlineRevenue / 1000000).toFixed(2)}M`;
     } else if (acc.id === 'ACC-017') {
       finalAmount = shuReserveAmount + (accountAmountDeltas['ACC-017'] || 0);
       ratioPct = 30.0;
@@ -420,17 +387,8 @@ export function calculateProfitLossStatement({
     };
   });
 
-  // Inventory stock purchases vs actual production COGS separation.
-  const liveReceiptPurchases = (goodsReceipts || []).reduce((sum, grn) => {
-    if (grn.isDemoSeed) return sum;
-    const ts = Date.parse(grn.receivedAt || `${grn.receivedDate}T12:00:00+07:00`);
-    if (Number.isFinite(ts) && (ts < bounds.startMs || ts > bounds.endMs)) {
-      return sum;
-    }
-    return sum + Math.max(0, Math.round(Number(grn.totalAmount) || 0));
-  }, 0);
-  const inventoryPurchasesTotal = liveReceiptPurchases;
-  const unusedStockValue = Math.max(0, inventoryPurchasesTotal - totalCogs);
+  const inventoryPurchasesTotal = 0;
+  const unusedStockValue = 0;
 
   const benchmark = PERIOD_HISTORICAL_BENCHMARKS[period] || PERIOD_HISTORICAL_BENCHMARKS.month;
   const revenueDeltaPct = computeDeltaPercent(netRevenue, benchmark.previousRevenue);
@@ -460,9 +418,6 @@ export function calculateProfitLossStatement({
       costToRevenueRatioPct,
       operatingProfitBeforeTax,
       operatingMarginPct,
-      taxBaseAmount,
-      taxRatePct,
-      estimatedTaxAmount,
       netProfitAfterTax,
       netProfitMarginPct,
       shuAllocationsTotal: shuReserveAmount + shuDistributionAmount,
@@ -500,7 +455,6 @@ export function buildCogsProductBreakdown({
 
       return {
         productId: product.id,
-        sku: product.sku,
         productName: product.name,
         recipeName: recipe?.name || product.name,
         ingredientsSummary: ingredientNames,

@@ -1,37 +1,14 @@
 import React from 'react';
-import {
-  AlertTriangle,
-  CheckCircle2,
-  ClipboardCheck,
-  Store,
-} from 'lucide-react';
+import { Store } from 'lucide-react';
 import { formatRupiah } from '../../utils/currency';
-import { formatWibTime } from '../../utils/dateFormatter';
 
 export default function CashReconciliationCard({
   cashierShift,
-  canAuditShift,
-  onOpenZReportModal,
   lang,
   copy,
 }) {
   const isId = lang === 'ID';
   const isOpened = Boolean(cashierShift?.isShiftOpened);
-  const latestOpname = cashierShift?.latestOpname;
-  const diff = latestOpname ? Number(latestOpname.difference) || 0 : 0;
-  const isBalanced = diff === 0;
-
-  const reconciliationLabel = !isOpened
-    ? isId
-      ? 'Shift Belum Dibuka'
-      : 'Shift Closed'
-    : diff === 0
-      ? isId
-        ? 'Rp 0 (Seimbang)'
-        : 'Rp 0 (Balanced)'
-      : diff > 0
-        ? `+${formatRupiah(diff, true)} (${isId ? 'Selisih Lebih' : 'Surplus'})`
-        : `-${formatRupiah(Math.abs(diff), true)} (${isId ? 'Selisih Kurang' : 'Deficit'})`;
 
   return (
     <section
@@ -68,24 +45,15 @@ export default function CashReconciliationCard({
               isOpened ? 'bg-[var(--app-success)]' : 'bg-[var(--app-warning)]'
             }`}
           />
-          <span>{cashierShift?.drawerCode || 'Laci #01'}</span>
+          <span>{isOpened ? (isId ? 'Aktif' : 'Active') : (isId ? 'Belum Buka' : 'Closed')}</span>
         </span>
       </div>
 
-      {/* Key Reconciliation Metrics */}
+      {/* Key Cash Drawer Metrics */}
       <dl className="space-y-2.5 text-xs">
         <div className="flex items-center justify-between gap-2">
           <dt className="text-[var(--app-text-secondary)]">
-            {isId ? 'Kasir Bertugas' : 'Active Cashier'}
-          </dt>
-          <dd className="font-bold text-[var(--app-text-primary)]">
-            {cashierShift?.cashierName || 'Siti Aminah'}
-          </dd>
-        </div>
-
-        <div className="flex items-center justify-between gap-2">
-          <dt className="text-[var(--app-text-secondary)]">
-            {isId ? 'Saldo Awal' : 'Opening Cash'}
+            {isId ? 'Kas Awal Laci' : 'Opening Cash'}
           </dt>
           <dd className="font-semibold text-[var(--app-text-primary)] tabular-nums">
             {isOpened
@@ -96,7 +64,7 @@ export default function CashReconciliationCard({
 
         <div className="flex items-center justify-between gap-2">
           <dt className="text-[var(--app-text-secondary)]">
-            {isId ? 'Kas Masuk' : 'Cash Inflow'}
+            {isId ? 'Kas Masuk Tunai' : 'Cash Inflow'}
           </dt>
           <dd className="font-bold text-[var(--app-success-text)] tabular-nums">
             +{formatRupiah(cashierShift?.cashIncomeTotal || 0, true)}
@@ -105,7 +73,7 @@ export default function CashReconciliationCard({
 
         <div className="flex items-center justify-between gap-2">
           <dt className="text-[var(--app-text-secondary)]">
-            {isId ? 'Kas Keluar' : 'Cash Outflow'}
+            {isId ? 'Kas Keluar Tunai' : 'Cash Outflow'}
           </dt>
           <dd className="font-bold text-[var(--app-danger-text)] tabular-nums">
             -{formatRupiah(cashierShift?.cashExpenseTotal || 0, true)}
@@ -114,7 +82,7 @@ export default function CashReconciliationCard({
 
         <div className="flex items-center justify-between gap-2 border-t border-[var(--app-divider)] pt-2">
           <dt className="font-semibold text-[var(--app-text-primary)]">
-            {isId ? 'Saldo Sistem' : 'System Cash'}
+            {isId ? 'Saldo Kas Fisik' : 'Physical Cash Balance'}
           </dt>
           <dd className="font-extrabold text-[var(--app-text-primary)] tabular-nums">
             {isOpened
@@ -125,7 +93,7 @@ export default function CashReconciliationCard({
 
         <div className="flex items-center justify-between gap-2">
           <dt className="text-[var(--app-text-secondary)]">
-            {isId ? 'Transaksi' : 'Transactions'}
+            {isId ? 'Total Transaksi' : 'Transactions'}
           </dt>
           <dd className="font-semibold text-[var(--app-text-primary)] tabular-nums">
             {cashierShift?.totalTransactionCount || 0}{' '}
@@ -134,66 +102,16 @@ export default function CashReconciliationCard({
         </div>
       </dl>
 
-      <p className="mt-2.5 text-[11px] text-[var(--app-text-secondary)] tabular-nums">
-        {isId ? 'Transfer Bank:' : 'Bank Transfer:'}{' '}
-        <span className="font-semibold text-[var(--app-text-primary)]">
-          {formatRupiah(cashierShift?.nonCashIncomeTotal || 0, true)}
-        </span>
-      </p>
-
-      {/* Reconciliation Status Box */}
-      <div
-        className={`mt-3.5 flex items-center justify-between gap-2 rounded-xl border p-3 ${
-          isBalanced && isOpened
-            ? 'border-[var(--app-success-border)] bg-[var(--app-success-bg)]'
-            : 'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)]'
-        }`}
-      >
-        <div>
-          <p className="text-[11px] font-medium text-[var(--app-text-secondary)]">
-            {isId ? 'Rekonsiliasi Kas' : 'Cash Reconciliation'}
-          </p>
-          <p
-            className={`mt-0.5 text-xs font-extrabold tabular-nums ${
-              isBalanced && isOpened
-                ? 'text-[var(--app-success-text)]'
-                : 'text-[var(--app-warning-text)]'
-            }`}
-          >
-            {reconciliationLabel}
-          </p>
-          {latestOpname?.recordedAt && (
-            <p className="mt-0.5 text-[10px] text-[var(--app-text-muted)]">
-              {isId ? 'Audit:' : 'Audit:'}{' '}
-              {formatWibTime(latestOpname.recordedAt)}
-            </p>
-          )}
+      <div className="mt-3 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3 text-xs">
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-medium text-[var(--app-text-secondary)]">
+            {isId ? 'Masuk Transfer Bank' : 'Bank Transfer Inflow'}
+          </span>
+          <span className="font-extrabold text-[var(--app-primary-accent)] tabular-nums">
+            {formatRupiah(cashierShift?.nonCashIncomeTotal || 0, true)}
+          </span>
         </div>
-        {isBalanced && isOpened ? (
-          <CheckCircle2
-            className="h-4 w-4 shrink-0 text-[var(--app-success-text)]"
-            aria-hidden="true"
-          />
-        ) : (
-          <AlertTriangle
-            className="h-4 w-4 shrink-0 text-[var(--app-warning-text)]"
-            aria-hidden="true"
-          />
-        )}
       </div>
-
-      {/* Z-Report Audit Button (High contrast in Light & Dark modes) */}
-      <button
-        type="button"
-        onClick={onOpenZReportModal}
-        disabled={!canAuditShift}
-        className="mt-3.5 flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 py-2 text-xs font-bold text-[var(--app-text-primary)] transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-subtle)] hover:text-[var(--app-primary-accent)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] disabled:opacity-50"
-      >
-        <ClipboardCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span>
-          {isId ? 'Audit Kas (Z-Report)' : 'Closing Audit (Z-Report)'}
-        </span>
-      </button>
     </section>
   );
 }

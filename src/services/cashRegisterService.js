@@ -9,12 +9,10 @@ import {
   supabase,
 } from '../lib/supabaseClient';
 import { dbState, emitDataSync } from '../lib/workspaceSync';
-import { toWibIsoString } from '../utils/transactionValidation';
 
 export const CASH_REGISTER_API_ENDPOINTS = {
   SUMMARY: '/api/v1/cash-register/summary',
   SHIFT: '/api/v1/cash-register/shift',
-  OPNAME: '/api/v1/cash-register/opname',
 };
 
 export function getShiftConfig() {
@@ -27,7 +25,6 @@ export function getShiftConfig() {
     shiftId: INITIAL_SHIFT_BASELINE.shiftId,
     openingCashBalance: INITIAL_SHIFT_BASELINE.openingCashBalance,
     includePriorBaseline: true,
-    shiftCloseTime: INITIAL_SHIFT_BASELINE.shiftCloseTime,
     drawerCode: 'Laci #01',
     history: [],
   };
@@ -35,18 +32,18 @@ export function getShiftConfig() {
 
 export async function fetchCashRegisterData() {
   const client = requireSupabaseClient();
-  const [shiftRes, opnameRes] = await Promise.all([
-    client.from('cash_register_shifts').select('*').limit(1).maybeSingle(),
-    client.from('cash_opname_records').select('*').order('recorded_at', { ascending: false }).limit(100),
-  ]);
+  const shiftRes = await client
+    .from('cash_register_shifts')
+    .select('*')
+    .limit(1)
+    .maybeSingle();
 
-  const err = shiftRes.error || opnameRes.error;
-  if (err) {
+  if (shiftRes.error) {
     throw new Error(
       formatSupabaseError(
-        err,
-        'Gagal memuat data laci kasir & opname dari database.',
-        'Failed to load cash drawer & opname data from database.',
+        shiftRes.error,
+        'Gagal memuat data laci kasir dari database.',
+        'Failed to load cash drawer data from database.',
       ),
     );
   }
@@ -58,11 +55,9 @@ export async function fetchCashRegisterData() {
       shiftId: sr.shift_id,
       openingCashBalance: sr.opening_cash_balance != null ? Number(sr.opening_cash_balance) : null,
       includePriorBaseline: sr.include_prior_baseline !== false,
-      shiftCloseTime: sr.shift_close_time || '21:00',
       cashierId: sr.cashier_id || null,
       cashierName: sr.cashier_name || null,
       drawerCode: sr.drawer_code || 'Laci #01',
-      shiftScheduleLabel: sr.shift_schedule_label || null,
       openedAt: sr.opened_at || null,
       openingNote: sr.opening_note || '',
       history: Array.isArray(sr.history) ? sr.history : [],
@@ -70,22 +65,9 @@ export async function fetchCashRegisterData() {
     };
   }
 
-  dbState.cashOpnameRecords = (opnameRes.data || []).map((row) => ({
-    id: row.id,
-    cashierId: row.cashier_id,
-    cashierName: row.cashier_name,
-    systemBalance: Number(row.system_balance || 0),
-    countedAmount: Number(row.counted_amount || 0),
-    difference: Number(row.difference || 0),
-    status: row.status,
-    notes: row.notes || '',
-    recordedAt: row.recorded_at,
-  }));
-
   emitDataSync('cashRegister');
   return {
     shiftConfig: getShiftConfig(),
-    latestOpname: getLatestOpnameRecord(),
   };
 }
 
@@ -99,11 +81,9 @@ function persistShiftConfig(updated) {
       shift_id: updated.shiftId || INITIAL_SHIFT_BASELINE.shiftId,
       opening_cash_balance: updated.openingCashBalance,
       include_prior_baseline: updated.includePriorBaseline !== false,
-      shift_close_time: updated.shiftCloseTime || '21:00',
       cashier_id: updated.cashierId || null,
       cashier_name: updated.cashierName || null,
       drawer_code: updated.drawerCode || 'Laci #01',
-      shift_schedule_label: updated.shiftScheduleLabel || null,
       opened_at: updated.openedAt || null,
       opening_note: updated.openingNote || null,
       history: Array.isArray(updated.history) ? updated.history : [],
@@ -127,33 +107,21 @@ export function updateOpeningCashBalance(amountOrNull) {
   return updated;
 }
 
-export function updateShiftDefaults({ openingCashBalance, shiftCloseTime } = {}) {
+export function updateShiftDefaults({ openingCashBalance } = {}) {
   const current = getShiftConfig();
   const next = { ...current };
 
   if (openingCashBalance !== undefined && openingCashBalance !== null) {
     next.openingCashBalance = Math.max(0, Math.round(Number(openingCashBalance) || 0));
   }
-  if (typeof shiftCloseTime === 'string' && /^\d{2}:\d{2}$/.test(shiftCloseTime.trim())) {
-    next.shiftCloseTime = shiftCloseTime.trim();
-  }
 
   persistShiftConfig(next);
   return next;
 }
 
-export function getLatestOpnameRecord() {
-  const list = Array.isArray(dbState.cashOpnameRecords)
-    ? dbState.cashOpnameRecords
-    : [];
-  if (list.length === 0) return null;
-  return list[0];
-}
-
 export function getCashRegisterSummary(
   transactions = [],
   shiftConfig = getShiftConfig(),
-  latestOpname = getLatestOpnameRecord(),
 ) {
   const useBaseline = shiftConfig.includePriorBaseline !== false;
 
@@ -246,17 +214,10 @@ export function getCashRegisterSummary(
     nonCashIncomeCount +
     nonCashExpenseCount;
 
-  let shiftStatus = 'balanced';
-  if (!isShiftOpened) {
-    shiftStatus = 'unopened';
-  } else if (latestOpname && latestOpname.difference !== 0) {
-    shiftStatus = 'variance';
-  }
+  const drawerStatus = isShiftOpened ? 'active' : 'unopened';
 
   return {
-    shiftId: shiftConfig.shiftId,
-    shiftCloseTime:
-      shiftConfig.shiftCloseTime || OUTLET_CASHIER_SESSION.shiftCloseTime,
+    shiftId: shiftConfig.shiftId || OUTLET_CASHIER_SESSION.shiftId || 'KAS-HARIAN',
     isShiftOpened,
     openingCashBalance: isShiftOpened ? openingCashBalance : null,
     physicalCashBalance,
@@ -270,73 +231,6 @@ export function getCashRegisterSummary(
     nonCashExpenseCount,
     totalTransactionCount,
     accountBreakdown: Object.values(accountTotals),
-    shiftStatus,
-    latestOpname,
-  };
-}
-
-export async function submitCashOpname({
-  countedAmount,
-  systemBalance,
-  notes = '',
-}) {
-  const client = requireSupabaseClient();
-  const physicalCount = Math.max(0, Math.round(Number(countedAmount) || 0));
-  const systemCash = Math.round(Number(systemBalance) || 0);
-  const difference = physicalCount - systemCash;
-
-  let status = 'matched';
-  if (difference > 0) status = 'surplus';
-  if (difference < 0) status = 'deficit';
-
-  const cashierId = dbState.profile?.staff_id || OUTLET_CASHIER_SESSION.cashierId;
-  const cashierName = dbState.profile?.full_name || OUTLET_CASHIER_SESSION.cashierName;
-
-  const draft = {
-    id: `OPN-${Date.now()}`,
-    cashier_id: cashierId,
-    cashier_name: cashierName,
-    system_balance: systemCash,
-    counted_amount: physicalCount,
-    difference,
-    status,
-    notes: String(notes ?? '').trim() || null,
-    recorded_at: toWibIsoString(),
-  };
-
-  const { data, error } = await client
-    .from('cash_opname_records')
-    .insert(draft)
-    .select('*')
-    .single();
-
-  if (error) {
-    throw new Error(
-      formatSupabaseError(
-        error,
-        'Gagal menyimpan hasil cash opname ke database.',
-        'Failed to save cash opname record to database.',
-      ),
-    );
-  }
-
-  const record = {
-    id: data.id,
-    cashierId: data.cashier_id,
-    cashierName: data.cashier_name,
-    systemBalance: Number(data.system_balance || 0),
-    countedAmount: Number(data.counted_amount || 0),
-    difference: Number(data.difference || 0),
-    status: data.status,
-    notes: data.notes || '',
-    recordedAt: data.recorded_at,
-  };
-
-  dbState.cashOpnameRecords = [record, ...(dbState.cashOpnameRecords || [])];
-  emitDataSync('cashRegister');
-
-  return {
-    opname: record,
-    endpoint: CASH_REGISTER_API_ENDPOINTS.OPNAME,
+    drawerStatus,
   };
 }

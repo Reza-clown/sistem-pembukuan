@@ -7,8 +7,6 @@ import {
   SlidersHorizontal,
   UtensilsCrossed,
 } from 'lucide-react';
-import { PO_STATUS_META } from '../../constants/supplierData';
-import { getSuppliers } from '../../services/supplierService';
 import { formatRupiah } from '../../utils/currency';
 import {
   calculateGrossMargin,
@@ -21,13 +19,11 @@ import InventoryModalShell from './InventoryModalShell';
 
 const MOVEMENT_LABELS = {
   in: { id: 'Stok Masuk', en: 'Stock In', badge: 'border border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]' },
-  purchase_in: { id: 'Terima PO', en: 'PO Receipt', badge: 'border border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]' },
   return: { id: 'Retur Masuk', en: 'Return In', badge: 'border border-[var(--app-info-border)] bg-[var(--app-info-bg)] text-[var(--app-info-text)]' },
   void_reversal: { id: 'Reversal Void', en: 'Void Reversal', badge: 'border border-[var(--app-info-border)] bg-[var(--app-info-bg)] text-[var(--app-info-text)]' },
   out: { id: 'Stok Keluar', en: 'Stock Out', badge: 'border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]' },
   production_out: { id: 'Pemakaian Produksi', en: 'Production Usage', badge: 'border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]' },
   waste: { id: 'Waste / Rusak', en: 'Waste / Spoiled', badge: 'border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]' },
-  opname: { id: 'Stok Opname', en: 'Stock Opname', badge: 'border border-[var(--app-info-border)] bg-[var(--app-info-bg)] text-[var(--app-info-text)]' },
   adjustment: { id: 'Penyesuaian', en: 'Adjustment', badge: 'border border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]' },
 };
 
@@ -37,9 +33,7 @@ export default function InventoryItemModal({
   inventoryItems = [],
   recipes = [],
   stockMovements = [],
-  purchaseOrders = [],
   categories = [],
-  suppliers = null,
   onEditItem,
   onManageRecipe,
   onAdjustStock,
@@ -48,17 +42,12 @@ export default function InventoryItemModal({
   lang,
 }) {
   const isId = lang === 'ID';
-  const supplierList = useMemo(
-    () => (Array.isArray(suppliers) ? suppliers : getSuppliers()),
-    [suppliers],
-  );
   const [referenceTodayKey] = useState(() => getWibDateKey(new Date()));
   const [periodFilter, setPeriodFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [itemFilter, setItemFilter] = useState(
     selectedRow?.kind !== 'menu' && selectedRow?.id ? selectedRow.id : 'all',
   );
-  const [supplierFilter, setSupplierFilter] = useState('all');
   const [mutationTypeFilter, setMutationTypeFilter] = useState('all');
 
   const invMap = useMemo(
@@ -82,13 +71,6 @@ export default function InventoryItemModal({
     return stockMovements.filter((m) => m.inventoryItemId === selectedRow.id);
   }, [selectedRow, stockMovements]);
 
-  const itemPurchaseOrders = useMemo(() => {
-    if (!selectedRow || selectedRow.kind === 'menu') return [];
-    return purchaseOrders.filter((po) =>
-      po.items?.some((line) => line.inventoryItemId === selectedRow.id),
-    );
-  }, [selectedRow, purchaseOrders]);
-
   // Report View Filtering
   const filteredMovements = useMemo(() => {
     const todayDate = new Date(`${referenceTodayKey}T23:59:59+07:00`);
@@ -98,9 +80,6 @@ export default function InventoryItemModal({
         return false;
       }
       if (itemFilter !== 'all' && mov.inventoryItemId !== itemFilter) {
-        return false;
-      }
-      if (supplierFilter !== 'all' && invItem?.supplierId !== supplierFilter) {
         return false;
       }
       if (mutationTypeFilter !== 'all' && mov.type !== mutationTypeFilter) {
@@ -126,7 +105,6 @@ export default function InventoryItemModal({
     invMap,
     categoryFilter,
     itemFilter,
-    supplierFilter,
     mutationTypeFilter,
     periodFilter,
     referenceTodayKey,
@@ -212,20 +190,6 @@ export default function InventoryItemModal({
               {inventoryItems.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.name}
-                </option>
-              ))}
-            </select>
-
-            <select
-              aria-label={isId ? 'Filter supplier' : 'Filter supplier'}
-              value={supplierFilter}
-              onChange={(e) => setSupplierFilter(e.target.value)}
-              className="h-10 rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2.5 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
-            >
-              <option value="all">{isId ? 'Semua Supplier' : 'All Suppliers'}</option>
-              {supplierList.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
                 </option>
               ))}
             </select>
@@ -321,7 +285,7 @@ export default function InventoryItemModal({
                             {mov.itemName}
                           </p>
                           <p className="text-[11px] text-[var(--app-text-secondary)] tabular-nums">
-                            #{mov.itemSku} • {mov.referenceId}
+                            {mov.referenceId || '-'}
                           </p>
                         </td>
                         <td className="whitespace-nowrap px-3 py-2.5">
@@ -373,7 +337,7 @@ export default function InventoryItemModal({
     <InventoryModalShell
       titleId="item-detail-modal-title"
       title={selectedRow.name}
-      subtitle={`SKU #${selectedRow.sku} • ${selectedRow.categoryLabel}`}
+      subtitle={selectedRow.categoryLabel}
       maxWidthClass="max-w-2xl"
       onClose={onClose}
     >
@@ -383,8 +347,6 @@ export default function InventoryItemModal({
           <div className="flex items-center gap-3">
             <ProductThumbnail
               iconKey={selectedRow.iconKey}
-              product={isMenu ? raw : null}
-              alt={isMenu ? selectedRow.name : ''}
               size={isMenu ? 'lg' : 'md'}
             />
             <div>
@@ -404,7 +366,7 @@ export default function InventoryItemModal({
                             ? 'Tidak Aktif'
                             : 'Inactive'
                     }`
-                  : `Vendor: ${raw.supplierName} • ${raw.storageLocation || '-'}`}
+                  : `${raw.storageLocation || 'Gudang Utama'}`}
               </p>
             </div>
           </div>
@@ -584,31 +546,6 @@ export default function InventoryItemModal({
                 </ul>
               )}
             </div>
-
-            {itemPurchaseOrders.length > 0 && (
-              <div className="rounded-2xl border border-[var(--app-border)] p-3.5">
-                <h4 className="mb-1.5 text-xs font-extrabold text-[var(--app-text-primary)]">
-                  {isId ? 'Riwayat Pembelian Supplier (PO)' : 'Supplier PO History'}
-                </h4>
-                <ul className="space-y-1 text-[11px] text-[var(--app-text-secondary)]">
-                  {itemPurchaseOrders.map((po) => {
-                    const poMeta =
-                      PO_STATUS_META[po.status] || PO_STATUS_META.ordered;
-                    return (
-                      <li key={po.id} className="flex justify-between gap-2">
-                        <span>
-                          {po.poNumber} •{' '}
-                          {po.supplierSnapshot?.name || po.supplierName}
-                        </span>
-                        <span className="font-bold text-[var(--app-text-primary)]">
-                          {isId ? poMeta.labelId : poMeta.labelEn}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            )}
           </>
         )}
 

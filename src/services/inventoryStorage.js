@@ -5,9 +5,6 @@ export const STORAGE_KEYS = {
   INVENTORY_ITEMS: 'inventoryItems',
   RECIPES: 'recipes',
   STOCK_MOVEMENTS: 'stockMovements',
-  PURCHASE_ORDERS: 'purchaseOrders',
-  SUPPLIERS: 'suppliers',
-  GOODS_RECEIPTS: 'goodsReceipts',
   CUSTOM_CATEGORIES: 'inventoryCustomCategories',
   CONSUMED_TRX_IDS: 'consumedTrxIds',
   SHARED_NOTIFICATIONS: 'notifications',
@@ -42,10 +39,7 @@ export function writeJsonStorage(key, value) {
 
 export function pushSharedNotification(notification) {
   if (!notification) return [];
-  const text = `${notification.title || notification.titleId || ''} ${notification.id || ''}`.toLowerCase();
-  const inferredRoute =
-    notification.targetRoute ||
-    (text.includes('supplier') ? '/manajemen-supplier' : '/menu-inventaris');
+  const inferredRoute = notification.targetRoute || '/menu-inventaris';
 
   void persistNotificationToDb({
     ...notification,
@@ -53,7 +47,7 @@ export function pushSharedNotification(notification) {
     message: notification.message || notification.descId || '',
     type: notification.type || 'stock',
     targetRoute: inferredRoute,
-    targetRoles: notification.targetRoles || ['owner', 'manager', 'supervisor', 'kitchen', 'logistics'],
+    targetRoles: notification.targetRoles || ['owner', 'cashier'],
   });
   return Array.isArray(dbState.notifications) ? dbState.notifications : [];
 }

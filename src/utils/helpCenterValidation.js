@@ -4,7 +4,7 @@ const VALID_CATEGORIES = new Set([
   'pos_cashier',
   'bank_transfer',
   'inventory_recipe',
-  'tax_reports',
+  'finance_reports',
   'account_access',
 ]);
 

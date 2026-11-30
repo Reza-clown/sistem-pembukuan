@@ -16,7 +16,7 @@ import {
 import {
   PERMISSION_CAPABILITIES,
   PERMISSION_ROLES,
-} from '../../constants/staffData';
+} from '../../constants/permissions';
 import {
   getStaffEffectivePermissions,
   getUserPasswordPolicyState,

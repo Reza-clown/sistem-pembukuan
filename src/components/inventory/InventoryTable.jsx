@@ -14,7 +14,6 @@ import {
   Pencil,
   RotateCcw,
   SearchX,
-  ShoppingCart,
   SlidersHorizontal,
   UtensilsCrossed,
 } from 'lucide-react';
@@ -103,7 +102,6 @@ export default function InventoryTable({
   onSimulateHpp,
   onAdjustStock,
   onViewMovements,
-  onCreatePoForItem,
   onClearFilters,
   onOpenAddMenu,
   lang,
@@ -313,10 +311,10 @@ export default function InventoryTable({
                         <button
                           type="button"
                           onClick={() => onViewDetail(row)}
-                          title={`${row.name} (#${row.sku})`}
+                          title={row.name}
                           className="flex w-full items-center gap-2.5 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                         >
-                          <ProductThumbnail iconKey={row.iconKey} product={isMenu ? row.raw : null} size="sm" />
+                          <ProductThumbnail iconKey={row.iconKey} size="sm" />
                           <span className="truncate text-xs font-bold text-[var(--app-text-primary)] transition-colors group-hover:text-[var(--app-primary-accent)]">
                             {row.name}
                           </span>
@@ -452,13 +450,13 @@ export default function InventoryTable({
                       onClick={() => onViewDetail(row)}
                       className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                     >
-                      <ProductThumbnail iconKey={row.iconKey} product={isMenu ? row.raw : null} size="sm" />
+                      <ProductThumbnail iconKey={row.iconKey} size="sm" />
                       <div className="min-w-0">
                         <p className="truncate text-sm font-extrabold text-[var(--app-text-primary)]">
                           {row.name}
                         </p>
-                        <p className="text-xs font-medium text-[var(--app-text-secondary)] tabular-nums">
-                          #{row.sku} • {row.categoryLabel}
+                        <p className="text-xs font-medium text-[var(--app-text-secondary)]">
+                          {row.categoryLabel}
                         </p>
                       </div>
                     </button>
@@ -673,25 +671,9 @@ export default function InventoryTable({
                         className="flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-secondary)]"
                       >
                         <SlidersHorizontal className="h-4 w-4 text-[var(--app-text-muted)]" aria-hidden="true" />
-                        <span>{isId ? 'Kelola Stok / Opname' : 'Stock Opname'}</span>
+                        <span>{isId ? 'Kelola Stok / Tambah' : 'Adjust / Restock'}</span>
                       </button>
                     </>
-                  )}
-
-                  {permissions?.canCreatePo && (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        const target = openMenuState.row.raw;
-                        setOpenMenuState(null);
-                        onCreatePoForItem(target);
-                      }}
-                      className="flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-secondary)]"
-                    >
-                      <ShoppingCart className="h-4 w-4 text-[var(--app-text-muted)]" aria-hidden="true" />
-                      <span>{isId ? 'Buat PO Supplier' : 'Create Supplier PO'}</span>
-                    </button>
                   )}
 
                   <button

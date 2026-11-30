@@ -3,33 +3,6 @@ import {
   convertUnitQuantity,
   getUnitFamily,
 } from './inventoryCalculations';
-import { validateProductImageUrl } from './productImageValidation';
-
-const SKU_PATTERN = /^[A-Za-z0-9\-_]{3,24}$/;
-
-export function isSkuUniqueInStore(
-  sku,
-  existingProducts = [],
-  existingInventory = [],
-  excludeId = null,
-) {
-  const normalized = String(sku ?? '').trim().toLowerCase();
-  if (!normalized) return false;
-
-  const usedInProducts = existingProducts.some(
-    (item) =>
-      item.id !== excludeId &&
-      String(item.sku ?? '').trim().toLowerCase() === normalized,
-  );
-  if (usedInProducts) return false;
-
-  const usedInInventory = existingInventory.some(
-    (item) =>
-      item.id !== excludeId &&
-      String(item.sku ?? '').trim().toLowerCase() === normalized,
-  );
-  return !usedInInventory;
-}
 
 export function validateProductForm(
   formData,
@@ -39,6 +12,8 @@ export function validateProductForm(
 ) {
   const errors = {};
   const isId = lang === 'ID';
+  void existingProducts;
+  void existingInventory;
 
   const name = String(formData.name ?? '').trim();
   if (!name) {
@@ -47,26 +22,6 @@ export function validateProductForm(
     errors.name = isId
       ? 'Nama menu minimal 3 karakter.'
       : 'Menu name must be at least 3 characters.';
-  }
-
-  const sku = String(formData.sku ?? '').trim();
-  if (sku && sku.toUpperCase() !== 'AUTO') {
-    if (!SKU_PATTERN.test(sku)) {
-      errors.sku = isId
-        ? 'SKU hanya boleh huruf, angka, tanda hubung (-), atau garis bawah (3-24 karakter).'
-        : 'SKU may only contain letters, numbers, hyphens, or underscores (3-24 chars).';
-    } else if (
-      !isSkuUniqueInStore(
-        sku,
-        existingProducts,
-        existingInventory,
-        formData.id,
-      )
-    ) {
-      errors.sku = isId
-        ? `Kode SKU "${sku}" sudah digunakan di toko ini.`
-        : `SKU "${sku}" is already used in this store.`;
-    }
   }
 
   if (!formData.categoryId) {
@@ -95,16 +50,6 @@ export function validateProductForm(
       : 'Select a valid sales type.';
   }
 
-  const shouldValidateUrl =
-    formData.imageSource === 'url' ||
-    (!formData.imageSource && String(formData.photoUrl ?? '').trim().length > 0);
-  if (shouldValidateUrl) {
-    const urlCheck = validateProductImageUrl(formData.photoUrl, lang);
-    if (!urlCheck.isValid) {
-      errors.photoUrl = urlCheck.error;
-    }
-  }
-
   if (Array.isArray(formData.recipeIngredients) && formData.recipeIngredients.length > 0) {
     for (const ing of formData.recipeIngredients) {
       const qty = Number(ing.quantity);
@@ -131,6 +76,8 @@ export function validateMaterialForm(
 ) {
   const errors = {};
   const isId = lang === 'ID';
+  void existingProducts;
+  void existingInventory;
 
   const name = String(formData.name ?? '').trim();
   if (!name) {
@@ -143,36 +90,10 @@ export function validateMaterialForm(
       : 'Item name must be at least 2 characters.';
   }
 
-  const sku = String(formData.sku ?? '').trim();
-  if (sku && sku.toUpperCase() !== 'AUTO') {
-    if (!SKU_PATTERN.test(sku)) {
-      errors.sku = isId
-        ? 'SKU hanya boleh huruf, angka, tanda hubung (-), atau garis bawah (3-24 karakter).'
-        : 'SKU may only contain letters, numbers, hyphens, or underscores (3-24 chars).';
-    } else if (
-      !isSkuUniqueInStore(
-        sku,
-        existingProducts,
-        existingInventory,
-        formData.id,
-      )
-    ) {
-      errors.sku = isId
-        ? `Kode SKU "${sku}" sudah digunakan di toko ini.`
-        : `SKU "${sku}" is already used in this store.`;
-    }
-  }
-
   if (!formData.categoryId) {
     errors.categoryId = isId
       ? 'Kategori wajib dipilih.'
       : 'Category is required.';
-  }
-
-  if (!formData.supplierId && !String(formData.supplierName ?? '').trim()) {
-    errors.supplierId = isId
-      ? 'Vendor / supplier wajib dipilih.'
-      : 'Supplier / vendor is required.';
   }
 
   if (!String(formData.unit ?? '').trim()) {
@@ -393,79 +314,6 @@ export function validateRecipeForm(formData, inventoryMap = {}, lang = 'ID') {
         errors.ingredients = isId
           ? `Satuan "${ing.unit}" untuk "${invItem.name}" tidak cocok dengan satuan dasar "${invItem.unit}".`
           : `Unit "${ing.unit}" for "${invItem.name}" is incompatible with base unit "${invItem.unit}".`;
-        break;
-      }
-    }
-  }
-
-  return {
-    isValid: Object.keys(errors).length === 0,
-    errors,
-  };
-}
-
-export function validatePurchaseOrderForm(formData, lang = 'ID') {
-  const errors = {};
-  const isId = lang === 'ID';
-
-  if (
-    !formData.supplierId ||
-    formData.supplierId === '__ADD_NEW_SUPPLIER__'
-  ) {
-    errors.supplierId = isId
-      ? 'Supplier tujuan wajib dipilih dari Master Supplier.'
-      : 'Please select a supplier from Master Supplier.';
-  }
-
-  if (!formData.orderDate) {
-    errors.orderDate = isId
-      ? 'Tanggal pemesanan wajib diisi.'
-      : 'Order date is required.';
-  }
-
-  if (!formData.expectedDate) {
-    errors.expectedDate = isId
-      ? 'Estimasi tanggal kedatangan wajib diisi.'
-      : 'Expected arrival date is required.';
-  } else if (formData.orderDate && formData.expectedDate < formData.orderDate) {
-    errors.expectedDate = isId
-      ? 'Estimasi kedatangan tidak boleh sebelum tanggal pesan.'
-      : 'Expected date cannot be earlier than order date.';
-  }
-
-  if (!Array.isArray(formData.items) || formData.items.length === 0) {
-    errors.items = isId
-      ? 'PO wajib memiliki minimal 1 item bahan atau kemasan.'
-      : 'Purchase Order requires at least 1 line item.';
-  } else {
-    const seenItemIds = new Set();
-    for (const line of formData.items) {
-      if (!line.inventoryItemId) {
-        errors.items = isId
-          ? 'Pilih item inventaris pada setiap baris PO.'
-          : 'Select an inventory item for every PO line.';
-        break;
-      }
-      if (seenItemIds.has(line.inventoryItemId)) {
-        errors.items = isId
-          ? 'Terdapat item bahan/kemasan duplikat pada daftar PO. Gabungkan jumlah pada satu baris.'
-          : 'Duplicate items detected in PO lines. Combine quantities into a single row.';
-        break;
-      }
-      seenItemIds.add(line.inventoryItemId);
-
-      const qty = Number(line.orderedQty);
-      const cost = Number(line.unitCost);
-      if (!Number.isFinite(qty) || qty <= 0) {
-        errors.items = isId
-          ? 'Jumlah pesanan setiap item harus lebih dari 0.'
-          : 'Order quantity for each line item must be greater than 0.';
-        break;
-      }
-      if (!Number.isFinite(cost) || cost < 0) {
-        errors.items = isId
-          ? 'Harga satuan pada PO tidak boleh negatif.'
-          : 'Unit cost on PO cannot be negative.';
         break;
       }
     }

@@ -350,7 +350,6 @@ function buildSectionRows({
   summary,
   cashFlowStatement,
   cogsBreakdown,
-  taxSummary,
   cashRegisterSummary,
   canExportCashReconciliation,
   lang,
@@ -358,7 +357,7 @@ function buildSectionRows({
   const isId = lang === 'ID';
   const metaHeader = [
     [isId ? 'LAPORAN KEUANGAN PUMPKINUTFOOD FINANCE' : 'PUMPKINUTFOOD FINANCE FINANCIAL REPORT'],
-    [isId ? 'Nama Gerai' : 'Outlet Name', outletName],
+    [isId ? 'Nama Toko' : 'Store Name', outletName],
     [isId ? 'Periode Laporan' : 'Report Period', periodLabel],
     [isId ? 'Tanggal Dibuat' : 'Generated At', generatedAtLabel],
     [],
@@ -373,11 +372,9 @@ function buildSectionRows({
     [isId ? '4. Harga Pokok Penjualan (HPP)' : '4. Cost of Goods Sold (COGS)', -summary.totalCogs, `${(100 - summary.grossMarginPct).toFixed(1)}%`],
     [isId ? '5. Laba Kotor (Gross Profit)' : '5. Gross Profit', summary.grossProfit, `Gross Margin ${summary.grossMarginPct}%`],
     [isId ? '6. Beban Operasional (OPEX)' : '6. Operating Expenses (OPEX)', -summary.totalOpex, `${((summary.totalOpex / (summary.netRevenue || 1)) * 100).toFixed(1)}%`],
-    [isId ? '7. Laba Operasional Sebelum Pajak' : '7. Operating Profit Before Tax', summary.operatingProfitBeforeTax, `Operating Margin ${summary.operatingMarginPct}%`],
-    [isId ? `8. Estimasi Pajak (${taxSummary?.config?.shortCode || 'PB1'} ${summary.taxRatePct}%)` : `8. Estimated Tax (${summary.taxRatePct}%)`, -summary.estimatedTaxAmount, `DPP ${formatRupiah(summary.taxBaseAmount, true)}`],
-    [isId ? '9. Laba Bersih Setelah Pajak' : '9. Net Profit After Tax', summary.netProfitAfterTax, `Net Margin ${summary.netProfitMarginPct}%`],
+    [isId ? '7. Laba Bersih Toko' : '7. Store Net Profit', summary.netProfitAfterTax, `Net Margin ${summary.netProfitMarginPct}%`],
     [],
-    [isId ? 'ALOKASI SHU (TERPISAH DARI BEBAN)' : 'SHU APPROPRIATION (POST-TAX)', summary.shuAllocationsTotal, isId ? '30% Cadangan / 70% Bagi Hasil' : '30% Reserve / 70% Distribution'],
+    [isId ? 'ALOKASI SHU (TERPISAH DARI BEBAN)' : 'SHU APPROPRIATION', summary.shuAllocationsTotal, isId ? '30% Cadangan / 70% Bagi Hasil' : '30% Reserve / 70% Distribution'],
   ];
 
   const buildCashFlowRows = () => [
@@ -386,12 +383,11 @@ function buildSectionRows({
     [isId ? 'Saldo Kas Awal Periode' : 'Opening Cash Balance', cashFlowStatement.openingCashBalance, isId ? 'Saldo Awal' : 'Opening'],
     [isId ? 'Penerimaan Penjualan (Kas & Settlement)' : 'Sales Cash Received', cashFlowStatement.operating.salesCashReceived, isId ? 'Operasional' : 'Operating'],
     [isId ? 'Pembayaran Pembelian Bahan Baku & Kemasan' : 'Raw Material & Packaging Purchases', -cashFlowStatement.operating.rawMaterialPayments, isId ? 'Operasional' : 'Operating'],
-    [isId ? 'Pembayaran Gaji & Insentif Tim' : 'Payroll & Incentive Payouts', -cashFlowStatement.operating.payrollPayments, isId ? 'Operasional' : 'Operating'],
+    [isId ? 'Pembayaran Gaji & Upah Karyawan' : 'Payroll & Wage Payouts', -cashFlowStatement.operating.payrollPayments, isId ? 'Operasional' : 'Operating'],
     [isId ? 'Pembayaran Beban Operasional Toko' : 'Operating Expense Payments', -cashFlowStatement.operating.opexPayments, isId ? 'Operasional' : 'Operating'],
-    [isId ? 'Setoran Pajak Daerah (PB1)' : 'Tax Remittance Outflow', -cashFlowStatement.operating.taxPaymentsOutflow, isId ? 'Operasional' : 'Operating'],
     [isId ? 'Arus Kas Bersih Operasional' : 'Net Operating Cash Flow', cashFlowStatement.operating.netOperatingCashFlow, 'Subtotal'],
     [isId ? 'Pembelian Peralatan Dapur' : 'Kitchen Equipment CapEx', -cashFlowStatement.investing.equipmentPurchases, isId ? 'Investasi' : 'Investing'],
-    [isId ? 'Renovasi & Perawatan Ruko' : 'Outlet Renovation', -cashFlowStatement.investing.outletRenovation, isId ? 'Investasi' : 'Investing'],
+    [isId ? 'Renovasi & Perawatan Ruko' : 'Store Renovation', -cashFlowStatement.investing.outletRenovation, isId ? 'Investasi' : 'Investing'],
     [isId ? 'Arus Kas Bersih Investasi' : 'Net Investing Cash Flow', cashFlowStatement.investing.netInvestingCashFlow, 'Subtotal'],
     [isId ? 'Tambahan Modal Owner' : 'Owner Capital Injection', cashFlowStatement.financing.ownerCapitalInjection, isId ? 'Pendanaan' : 'Financing'],
     [isId ? 'Angsuran Pinjaman Modal' : 'Loan Repayment', -cashFlowStatement.financing.loanRepayment, isId ? 'Pendanaan' : 'Financing'],
@@ -409,10 +405,9 @@ function buildSectionRows({
 
   const buildCogsRows = () => [
     ...metaHeader,
-    [isId ? 'Nama Produk' : 'Product Name', 'SKU', isId ? 'Resep' : 'Recipe', isId ? 'Bahan Baku Utama' : 'Key Ingredients', isId ? 'Kuantitas Pemakaian' : 'Usage Qty', isId ? 'Biaya per Satuan' : 'Unit Cost', isId ? 'Jumlah Terjual' : 'Units Sold', isId ? 'Total HPP' : 'Total COGS'],
+    [isId ? 'Nama Produk' : 'Product Name', isId ? 'Resep' : 'Recipe', isId ? 'Bahan Baku Utama' : 'Key Ingredients', isId ? 'Kuantitas Pemakaian' : 'Usage Qty', isId ? 'Biaya per Satuan' : 'Unit Cost', isId ? 'Jumlah Terjual' : 'Units Sold', isId ? 'Total HPP' : 'Total COGS'],
     ...cogsBreakdown.map((item) => [
       item.productName,
-      item.sku,
       item.recipeName,
       item.ingredientsSummary,
       item.usageQuantityLabel,
@@ -421,9 +416,7 @@ function buildSectionRows({
       item.totalCogs,
     ]),
     [],
-    [isId ? 'Total HPP Terpakai dalam Produksi' : 'Total Production COGS Consumed', '', '', '', '', '', '', summary.totalCogs],
-    [isId ? 'Total Pembelian Bahan Baku (Termasuk Stok Gudang)' : 'Total Material Purchases (Incl. Remaining Inventory)', '', '', '', '', '', '', summary.inventoryPurchasesTotal],
-    [isId ? 'Nilai Persediaan Tambahan Tersimpan di Gudang' : 'Unused Purchased Stock Retained in Inventory', '', '', '', '', '', '', summary.unusedStockValue],
+    [isId ? 'Total HPP Terpakai dalam Produksi' : 'Total Production COGS Consumed', '', '', '', '', '', summary.totalCogs],
   ];
 
   const buildOpexRows = () => [
@@ -444,32 +437,6 @@ function buildSectionRows({
     ['', isId ? 'Total Beban Operasional' : 'Total Operating Expenses', '', '', '', summary.totalOpex, ''],
   ];
 
-  const buildTaxRows = () => [
-    ...metaHeader,
-    [isId ? 'Periode' : 'Period', isId ? 'Jenis Pajak' : 'Tax Type', isId ? 'Dasar Pengenaan (DPP)' : 'Tax Base', isId ? 'Tarif' : 'Rate', isId ? 'Estimasi Kewajiban' : 'Estimated Tax', isId ? 'Sudah Dibayar' : 'Paid', isId ? 'Sisa Kewajiban' : 'Remaining', 'Status', isId ? 'Bukti Bayar' : 'Receipt Ref'],
-    [
-      taxSummary.periodKey,
-      isId ? taxSummary.config.taxNameId : taxSummary.config.taxNameEn,
-      taxSummary.taxableBase,
-      `${taxSummary.ratePct}%`,
-      taxSummary.estimatedTax,
-      taxSummary.paidAmount,
-      taxSummary.remainingObligation,
-      taxSummary.complianceStatus === 'compliant' ? (isId ? 'Taat / Lunas' : 'Compliant / Paid') : (isId ? 'Menunggu Setor' : 'Pending'),
-      taxSummary.latestReceiptRef,
-    ],
-    [],
-    [isId ? 'RIWAYAT SETORAN PAJAK' : 'TAX PAYMENT HISTORY', isId ? 'Tanggal' : 'Date', isId ? 'Metode' : 'Method', isId ? 'Nominal' : 'Amount', isId ? 'No. Referensi' : 'Reference', 'SPTPD'],
-    ...(taxSummary.payments || []).map((p) => [
-      p.period,
-      formatWibDate(p.paymentDate, lang),
-      isId ? p.paymentMethodId : p.paymentMethodEn,
-      p.amountPaid,
-      p.referenceNumber,
-      p.reportingRef,
-    ]),
-  ];
-
   const buildAccountsLedgerRows = () => [
     ...metaHeader,
     [isId ? 'Kode' : 'Code', isId ? 'Nama Pos Keuangan' : 'Account Name', isId ? 'Kategori' : 'Category', isId ? 'Tipe' : 'Type', isId ? 'Frekuensi' : 'Frequency', isId ? 'Rasio' : 'Ratio', isId ? 'Nilai Nominal' : 'Amount', 'Status'],
@@ -487,40 +454,36 @@ function buildSectionRows({
 
   const buildReconciliationRows = () => [
     ...metaHeader,
-    [isId ? 'REKONSILIASI KAS LACI' : 'CASH DRAWER RECONCILIATION', isId ? 'NILAI' : 'VALUE'],
+    [isId ? 'RINGKASAN KAS LACI & BANK' : 'CASH DRAWER & BANK SUMMARY', isId ? 'NILAI' : 'VALUE'],
     [isId ? 'Laci Kasir' : 'Cash Drawer', cashRegisterSummary?.drawerCode || 'Laci #01'],
-    [isId ? 'Kasir Bertugas' : 'Active Cashier', cashRegisterSummary?.cashierName || 'Siti Aminah'],
-    [isId ? 'Saldo Awal Laci' : 'Opening Balance', cashRegisterSummary?.openingCashBalance || 0],
+    [isId ? 'Kas Awal Laci' : 'Opening Balance', cashRegisterSummary?.openingCashBalance || 0],
     [isId ? 'Kas Masuk Tunai' : 'Cash Inflow', cashRegisterSummary?.cashIncomeTotal || 0],
     [isId ? 'Pengeluaran Tunai' : 'Cash Outflow', -(cashRegisterSummary?.cashExpenseTotal || 0)],
-    [isId ? 'Saldo Sistem' : 'System Cash Balance', cashRegisterSummary?.physicalCashBalance || 0],
-    [isId ? 'Penjualan Non-Tunai (Transfer Bank)' : 'Non-Cash Sales (Separate)', cashRegisterSummary?.nonCashIncomeTotal || 0],
-    [isId ? 'Selisih Terakhir' : 'Latest Variance', cashRegisterSummary?.latestOpname?.difference || 0],
+    [isId ? 'Saldo Kas Fisik' : 'Physical Cash Balance', cashRegisterSummary?.physicalCashBalance || 0],
+    [isId ? 'Penjualan Non-Tunai (Transfer Bank)' : 'Non-Cash Sales (Transfer)', cashRegisterSummary?.nonCashIncomeTotal || 0],
   ];
 
   if (reportType === 'profit_loss') return [{ name: 'Laba Rugi', rows: buildProfitLossRows() }];
   if (reportType === 'cash_flow') return [{ name: 'Arus Kas', rows: buildCashFlowRows() }];
   if (reportType === 'cogs') return [{ name: 'Laporan HPP', rows: buildCogsRows() }];
   if (reportType === 'opex') return [{ name: 'Beban Operasional', rows: buildOpexRows() }];
-  if (reportType === 'tax') return [{ name: 'Laporan Pajak', rows: buildTaxRows() }];
 
   // Full Recap combines all sections cleanly into dedicated Excel worksheets!
   const sheets = [
     { name: 'Ringkasan Laba Rugi', rows: buildProfitLossRows() },
-    { name: 'Rincian 18 Akun', rows: buildAccountsLedgerRows() },
+    { name: 'Rincian Pos Keuangan', rows: buildAccountsLedgerRows() },
     { name: 'Laporan HPP', rows: buildCogsRows() },
     { name: 'Beban Operasional', rows: buildOpexRows() },
     { name: 'Arus Kas', rows: buildCashFlowRows() },
-    { name: 'Kewajiban Pajak', rows: buildTaxRows() },
   ];
   if (canExportCashReconciliation && cashRegisterSummary) {
-    sheets.push({ name: 'Rekonsiliasi Kas', rows: buildReconciliationRows() });
+    sheets.push({ name: 'Ringkasan Kas', rows: buildReconciliationRows() });
   }
   return sheets;
 }
 
 export async function exportFinancialReport({
-  reportType = 'full_recap', // 'profit_loss' | 'cash_flow' | 'cogs' | 'opex' | 'tax' | 'full_recap'
+  reportType = 'full_recap', // 'profit_loss' | 'cash_flow' | 'cogs' | 'opex' | 'full_recap'
   format = 'xlsx', // 'xlsx' | 'csv' | 'pdf'
   outletName = 'PumpkinutFood Khas Cepu',
   periodCode = getCurrentMonthPeriodKey(),
@@ -529,7 +492,6 @@ export async function exportFinancialReport({
   summary,
   cashFlowStatement,
   cogsBreakdown = [],
-  taxSummary,
   cashRegisterSummary = null,
   permissions = { export: true, financial_access: true },
   lang = 'ID',
@@ -566,7 +528,6 @@ export async function exportFinancialReport({
     summary,
     cashFlowStatement,
     cogsBreakdown,
-    taxSummary,
     cashRegisterSummary,
     canExportCashReconciliation,
     lang,
@@ -578,7 +539,6 @@ export async function exportFinancialReport({
     cash_flow: 'Laporan_Arus_Kas',
     cogs: 'Laporan_HPP',
     opex: 'Laporan_Beban_Operasional',
-    tax: 'Laporan_Pajak',
   };
   const safePeriod = String(periodCode || getCurrentMonthPeriodKey()).replace(/[^A-Za-z0-9_-]/g, '-');
   const baseFilename = `PumpkinutFood_${typeSuffixMap[reportType] || 'Laporan_Keuangan'}_${safePeriod}`;
