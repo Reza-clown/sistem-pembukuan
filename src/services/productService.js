@@ -178,7 +178,6 @@ export async function createProduct(
   const client = requireSupabaseClient();
   const currentProducts = getProducts();
   const inventoryItems = getInventoryItems();
-  const outletId = payload.outletId || dbState.activeOutletId || INVENTORY_OUTLET_CONTEXT.outletId;
   const lang = payload.lang || 'ID';
 
   const normalizedForValidation = {
@@ -193,7 +192,6 @@ export async function createProduct(
     normalizedForValidation,
     currentProducts,
     inventoryItems,
-    outletId,
     lang,
   );
   if (!validation.isValid) {
@@ -237,7 +235,6 @@ export async function createProduct(
 
   const draft = {
     id: newProductId,
-    outletId,
     sku: String(payload.sku).trim().toUpperCase(),
     name: String(payload.name).trim(),
     type: 'menu',
@@ -289,7 +286,6 @@ export async function createProduct(
     if (hasIngredients) {
       const recipeDraft = {
         id: newRecipeId,
-        outletId,
         productId: created.id,
         name: created.name,
         yieldQuantity: Math.max(1, Number(payload.yieldQuantity) || 1),
@@ -381,7 +377,6 @@ export async function updateProduct(
   }
 
   const inventoryItems = getInventoryItems();
-  const outletId = target.outletId || dbState.activeOutletId || INVENTORY_OUTLET_CONTEXT.outletId;
   const lang = payload.lang || 'ID';
   const prevSource = getProductImageSource(target);
   const previousImageId = prevSource.mode === 'upload' ? prevSource.imageId : null;
@@ -402,7 +397,6 @@ export async function updateProduct(
     merged,
     currentProducts,
     inventoryItems,
-    outletId,
     lang,
   );
   if (!validation.isValid) {
@@ -627,7 +621,6 @@ export async function duplicateProduct(
     const clonedRecipeDraft = {
       ...sourceRecipe,
       id: clonedRecipeId,
-      outletId: duplicated.outletId,
       productId: duplicated.id,
       name: `${target.name} (Salinan)`,
     };

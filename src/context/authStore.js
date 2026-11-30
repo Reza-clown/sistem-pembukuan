@@ -7,7 +7,7 @@ export const AuthContext = createContext({
   user: null,
   profile: null,
   staffMember: null,
-  activeOutlet: null,
+  storeSettings: null,
   roleInfo: null,
   userIdentity: null,
   permissions: null,

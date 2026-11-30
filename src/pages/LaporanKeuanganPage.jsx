@@ -49,7 +49,7 @@ import {
   getActiveCashierShiftState,
   reconcileAndCloseCashierShift,
 } from '../services/shiftService';
-import { getOutlets, getStaffMembers } from '../services/staffService';
+import { getStaffMembers, getStoreProfile } from '../services/staffService';
 import { getStaffEffectivePermissions } from '../services/permissionService';
 import { formatRupiah } from '../utils/currency';
 import {
@@ -172,17 +172,9 @@ export default function LaporanKeuanganPage({
     session,
     userIdentity,
     permissions: authPermissions,
-    activeOutlet: authActiveOutlet,
   } = useAuth();
   const { settings: outletSettings } = useOutletSettings({ autoFetch: true });
-  // Single active production outlet & Staff RBAC context
-  const [outlets] = useState(() => getOutlets());
-  const activeOutletId =
-    location.state?.outletId ||
-    authActiveOutlet?.id ||
-    session?.outletId ||
-    outlets[0]?.id ||
-    'OUTLET-001';
+  const [storeProfile] = useState(() => getStoreProfile());
   const [staffList] = useState(() => getStaffMembers());
   const [dataRevision, setDataRevision] = useState(0);
 
@@ -258,11 +250,6 @@ export default function LaporanKeuanganPage({
   const canAuditShift = Boolean(actorPermissions.shift_management);
   const canEditTax = Boolean(actorPermissions.financial_access);
 
-  const activeOutlet = useMemo(
-    () => outlets.find((o) => o.id === activeOutletId) || outlets[0],
-    [outlets, activeOutletId],
-  );
-
   const periodOptions = useMemo(
     () => getFinancialPeriodOptions(lang, referenceDate),
     [lang, referenceDate],
@@ -285,7 +272,6 @@ export default function LaporanKeuanganPage({
       period,
       customStartDate: dateRangeValidation.isValid ? customStartDate : '',
       customEndDate: dateRangeValidation.isValid ? customEndDate : '',
-      outletId: activeOutletId,
       referenceDate,
       isEmptySimulation,
     });
@@ -295,7 +281,6 @@ export default function LaporanKeuanganPage({
     dateRangeValidation.isValid,
     customStartDate,
     customEndDate,
-    activeOutletId,
     referenceDate,
     isEmptySimulation,
   ]);
@@ -308,10 +293,9 @@ export default function LaporanKeuanganPage({
       plSummary: plReport.summary,
       periodKey: currentMonthKey,
       period,
-      outletId: activeOutletId,
       isEmptySimulation,
     });
-  }, [dataRevision, plReport.summary, currentMonthKey, period, activeOutletId, isEmptySimulation]);
+  }, [dataRevision, plReport.summary, currentMonthKey, period, isEmptySimulation]);
 
   const cashFlowReport = useMemo(() => {
     void dataRevision;
@@ -343,14 +327,14 @@ export default function LaporanKeuanganPage({
   const reloadReports = useCallback(async () => {
     setUiState('loading');
     try {
-      await fetchFinancialOverview({ period, outletId: activeOutletId });
+      await fetchFinancialOverview({ period });
       setNotifications(getSharedNotifications());
       setDataRevision((v) => v + 1);
       setUiState('ready');
     } catch {
       setUiState('error');
     }
-  }, [period, activeOutletId]);
+  }, [period]);
 
   // Tab counts (always derived dynamically from active accounts)
   const tabCounts = useMemo(() => {
@@ -456,7 +440,7 @@ export default function LaporanKeuanganPage({
       const res = await exportFinancialReport({
         reportType: 'full_recap',
         format: 'xlsx',
-        outletName: `PumpkinutFood ${activeOutlet?.shortName || 'Khas Cepu'}`,
+        outletName: storeProfile?.displayName || storeProfile?.name || 'PumpkinutFood Khas Cepu',
         periodCode: activePeriodMeta.periodCode,
         periodLabel: activePeriodMeta.label,
         accounts: sortedAccounts,
@@ -484,7 +468,7 @@ export default function LaporanKeuanganPage({
     const res = await exportFinancialReport({
       reportType,
       format,
-      outletName: `PumpkinutFood ${activeOutlet?.shortName || 'Khas Cepu'}`,
+      outletName: storeProfile?.displayName || storeProfile?.name || 'PumpkinutFood Khas Cepu',
       periodCode: activePeriodMeta.periodCode,
       periodLabel: activePeriodMeta.label,
       accounts: sortedAccounts,
@@ -523,15 +507,15 @@ export default function LaporanKeuanganPage({
 
   const handleCreateAdjustment = async (payload) => {
     const res = await createAdjustingJournalEntry(
-      { ...payload, outletId: activeOutletId },
+      payload,
       actorName,
     );
     setDataRevision((v) => v + 1);
     setNotifications(getSharedNotifications());
     showToast(
       isId
-        ? `Jurnal penyesuaian ${res.journal.id} berhasil dicatat dan masuk audit trail.`
-        : `Adjusting entry ${res.journal.id} posted to audit trail.`,
+        ? `Koreksi catatan keuangan ${res.journal.id} berhasil disimpan ke riwayat audit.`
+        : `Financial correction ${res.journal.id} saved to audit trail.`,
     );
   };
 
@@ -768,7 +752,7 @@ export default function LaporanKeuanganPage({
               {copy.pageTitle}
             </h1>
 
-            <SingleOutletBadge outlet={activeOutlet} lang={lang} />
+            <SingleOutletBadge lang={lang} />
           </div>
 
           <p className="mt-1 text-sm text-[var(--app-text-secondary)]">
@@ -1164,7 +1148,7 @@ export default function LaporanKeuanganPage({
         <FinancialExportModal
           periodLabel={activePeriodMeta.label}
           periodCode={activePeriodMeta.periodCode}
-          outletName={`PumpkinutFood ${activeOutlet?.shortName || 'Khas Cepu'}`}
+          outletName={storeProfile?.displayName || storeProfile?.name || 'PumpkinutFood Khas Cepu'}
           canExport={canExport}
           onRunExport={handleRunModalExport}
           onClose={() => setExportModalOpen(false)}

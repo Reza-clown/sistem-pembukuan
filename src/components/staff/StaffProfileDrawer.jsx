@@ -33,7 +33,7 @@ import { getStaffAuditLogs } from '../../services/staffService';
 export default function StaffProfileDrawer({
   staffMember,
   initialTab = 'overview',
-  outletsMap,
+  storeProfile = null,
   attendanceLogs,
   shiftAssignments,
   incentiveRecords,
@@ -142,7 +142,9 @@ export default function StaffProfileDrawer({
     [staffMember],
   );
 
-  const primaryOutlet = outletsMap[staffMember.outletId]?.name || staffMember.outletId;
+  const storeName =
+    storeProfile?.displayName || storeProfile?.name || 'PumpkinutFood Khas Cepu';
+  const storeAddress = storeProfile?.address || '';
   const ratingLabel = getPerformanceRatingLabel(performance.score, lang);
 
   const tabs = [
@@ -200,7 +202,7 @@ export default function StaffProfileDrawer({
                 </span>
               </div>
               <p className="mt-0.5 text-xs text-[var(--app-text-secondary)]">
-                {staffMember.position} • {primaryOutlet}
+                {staffMember.position} • {storeName}
               </p>
             </div>
           </div>
@@ -249,7 +251,7 @@ export default function StaffProfileDrawer({
               {/* A. Identitas Staf */}
               <section className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4">
                 <h4 className="mb-3 text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-secondary)]">
-                  {isId ? 'Identitas & Penempatan Gerai' : 'Identity & Outlet Placement'}
+                  {isId ? 'Identitas & Lokasi Toko' : 'Identity & Store Location'}
                 </h4>
                 <dl className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
                   <div>
@@ -294,15 +296,15 @@ export default function StaffProfileDrawer({
                     <Building2 className="mt-0.5 h-3.5 w-3.5 text-[var(--app-text-muted)]" aria-hidden="true" />
                     <div>
                       <dt className="text-[var(--app-text-secondary)]">
-                        {isId ? 'Penempatan Gerai' : 'Outlet Assignment'}
+                        {isId ? 'Toko Operasional' : 'Operating Store'}
                       </dt>
                       <dd className="mt-1 space-y-0.5">
                         <span className="inline-block rounded-lg border border-[var(--app-border)] bg-[var(--app-card-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--app-text-primary)]">
-                          {primaryOutlet}
+                          {storeName}
                         </span>
-                        {outletsMap[staffMember.outletId]?.address && (
+                        {storeAddress && (
                           <p className="text-[11px] text-[var(--app-text-secondary)]">
-                            {outletsMap[staffMember.outletId].address}
+                            {storeAddress}
                           </p>
                         )}
                       </dd>

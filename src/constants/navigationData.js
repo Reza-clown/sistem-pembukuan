@@ -44,8 +44,8 @@ export const SIDEBAR_CATEGORIES = [
   },
   {
     id: 'operations',
-    labelId: 'Kelola Gerai',
-    labelEn: 'Outlet Operations',
+    labelId: 'Kelola Toko',
+    labelEn: 'Store Operations',
     items: [
       {
         id: 'inventory',
@@ -90,8 +90,8 @@ export const SIDEBAR_CATEGORIES = [
         id: 'outlet-settings',
         route: '/pengaturan-gerai',
         icon: 'Settings',
-        labelId: 'Pengaturan Gerai',
-        labelEn: 'Outlet Settings',
+        labelId: 'Pengaturan Toko',
+        labelEn: 'Store Settings',
         requiredCapability: 'update',
       },
       {

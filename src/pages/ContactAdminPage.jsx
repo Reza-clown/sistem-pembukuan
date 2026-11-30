@@ -138,14 +138,14 @@ export default function ContactAdminPage({
     terms: {
       title: isId ? 'Ketentuan Penggunaan Dukungan' : 'Support Terms of Use',
       body: isId
-        ? 'Laporan yang dikirim melalui halaman ini otomatis tercatat sebagai tiket resmi di menu Pusat Bantuan Gerai Produksi Khas Cepu. Sertakan kronologi yang jelas dan hindari menuliskan kata sandi atau kredensial rahasia di dalam isi pesan.'
+        ? 'Laporan yang dikirim melalui halaman ini otomatis tercatat sebagai tiket resmi di menu Pusat Bantuan Toko PumpkinutFood Khas Cepu. Sertakan kronologi yang jelas dan hindari menuliskan kata sandi atau kredensial rahasia di dalam isi pesan.'
         : 'Messages submitted here are logged as official tickets in the Khas Cepu Help Center. Include clear context and avoid sharing account passwords or credentials.',
     },
     privacy: {
       title: isId ? 'Kebijakan Privasi Lokal' : 'Local Privacy Policy',
       body: isId
-        ? 'Nama, alamat email, dan rincian tiket disimpan di penyimpanan lokal aplikasi pada mode frontend ini untuk keperluan pelacakan oleh admin gerai serta dapat dicadangkan lewat menu Pengaturan Gerai.'
-        : 'Reporter name, email, and ticket details are stored locally in this frontend demo for outlet admin follow-up and backup export.',
+        ? 'Nama, alamat email, dan rincian tiket disimpan di penyimpanan lokal aplikasi pada mode frontend ini untuk keperluan pelacakan oleh admin toko serta dapat dicadangkan lewat menu Pengaturan Toko.'
+        : 'Reporter name, email, and ticket details are stored locally in this frontend demo for store admin follow-up and backup export.',
     },
   };
 

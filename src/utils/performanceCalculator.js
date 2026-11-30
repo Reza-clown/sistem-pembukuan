@@ -189,17 +189,11 @@ export function calculateTeamKpis({
   incentives = [],
   attendanceLogs = [],
   cashierShiftSummary = null,
-  activeOutletId = 'all',
   periodKey = getCurrentMonthPeriodKey(),
   todayKey = getTodayWibKey(),
 }) {
   const scopedStaff = staffList.filter(
-    (member) =>
-      member.status !== 'inactive' &&
-      (activeOutletId === 'all' ||
-        member.outletId === activeOutletId ||
-        (Array.isArray(member.assignedOutletIds) &&
-          member.assignedOutletIds.includes(activeOutletId))),
+    (member) => member.status !== 'inactive',
   );
 
   const totalMembers = scopedStaff.length;
@@ -225,8 +219,7 @@ export function calculateTeamKpis({
     (sh) =>
       sh.workDate === todayKey &&
       sh.status !== 'off' &&
-      sh.status !== 'cancelled' &&
-      (activeOutletId === 'all' || sh.outletId === activeOutletId),
+      sh.status !== 'cancelled',
   );
   const activeShiftStaffIds = new Set(todayShifts.map((sh) => sh.staffId));
   const activeShiftCount =
@@ -242,9 +235,7 @@ export function calculateTeamKpis({
 
   // Approved + Paid incentives only (never include pending/draft/rejected)
   const scopedIncentives = incentives.filter(
-    (inc) =>
-      inc.period === periodKey &&
-      (activeOutletId === 'all' || inc.outletId === activeOutletId),
+    (inc) => inc.period === periodKey,
   );
   const approvedOrPaidIncentives = scopedIncentives.filter(
     (inc) => inc.status === 'approved' || inc.status === 'paid',

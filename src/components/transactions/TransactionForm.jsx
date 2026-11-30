@@ -36,10 +36,7 @@ import {
   getCurrentWibDateTimeLocal,
   validateTransactionForm,
 } from '../../utils/transactionValidation';
-import {
-  OUTLET_CASHIER_SESSION,
-  QUICK_TRANSACTION_TEMPLATES,
-} from '../../constants/transactionData';
+import { QUICK_TRANSACTION_TEMPLATES } from '../../constants/transactionData';
 import {
   getProducts,
   PRODUCTS_UPDATED_EVENT,
@@ -216,7 +213,6 @@ export default function TransactionForm({
       {
         ...formData,
         transactionDate: currentWib,
-        outletId: OUTLET_CASHIER_SESSION.outletId,
       },
       categories,
       existingTransactions,

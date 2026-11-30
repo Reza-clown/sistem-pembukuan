@@ -64,7 +64,6 @@ export async function createComplaint(
   const draft = {
     id: generateComplaintId(current),
     reviewId: payload.reviewId || null,
-    outletId: payload.outletId || dbState.activeOutletId || 'OUTLET-001',
     category: payload.category || 'kualitas_produk',
     priority: payload.priority || 'medium',
     assignedStaffId: payload.assignedStaffId || null,

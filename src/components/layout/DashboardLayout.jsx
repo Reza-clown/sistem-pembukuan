@@ -28,9 +28,6 @@ export default function DashboardLayout({
   transactions,
   menus,
   staff,
-  notifications,
-  onMarkAllNotificationsRead,
-  onMarkNotificationRead,
   onInspectTransaction,
   onOpenRecipeModal,
   onInspectStaff,
@@ -103,9 +100,6 @@ export default function DashboardLayout({
           transactions={transactions}
           menus={menus}
           staff={staff}
-          notifications={notifications}
-          onMarkAllNotificationsRead={onMarkAllNotificationsRead}
-          onMarkNotificationRead={onMarkNotificationRead}
           onOpenMobileSidebar={() => setMobileMenuOpen(true)}
           onSelectMenu={onSelectMenu}
           onInspectTransaction={onInspectTransaction}

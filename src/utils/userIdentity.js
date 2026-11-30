@@ -1,8 +1,8 @@
 import { dbState } from '../lib/workspaceSync';
 
 const ROLE_LABELS_FALLBACK = {
-  owner: { labelId: 'Owner Gerai', labelEn: 'Outlet Owner' },
-  manager: { labelId: 'Manajer Gerai', labelEn: 'Outlet Manager' },
+  owner: { labelId: 'Owner Toko', labelEn: 'Store Owner' },
+  manager: { labelId: 'Manajer Toko', labelEn: 'Store Manager' },
   supervisor: { labelId: 'Supervisor Shift', labelEn: 'Shift Supervisor' },
   cashier: { labelId: 'Kasir', labelEn: 'Cashier' },
   kitchen: { labelId: 'Dapur / Produksi', labelEn: 'Kitchen Staff' },
@@ -60,8 +60,8 @@ export function getRoleDisplayLabels(roleId, roleObj = null) {
   }
   const key = String(roleId || 'owner').toLowerCase();
   return ROLE_LABELS_FALLBACK[key] || {
-    labelId: roleId ? String(roleId) : 'Pengguna Gerai',
-    labelEn: roleId ? String(roleId) : 'Outlet User',
+    labelId: roleId ? String(roleId) : 'Pengguna Toko',
+    labelEn: roleId ? String(roleId) : 'Store User',
   };
 }
 
@@ -69,7 +69,7 @@ export function resolveActiveUserIdentity({
   user = null,
   profile = null,
   staffMember = null,
-  activeOutlet = null,
+  storeSettings = null,
   outletSettings = null,
   roleInfo = null,
 } = {}) {
@@ -102,22 +102,14 @@ export function resolveActiveUserIdentity({
   const roleLabelId = staffMember?.roleId || roleLabels.labelId;
   const roleLabelEn = staffMember?.roleEn || roleLabels.labelEn;
 
-  const outletId =
-    activeOutlet?.id ||
-    profile?.outlet_id ||
-    staffMember?.outletId ||
-    dbState.activeOutletId ||
-    'OUTLET-001';
+  const activeSettings = storeSettings || outletSettings || dbState.storeSettings || {};
+  const storeName =
+    activeSettings?.profile?.displayName ||
+    activeSettings?.profile?.name ||
+    'PumpkinutFood Khas Cepu';
 
-  const outletName =
-    activeOutlet?.displayName ||
-    activeOutlet?.name ||
-    outletSettings?.profile?.displayName ||
-    'Gerai Aktif';
-
-  const outletAddress =
-    activeOutlet?.address ||
-    outletSettings?.profile?.address ||
+  const storeAddress =
+    activeSettings?.profile?.address ||
     '';
 
   return {
@@ -129,9 +121,8 @@ export function resolveActiveUserIdentity({
     roleId,
     roleLabelId,
     roleLabelEn,
-    outletId,
-    outletName,
-    outletAddress,
+    storeName,
+    storeAddress,
   };
 }
 

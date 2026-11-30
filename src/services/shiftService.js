@@ -115,7 +115,6 @@ export async function saveShiftTemplate(
   const draft = existing
     ? {
         ...existing,
-        outletId: payload.outletId || existing.outletId,
         nameId: cleanName,
         nameEn: String(payload.nameEn || cleanName).trim(),
         shiftType: payload.shiftType || existing.shiftType,
@@ -131,7 +130,6 @@ export async function saveShiftTemplate(
       }
     : {
         id: `SHIFT-${Date.now().toString().slice(-5)}`,
-        outletId: payload.outletId || dbState.activeOutletId || 'OUTLET-001',
         nameId: cleanName,
         nameEn: String(payload.nameEn || cleanName).trim(),
         shiftType: payload.shiftType || 'day',
@@ -261,7 +259,6 @@ export async function assignOrMoveStaffShift(
     assignmentId = null,
     staffId,
     staffName,
-    outletId = dbState.activeOutletId || 'OUTLET-001',
     templateId,
     workDate,
     status = 'scheduled',
@@ -317,7 +314,6 @@ export async function assignOrMoveStaffShift(
 
   const draft = {
     id: assignmentId || `SHF-${workDate.replace(/-/g, '')}-${Date.now().toString().slice(-4)}`,
-    outletId,
     staffId,
     templateId: status === 'off' ? 'OFF' : templateId,
     shiftType: status === 'off' ? 'off' : template?.shiftType || 'day',
@@ -377,7 +373,6 @@ export async function assignOrMoveStaffShift(
 export async function duplicateDaySchedule(
   sourceDateKey,
   targetDateKey = addDaysToDateKey(sourceDateKey, 1),
-  outletId = dbState.activeOutletId || 'OUTLET-001',
   actorName = getActiveActorName(),
 ) {
   const client = requireSupabaseClient();
@@ -389,8 +384,7 @@ export async function duplicateDaySchedule(
   const sourceItems = assignments.filter(
     (item) =>
       item.workDate === sourceDateKey &&
-      item.status !== 'cancelled' &&
-      (outletId === 'all' || item.outletId === outletId),
+      item.status !== 'cancelled',
   );
   if (sourceItems.length === 0) {
     throw new Error(`Belum ada jadwal shift pada tanggal ${sourceDateKey} untuk diduplikasi.`);
@@ -464,14 +458,12 @@ export function getActiveCashierShiftState(transactions = getRecentTransactions(
   const latestOpname = getLatestOpnameRecord();
   const summary = getCashRegisterSummary(transactions, shiftConfig, latestOpname);
 
-  const primaryOutlet = (dbState.outlets || [])[0];
-  const outletId = shiftConfig.outletId || dbState.activeOutletId || 'OUTLET-001';
-  const outletName = primaryOutlet?.name || 'Gerai Produksi Khas Cepu';
+  const storeProfile = dbState.storeSettings?.profile || {};
+  const storeName = storeProfile.displayName || storeProfile.name || 'PumpkinutFood Khas Cepu';
 
   return {
     ...summary,
-    outletId,
-    outletName,
+    storeName,
     cashierId: summary.isShiftOpened ? shiftConfig.cashierId || 'STF-014' : null,
     cashierName: summary.isShiftOpened ? shiftConfig.cashierName || 'Siti Aminah' : null,
     drawerCode: shiftConfig.drawerCode || 'Laci #01',
@@ -486,8 +478,6 @@ export async function openCashierShiftSession(
   {
     cashierId,
     cashierName,
-    outletId = dbState.activeOutletId || 'OUTLET-001',
-    outletName = 'Gerai Produksi Khas Cepu',
     drawerCode = 'Laci #01',
     openingCashBalance = 500000,
     shiftScheduleLabel = 'Pagi (08:00 - 16:00)',
@@ -502,12 +492,16 @@ export async function openCashierShiftSession(
   const cleanBalance = Math.max(0, Math.round(Number(openingCashBalance) || 0));
   const nowIso = getCurrentIsoNowWib();
   const currentShift = getShiftConfig();
+  const storeName =
+    dbState.storeSettings?.profile?.displayName ||
+    dbState.storeSettings?.profile?.name ||
+    'PumpkinutFood Khas Cepu';
 
   const { data, error } = await client
     .from('cash_register_shifts')
     .upsert(
       {
-        outlet_id: outletId,
+        id: 1,
         shift_id: currentShift.shiftId || `SHIFT-${Date.now().toString().slice(-5)}`,
         opening_cash_balance: cleanBalance,
         include_prior_baseline: currentShift.includePriorBaseline !== false,
@@ -520,7 +514,7 @@ export async function openCashierShiftSession(
         opening_note: String(openingNote ?? '').trim() || null,
         history: Array.isArray(currentShift.history) ? currentShift.history : [],
       },
-      { onConflict: 'outlet_id' },
+      { onConflict: 'id' },
     )
     .select('*')
     .single();
@@ -536,7 +530,7 @@ export async function openCashierShiftSession(
   }
 
   dbState.cashRegisterShift = {
-    outletId: data.outlet_id,
+    id: data.id ?? 1,
     shiftId: data.shift_id,
     openingCashBalance: data.opening_cash_balance != null ? Number(data.opening_cash_balance) : cleanBalance,
     includePriorBaseline: data.include_prior_baseline !== false,
@@ -553,7 +547,6 @@ export async function openCashierShiftSession(
   emitDataSync('shifts');
 
   await appendAuditLog({
-    outletId,
     module: 'shift',
     action: 'cashier_shift_opened',
     actor: actorName,
@@ -566,8 +559,8 @@ export async function openCashierShiftSession(
     id: `notif-shift-open-${Date.now()}`,
     titleId: `Shift Kasir Dibuka: ${drawerCode}`,
     titleEn: `Cashier Shift Opened: ${drawerCode}`,
-    descId: `${cashierName} memulai shift di ${outletName} dengan saldo awal ${formatRupiah(cleanBalance, true)}.`,
-    descEn: `${cashierName} started shift at ${outletName} with opening cash ${formatRupiah(cleanBalance, true)}.`,
+    descId: `${cashierName} memulai shift di ${storeName} dengan saldo awal ${formatRupiah(cleanBalance, true)}.`,
+    descEn: `${cashierName} started shift at ${storeName} with opening cash ${formatRupiah(cleanBalance, true)}.`,
     timeId: `Baru saja (${formatWibTime(nowIso)})`,
     timeEn: `Just now (${formatWibTime(nowIso)})`,
     unread: true,
@@ -601,7 +594,6 @@ export async function reconcileAndCloseCashierShift(
   });
 
   const currentShift = getShiftConfig();
-  const outletId = currentShift.outletId || dbState.activeOutletId || 'OUTLET-001';
   const nowIso = getCurrentIsoNowWib();
   const prevHistory = Array.isArray(currentShift.history) ? currentShift.history : [];
   let nextHistory = prevHistory;
@@ -609,7 +601,6 @@ export async function reconcileAndCloseCashierShift(
   if (mode === 'close' || mode === 'handover') {
     const closingLog = {
       id: `CSH-CLS-${Date.now()}`,
-      outletId,
       drawerCode: currentShift.drawerCode || 'Laci #01',
       cashierName: currentShift.cashierName || 'Siti Aminah',
       systemBalance: opnameRes.opname.systemBalance,
@@ -647,7 +638,7 @@ export async function reconcileAndCloseCashierShift(
     .from('cash_register_shifts')
     .upsert(
       {
-        outlet_id: outletId,
+        id: 1,
         shift_id: currentShift.shiftId || 'SHIFT-20261119-01',
         include_prior_baseline: currentShift.includePriorBaseline !== false,
         shift_close_time: currentShift.shiftCloseTime || '21:00',
@@ -660,7 +651,7 @@ export async function reconcileAndCloseCashierShift(
         opening_cash_balance: currentShift.openingCashBalance,
         ...shiftUpdate,
       },
-      { onConflict: 'outlet_id' },
+      { onConflict: 'id' },
     )
     .select('*')
     .single();
@@ -676,7 +667,7 @@ export async function reconcileAndCloseCashierShift(
   }
 
   dbState.cashRegisterShift = {
-    outletId: data.outlet_id,
+    id: data.id ?? 1,
     shiftId: data.shift_id,
     openingCashBalance: data.opening_cash_balance != null ? Number(data.opening_cash_balance) : null,
     includePriorBaseline: data.include_prior_baseline !== false,
@@ -694,7 +685,6 @@ export async function reconcileAndCloseCashierShift(
 
   if (mode === 'close') {
     await appendAuditLog({
-      outletId,
       module: 'shift',
       action: 'cashier_shift_closed',
       actor: actorName,
@@ -704,7 +694,6 @@ export async function reconcileAndCloseCashierShift(
     }).catch(() => {});
   } else if (mode === 'handover' && nextCashierId && nextCashierName) {
     await appendAuditLog({
-      outletId,
       module: 'shift',
       action: 'cashier_shift_handover',
       actor: actorName,
@@ -714,7 +703,6 @@ export async function reconcileAndCloseCashierShift(
     }).catch(() => {});
   } else {
     await appendAuditLog({
-      outletId,
       module: 'shift',
       action: 'cashier_shift_reconciled',
       actor: actorName,
@@ -738,12 +726,10 @@ export function getTodayShiftCoverageWarnings(
   templates = getShiftTemplates(),
   assignments = getShiftAssignments(),
   dateKey = getTodayWibKey(),
-  outletId = dbState.activeOutletId || 'OUTLET-001',
 ) {
   const warnings = [];
   for (const tpl of templates) {
     if (tpl.status !== 'active') continue;
-    if (outletId !== 'all' && tpl.outletId !== outletId) continue;
     const assignedCount = assignments.filter(
       (a) =>
         a.workDate === dateKey &&

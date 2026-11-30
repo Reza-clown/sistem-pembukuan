@@ -11,7 +11,6 @@ import {
 } from '../lib/supabaseClient';
 import {
   mapAuditLogFromDb,
-  mapOutletFromDb,
   mapRoleFromDb,
   mapStaffFromDb,
 } from '../lib/supabaseMappers';
@@ -89,12 +88,6 @@ export function getAccessControlUsers() {
     const permissionRole = normalizeRoleKey(rawRole);
     const roleMeta =
       PERMISSION_ROLES.find((r) => r.id === permissionRole) || PERMISSION_ROLES[3];
-    const outletId =
-      profile?.outlet_id || staff?.outletId || dbState.activeOutletId || 'OUTLET-001';
-    const assignedOutletIds =
-      Array.isArray(staff?.assignedOutletIds) && staff.assignedOutletIds.length > 0
-        ? staff.assignedOutletIds
-        : [outletId];
     const isInactive =
       profile?.status === 'inactive' ||
       profile?.is_active === false ||
@@ -113,8 +106,6 @@ export function getAccessControlUsers() {
       profileId,
       authUserId: profile?.id || staff?.authUserId || null,
       staffId: staff?.id || profile?.staff_id || null,
-      outletId,
-      assignedOutletIds,
       name: cleanName,
       initials: deriveUserInitials(cleanName, email),
       avatarTone: staff?.avatarTone || (permissionRole === 'owner' ? 'amber' : 'teal'),
@@ -226,41 +217,24 @@ export function hasCustomPermissionOverrides(staffMember) {
   };
 }
 
-export function getStaffAuthorizedOutlets(staffMember = null) {
-  const overrides = getStaffPermissionOverrides();
-  const fromOverride = staffMember?.id ? overrides[staffMember.id]?.authorizedOutlets : null;
-  if (Array.isArray(fromOverride) && fromOverride.length > 0) {
-    return fromOverride;
-  }
-  if (Array.isArray(staffMember?.assignedOutletIds) && staffMember.assignedOutletIds.length > 0) {
-    return staffMember.assignedOutletIds;
-  }
-  return [dbState.activeOutletId || 'OUTLET-001'];
-}
-
-export function hasStaffCapability(staffMember, capability, outletId = null) {
+export function hasStaffCapability(staffMember, capability) {
   const perms = getStaffEffectivePermissions(staffMember);
-  if (!perms[capability]) return false;
-  if (outletId && outletId !== 'all') {
-    const allowedOutlets = getStaffAuthorizedOutlets(staffMember);
-    return allowedOutlets.includes(outletId);
-  }
-  return true;
+  return Boolean(perms[capability]);
 }
 
-export function assertPermission(actorStaff, capability, outletId = null) {
-  if (!hasStaffCapability(actorStaff, capability, outletId)) {
+export function assertPermission(actorStaff, capability) {
+  if (!hasStaffCapability(actorStaff, capability)) {
     throw new Error(
-      `Akses ditolak: peran Anda tidak memiliki izin "${capability}" untuk gerai ini.`,
+      `Akses ditolak: peran Anda tidak memiliki izin "${capability}" untuk fitur ini.`,
     );
   }
 }
 
 export async function recordAccessAuditLog({
   actorName,
+  entityId = null,
   targetUserId = null,
   targetLabel = '-',
-  entityId = null,
   category = 'user',
   action = 'user_updated',
   summaryId = '',
@@ -276,7 +250,6 @@ export async function recordAccessAuditLog({
     .from('access_audit_logs')
     .insert({
       id: auditRowId,
-      outlet_id: dbState.activeOutletId || 'OUTLET-001',
       actor_user_id: dbState.activeUserId || null,
       actor_name: cleanActor,
       target_user_id: targetUserId || null,
@@ -432,7 +405,6 @@ export async function updateStaffPermissions({
   staffName,
   permissionRole,
   capabilities,
-  authorizedOutlets,
   actorName,
 }) {
   const client = requireSupabaseClient();
@@ -453,9 +425,6 @@ export async function updateStaffPermissions({
     (cap) => Boolean(normalizedCaps[cap.id]) === Boolean(roleBase[cap.id]),
   );
 
-  const outletList = Array.isArray(authorizedOutlets) && authorizedOutlets.length > 0
-    ? authorizedOutlets
-    : [dbState.activeOutletId || 'OUTLET-001'];
   const effectiveCapabilities = matchesRoleDefault ? {} : normalizedCaps;
 
   const targetUser = getAccessControlUsers().find(
@@ -477,7 +446,6 @@ export async function updateStaffPermissions({
       .from('profiles')
       .update({
         role_id: normalizedRole,
-        outlet_id: outletList[0] || 'OUTLET-001',
         custom_permissions: effectiveCapabilities,
       })
       .eq('id', realProfileId)
@@ -508,10 +476,8 @@ export async function updateStaffPermissions({
       .upsert(
         {
           staff_id: realStaffId,
-          outlet_id: outletList[0] || 'OUTLET-001',
           permission_role: normalizedRole,
           capabilities: effectiveCapabilities,
-          authorized_outlets: outletList,
         },
         { onConflict: 'staff_id' },
       )
@@ -534,8 +500,6 @@ export async function updateStaffPermissions({
       .from('staff_members')
       .update({
         permission_role: normalizedRole,
-        outlet_id: outletList[0] || 'OUTLET-001',
-        assigned_outlet_ids: outletList,
       })
       .eq('id', realStaffId);
   }
@@ -546,7 +510,6 @@ export async function updateStaffPermissions({
     [overrideKey]: {
       permissionRole: normalizedRole,
       capabilities: effectiveCapabilities,
-      authorizedOutlets: outletList,
       updatedAt: savedRowUpdatedAt,
     },
   };
@@ -557,8 +520,6 @@ export async function updateStaffPermissions({
         ? {
             ...m,
             permissionRole: normalizedRole,
-            outletId: outletList[0] || m.outletId,
-            assignedOutletIds: outletList,
           }
         : m,
     );
@@ -567,7 +528,6 @@ export async function updateStaffPermissions({
     dbState.profile = {
       ...dbState.profile,
       role_id: normalizedRole,
-      outlet_id: outletList[0] || dbState.profile.outlet_id,
       custom_permissions: effectiveCapabilities,
     };
   }
@@ -613,10 +573,6 @@ export async function resetStaffPermissionsToRoleDefault(
       overrides[staffId]?.permissionRole ||
       'cashier',
   );
-  const outletList =
-    overrides[realStaffId || staffId]?.authorizedOutlets ||
-    targetUser?.assignedOutletIds ||
-    [dbState.activeOutletId || 'OUTLET-001'];
 
   let updatedAt = getCurrentIsoNowWib();
 
@@ -654,10 +610,8 @@ export async function resetStaffPermissionsToRoleDefault(
       .upsert(
         {
           staff_id: realStaffId,
-          outlet_id: outletList[0] || 'OUTLET-001',
           permission_role: resolvedRole,
           capabilities: {},
-          authorized_outlets: outletList,
         },
         { onConflict: 'staff_id' },
       )
@@ -682,7 +636,6 @@ export async function resetStaffPermissionsToRoleDefault(
     [overrideKey]: {
       permissionRole: resolvedRole,
       capabilities: {},
-      authorizedOutlets: outletList,
       updatedAt,
     },
   };
@@ -1019,9 +972,6 @@ export async function fetchPermissionCatalog() {
     permMap[row.staff_id] = {
       permissionRole: row.permission_role,
       capabilities: row.capabilities || {},
-      authorizedOutlets: Array.isArray(row.authorized_outlets)
-        ? row.authorized_outlets
-        : [row.outlet_id || 'OUTLET-001'],
       updatedAt: row.updated_at,
     };
   });
@@ -1061,37 +1011,23 @@ export async function fetchPermissionCatalog() {
   };
 }
 
-export async function fetchAccessControlDirectory({ outletId = null } = {}) {
+export async function fetchAccessControlDirectory() {
   const client = requireSupabaseClient();
-  const [outletsRes, staffRes] = await Promise.all([
-    client.from('outlets').select('*').order('created_at', { ascending: true }),
-    client.from('staff_members').select('*').order('created_at', { ascending: true }),
-  ]);
+  const staffRes = await client
+    .from('staff_members')
+    .select('*')
+    .order('created_at', { ascending: true });
 
-  if (!outletsRes.error && Array.isArray(outletsRes.data)) {
-    dbState.outlets = outletsRes.data.map(mapOutletFromDb);
-  }
   if (!staffRes.error && Array.isArray(staffRes.data)) {
     dbState.staffMembers = staffRes.data.map(mapStaffFromDb);
   }
 
   const catalog = await fetchPermissionCatalog();
   const allUsers = catalog.users;
-  const filtered =
-    outletId && outletId !== 'all'
-      ? allUsers.filter(
-          (u) =>
-            u.permissionRole === 'owner' ||
-            u.permissionRole === 'manager' ||
-            u.outletId === outletId ||
-            (Array.isArray(u.assignedOutletIds) && u.assignedOutletIds.includes(outletId)),
-        )
-      : allUsers;
 
   return {
     ...catalog,
-    users: filtered,
+    users: allUsers,
     allUsers,
-    outlets: dbState.outlets || [],
   };
 }

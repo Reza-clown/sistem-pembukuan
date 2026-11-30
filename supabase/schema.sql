@@ -22,36 +22,24 @@ end;
 $$;
 
 -- ============================================================================
--- 2. OUTLETS & PENGATURAN GERAI
+-- 2. PENGATURAN TOKO TUNGGAL (SINGLE-STORE SINGLETON)
 -- ============================================================================
-create table if not exists public.outlets (
-  id text primary key,
-  code text not null unique,
-  name text not null,
-  display_name text,
-  short_name text,
-  address text,
-  city text,
-  postal_code text,
+create table if not exists public.store_settings (
+  id integer primary key default 1 check (id = 1),
+  store_code text not null default 'CPU-01',
+  store_name text not null default 'PumpkinutFood Khas Cepu',
+  display_name text not null default 'PumpkinutFood Khas Cepu',
+  short_name text not null default 'Khas Cepu',
+  address text not null default 'Jl. Giyanti 40, Kali Gagakan, Ngroto, Kec. Cepu, Kabupaten Blora, Jawa Tengah',
+  city text not null default 'Kabupaten Blora',
+  postal_code text not null default '58315',
   phone text,
   email text,
   instagram text,
   category text not null default 'bakery_coffee',
   operational_status text not null default 'open',
   timezone text not null default 'Asia/Jakarta',
-  status text not null default 'active' check (status in ('active', 'inactive')),
   drawers jsonb not null default '["Laci #01", "Laci #02"]'::jsonb,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
-);
-
-drop trigger if exists trg_outlets_updated_at on public.outlets;
-create trigger trg_outlets_updated_at
-  before update on public.outlets
-  for each row execute function public.set_updated_at();
-
-create table if not exists public.outlet_settings (
-  outlet_id text primary key references public.outlets(id) on delete cascade,
   tax_enabled boolean not null default true,
   tax_scheme text not null default 'PBJT',
   tax_label text not null default 'PB1',
@@ -80,24 +68,9 @@ create table if not exists public.outlet_settings (
   updated_at timestamptz not null default now()
 );
 
-alter table public.outlet_settings
-  add column if not exists tax_enabled boolean not null default true,
-  add column if not exists tax_scheme text not null default 'PBJT',
-  add column if not exists tax_label text not null default 'PB1',
-  add column if not exists tax_rate numeric(5,2) not null default 10.00,
-  add column if not exists tax_due_day integer not null default 15 check (tax_due_day between 1 and 28),
-  add column if not exists npwpd text,
-  add column if not exists tax_price_mode text not null default 'exclusive' check (tax_price_mode in ('exclusive', 'inclusive')),
-  add column if not exists service_charge_rate numeric(5,2) not null default 0.00,
-  add column if not exists daily_revenue_target bigint not null default 8000000,
-  add column if not exists net_margin_target numeric(5,2) not null default 32.00,
-  add column if not exists book_closing_day integer not null default 28 check (book_closing_day between 1 and 28),
-  add column if not exists low_stock_threshold integer not null default 10,
-  add column if not exists shu_config jsonb not null default '{"reservePct":30,"distributionPct":70}'::jsonb;
-
-drop trigger if exists trg_outlet_settings_updated_at on public.outlet_settings;
-create trigger trg_outlet_settings_updated_at
-  before update on public.outlet_settings
+drop trigger if exists trg_store_settings_updated_at on public.store_settings;
+create trigger trg_store_settings_updated_at
+  before update on public.store_settings
   for each row execute function public.set_updated_at();
 
 -- ============================================================================
@@ -125,8 +98,6 @@ create table if not exists public.staff_members (
   id text primary key,
   auth_user_id uuid unique references auth.users(id) on delete set null,
   user_code text,
-  outlet_id text not null references public.outlets(id) on delete cascade,
-  assigned_outlet_ids jsonb not null default '["OUTLET-001"]'::jsonb,
   name text not null,
   initials text,
   avatar_tone text not null default 'amber',
@@ -161,7 +132,6 @@ create table if not exists public.staff_members (
   updated_at timestamptz not null default now()
 );
 
-create index if not exists idx_staff_members_outlet_id on public.staff_members(outlet_id);
 create index if not exists idx_staff_members_email on public.staff_members(lower(email));
 create index if not exists idx_staff_members_status on public.staff_members(status);
 create index if not exists idx_staff_members_auth_user_id on public.staff_members(auth_user_id);
@@ -174,7 +144,6 @@ create trigger trg_staff_members_updated_at
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   staff_id text unique references public.staff_members(id) on delete set null,
-  outlet_id text not null default 'OUTLET-001' references public.outlets(id) on delete cascade,
   full_name text not null,
   email text unique,
   role_id text not null default 'cashier' references public.roles(id),
@@ -195,7 +164,6 @@ alter table public.staff_members
   add column if not exists profile_id uuid unique references public.profiles(id) on delete cascade;
 
 create index if not exists idx_staff_members_profile_id on public.staff_members(profile_id);
-create index if not exists idx_profiles_outlet_id on public.profiles(outlet_id);
 create index if not exists idx_profiles_role_id on public.profiles(role_id);
 create unique index if not exists idx_profiles_email_unique
   on public.profiles(lower(email))
@@ -234,10 +202,20 @@ begin
   select exists (
     select 1
     from public.profiles p
+    left join public.roles r on r.id = p.role_id
     where p.id = v_caller_uid
       and p.is_active = true
       and coalesce(p.status, 'active') = 'active'
-      and p.role_id in ('owner', 'manager')
+      and (
+        p.role_id = 'owner'
+        or (
+          case
+            when p.custom_permissions ? 'staff_management'
+              then coalesce((p.custom_permissions->>'staff_management')::boolean, false)
+            else coalesce((r.capabilities->>'staff_management')::boolean, false)
+          end
+        )
+      )
   ) into v_is_admin;
 
   if not v_is_admin then
@@ -245,7 +223,6 @@ begin
     new.status := old.status;
     new.is_active := old.is_active;
     new.custom_permissions := old.custom_permissions;
-    new.outlet_id := old.outlet_id;
     if not (current_setting('app.syncing_staff_profile', true) = '1' and old.staff_id is null) then
       new.staff_id := old.staff_id;
     end if;
@@ -262,10 +239,8 @@ create trigger trg_profiles_protect_privileged
 
 create table if not exists public.staff_permissions (
   staff_id text primary key references public.staff_members(id) on delete cascade,
-  outlet_id text not null default 'OUTLET-001' references public.outlets(id) on delete cascade,
   permission_role text not null default 'cashier' references public.roles(id),
   capabilities jsonb not null default '{}'::jsonb,
-  authorized_outlets jsonb not null default '["OUTLET-001"]'::jsonb,
   updated_at timestamptz not null default now()
 );
 
@@ -274,7 +249,7 @@ create trigger trg_staff_permissions_updated_at
   before update on public.staff_permissions
   for each row execute function public.set_updated_at();
 
--- Trigger sinkronisasi otomatis saat user baru dibuat di Supabase Auth
+-- Trigger sinkronisasi otomatis saat user baru dibuat di Supabase Auth (Single-Store)
 create or replace function public.handle_new_auth_user()
 returns trigger
 language plpgsql
@@ -283,48 +258,34 @@ set search_path = ''
 as $$
 declare
   v_staff record;
-  v_default_outlet text;
-  v_requested_outlet text;
   v_requested_role text;
   v_mapped_role text;
   v_role_id text;
   v_has_owner boolean := false;
   v_full_name text;
 begin
-  -- Pastikan gerai utama selalu tersedia
-  insert into public.outlets (id, code, name, display_name, short_name, address, category, operational_status, timezone, status)
+  -- Pastikan konfigurasi toko tunggal selalu tersedia
+  insert into public.store_settings (id, store_code, store_name, display_name, short_name, address)
   values (
-    'OUTLET-001',
+    1,
     'CPU-01',
-    'Gerai Produksi Khas Cepu',
+    'PumpkinutFood Khas Cepu',
     'PumpkinutFood Khas Cepu',
     'Khas Cepu',
-    'Jl. Giyanti 40, Kali Gagakan, Ngroto, Kec. Cepu, Kabupaten Blora, Jawa Tengah',
-    'bakery_coffee',
-    'open',
-    'Asia/Jakarta',
-    'active'
+    'Jl. Giyanti 40, Kali Gagakan, Ngroto, Kec. Cepu, Kabupaten Blora, Jawa Tengah'
   )
   on conflict (id) do nothing;
 
   -- Pastikan 6 role RBAC dasar selalu tersedia
   insert into public.roles (id, label_id, label_en, desc_id, desc_en, capabilities)
   values
-    ('owner', 'Owner', 'Owner', 'Akses penuh operasional gerai, staf, shift, insentif, dan laporan finansial.', 'Full access across outlet operations, staff, shifts, incentives, and financial reports.', '{"view":true,"create":true,"update":true,"archive":true,"approve":true,"export":true,"financial_access":true,"shift_management":true,"staff_management":true}'::jsonb),
-    ('manager', 'Manager / Admin', 'Manager / Admin', 'Mengelola operasional gerai, hak akses akun, dan laporan.', 'Manages outlet operations, access control, and reports.', '{"view":true,"create":true,"update":true,"archive":true,"approve":true,"export":true,"financial_access":true,"shift_management":true,"staff_management":true}'::jsonb),
+    ('owner', 'Owner', 'Owner', 'Akses penuh operasional toko, staf, shift, insentif, dan laporan finansial.', 'Full access across store operations, staff, shifts, incentives, and financial reports.', '{"view":true,"create":true,"update":true,"archive":true,"approve":true,"export":true,"financial_access":true,"shift_management":true,"staff_management":true}'::jsonb),
+    ('manager', 'Manager / Admin', 'Manager / Admin', 'Mengelola operasional toko, hak akses akun, dan laporan.', 'Manages store operations, access control, and reports.', '{"view":true,"create":true,"update":true,"archive":true,"approve":true,"export":true,"financial_access":true,"shift_management":true,"staff_management":true}'::jsonb),
     ('supervisor', 'Supervisor / Finance', 'Supervisor / Finance', 'Memantau ringkasan usaha, riwayat transaksi, laporan keuangan, dan jadwal operasional.', 'Monitors business overview, transactions, financial reports, and operations.', '{"view":true,"create":true,"update":true,"archive":false,"approve":false,"export":true,"financial_access":true,"shift_management":true,"staff_management":false}'::jsonb),
     ('cashier', 'Kasir', 'Cashier', 'Mencatat transaksi kasir, melihat riwayat transaksi, dan melihat katalog menu/stok.', 'Records POS transactions, views history, and inspects menu/stock.', '{"view":true,"create":true,"update":false,"archive":false,"approve":false,"export":false,"financial_access":false,"shift_management":true,"staff_management":false}'::jsonb),
     ('kitchen', 'Kitchen / Production', 'Kitchen / Production', 'Melihat menu, stok bahan dapur, jadwal staf, dan mencatat produksi.', 'Views menu, kitchen stock, staff shifts, and updates production stock.', '{"view":true,"create":false,"update":true,"archive":false,"approve":false,"export":false,"financial_access":false,"shift_management":false,"staff_management":false}'::jsonb),
     ('logistics', 'Inventory / Logistics', 'Inventory / Logistics', 'Mengelola stok gudang, supplier, dan penerimaan barang.', 'Manages inventory stock, suppliers, and goods receipts.', '{"view":true,"create":true,"update":true,"archive":false,"approve":false,"export":false,"financial_access":false,"shift_management":false,"staff_management":false}'::jsonb)
   on conflict (id) do nothing;
-
-  v_requested_outlet := nullif(trim(new.raw_user_meta_data ->> 'outlet_id'), '');
-  if v_requested_outlet is not null then
-    select id into v_default_outlet from public.outlets where id = v_requested_outlet limit 1;
-  end if;
-  if v_default_outlet is null then
-    select id into v_default_outlet from public.outlets order by created_at asc limit 1;
-  end if;
 
   select * into v_staff
   from public.staff_members
@@ -385,11 +346,10 @@ begin
     'Pengguna'
   );
 
-  insert into public.profiles (id, staff_id, outlet_id, full_name, email, role_id, status, is_active)
+  insert into public.profiles (id, staff_id, full_name, email, role_id, status, is_active)
   values (
     new.id,
     v_staff.id,
-    coalesce(v_staff.outlet_id, v_default_outlet),
     v_full_name,
     new.email,
     v_role_id,
@@ -399,7 +359,6 @@ begin
   on conflict (id) do update
     set email = coalesce(excluded.email, public.profiles.email),
         staff_id = coalesce(public.profiles.staff_id, excluded.staff_id),
-        outlet_id = coalesce(public.profiles.outlet_id, excluded.outlet_id),
         full_name = case
           when nullif(trim(public.profiles.full_name), '') is null then excluded.full_name
           else public.profiles.full_name
@@ -471,7 +430,7 @@ begin
     v_op_role := 'owner';
     v_role_id_lbl := 'Owner';
     v_role_en_lbl := 'Owner';
-    v_position := 'Owner & Spv Gerai';
+    v_position := 'Owner Toko';
     v_dept := 'cashier';
     v_shift_id := 'SHIFT-FLEX';
     v_shift_id_lbl := 'Shift Fleksibel';
@@ -486,7 +445,7 @@ begin
     v_op_role := 'supervisor';
     v_role_id_lbl := 'Manager / Admin';
     v_role_en_lbl := 'Manager / Admin';
-    v_position := 'Manager & Admin Gerai';
+    v_position := 'Manager & Admin Toko';
     v_dept := 'cashier';
     v_shift_id := 'SHIFT-FLEX';
     v_shift_id_lbl := 'Shift Fleksibel';
@@ -531,7 +490,7 @@ begin
     v_op_role := 'courier';
     v_role_id_lbl := 'Gudang & Kurir';
     v_role_en_lbl := 'Logistics & Courier';
-    v_position := 'Logistik & Kurir Gerai';
+    v_position := 'Logistik & Kurir Toko';
     v_dept := 'logistics';
     v_shift_id := 'SHIFT-MORNING';
     v_shift_id_lbl := 'Pagi (08:00 - 16:00)';
@@ -546,7 +505,7 @@ begin
     v_op_role := 'cashier';
     v_role_id_lbl := 'Kasir';
     v_role_en_lbl := 'Cashier';
-    v_position := 'Kasir Gerai';
+    v_position := 'Kasir Toko';
     v_dept := 'cashier';
     v_shift_id := 'SHIFT-MORNING';
     v_shift_id_lbl := 'Pagi (08:00 - 16:00)';
@@ -575,7 +534,6 @@ begin
     update public.staff_members
     set profile_id = v_prof.id,
         auth_user_id = v_prof.id,
-        outlet_id = coalesce(v_prof.outlet_id, outlet_id),
         name = coalesce(nullif(trim(v_prof.full_name), ''), name),
         initials = coalesce(nullif(trim(v_initials), ''), initials),
         email = coalesce(v_prof.email, email),
@@ -604,8 +562,6 @@ begin
       profile_id,
       auth_user_id,
       user_code,
-      outlet_id,
-      assigned_outlet_ids,
       name,
       initials,
       avatar_tone,
@@ -640,8 +596,6 @@ begin
       v_prof.id,
       v_prof.id,
       'USER-' || lpad(v_next_num::text, 3, '0'),
-      coalesce(v_prof.outlet_id, 'OUTLET-001'),
-      jsonb_build_array(coalesce(v_prof.outlet_id, 'OUTLET-001')),
       v_clean_name,
       v_initials,
       case when v_prof.role_id = 'owner' then 'amber' else 'teal' end,
@@ -651,8 +605,8 @@ begin
       v_role_en_lbl,
       coalesce(v_prof.role_id, 'cashier'),
       v_position,
-      case when v_dept = 'kitchen' then 'Produksi & Kualitas Dapur' when v_dept = 'logistics' then 'Pengiriman & Inventaris' else 'Manajemen & Operasional Gerai' end,
-      'Management & Outlet Operations',
+      case when v_dept = 'kitchen' then 'Produksi & Kualitas Dapur' when v_dept = 'logistics' then 'Pengiriman & Inventaris' else 'Manajemen & Operasional Toko' end,
+      'Management & Store Operations',
       v_dept,
       v_status,
       v_op_status,
@@ -680,7 +634,6 @@ begin
           auth_user_id = excluded.auth_user_id,
           email = coalesce(excluded.email, public.staff_members.email),
           name = coalesce(excluded.name, public.staff_members.name),
-          outlet_id = coalesce(excluded.outlet_id, public.staff_members.outlet_id),
           permission_role = coalesce(excluded.permission_role, public.staff_members.permission_role),
           status = excluded.status;
   end if;
@@ -718,7 +671,7 @@ $$;
 
 drop trigger if exists trg_profiles_sync_to_staff on public.profiles;
 create trigger trg_profiles_sync_to_staff
-  after insert or update of full_name, email, role_id, outlet_id, status, is_active, last_login_at
+  after insert or update of full_name, email, role_id, status, is_active, last_login_at
   on public.profiles
   for each row execute function public.sync_profile_to_staff();
 
@@ -769,7 +722,6 @@ begin
   set staff_id = coalesce(staff_id, new.id),
       full_name = coalesce(nullif(trim(new.name), ''), full_name),
       email = coalesce(new.email, email),
-      outlet_id = case when v_is_admin then coalesce(new.outlet_id, outlet_id) else outlet_id end,
       status = case when v_is_admin then coalesce(new.status, status) else status end,
       is_active = case when v_is_admin then (coalesce(new.status, 'active') <> 'inactive') else is_active end,
       role_id = case when v_is_admin and new.permission_role is not null then new.permission_role else role_id end
@@ -792,7 +744,7 @@ $$;
 
 drop trigger if exists trg_staff_sync_to_profile on public.staff_members;
 create trigger trg_staff_sync_to_profile
-  after insert or update of name, email, outlet_id, permission_role, status, operational_status
+  after insert or update of name, email, permission_role, status, operational_status
   on public.staff_members
   for each row execute function public.sync_staff_to_profile();
 
@@ -802,7 +754,6 @@ create trigger trg_staff_sync_to_profile
 create table if not exists public.suppliers (
   id text primary key,
   code text not null unique,
-  outlet_id text not null references public.outlets(id) on delete cascade,
   name text not null,
   category text not null default 'raw_material',
   specialty_id text,
@@ -826,7 +777,7 @@ create table if not exists public.suppliers (
   updated_at timestamptz not null default now()
 );
 
-create index if not exists idx_suppliers_outlet_status on public.suppliers(outlet_id, status);
+create index if not exists idx_suppliers_status on public.suppliers(status);
 
 drop trigger if exists trg_suppliers_updated_at on public.suppliers;
 create trigger trg_suppliers_updated_at
@@ -835,7 +786,6 @@ create trigger trg_suppliers_updated_at
 
 create table if not exists public.menu_items (
   id text primary key,
-  outlet_id text not null references public.outlets(id) on delete cascade,
   sku text not null,
   name text not null,
   type text not null default 'menu',
@@ -863,7 +813,7 @@ create table if not exists public.menu_items (
   updated_at timestamptz not null default now()
 );
 
-create index if not exists idx_menu_items_outlet_active on public.menu_items(outlet_id, is_active);
+create index if not exists idx_menu_items_active on public.menu_items(is_active);
 create index if not exists idx_menu_items_sku on public.menu_items(sku);
 
 drop trigger if exists trg_menu_items_updated_at on public.menu_items;
@@ -873,7 +823,6 @@ create trigger trg_menu_items_updated_at
 
 create table if not exists public.inventory_items (
   id text primary key,
-  outlet_id text not null references public.outlets(id) on delete cascade,
   sku text not null,
   name text not null,
   type text not null default 'raw_material' check (type in ('raw_material', 'packaging')),
@@ -898,7 +847,7 @@ create table if not exists public.inventory_items (
   updated_at timestamptz not null default now()
 );
 
-create index if not exists idx_inventory_items_outlet_type on public.inventory_items(outlet_id, type);
+create index if not exists idx_inventory_items_type on public.inventory_items(type);
 create index if not exists idx_inventory_items_supplier_id on public.inventory_items(supplier_id);
 
 drop trigger if exists trg_inventory_items_updated_at on public.inventory_items;
@@ -908,7 +857,6 @@ create trigger trg_inventory_items_updated_at
 
 create table if not exists public.inventory_custom_categories (
   id text primary key,
-  outlet_id text not null references public.outlets(id) on delete cascade,
   category_group text not null,
   label_id text not null,
   label_en text not null,
@@ -918,7 +866,6 @@ create table if not exists public.inventory_custom_categories (
 
 create table if not exists public.recipes (
   id text primary key,
-  outlet_id text not null default 'OUTLET-001' references public.outlets(id) on delete cascade,
   product_id text not null references public.menu_items(id) on delete cascade,
   name text not null,
   yield_quantity numeric(12,4) not null default 1,
@@ -939,7 +886,6 @@ create trigger trg_recipes_updated_at
 
 create table if not exists public.stock_movements (
   id text primary key,
-  outlet_id text not null default 'OUTLET-001' references public.outlets(id) on delete cascade,
   inventory_item_id text not null references public.inventory_items(id) on delete cascade,
   item_name text not null,
   item_sku text,
@@ -964,7 +910,6 @@ create index if not exists idx_stock_movements_item_date on public.stock_movemen
 create table if not exists public.purchase_orders (
   id text primary key,
   po_number text not null unique,
-  outlet_id text not null references public.outlets(id) on delete cascade,
   supplier_id text references public.suppliers(id) on delete restrict,
   supplier_name text not null,
   supplier_snapshot jsonb not null default '{}'::jsonb,
@@ -981,7 +926,7 @@ create table if not exists public.purchase_orders (
   updated_at timestamptz not null default now()
 );
 
-create index if not exists idx_purchase_orders_outlet_status on public.purchase_orders(outlet_id, status);
+create index if not exists idx_purchase_orders_status on public.purchase_orders(status);
 create index if not exists idx_purchase_orders_supplier_id on public.purchase_orders(supplier_id);
 
 drop trigger if exists trg_purchase_orders_updated_at on public.purchase_orders;
@@ -995,7 +940,6 @@ create table if not exists public.goods_receipts (
   idempotency_key text,
   purchase_order_id text not null references public.purchase_orders(id) on delete cascade,
   po_number text not null,
-  outlet_id text not null references public.outlets(id) on delete cascade,
   supplier_id text references public.suppliers(id) on delete set null,
   supplier_name text not null,
   supplier_snapshot jsonb not null default '{}'::jsonb,
@@ -1018,7 +962,6 @@ create index if not exists idx_goods_receipts_supplier_id on public.goods_receip
 -- ============================================================================
 create table if not exists public.transaction_categories (
   id text primary key,
-  outlet_id text not null default 'OUTLET-001' references public.outlets(id) on delete cascade,
   type text not null check (type in ('income', 'expense')),
   label_id text not null,
   label_en text not null,
@@ -1031,8 +974,6 @@ create table if not exists public.transaction_categories (
 
 create table if not exists public.transactions (
   id text primary key,
-  outlet_id text not null references public.outlets(id) on delete cascade,
-  outlet_name text,
   user_id uuid references auth.users(id) on delete set null,
   cashier_id text,
   cashier_name text,
@@ -1086,7 +1027,7 @@ alter table public.transactions
   add column if not exists service_charge_amount numeric not null default 0,
   add column if not exists total_amount numeric not null default 0;
 
-create index if not exists idx_transactions_outlet_date on public.transactions(outlet_id, transaction_date desc);
+create index if not exists idx_transactions_date on public.transactions(transaction_date desc);
 create index if not exists idx_transactions_user_id on public.transactions(user_id);
 create index if not exists idx_transactions_type_status on public.transactions(type, status);
 create index if not exists idx_transactions_receipt_number on public.transactions(receipt_number);
@@ -1097,7 +1038,7 @@ create trigger trg_transactions_updated_at
   for each row execute function public.set_updated_at();
 
 create table if not exists public.cash_register_shifts (
-  outlet_id text primary key references public.outlets(id) on delete cascade,
+  id integer primary key default 1 check (id = 1),
   shift_id text,
   opening_cash_balance bigint,
   include_prior_baseline boolean not null default true,
@@ -1119,7 +1060,6 @@ create trigger trg_cash_register_shifts_updated_at
 
 create table if not exists public.cash_opname_records (
   id text primary key,
-  outlet_id text not null references public.outlets(id) on delete cascade,
   cashier_id text,
   cashier_name text,
   system_balance bigint not null,
@@ -1130,14 +1070,13 @@ create table if not exists public.cash_opname_records (
   recorded_at timestamptz not null default now()
 );
 
-create index if not exists idx_cash_opname_outlet_date on public.cash_opname_records(outlet_id, recorded_at desc);
+create index if not exists idx_cash_opname_date on public.cash_opname_records(recorded_at desc);
 
 -- ============================================================================
 -- 6. KEUANGAN, JURNAL PENYESUAIAN & PAJAK
 -- ============================================================================
 create table if not exists public.financial_adjustments (
   id text primary key,
-  outlet_id text not null references public.outlets(id) on delete cascade,
   account_id text not null,
   account_code text,
   account_name_id text,
@@ -1150,11 +1089,10 @@ create table if not exists public.financial_adjustments (
   created_at timestamptz not null default now()
 );
 
-create index if not exists idx_financial_adjustments_outlet on public.financial_adjustments(outlet_id, created_at desc);
+create index if not exists idx_financial_adjustments_created on public.financial_adjustments(created_at desc);
 
 create table if not exists public.financial_account_overrides (
   id text primary key,
-  outlet_id text not null references public.outlets(id) on delete cascade,
   account_id text not null,
   status text,
   sub_category_label_id text,
@@ -1169,7 +1107,7 @@ create trigger trg_financial_account_overrides_updated_at
   for each row execute function public.set_updated_at();
 
 create table if not exists public.tax_configs (
-  outlet_id text primary key references public.outlets(id) on delete cascade,
+  id integer primary key default 1 check (id = 1),
   scheme_id text not null,
   tax_name_id text not null,
   tax_name_en text not null,
@@ -1194,7 +1132,6 @@ create trigger trg_tax_configs_updated_at
 
 create table if not exists public.tax_payments (
   id text primary key,
-  outlet_id text not null references public.outlets(id) on delete cascade,
   period text not null,
   scheme_id text not null,
   tax_type_id text,
@@ -1214,14 +1151,13 @@ create table if not exists public.tax_payments (
   created_at timestamptz not null default now()
 );
 
-create index if not exists idx_tax_payments_outlet_period on public.tax_payments(outlet_id, period);
+create index if not exists idx_tax_payments_period on public.tax_payments(period);
 
 -- ============================================================================
 -- 7. SHIFT, PRESENSI & INSENTIF STAF
 -- ============================================================================
 create table if not exists public.shift_templates (
   id text primary key,
-  outlet_id text not null references public.outlets(id) on delete cascade,
   name_id text not null,
   name_en text not null,
   shift_type text not null,
@@ -1243,7 +1179,6 @@ create trigger trg_shift_templates_updated_at
 
 create table if not exists public.shift_assignments (
   id text primary key,
-  outlet_id text not null references public.outlets(id) on delete cascade,
   staff_id text not null references public.staff_members(id) on delete cascade,
   template_id text,
   shift_type text,
@@ -1258,7 +1193,7 @@ create table if not exists public.shift_assignments (
   updated_at timestamptz not null default now()
 );
 
-create index if not exists idx_shift_assignments_outlet_date on public.shift_assignments(outlet_id, work_date);
+create index if not exists idx_shift_assignments_work_date on public.shift_assignments(work_date);
 create index if not exists idx_shift_assignments_staff_date on public.shift_assignments(staff_id, work_date);
 
 drop trigger if exists trg_shift_assignments_updated_at on public.shift_assignments;
@@ -1269,7 +1204,6 @@ create trigger trg_shift_assignments_updated_at
 create table if not exists public.attendance_logs (
   id text primary key,
   staff_id text not null references public.staff_members(id) on delete cascade,
-  outlet_id text not null references public.outlets(id) on delete cascade,
   shift_id text,
   work_date date not null,
   check_in_at timestamptz,
@@ -1285,7 +1219,7 @@ create table if not exists public.attendance_logs (
 );
 
 create index if not exists idx_attendance_logs_staff_date on public.attendance_logs(staff_id, work_date);
-create index if not exists idx_attendance_logs_outlet_date on public.attendance_logs(outlet_id, work_date);
+create index if not exists idx_attendance_logs_work_date on public.attendance_logs(work_date);
 
 drop trigger if exists trg_attendance_logs_updated_at on public.attendance_logs;
 create trigger trg_attendance_logs_updated_at
@@ -1294,7 +1228,6 @@ create trigger trg_attendance_logs_updated_at
 
 create table if not exists public.incentive_schemes (
   id text primary key,
-  outlet_id text not null default 'OUTLET-001' references public.outlets(id) on delete cascade,
   type text not null,
   name_id text not null,
   name_en text not null,
@@ -1317,7 +1250,6 @@ create trigger trg_incentive_schemes_updated_at
 create table if not exists public.incentive_records (
   id text primary key,
   staff_id text not null references public.staff_members(id) on delete cascade,
-  outlet_id text not null references public.outlets(id) on delete cascade,
   incentive_type text not null,
   title_id text not null,
   title_en text not null,
@@ -1355,7 +1287,6 @@ create trigger trg_incentive_records_updated_at
 -- ============================================================================
 create table if not exists public.reviews (
   id text primary key,
-  outlet_id text not null references public.outlets(id) on delete cascade,
   platform text not null,
   external_review_id text,
   reviewer_name text not null,
@@ -1382,7 +1313,7 @@ create table if not exists public.reviews (
   updated_at timestamptz not null default now()
 );
 
-create index if not exists idx_reviews_outlet_platform on public.reviews(outlet_id, platform);
+create index if not exists idx_reviews_platform on public.reviews(platform);
 create index if not exists idx_reviews_source_date on public.reviews(source_created_at desc);
 
 drop trigger if exists trg_reviews_updated_at on public.reviews;
@@ -1392,7 +1323,6 @@ create trigger trg_reviews_updated_at
 
 create table if not exists public.review_integrations (
   id text primary key,
-  outlet_id text not null references public.outlets(id) on delete cascade,
   name text not null,
   platform text not null,
   connection_mode text not null,
@@ -1418,7 +1348,6 @@ create trigger trg_review_integrations_updated_at
 
 create table if not exists public.webhook_logs (
   id text primary key,
-  outlet_id text not null default 'OUTLET-001' references public.outlets(id) on delete cascade,
   integration_id text,
   platform text not null,
   event_type text not null,
@@ -1438,7 +1367,6 @@ create index if not exists idx_webhook_logs_received_at on public.webhook_logs(r
 create table if not exists public.complaints (
   id text primary key,
   review_id text references public.reviews(id) on delete set null,
-  outlet_id text not null references public.outlets(id) on delete cascade,
   category text not null,
   priority text not null default 'medium',
   assigned_staff_id text references public.staff_members(id) on delete set null,
@@ -1452,7 +1380,7 @@ create table if not exists public.complaints (
   updated_at timestamptz not null default now()
 );
 
-create index if not exists idx_complaints_outlet_status on public.complaints(outlet_id, status);
+create index if not exists idx_complaints_status on public.complaints(status);
 
 drop trigger if exists trg_complaints_updated_at on public.complaints;
 create trigger trg_complaints_updated_at
@@ -1464,8 +1392,6 @@ create trigger trg_complaints_updated_at
 -- ============================================================================
 create table if not exists public.support_tickets (
   id text primary key,
-  outlet_id text not null default 'OUTLET-001' references public.outlets(id) on delete cascade,
-  outlet_name text,
   user_id uuid references auth.users(id) on delete set null,
   category text not null,
   priority text not null default 'normal',
@@ -1483,7 +1409,7 @@ create table if not exists public.support_tickets (
   updated_at timestamptz not null default now()
 );
 
-create index if not exists idx_support_tickets_outlet_status on public.support_tickets(outlet_id, status);
+create index if not exists idx_support_tickets_status on public.support_tickets(status);
 create index if not exists idx_support_tickets_user_id on public.support_tickets(user_id);
 
 drop trigger if exists trg_support_tickets_updated_at on public.support_tickets;
@@ -1505,13 +1431,12 @@ create trigger trg_help_preferences_updated_at
 
 create table if not exists public.daily_checklists (
   id text primary key,
-  outlet_id text not null references public.outlets(id) on delete cascade,
   work_date date not null,
   completed_ids jsonb not null default '[]'::jsonb,
   updated_at timestamptz not null default now()
 );
 
-create index if not exists idx_daily_checklists_outlet_date on public.daily_checklists(outlet_id, work_date);
+create index if not exists idx_daily_checklists_work_date on public.daily_checklists(work_date);
 
 drop trigger if exists trg_daily_checklists_updated_at on public.daily_checklists;
 create trigger trg_daily_checklists_updated_at
@@ -1520,7 +1445,6 @@ create trigger trg_daily_checklists_updated_at
 
 create table if not exists public.notifications (
   id text primary key,
-  outlet_id text not null references public.outlets(id) on delete cascade,
   title_id text not null,
   title_en text,
   desc_id text,
@@ -1532,11 +1456,365 @@ create table if not exists public.notifications (
   created_at timestamptz not null default now()
 );
 
-create index if not exists idx_notifications_outlet_created on public.notifications(outlet_id, created_at desc);
+create index if not exists idx_notifications_created on public.notifications(created_at desc);
+
+-- Tabel Notifikasi Toko Real-Time Single-Store
+create table if not exists public.store_notifications (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  message text not null,
+  type text not null default 'system',
+  reference_id text,
+  target_route text,
+  target_roles text[],
+  dedup_key text,
+  is_read boolean not null default false,
+  read_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_store_notifications_read_cleanup
+  on public.store_notifications(is_read, read_at);
+create index if not exists idx_store_notifications_created_desc
+  on public.store_notifications(created_at desc);
+create unique index if not exists idx_store_notifications_dedup_key_unique
+  on public.store_notifications(dedup_key)
+  where dedup_key is not null;
+
+-- Aktifkan Supabase Realtime secara idempoten pada public.store_notifications
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (
+       select 1
+       from pg_publication_tables
+       where pubname = 'supabase_realtime'
+         and schemaname = 'public'
+         and tablename = 'store_notifications'
+     ) then
+    execute 'alter publication supabase_realtime add table public.store_notifications';
+  end if;
+end;
+$$;
+
+-- Fungsi auto-hapus notifikasi terbaca > 14 hari
+create or replace function public.cleanup_old_read_notifications()
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_deleted integer := 0;
+begin
+  delete from public.store_notifications
+  where is_read = true
+    and coalesce(read_at, created_at) < now() - interval '14 days';
+
+  get diagnostics v_deleted = row_count;
+  return v_deleted;
+end;
+$$;
+
+revoke execute on function public.cleanup_old_read_notifications() from PUBLIC;
+grant execute on function public.cleanup_old_read_notifications() to authenticated;
+
+create or replace function public.trg_cleanup_old_read_notifications()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.cleanup_old_read_notifications();
+  return null;
+end;
+$$;
+
+drop trigger if exists trg_store_notifications_auto_cleanup on public.store_notifications;
+create trigger trg_store_notifications_auto_cleanup
+  after insert on public.store_notifications
+  for each statement execute function public.trg_cleanup_old_read_notifications();
+
+-- Trigger notifikasi otomatis dari transaksi kasir/pembukuan
+create or replace function public.notify_on_transaction_event()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_settings record;
+  v_new_trx_enabled boolean := true;
+  v_bank_enabled boolean := true;
+  v_code text;
+  v_amount_fmt text;
+  v_pay_label text;
+  v_customer_or_desc text;
+begin
+  if coalesce(new.is_demo_seed, false) then
+    return new;
+  end if;
+
+  select notifications into v_settings
+  from public.store_settings
+  where id = 1
+  limit 1;
+
+  v_new_trx_enabled := coalesce((v_settings.notifications ->> 'newTransaction')::boolean, true);
+  v_bank_enabled := coalesce((v_settings.notifications ->> 'bankSettlement')::boolean, true);
+
+  v_code := coalesce(nullif(trim(new.receipt_number), ''), new.id);
+  v_amount_fmt := replace(trim(to_char(coalesce(new.amount, 0), 'FM999,999,999,999')), ',', '.');
+  v_pay_label := coalesce(
+    nullif(trim(new.payment_label), ''),
+    case when new.payment_method = 'non_cash' then 'Non-Tunai / Transfer' else 'Tunai Kasir' end
+  );
+  v_customer_or_desc := coalesce(nullif(trim(new.customer_name), ''), nullif(trim(new.description), ''), 'Pelanggan');
+
+  if (new.status = 'pending' or lower(coalesce(new.payment_status, 'paid')) in ('pending', 'unpaid', 'awaiting_verification'))
+     and (tg_op = 'INSERT' or (old.status is distinct from 'pending' and lower(coalesce(old.payment_status, 'paid')) not in ('pending', 'unpaid', 'awaiting_verification')))
+     and v_new_trx_enabled then
+    insert into public.store_notifications (
+      title,
+      message,
+      type,
+      reference_id,
+      target_route,
+      target_roles,
+      dedup_key
+    )
+    values (
+      'Transaksi #' || v_code || ' Menunggu Verifikasi',
+      'Pesanan ' || v_customer_or_desc || ' (Rp ' || v_amount_fmt || ' • ' || v_pay_label || ') belum dikonfirmasi lunas.',
+      'verification',
+      new.id,
+      '/riwayat-transaksi',
+      array['owner', 'manager', 'supervisor', 'cashier']::text[],
+      'trx-pending-' || new.id
+    )
+    on conflict (dedup_key) where dedup_key is not null do nothing;
+
+  elsif new.type = 'income'
+     and new.status = 'completed'
+     and lower(coalesce(new.payment_status, 'paid')) not in ('pending', 'unpaid', 'awaiting_verification')
+     and (tg_op = 'INSERT' or old.status is distinct from 'completed' or old.payment_status is distinct from new.payment_status)
+     and ((new.payment_method = 'non_cash' and v_bank_enabled) or (new.payment_method <> 'non_cash' and v_new_trx_enabled)) then
+    insert into public.store_notifications (
+      title,
+      message,
+      type,
+      reference_id,
+      target_route,
+      target_roles,
+      dedup_key
+    )
+    values (
+      'Transaksi Tercatat',
+      'Dana pemasukan sebesar Rp ' || v_amount_fmt || ' via ' || v_pay_label || ' (' || v_code || ') telah tercatat.',
+      'transaction',
+      new.id,
+      '/riwayat-transaksi',
+      array['owner', 'manager', 'supervisor', 'cashier']::text[],
+      'trx-recorded-' || new.id
+    )
+    on conflict (dedup_key) where dedup_key is not null do nothing;
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_transactions_store_notification on public.transactions;
+create trigger trg_transactions_store_notification
+  after insert or update of status, payment_status on public.transactions
+  for each row execute function public.notify_on_transaction_event();
+
+-- Trigger notifikasi otomatis saat stok bahan menyentuh/turun di bawah low_stock_threshold
+create or replace function public.notify_on_low_stock()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_threshold numeric := 10;
+  v_notif_prefs jsonb := '{}'::jsonb;
+  v_low_stock_enabled boolean := true;
+begin
+  if coalesce(new.is_active, true) = false then
+    return new;
+  end if;
+
+  select coalesce(low_stock_threshold, 10)::numeric, coalesce(notifications, '{}'::jsonb)
+  into v_threshold, v_notif_prefs
+  from public.store_settings
+  where id = 1
+  limit 1;
+
+  v_low_stock_enabled := coalesce((v_notif_prefs ->> 'lowStock')::boolean, true);
+  if not v_low_stock_enabled then
+    return new;
+  end if;
+
+  if new.quantity <= v_threshold
+     and (tg_op = 'INSERT' or coalesce(old.quantity, v_threshold + 1) > v_threshold) then
+    insert into public.store_notifications (
+      title,
+      message,
+      type,
+      reference_id,
+      target_route,
+      target_roles
+    )
+    values (
+      'Peringatan Stok Menipis: ' || new.name,
+      'Stok tersisa ' || trim(to_char(new.quantity, 'FM999999990.##')) || ' ' || coalesce(new.unit, 'unit') || ' (batas peringatan <= ' || trim(to_char(v_threshold, 'FM999999990.##')) || '). Segera lakukan restock.',
+      'stock',
+      new.id,
+      '/menu-inventaris',
+      array['owner', 'manager', 'supervisor', 'kitchen', 'logistics']::text[]
+    );
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_inventory_items_low_stock_notification on public.inventory_items;
+create trigger trg_inventory_items_low_stock_notification
+  after insert or update of quantity on public.inventory_items
+  for each row execute function public.notify_on_low_stock();
+
+-- RPC Pengingat Jatuh Tempo Pajak (H-5 sampai Hari H, dedup per bulan berjalan)
+create or replace function public.check_and_create_tax_due_notification()
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_role text;
+  v_settings record;
+  v_today date := (now() at time zone 'Asia/Jakarta')::date;
+  v_month_key text := to_char((now() at time zone 'Asia/Jakarta')::date, 'YYYY-MM');
+  v_due_day int;
+  v_today_day int;
+  v_days_left int;
+  v_tax_label text;
+  v_dedup text;
+  v_has_paid boolean := false;
+  v_inserted int := 0;
+begin
+  if (select auth.uid()) is null then
+    return false;
+  end if;
+
+  select role_id into v_role
+  from public.profiles
+  where id = (select auth.uid())
+    and is_active = true
+    and coalesce(status, 'active') = 'active'
+  limit 1;
+
+  if v_role not in ('owner', 'manager', 'supervisor') then
+    return false;
+  end if;
+
+  select tax_enabled, tax_scheme, tax_label, tax_due_day, notifications
+  into v_settings
+  from public.store_settings
+  where id = 1
+  limit 1;
+
+  if v_settings is null then
+    return false;
+  end if;
+
+  if coalesce(v_settings.tax_enabled, true) = false
+     or coalesce(v_settings.tax_scheme, 'PBJT') = 'NON_PAJAK'
+     or coalesce((v_settings.notifications ->> 'taxDueReminder')::boolean, true) = false then
+    return false;
+  end if;
+
+  v_due_day := least(28, greatest(1, coalesce(v_settings.tax_due_day, 15)));
+  v_today_day := extract(day from v_today)::int;
+  v_days_left := v_due_day - v_today_day;
+
+  if v_days_left < 0 or v_days_left > 5 then
+    return false;
+  end if;
+
+  select exists (
+    select 1
+    from public.tax_payments tp
+    where tp.period = v_month_key
+      and tp.status = 'verified'
+  ) into v_has_paid;
+
+  if v_has_paid then
+    return false;
+  end if;
+
+  v_tax_label := coalesce(nullif(trim(v_settings.tax_label), ''), 'PB1');
+  v_dedup := 'tax-due-' || v_month_key;
+
+  insert into public.store_notifications (
+    title,
+    message,
+    type,
+    reference_id,
+    target_route,
+    target_roles,
+    dedup_key
+  )
+  values (
+    'Pengingat Jatuh Tempo Pajak (' || v_tax_label || ')',
+    case
+      when v_days_left = 0 then
+        'Hari ini jatuh tempo setor/lapor pajak ' || v_tax_label || ' (tanggal ' || v_due_day || ' bulan ini).'
+      else
+        'Jatuh tempo pajak ' || v_tax_label || ' dalam H-' || v_days_left || ' (tanggal ' || v_due_day || ' bulan ini).'
+    end,
+    'tax',
+    v_month_key,
+    '/laporan-keuangan',
+    array['owner', 'manager', 'supervisor']::text[],
+    v_dedup
+  )
+  on conflict (dedup_key) where dedup_key is not null do nothing;
+
+  get diagnostics v_inserted = row_count;
+  return v_inserted > 0;
+end;
+$$;
+
+revoke execute on function public.check_and_create_tax_due_notification() from PUBLIC;
+grant execute on function public.check_and_create_tax_due_notification() to authenticated;
+
+-- Jadwal harian pg_cron pukul 03:00 WIB (20:00 UTC) hanya jika ekstensi pg_cron tersedia
+do $$
+declare
+  v_job_id bigint;
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron')
+     and to_regclass('cron.job') is not null then
+    execute $q$ select jobid from cron.job where jobname = 'cleanup_old_read_store_notifications' limit 1 $q$
+    into v_job_id;
+
+    if v_job_id is not null then
+      execute 'select cron.unschedule($1)' using v_job_id;
+    end if;
+
+    execute $q$ select cron.schedule('cleanup_old_read_store_notifications', '0 20 * * *', 'select public.cleanup_old_read_notifications();') $q$;
+  end if;
+exception when others then
+  null;
+end;
+$$;
 
 create table if not exists public.audit_logs (
   id text primary key,
-  outlet_id text not null default 'OUTLET-001' references public.outlets(id) on delete cascade,
   module text not null,
   entity_id text,
   category text,
@@ -1553,7 +1831,6 @@ create index if not exists idx_audit_logs_entity_id on public.audit_logs(entity_
 
 create table if not exists public.access_audit_logs (
   id text primary key,
-  outlet_id text references public.outlets(id) on delete set null,
   actor_user_id uuid references auth.users(id) on delete set null,
   actor_name text not null,
   target_user_id uuid references auth.users(id) on delete set null,
@@ -1571,7 +1848,7 @@ create index if not exists idx_access_audit_logs_target
   on public.access_audit_logs(target_user_id);
 
 -- ============================================================================
--- 10. HELPER RLS & ROW LEVEL SECURITY (RLS) POLICIES
+-- 10. HELPER RLS & ROW LEVEL SECURITY (RLS) POLICIES (SINGLE-STORE)
 -- ============================================================================
 
 create or replace function public.get_my_role()
@@ -1609,8 +1886,61 @@ grant execute on function public.get_my_role() to authenticated;
 revoke execute on function public.is_admin_or_owner() from PUBLIC;
 grant execute on function public.is_admin_or_owner() to authenticated;
 
--- Helper di schema private untuk memverifikasi pengguna aktif yang terautentikasi
-create or replace function private.is_active_outlet_member(p_outlet_id text default null)
+-- Helper RBAC: memeriksa apakah user aktif memiliki hak kelola anggota & izin (Owner atau staff_management)
+create or replace function public.can_manage_staff_access()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.profiles p
+    left join public.roles r on r.id = p.role_id
+    where p.id = (select auth.uid())
+      and p.is_active = true
+      and coalesce(p.status, 'active') = 'active'
+      and (
+        p.role_id = 'owner'
+        or (
+          case
+            when p.custom_permissions ? 'staff_management'
+              then coalesce((p.custom_permissions->>'staff_management')::boolean, false)
+            else coalesce((r.capabilities->>'staff_management')::boolean, false)
+          end
+        )
+      )
+  );
+$$;
+
+revoke execute on function public.can_manage_staff_access() from PUBLIC;
+grant execute on function public.can_manage_staff_access() to authenticated;
+
+-- Aktifkan Supabase Realtime secara idempoten pada tabel RBAC (profiles, staff_members, roles)
+do $$
+declare
+  rt_tbl text;
+  rbac_tables text[] := array['profiles', 'staff_members', 'roles'];
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    foreach rt_tbl in array rbac_tables loop
+      if not exists (
+        select 1
+        from pg_publication_tables
+        where pubname = 'supabase_realtime'
+          and schemaname = 'public'
+          and tablename = rt_tbl
+      ) then
+        execute format('alter publication supabase_realtime add table public.%I', rt_tbl);
+      end if;
+    end loop;
+  end if;
+end;
+$$;
+
+-- Helper single-store di schema private: verifikasi user login dan berstatus aktif
+create or replace function private.is_active_store_member()
 returns boolean
 language sql
 stable
@@ -1623,36 +1953,14 @@ as $$
       from public.profiles p
       where p.id = (select auth.uid())
         and (p.is_active = false or coalesce(p.status, 'active') = 'inactive')
-    )
-    and (
-      p_outlet_id is null
-      or not exists (
-        select 1 from public.profiles p where p.id = (select auth.uid())
-      )
-      or exists (
-        select 1
-        from public.profiles p
-        where p.id = (select auth.uid())
-          and (
-            p.outlet_id = p_outlet_id
-            or p.role_id in ('owner', 'manager')
-            or exists (
-              select 1
-              from public.staff_permissions sp
-              where sp.staff_id = p.staff_id
-                and sp.authorized_outlets ? p_outlet_id
-            )
-          )
-      )
     );
 $$;
 
-revoke execute on function private.is_active_outlet_member(text) from PUBLIC;
-grant execute on function private.is_active_outlet_member(text) to authenticated;
+revoke execute on function private.is_active_store_member() from PUBLIC;
+grant execute on function private.is_active_store_member() to authenticated;
 
 -- Aktifkan RLS di seluruh tabel
-alter table public.outlets enable row level security;
-alter table public.outlet_settings enable row level security;
+alter table public.store_settings enable row level security;
 alter table public.roles enable row level security;
 alter table public.profiles enable row level security;
 alter table public.staff_members enable row level security;
@@ -1686,6 +1994,7 @@ alter table public.support_tickets enable row level security;
 alter table public.help_preferences enable row level security;
 alter table public.daily_checklists enable row level security;
 alter table public.notifications enable row level security;
+alter table public.store_notifications enable row level security;
 alter table public.audit_logs enable row level security;
 alter table public.access_audit_logs enable row level security;
 
@@ -1695,39 +2004,44 @@ grant select, insert, update, delete on all tables in schema public to authentic
 revoke all on all tables in schema public from anon;
 grant insert on public.support_tickets to anon;
 
--- Policies: profiles (user sendiri hanya baca/ubah data non-hak-akses; Owner/Admin penuh)
+-- Policies: profiles (user sendiri hanya baca/ubah data non-hak-akses; Owner atau izin staff_management penuh)
 drop policy if exists "profiles_select_authenticated" on public.profiles;
 create policy "profiles_select_authenticated" on public.profiles
   for select to authenticated
-  using ((select auth.uid()) = id or (select public.is_admin_or_owner()));
+  using (
+    (select auth.uid()) = id
+    or (select public.can_manage_staff_access())
+    or (select public.is_admin_or_owner())
+  );
 
 drop policy if exists "profiles_insert_own" on public.profiles;
 create policy "profiles_insert_own" on public.profiles
   for insert to authenticated
-  with check ((select auth.uid()) = id or (select public.is_admin_or_owner()));
+  with check ((select auth.uid()) = id or (select public.can_manage_staff_access()));
 
 drop policy if exists "profiles_update_authenticated" on public.profiles;
 create policy "profiles_update_authenticated" on public.profiles
   for update to authenticated
-  using ((select auth.uid()) = id or (select public.is_admin_or_owner()))
-  with check ((select auth.uid()) = id or (select public.is_admin_or_owner()));
+  using ((select auth.uid()) = id or (select public.can_manage_staff_access()))
+  with check ((select auth.uid()) = id or (select public.can_manage_staff_access()));
 
 drop policy if exists "profiles_delete_admin_only" on public.profiles;
 create policy "profiles_delete_admin_only" on public.profiles
   for delete to authenticated
-  using ((select public.is_admin_or_owner()) and (select auth.uid()) <> id);
+  using ((select public.can_manage_staff_access()) and (select auth.uid()) <> id);
 
 -- Policies: access_audit_logs
 drop policy if exists "access_audit_logs_select_admin" on public.access_audit_logs;
 create policy "access_audit_logs_select_admin" on public.access_audit_logs
   for select to authenticated
-  using ((select public.is_admin_or_owner()));
+  using ((select public.can_manage_staff_access()) or (select public.is_admin_or_owner()));
 
 drop policy if exists "access_audit_logs_insert_auth" on public.access_audit_logs;
 create policy "access_audit_logs_insert_auth" on public.access_audit_logs
   for insert to authenticated
   with check (
-    (select public.is_admin_or_owner())
+    (select public.can_manage_staff_access())
+    or (select public.is_admin_or_owner())
     or actor_user_id = (select auth.uid())
   );
 
@@ -1753,7 +2067,7 @@ create policy "help_prefs_delete_own" on public.help_preferences
   for delete to authenticated
   using ((select auth.uid()) = user_id);
 
--- Policies: support_tickets (publik anon hanya boleh INSERT contact_admin terbatas, authenticated full outlet)
+-- Policies: support_tickets (publik anon hanya boleh INSERT contact_admin terbatas, authenticated single-store)
 drop policy if exists "support_tickets_anon_contact_insert" on public.support_tickets;
 create policy "support_tickets_anon_contact_insert" on public.support_tickets
   for insert to anon
@@ -1769,41 +2083,47 @@ create policy "support_tickets_anon_contact_insert" on public.support_tickets
 drop policy if exists "support_tickets_select_auth" on public.support_tickets;
 create policy "support_tickets_select_auth" on public.support_tickets
   for select to authenticated
-  using ((select private.is_active_outlet_member(outlet_id)));
+  using ((select private.is_active_store_member()));
 
 drop policy if exists "support_tickets_insert_auth" on public.support_tickets;
 create policy "support_tickets_insert_auth" on public.support_tickets
   for insert to authenticated
-  with check ((select private.is_active_outlet_member(outlet_id)));
+  with check ((select private.is_active_store_member()));
 
 drop policy if exists "support_tickets_update_auth" on public.support_tickets;
 create policy "support_tickets_update_auth" on public.support_tickets
   for update to authenticated
-  using ((select private.is_active_outlet_member(outlet_id)))
-  with check ((select private.is_active_outlet_member(outlet_id)));
+  using ((select private.is_active_store_member()))
+  with check ((select private.is_active_store_member()));
 
 drop policy if exists "support_tickets_delete_auth" on public.support_tickets;
 create policy "support_tickets_delete_auth" on public.support_tickets
   for delete to authenticated
-  using ((select private.is_active_outlet_member(outlet_id)));
+  using ((select private.is_active_store_member()));
 
--- Policies: outlets & roles (tabel master gerai dan peran)
-drop policy if exists "outlets_select_auth" on public.outlets;
-create policy "outlets_select_auth" on public.outlets
+-- Policies: store_settings (pengaturan toko tunggal; seluruh user aktif bisa SELECT, hanya Owner/Admin bisa ubah)
+drop policy if exists "store_settings_select_auth" on public.store_settings;
+create policy "store_settings_select_auth" on public.store_settings
   for select to authenticated
-  using ((select private.is_active_outlet_member(id)));
+  using ((select private.is_active_store_member()));
 
-drop policy if exists "outlets_insert_auth" on public.outlets;
-create policy "outlets_insert_auth" on public.outlets
+drop policy if exists "store_settings_insert_admin" on public.store_settings;
+create policy "store_settings_insert_admin" on public.store_settings
   for insert to authenticated
-  with check ((select private.is_active_outlet_member(null)));
+  with check ((select public.is_admin_or_owner()));
 
-drop policy if exists "outlets_update_auth" on public.outlets;
-create policy "outlets_update_auth" on public.outlets
+drop policy if exists "store_settings_update_admin" on public.store_settings;
+create policy "store_settings_update_admin" on public.store_settings
   for update to authenticated
-  using ((select private.is_active_outlet_member(id)))
-  with check ((select private.is_active_outlet_member(id)));
+  using ((select public.is_admin_or_owner()))
+  with check ((select public.is_admin_or_owner()));
 
+drop policy if exists "store_settings_delete_admin" on public.store_settings;
+create policy "store_settings_delete_admin" on public.store_settings
+  for delete to authenticated
+  using ((select public.is_admin_or_owner()));
+
+-- Policies: roles (semua authenticated user dapat SELECT untuk Realtime RBAC; kelola matriks hanya Owner / izin staff_management)
 drop policy if exists "roles_select_auth" on public.roles;
 create policy "roles_select_auth" on public.roles
   for select to authenticated
@@ -1812,51 +2132,93 @@ create policy "roles_select_auth" on public.roles
 drop policy if exists "roles_insert_auth" on public.roles;
 create policy "roles_insert_auth" on public.roles
   for insert to authenticated
-  with check ((select public.is_admin_or_owner()));
+  with check ((select public.can_manage_staff_access()));
 
 drop policy if exists "roles_update_auth" on public.roles;
 create policy "roles_update_auth" on public.roles
   for update to authenticated
-  using ((select public.is_admin_or_owner()))
-  with check ((select public.is_admin_or_owner()));
+  using ((select public.can_manage_staff_access()))
+  with check ((select public.can_manage_staff_access()));
 
 drop policy if exists "roles_delete_auth" on public.roles;
 create policy "roles_delete_auth" on public.roles
   for delete to authenticated
-  using ((select public.is_admin_or_owner()));
+  using ((select public.can_manage_staff_access()));
 
--- Policies: outlet_settings (seluruh anggota gerai aktif bisa SELECT tarif pajak; hanya Owner/Admin/Manager bisa INSERT/UPDATE/DELETE)
-drop policy if exists "outlet_settings_select_auth" on public.outlet_settings;
-create policy "outlet_settings_select_auth" on public.outlet_settings
+-- Policies: staff_permissions (SELECT seluruh member aktif, ubah khusus Owner atau izin staff_management)
+drop policy if exists "staff_permissions_select_auth" on public.staff_permissions;
+create policy "staff_permissions_select_auth" on public.staff_permissions
   for select to authenticated
-  using ((select private.is_active_outlet_member(outlet_id)));
+  using ((select private.is_active_store_member()));
 
-drop policy if exists "outlet_settings_insert_auth" on public.outlet_settings;
-drop policy if exists "outlet_settings_insert_admin" on public.outlet_settings;
-create policy "outlet_settings_insert_admin" on public.outlet_settings
+drop policy if exists "staff_permissions_insert_auth" on public.staff_permissions;
+create policy "staff_permissions_insert_auth" on public.staff_permissions
   for insert to authenticated
-  with check ((select public.is_admin_or_owner()));
+  with check ((select public.can_manage_staff_access()));
 
-drop policy if exists "outlet_settings_update_auth" on public.outlet_settings;
-drop policy if exists "outlet_settings_update_admin" on public.outlet_settings;
-create policy "outlet_settings_update_admin" on public.outlet_settings
+drop policy if exists "staff_permissions_update_auth" on public.staff_permissions;
+create policy "staff_permissions_update_auth" on public.staff_permissions
   for update to authenticated
-  using ((select public.is_admin_or_owner()))
-  with check ((select public.is_admin_or_owner()));
+  using ((select public.can_manage_staff_access()))
+  with check ((select public.can_manage_staff_access()));
 
-drop policy if exists "outlet_settings_delete_auth" on public.outlet_settings;
-drop policy if exists "outlet_settings_delete_admin" on public.outlet_settings;
-create policy "outlet_settings_delete_admin" on public.outlet_settings
+drop policy if exists "staff_permissions_delete_auth" on public.staff_permissions;
+create policy "staff_permissions_delete_auth" on public.staff_permissions
+  for delete to authenticated
+  using ((select public.can_manage_staff_access()));
+
+-- Policies: store_notifications (RBAC filter per target_roles, Owner/Admin melihat semua)
+drop policy if exists "store_notifications_select_auth" on public.store_notifications;
+create policy "store_notifications_select_auth" on public.store_notifications
+  for select to authenticated
+  using (
+    (select private.is_active_store_member())
+    and (
+      target_roles is null
+      or cardinality(target_roles) = 0
+      or (select public.is_admin_or_owner())
+      or (select public.get_my_role()) = any(target_roles)
+    )
+  );
+
+drop policy if exists "store_notifications_insert_auth" on public.store_notifications;
+create policy "store_notifications_insert_auth" on public.store_notifications
+  for insert to authenticated
+  with check ((select private.is_active_store_member()));
+
+drop policy if exists "store_notifications_update_auth" on public.store_notifications;
+create policy "store_notifications_update_auth" on public.store_notifications
+  for update to authenticated
+  using (
+    (select private.is_active_store_member())
+    and (
+      target_roles is null
+      or cardinality(target_roles) = 0
+      or (select public.is_admin_or_owner())
+      or (select public.get_my_role()) = any(target_roles)
+    )
+  )
+  with check (
+    (select private.is_active_store_member())
+    and (
+      target_roles is null
+      or cardinality(target_roles) = 0
+      or (select public.is_admin_or_owner())
+      or (select public.get_my_role()) = any(target_roles)
+    )
+  );
+
+drop policy if exists "store_notifications_delete_admin" on public.store_notifications;
+create policy "store_notifications_delete_admin" on public.store_notifications
   for delete to authenticated
   using ((select public.is_admin_or_owner()));
 
--- Macro-style policies untuk tabel operasional terlingkup outlet_id
+-- Policies single-store untuk seluruh tabel operasional
 do $$
 declare
   tbl text;
-  outlet_tables text[] := array[
+  store_tables text[] := array[
     'staff_members',
-    'staff_permissions',
     'suppliers',
     'menu_items',
     'inventory_items',
@@ -1887,25 +2249,25 @@ declare
     'audit_logs'
   ];
 begin
-  foreach tbl in array outlet_tables loop
+  foreach tbl in array store_tables loop
     execute format('drop policy if exists %I on public.%I', tbl || '_select_auth', tbl);
     execute format('drop policy if exists %I on public.%I', tbl || '_insert_auth', tbl);
     execute format('drop policy if exists %I on public.%I', tbl || '_update_auth', tbl);
     execute format('drop policy if exists %I on public.%I', tbl || '_delete_auth', tbl);
     execute format(
-      'create policy %I on public.%I for select to authenticated using ((select private.is_active_outlet_member(outlet_id)))',
+      'create policy %I on public.%I for select to authenticated using ((select private.is_active_store_member()))',
       tbl || '_select_auth', tbl
     );
     execute format(
-      'create policy %I on public.%I for insert to authenticated with check ((select private.is_active_outlet_member(outlet_id)))',
+      'create policy %I on public.%I for insert to authenticated with check ((select private.is_active_store_member()))',
       tbl || '_insert_auth', tbl
     );
     execute format(
-      'create policy %I on public.%I for update to authenticated using ((select private.is_active_outlet_member(outlet_id))) with check ((select private.is_active_outlet_member(outlet_id)))',
+      'create policy %I on public.%I for update to authenticated using ((select private.is_active_store_member())) with check ((select private.is_active_store_member()))',
       tbl || '_update_auth', tbl
     );
     execute format(
-      'create policy %I on public.%I for delete to authenticated using ((select private.is_active_outlet_member(outlet_id)))',
+      'create policy %I on public.%I for delete to authenticated using ((select private.is_active_store_member()))',
       tbl || '_delete_auth', tbl
     );
   end loop;
@@ -1913,43 +2275,26 @@ end;
 $$;
 
 -- ============================================================================
--- 11. SINKRONISASI IDEMPOTEN USER AUTH.USERS -> PROFILES & STAFF_MEMBERS
+-- 11. MIGRASI SINGLE-STORE & SINKRONISASI IDEMPOTEN USER -> PROFILES -> STAFF
 -- ============================================================================
 do $$
 declare
-  v_default_outlet text;
   v_has_owner boolean := false;
 begin
-  -- Pastikan gerai utama dan 6 role RBAC tersedia
-  insert into public.outlets (id, code, name, display_name, short_name, address, category, operational_status, timezone, status)
-  values (
-    'OUTLET-001',
-    'CPU-01',
-    'Gerai Produksi Khas Cepu',
-    'PumpkinutFood Khas Cepu',
-    'Khas Cepu',
-    'Jl. Giyanti 40, Kali Gagakan, Ngroto, Kec. Cepu, Kabupaten Blora, Jawa Tengah',
-    'bakery_coffee',
-    'open',
-    'Asia/Jakarta',
-    'active'
-  )
-  on conflict (id) do nothing;
-
   insert into public.roles (id, label_id, label_en, desc_id, desc_en, capabilities)
   values
-    ('owner', 'Owner', 'Owner', 'Akses penuh operasional gerai, staf, shift, insentif, dan laporan finansial.', 'Full access across outlet operations, staff, shifts, incentives, and financial reports.', '{"view":true,"create":true,"update":true,"archive":true,"approve":true,"export":true,"financial_access":true,"shift_management":true,"staff_management":true}'::jsonb),
-    ('manager', 'Manager / Admin', 'Manager / Admin', 'Mengelola operasional gerai, hak akses akun, dan laporan.', 'Manages outlet operations, access control, and reports.', '{"view":true,"create":true,"update":true,"archive":true,"approve":true,"export":true,"financial_access":true,"shift_management":true,"staff_management":true}'::jsonb),
+    ('owner', 'Owner', 'Owner', 'Akses penuh operasional toko, staf, shift, insentif, dan laporan finansial.', 'Full access across store operations, staff, shifts, incentives, and financial reports.', '{"view":true,"create":true,"update":true,"archive":true,"approve":true,"export":true,"financial_access":true,"shift_management":true,"staff_management":true}'::jsonb),
+    ('manager', 'Manager / Admin', 'Manager / Admin', 'Mengelola operasional toko, hak akses akun, dan laporan.', 'Manages store operations, access control, and reports.', '{"view":true,"create":true,"update":true,"archive":true,"approve":true,"export":true,"financial_access":true,"shift_management":true,"staff_management":true}'::jsonb),
     ('supervisor', 'Supervisor / Finance', 'Supervisor / Finance', 'Memantau ringkasan usaha, riwayat transaksi, laporan keuangan, dan jadwal operasional.', 'Monitors business overview, transactions, financial reports, and operations.', '{"view":true,"create":true,"update":true,"archive":false,"approve":false,"export":true,"financial_access":true,"shift_management":true,"staff_management":false}'::jsonb),
     ('cashier', 'Kasir', 'Cashier', 'Mencatat transaksi kasir, melihat riwayat transaksi, dan melihat katalog menu/stok.', 'Records POS transactions, views history, and inspects menu/stock.', '{"view":true,"create":true,"update":false,"archive":false,"approve":false,"export":false,"financial_access":false,"shift_management":true,"staff_management":false}'::jsonb),
     ('kitchen', 'Kitchen / Production', 'Kitchen / Production', 'Melihat menu, stok bahan dapur, jadwal staf, dan mencatat produksi.', 'Views menu, kitchen stock, staff shifts, and updates production stock.', '{"view":true,"create":false,"update":true,"archive":false,"approve":false,"export":false,"financial_access":false,"shift_management":false,"staff_management":false}'::jsonb),
     ('logistics', 'Inventory / Logistics', 'Inventory / Logistics', 'Mengelola stok gudang, supplier, dan penerimaan barang.', 'Manages inventory stock, suppliers, and goods receipts.', '{"view":true,"create":true,"update":true,"archive":false,"approve":false,"export":false,"financial_access":false,"shift_management":false,"staff_management":false}'::jsonb)
   on conflict (id) do nothing;
 
-  -- Pastikan setiap gerai memiliki baris pengaturan default di public.outlet_settings
-  insert into public.outlet_settings (outlet_id)
-  select id from public.outlets
-  on conflict (outlet_id) do nothing;
+  -- Pastikan baris konfigurasi tunggal public.store_settings (id = 1) tersedia
+  insert into public.store_settings (id)
+  values (1)
+  on conflict (id) do nothing;
 
   -- Backfill snapshot nominal historis transaksi lama agar tidak terpengaruh perubahan tarif pajak baru
   update public.transactions
@@ -1958,96 +2303,91 @@ begin
   where coalesce(total_amount, 0) = 0
     and amount > 0;
 
-  select id into v_default_outlet from public.outlets order by created_at asc limit 1;
   select exists (select 1 from public.profiles where role_id = 'owner') into v_has_owner;
 
-  if v_default_outlet is not null then
-    insert into public.profiles (id, staff_id, outlet_id, full_name, email, role_id, status, is_active, last_login_at)
-    select
-      u.id,
-      sm.id,
-      coalesce(sm.outlet_id, v_default_outlet),
-      coalesce(
-        nullif(trim(sm.name), ''),
-        nullif(trim(u.raw_user_meta_data ->> 'full_name'), ''),
-        nullif(trim(u.raw_user_meta_data ->> 'name'), ''),
-        nullif(
-          initcap(
-            trim(
-              regexp_replace(
-                split_part(coalesce(u.email, ''), '@', 1),
-                '[._-]+',
-                ' ',
-                'g'
-              )
+  insert into public.profiles (id, staff_id, full_name, email, role_id, status, is_active, last_login_at)
+  select
+    u.id,
+    sm.id,
+    coalesce(
+      nullif(trim(sm.name), ''),
+      nullif(trim(u.raw_user_meta_data ->> 'full_name'), ''),
+      nullif(trim(u.raw_user_meta_data ->> 'name'), ''),
+      nullif(
+        initcap(
+          trim(
+            regexp_replace(
+              split_part(coalesce(u.email, ''), '@', 1),
+              '[._-]+',
+              ' ',
+              'g'
             )
-          ),
-          ''
+          )
         ),
-        'Pengguna'
+        ''
       ),
-      u.email,
-      case
-        when sm.permission_role is not null and exists (select 1 from public.roles r where r.id = sm.permission_role)
-          then sm.permission_role
-        when lower(coalesce(u.email, '')) like 'admin@%'
-          then 'owner'
-        when (not v_has_owner) and u.id = (select id from auth.users order by created_at asc limit 1)
-          then 'owner'
-        when exists (
-          select 1 from public.roles r
-          where r.id = lower(coalesce(u.raw_user_meta_data ->> 'role_id', u.raw_user_meta_data ->> 'role', ''))
-        )
-          then lower(coalesce(u.raw_user_meta_data ->> 'role_id', u.raw_user_meta_data ->> 'role'))
-        else 'cashier'
-      end,
-      case when coalesce(sm.status, 'active') = 'inactive' then 'inactive' else 'active' end,
-      coalesce(sm.status <> 'inactive', true),
-      u.last_sign_in_at
-    from auth.users u
-    left join public.staff_members sm
-      on lower(sm.email) = lower(u.email)
-    on conflict (id) do update
-      set email = coalesce(excluded.email, public.profiles.email),
-          staff_id = coalesce(public.profiles.staff_id, excluded.staff_id),
-          outlet_id = coalesce(public.profiles.outlet_id, excluded.outlet_id),
-          full_name = case
-            when nullif(trim(public.profiles.full_name), '') is null then excluded.full_name
-            else public.profiles.full_name
-          end,
-          status = coalesce(public.profiles.status, excluded.status, 'active'),
-          is_active = coalesce(public.profiles.is_active, excluded.is_active, true),
-          last_login_at = coalesce(public.profiles.last_login_at, excluded.last_login_at),
-          role_id = case
-            when lower(coalesce(public.profiles.email, '')) like 'admin@%' then 'owner'
-            else public.profiles.role_id
-          end;
+      'Pengguna'
+    ),
+    u.email,
+    case
+      when sm.permission_role is not null and exists (select 1 from public.roles r where r.id = sm.permission_role)
+        then sm.permission_role
+      when lower(coalesce(u.email, '')) like 'admin@%'
+        then 'owner'
+      when (not v_has_owner) and u.id = (select id from auth.users order by created_at asc limit 1)
+        then 'owner'
+      when exists (
+        select 1 from public.roles r
+        where r.id = lower(coalesce(u.raw_user_meta_data ->> 'role_id', u.raw_user_meta_data ->> 'role', ''))
+      )
+        then lower(coalesce(u.raw_user_meta_data ->> 'role_id', u.raw_user_meta_data ->> 'role'))
+      else 'cashier'
+    end,
+    case when coalesce(sm.status, 'active') = 'inactive' then 'inactive' else 'active' end,
+    coalesce(sm.status <> 'inactive', true),
+    u.last_sign_in_at
+  from auth.users u
+  left join public.staff_members sm
+    on lower(sm.email) = lower(u.email)
+  on conflict (id) do update
+    set email = coalesce(excluded.email, public.profiles.email),
+        staff_id = coalesce(public.profiles.staff_id, excluded.staff_id),
+        full_name = case
+          when nullif(trim(public.profiles.full_name), '') is null then excluded.full_name
+          else public.profiles.full_name
+        end,
+        status = coalesce(public.profiles.status, excluded.status, 'active'),
+        is_active = coalesce(public.profiles.is_active, excluded.is_active, true),
+        last_login_at = coalesce(public.profiles.last_login_at, excluded.last_login_at),
+        role_id = case
+          when lower(coalesce(public.profiles.email, '')) like 'admin@%' then 'owner'
+          else public.profiles.role_id
+        end;
 
-    -- Tautkan 14+ staf yang sudah ada dengan profil berdasarkan email agar tidak terjadi duplikat
-    with matched_links as (
-      select distinct on (p.id)
-        sm.id as staff_id,
-        p.id as profile_id
-      from public.profiles p
-      join public.staff_members sm
-        on (sm.auth_user_id is not null and sm.auth_user_id = p.id)
-        or (sm.email is not null and p.email is not null and lower(sm.email) = lower(p.email))
-        or p.staff_id = sm.id
-      order by p.id, case when p.staff_id = sm.id then 0 when sm.auth_user_id = p.id then 1 else 2 end, sm.created_at asc
-    )
-    update public.staff_members sm
-    set profile_id = ml.profile_id,
-        auth_user_id = ml.profile_id
-    from matched_links ml
-    where sm.id = ml.staff_id
-      and (sm.profile_id is distinct from ml.profile_id or sm.auth_user_id is distinct from ml.profile_id);
-
-    -- Pastikan setiap baris di public.profiles memiliki data staf 1-ke-1 di public.staff_members
-    perform set_config('app.syncing_staff_profile', '1', true);
-    perform public.sync_profile_row_to_staff_internal(p.id)
+  -- Tautkan staf yang sudah ada dengan profil berdasarkan email agar tidak terjadi duplikat
+  with matched_links as (
+    select distinct on (p.id)
+      sm.id as staff_id,
+      p.id as profile_id
     from public.profiles p
-    order by p.created_at asc;
-    perform set_config('app.syncing_staff_profile', '0', true);
-  end if;
+    join public.staff_members sm
+      on (sm.auth_user_id is not null and sm.auth_user_id = p.id)
+      or (sm.email is not null and p.email is not null and lower(sm.email) = lower(p.email))
+      or p.staff_id = sm.id
+    order by p.id, case when p.staff_id = sm.id then 0 when sm.auth_user_id = p.id then 1 else 2 end, sm.created_at asc
+  )
+  update public.staff_members sm
+  set profile_id = ml.profile_id,
+      auth_user_id = ml.profile_id
+  from matched_links ml
+  where sm.id = ml.staff_id
+    and (sm.profile_id is distinct from ml.profile_id or sm.auth_user_id is distinct from ml.profile_id);
+
+  -- Pastikan setiap baris di public.profiles memiliki data staf 1-ke-1 di public.staff_members
+  perform set_config('app.syncing_staff_profile', '1', true);
+  perform public.sync_profile_row_to_staff_internal(p.id)
+  from public.profiles p
+  order by p.created_at asc;
+  perform set_config('app.syncing_staff_profile', '0', true);
 end;
 $$;

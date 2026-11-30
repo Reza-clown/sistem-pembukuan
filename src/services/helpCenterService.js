@@ -127,11 +127,9 @@ function persistDailyChecklist(updated) {
   emitDataSync('helpCenter');
 
   if (supabase && dbState.activeUserId) {
-    const outletId = dbState.activeOutletId || 'OUTLET-001';
     void supabase.from('daily_checklists').upsert(
       {
-        id: `${outletId}_${updated.dateKey}`,
-        outlet_id: outletId,
+        id: `STORE-001_${updated.dateKey}`,
         work_date: updated.dateKey,
         completed_ids: updated.completedIds,
       },
@@ -173,7 +171,6 @@ export function getSupportTickets() {
 
 export async function fetchSupportTickets() {
   const client = requireSupabaseClient();
-  const outletId = dbState.activeOutletId || 'OUTLET-001';
   const todayKey = getTodayWibKey();
 
   const [ticketsRes, prefsRes, checklistRes] = await Promise.all([
@@ -184,8 +181,8 @@ export async function fetchSupportTickets() {
     client
       .from('daily_checklists')
       .select('*')
-      .eq('outlet_id', outletId)
       .eq('work_date', todayKey)
+      .limit(1)
       .maybeSingle(),
   ]);
 
@@ -264,8 +261,7 @@ export async function createSupportTicket(payload = {}, actorName, lang = 'ID') 
 
   const draft = {
     id: ticketId,
-    outletId: settings.profile.id || dbState.activeOutletId || 'OUTLET-001',
-    outletName: settings.profile.displayName || 'Gerai Produksi Khas Cepu',
+    outletName: settings.profile.displayName || 'PumpkinutFood Khas Cepu',
     userId: dbState.activeUserId || null,
     category: payload.category,
     priority: payload.priority || 'normal',
@@ -388,7 +384,7 @@ export async function addTicketReply(ticketId, rawMessage, actorName, lang = 'ID
   const nowIso = getCurrentIsoNowWib();
   const cleanMessage = String(rawMessage ?? '').trim();
   const settings = getOutletSettings();
-  const senderName = String(actorName || settings.owner.name || 'Owner Gerai').trim();
+  const senderName = String(actorName || settings.owner.name || 'Owner Toko').trim();
 
   const replyEntry = {
     id: `MSG-${Date.now()}-${Math.floor(Math.random() * 90 + 10)}`,
@@ -447,7 +443,7 @@ export async function updateTicketStatus(ticketId, nextStatus, actorName, lang =
 
   const nowIso = getCurrentIsoNowWib();
   const settings = getOutletSettings();
-  const actor = String(actorName || settings.owner.name || 'Owner Gerai').trim();
+  const actor = String(actorName || settings.owner.name || 'Owner Toko').trim();
   const statusNote =
     nextStatus === 'resolved'
       ? lang === 'ID'
@@ -612,10 +608,10 @@ export function runOutletDiagnostics(lang = 'ID') {
       id: 'outlet_identity',
       status: outletStatus,
       title: isId
-        ? 'Profil Gerai & Jadwal Operasional'
-        : 'Outlet Profile & Operating Schedule',
+        ? 'Profil Toko & Jadwal Operasional'
+        : 'Store Profile & Operating Schedule',
       detail: `${settings.profile.displayName} (${settings.profile.code}): ${schedule.statusBadge} (${schedule.detailText}).`,
-      actionLabel: isId ? 'Buka Profil Gerai' : 'Open Outlet Profile',
+      actionLabel: isId ? 'Buka Profil Toko' : 'Open Store Profile',
       actionRoute: '/pengaturan-gerai',
       actionState: { initialTab: 'profile' },
     },

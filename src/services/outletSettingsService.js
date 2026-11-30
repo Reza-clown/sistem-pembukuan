@@ -9,8 +9,8 @@ import {
   supabase,
 } from '../lib/supabaseClient';
 import {
-  mapOutletSettingsFromDb,
-  mapOutletSettingsToDb,
+  mapStoreSettingsFromDb,
+  mapStoreSettingsToDb,
   mapTaxConfigFromDb,
 } from '../lib/supabaseMappers';
 import {
@@ -20,7 +20,6 @@ import {
   getAuditLogsByModule,
 } from '../lib/workspaceSync';
 import {
-  formatWibTime,
   getCurrentIsoNowWib,
   getTodayWibKey,
 } from '../utils/dateFormatter';
@@ -34,9 +33,9 @@ import {
 } from '../utils/outletSettingsValidation';
 import { getShiftConfig, updateShiftDefaults } from './cashRegisterService';
 import { recordAccessAuditLog } from './permissionService';
-import { getOutlets, syncPrimaryOutletFromSettings } from './staffService';
 import { getTaxConfig, updateTaxConfig } from './taxService';
-import { addSharedNotification } from './transactionService';
+import { createStoreNotification } from './notificationService';
+import { getSharedNotifications } from './transactionService';
 import { deriveUserInitials, getActiveActorName } from '../utils/userIdentity';
 
 export const OUTLET_SETTINGS_STORAGE_KEY = 'pumpkinut_outlet_settings_v1';
@@ -94,8 +93,8 @@ function deriveInitials(name) {
 }
 
 function dispatchSettingsUpdated(settings) {
-  dbState.outletSettings = settings;
-  emitDataSync('outletSettings');
+  dbState.storeSettings = settings;
+  emitDataSync('storeSettings');
   if (typeof window === 'undefined') return;
   window.dispatchEvent(
     new CustomEvent(OUTLET_SETTINGS_UPDATED_EVENT, { detail: settings }),
@@ -103,7 +102,7 @@ function dispatchSettingsUpdated(settings) {
 }
 
 export function getOutletSettings() {
-  const stored = dbState.outletSettings;
+  const stored = dbState.storeSettings;
   const merged = mergeWithDefaults(stored);
 
   if (!stored) {
@@ -187,14 +186,6 @@ export function getOutletSettings() {
         merged.pos.shiftCloseTime = shiftConfig.shiftCloseTime;
       }
     }
-    const outlets = getOutlets();
-    if (
-      Array.isArray(outlets) &&
-      outlets[0]?.drawers?.length > 0 &&
-      !stored?.pos?.drawers
-    ) {
-      merged.pos.drawers = outlets[0].drawers;
-    }
   } catch {
     // Keep stored defaults if coupled readers fail.
   }
@@ -202,20 +193,19 @@ export function getOutletSettings() {
   return merged;
 }
 
-export async function fetchOutletSettings(targetOutletId = null) {
+export async function fetchOutletSettings() {
   const client = requireSupabaseClient();
-  const outletId = targetOutletId || dbState.activeOutletId || 'OUTLET-001';
   const [settingsRes, taxCfgRes] = await Promise.all([
-    client.from('outlet_settings').select('*').eq('outlet_id', outletId).maybeSingle(),
-    client.from('tax_configs').select('*').eq('outlet_id', outletId).maybeSingle(),
+    client.from('store_settings').select('*').eq('id', 1).maybeSingle(),
+    client.from('tax_configs').select('*').limit(1).maybeSingle(),
   ]);
 
   if (settingsRes.error) {
     throw new Error(
       formatSupabaseError(
         settingsRes.error,
-        'Gagal memuat pengaturan gerai dari database.',
-        'Failed to load outlet settings from database.',
+        'Gagal memuat pengaturan toko dari database.',
+        'Failed to load store settings from database.',
       ),
     );
   }
@@ -225,8 +215,8 @@ export async function fetchOutletSettings(targetOutletId = null) {
   }
 
   if (settingsRes.data) {
-    const mapped = mergeWithDefaults(mapOutletSettingsFromDb(settingsRes.data));
-    dbState.outletSettings = mapped;
+    const mapped = mergeWithDefaults(mapStoreSettingsFromDb(settingsRes.data));
+    dbState.storeSettings = mapped;
     dispatchSettingsUpdated(mapped);
   } else {
     emitDataSync('tax');
@@ -247,16 +237,11 @@ export function getOutletSettingsAuditLogs() {
 
 async function persistSettingsToDb(nextSettings) {
   const client = requireSupabaseClient();
-  const outletId =
-    nextSettings.outletId ||
-    nextSettings.profile?.id ||
-    dbState.activeOutletId ||
-    'OUTLET-001';
 
   const { data, error } = await client
-    .from('outlet_settings')
-    .upsert(mapOutletSettingsToDb(nextSettings, outletId), {
-      onConflict: 'outlet_id',
+    .from('store_settings')
+    .upsert(mapStoreSettingsToDb(nextSettings), {
+      onConflict: 'id',
     })
     .select('*')
     .single();
@@ -265,13 +250,13 @@ async function persistSettingsToDb(nextSettings) {
     throw new Error(
       formatSupabaseError(
         error,
-        'Gagal menyimpan pengaturan gerai ke database.',
-        'Failed to save outlet settings to database.',
+        'Gagal menyimpan pengaturan toko ke database.',
+        'Failed to save store settings to database.',
       ),
     );
   }
 
-  return mergeWithDefaults(mapOutletSettingsFromDb(data));
+  return mergeWithDefaults(mapStoreSettingsFromDb(data));
 }
 
 async function appendSettingsAudit({ section, actor, summaryId, summaryEn }) {
@@ -332,14 +317,6 @@ export async function saveOutletProfileAndHours(
   };
 
   const nextSettings = await persistSettingsToDb(draft);
-
-  syncPrimaryOutletFromSettings({
-    code: cleanCode,
-    name: cleanName,
-    shortName: cleanShortName,
-    address: nextSettings.profile.address,
-    status: nextSettings.profile.operationalStatus === 'temp_closed' ? 'inactive' : 'active',
-  });
 
   const auditLogs = await appendSettingsAudit({
     section: 'profile',
@@ -405,7 +382,6 @@ export async function savePosAndReceiptSettings(
 
   const nextSettings = await persistSettingsToDb(draft);
 
-  syncPrimaryOutletFromSettings({ drawers: cleanDrawers });
   updateShiftDefaults({
     openingCashBalance: cleanOpeningCash,
     shiftCloseTime: nextSettings.pos.shiftCloseTime,
@@ -561,8 +537,8 @@ export async function saveTaxAndBookkeepingSettings(
   await recordAccessAuditLog({
     actorName: actor,
     targetUserId: dbState.activeUserId || null,
-    targetLabel: current?.profile?.name || dbState.activeOutletId || 'OUTLET-001',
-    entityId: dbState.activeOutletId || 'OUTLET-001',
+    targetLabel: current?.profile?.displayName || current?.profile?.name || 'Toko Utama',
+    entityId: 'STORE-001',
     category: 'settings',
     action: 'tax_targets_updated',
     summaryId,
@@ -708,29 +684,28 @@ export function updateAppearancePreference(patch = {}) {
   dispatchSettingsUpdated(nextSettings);
 
   if (supabase && dbState.activeUserId) {
-    const outletId = nextSettings.outletId || dbState.activeOutletId || 'OUTLET-001';
     void supabase
-      .from('outlet_settings')
+      .from('store_settings')
       .update({ system_prefs: nextSettings.system })
-      .eq('outlet_id', outletId);
+      .eq('id', 1);
   }
   return nextSettings;
 }
 
-export function sendTestOutletNotification(actorName, lang = 'ID') {
+export async function sendTestOutletNotification(actorName, lang = 'ID') {
   const current = getOutletSettings();
-  const nowIso = getCurrentIsoNowWib();
   const actor = actorName || getActiveActorName();
-  const notifications = addSharedNotification({
-    id: `notif-settings-test-${Date.now()}`,
-    titleId: `Tes Notifikasi Gerai (${current.profile.code})`,
-    titleEn: `Outlet Test Alert (${current.profile.code})`,
-    descId: `Notifikasi berjalan normal untuk ${current.profile.displayName}. Dikirim oleh ${actor}.`,
-    descEn: `Alerts are active for ${current.profile.displayName}. Triggered by ${actor}.`,
-    timeId: `Baru saja (${formatWibTime(nowIso)})`,
-    timeEn: `Just now (${formatWibTime(nowIso)})`,
-    unread: true,
-    type: 'info',
+  await createStoreNotification({
+    title:
+      lang === 'ID'
+        ? `Tes Notifikasi Toko (${current.profile.code})`
+        : `Store Test Alert (${current.profile.code})`,
+    message:
+      lang === 'ID'
+        ? `Notifikasi real-time aktif untuk ${current.profile.displayName}. Dikirim oleh ${actor}.`
+        : `Realtime alerts active for ${current.profile.displayName}. Triggered by ${actor}.`,
+    type: 'system',
+    targetRoute: '/pengaturan-gerai',
   });
 
   void appendSettingsAudit({
@@ -738,12 +713,15 @@ export function sendTestOutletNotification(actorName, lang = 'ID') {
     actor,
     summaryId:
       lang === 'ID'
-        ? 'Tes notifikasi dikirim ke lonceng Topbar.'
-        : 'Test notification delivered to Topbar bell.',
-    summaryEn: 'Test notification delivered to Topbar bell.',
+        ? 'Tes notifikasi real-time dikirim ke lonceng Topbar.'
+        : 'Test realtime notification delivered to Topbar bell.',
+    summaryEn: 'Test realtime notification delivered to Topbar bell.',
   });
 
-  return { notifications, auditLogs: getOutletSettingsAuditLogs() };
+  return {
+    notifications: getSharedNotifications(),
+    auditLogs: getOutletSettingsAuditLogs(),
+  };
 }
 
 export function exportLocalBackupSnapshot(actorName) {
@@ -757,11 +735,11 @@ export function exportLocalBackupSnapshot(actorName) {
   const exportedAt = getCurrentIsoNowWib();
   const payload = {
     app: 'pumpkinut-finance',
-    schemaVersion: 2,
+    schemaVersion: 3,
     exportedAt,
     exportedBy: actor,
-    outletId: current.profile.id,
-    outletName: current.profile.displayName,
+    storeCode: current.profile.code,
+    storeName: current.profile.displayName,
     entries,
   };
 
@@ -813,15 +791,6 @@ export async function restoreLocalBackupSnapshot(parsedJson, actorName, lang = '
   syncThemeStorageKey(Boolean(restoredSettings?.system?.darkMode));
   const actor = actorName || getActiveActorName();
 
-  syncPrimaryOutletFromSettings({
-    code: restoredSettings.profile.code,
-    name: restoredSettings.profile.name,
-    shortName: restoredSettings.profile.shortName,
-    address: restoredSettings.profile.address,
-    status: restoredSettings.profile.operationalStatus === 'temp_closed' ? 'inactive' : 'active',
-    drawers: restoredSettings.pos.drawers,
-  });
-
   updateShiftDefaults({
     openingCashBalance: restoredSettings.pos.defaultOpeningCash,
     shiftCloseTime: restoredSettings.pos.shiftCloseTime,
@@ -862,15 +831,6 @@ export async function resetOutletSettingsToDefault(actorName) {
   syncThemeStorageKey(Boolean(draft.system.darkMode));
   const resetSettings = await persistSettingsToDb(draft);
 
-  syncPrimaryOutletFromSettings({
-    code: resetSettings.profile.code,
-    name: resetSettings.profile.name,
-    shortName: resetSettings.profile.shortName,
-    address: resetSettings.profile.address,
-    status: 'active',
-    drawers: resetSettings.pos.drawers,
-  });
-
   updateShiftDefaults({
     openingCashBalance: resetSettings.pos.defaultOpeningCash,
     shiftCloseTime: resetSettings.pos.shiftCloseTime,
@@ -898,8 +858,8 @@ export async function resetOutletSettingsToDefault(actorName) {
   const auditLogs = await appendSettingsAudit({
     section: 'system_backup',
     actor,
-    summaryId: 'Pengaturan gerai dikembalikan ke standar awal Khas Cepu (transaksi & stok tetap aman).',
-    summaryEn: 'Outlet settings reset to Khas Cepu baseline (transactions & inventory preserved).',
+    summaryId: 'Pengaturan toko dikembalikan ke standar awal Khas Cepu (transaksi & stok tetap aman).',
+    summaryEn: 'Store settings reset to Khas Cepu baseline (transactions & inventory preserved).',
   });
 
   dispatchSettingsUpdated(resetSettings);

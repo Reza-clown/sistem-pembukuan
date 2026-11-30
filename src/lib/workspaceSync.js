@@ -12,8 +12,6 @@ import {
   mapIncentiveSchemeFromDb,
   mapInventoryItemFromDb,
   mapNotificationFromDb,
-  mapOutletFromDb,
-  mapOutletSettingsFromDb,
   mapProductFromDb,
   mapPurchaseOrderFromDb,
   mapRecipeFromDb,
@@ -24,6 +22,7 @@ import {
   mapShiftTemplateFromDb,
   mapStaffFromDb,
   mapStockMovementFromDb,
+  mapStoreSettingsFromDb,
   mapSupplierFromDb,
   mapSupportTicketFromDb,
   mapTaxConfigFromDb,
@@ -42,14 +41,11 @@ function createInitialDbState() {
     lastError: null,
     activeUserId: null,
     activeUserEmail: null,
-    activeOutletId: 'OUTLET-001',
     profile: null,
     activeStaffMember: null,
-    activeOutlet: null,
     activeRole: null,
     profiles: [],
-    outlets: [],
-    outletSettings: null,
+    storeSettings: null,
     roles: [],
     rolePermissionsMatrix: {},
     staffMembers: [],
@@ -131,7 +127,6 @@ export function getAuditLogsByModule(moduleName, limit = 100) {
 
 export async function appendAuditLog({
   id,
-  outletId,
   module,
   entityId = null,
   category = '',
@@ -144,7 +139,6 @@ export async function appendAuditLog({
   const client = requireSupabaseClient();
   const entry = {
     id: id || `AUD-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
-    outlet_id: outletId || dbState.activeOutletId || 'OUTLET-001',
     module,
     entity_id: entityId,
     category,
@@ -180,31 +174,48 @@ export async function appendAuditLog({
 
 export async function persistNotificationToDb(notification) {
   const client = supabase;
-  if (!client || !dbState.activeUserId) return null;
-  const payload = {
-    id: notification.id || `notif-${Date.now()}`,
-    outlet_id: notification.outletId || dbState.activeOutletId || 'OUTLET-001',
-    title_id: notification.titleId,
-    title_en: notification.titleEn || notification.titleId,
-    desc_id: notification.descId || '',
-    desc_en: notification.descEn || notification.descId || '',
-    time_id: notification.timeId || 'Baru saja',
-    time_en: notification.timeEn || 'Just now',
-    unread: notification.unread !== false,
-    type: notification.type || 'info',
-  };
-  const { data, error } = await client
-    .from('notifications')
-    .upsert(payload, { onConflict: 'id' })
-    .select('*')
-    .single();
+  if (!client || !dbState.activeUserId || !notification) return null;
 
-  if (!error && data) {
-    const mapped = mapNotificationFromDb(data);
+  const title = String(notification.title || notification.titleId || 'Notifikasi Toko').trim();
+  const message = String(notification.message || notification.descId || title).trim();
+  if (!title) return null;
+
+  const payload = {
+    title,
+    message,
+    type: notification.type || 'system',
+    reference_id: notification.referenceId || null,
+    target_route: notification.targetRoute || null,
+    target_roles:
+      Array.isArray(notification.targetRoles) && notification.targetRoles.length > 0
+        ? notification.targetRoles
+        : null,
+    dedup_key: notification.dedupKey || null,
+    is_read: false,
+    read_at: null,
+  };
+
+  let res;
+  if (payload.dedup_key) {
+    res = await client
+      .from('store_notifications')
+      .upsert(payload, { onConflict: 'dedup_key', ignoreDuplicates: true })
+      .select('*')
+      .maybeSingle();
+  } else {
+    res = await client
+      .from('store_notifications')
+      .insert(payload)
+      .select('*')
+      .maybeSingle();
+  }
+
+  if (!res.error && res.data) {
+    const mapped = mapNotificationFromDb(res.data);
     dbState.notifications = [
       mapped,
       ...dbState.notifications.filter((item) => item.id !== mapped.id),
-    ].slice(0, 40);
+    ].slice(0, 50);
     emitDataSync('notifications');
     return mapped;
   }
@@ -214,15 +225,13 @@ export async function persistNotificationToDb(notification) {
 export async function hydrateWorkspaceData({
   force = false,
   userId = null,
-  outletId = null,
 } = {}) {
   if (!supabase) {
     return dbState;
   }
 
   const targetUserId = userId || dbState.activeUserId;
-  const targetOutletId = outletId || dbState.activeOutletId || 'OUTLET-001';
-  const requestKey = `${targetUserId || 'anon'}::${targetOutletId}`;
+  const requestKey = `${targetUserId || 'anon'}::single-store`;
 
   if (!force && dbState.hydrated && !inFlightHydration) {
     return dbState;
@@ -241,8 +250,7 @@ export async function hydrateWorkspaceData({
       const todayIso = new Date().toISOString().slice(0, 10);
 
       const [
-        outletsRes,
-        settingsRes,
+        storeSettingsRes,
         rolesRes,
         staffRes,
         staffPermsRes,
@@ -280,8 +288,7 @@ export async function hydrateWorkspaceData({
         accessAuditRes,
       ] = await withSyncTimeout(
         Promise.all([
-          client.from('outlets').select('*').order('created_at', { ascending: true }),
-          client.from('outlet_settings').select('*').eq('outlet_id', targetOutletId).maybeSingle(),
+          client.from('store_settings').select('*').eq('id', 1).maybeSingle(),
           client.from('roles').select('*').order('id', { ascending: true }),
           client.from('staff_members').select('*').order('created_at', { ascending: true }),
           client.from('staff_permissions').select('*'),
@@ -295,11 +302,11 @@ export async function hydrateWorkspaceData({
           client.from('goods_receipts').select('*').order('received_at', { ascending: false }).limit(250),
           client.from('transaction_categories').select('*').order('created_at', { ascending: true }),
           client.from('transactions').select('*').order('transaction_date', { ascending: false }).limit(500),
-          client.from('cash_register_shifts').select('*').eq('outlet_id', targetOutletId).maybeSingle(),
+          client.from('cash_register_shifts').select('*').limit(1).maybeSingle(),
           client.from('cash_opname_records').select('*').order('recorded_at', { ascending: false }).limit(100),
           client.from('financial_adjustments').select('*').order('created_at', { ascending: false }),
           client.from('financial_account_overrides').select('*'),
-          client.from('tax_configs').select('*').eq('outlet_id', targetOutletId).maybeSingle(),
+          client.from('tax_configs').select('*').limit(1).maybeSingle(),
           client.from('tax_payments').select('*').order('payment_date', { ascending: false }),
           client.from('shift_templates').select('*').order('start_time', { ascending: true }),
           client.from('shift_assignments').select('*').order('work_date', { ascending: false }).limit(300),
@@ -317,10 +324,15 @@ export async function hydrateWorkspaceData({
           client
             .from('daily_checklists')
             .select('*')
-            .eq('outlet_id', targetOutletId)
             .eq('work_date', todayIso)
+            .limit(1)
             .maybeSingle(),
-          client.from('notifications').select('*').order('created_at', { ascending: false }).limit(40),
+          client
+            .from('store_notifications')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .limit(50)
+            .then((res) => (res.error ? { data: [], error: null } : res)),
           client.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(250),
           client
             .from('profiles')
@@ -339,8 +351,7 @@ export async function hydrateWorkspaceData({
       );
 
       const firstError = [
-        outletsRes,
-        settingsRes,
+        storeSettingsRes,
         rolesRes,
         staffRes,
         staffPermsRes,
@@ -361,8 +372,9 @@ export async function hydrateWorkspaceData({
         );
       }
 
-      dbState.outlets = (outletsRes.data || []).map(mapOutletFromDb);
-      dbState.outletSettings = settingsRes.data ? mapOutletSettingsFromDb(settingsRes.data) : null;
+      dbState.storeSettings = storeSettingsRes.data
+        ? mapStoreSettingsFromDb(storeSettingsRes.data)
+        : null;
       dbState.roles = (rolesRes.data || []).map(mapRoleFromDb);
 
       const matrix = {};
@@ -378,9 +390,6 @@ export async function hydrateWorkspaceData({
         permMap[row.staff_id] = {
           permissionRole: row.permission_role,
           capabilities: row.capabilities || {},
-          authorizedOutlets: Array.isArray(row.authorized_outlets)
-            ? row.authorized_outlets
-            : [row.outlet_id || 'OUTLET-001'],
           updatedAt: row.updated_at,
         };
       });
@@ -391,7 +400,6 @@ export async function hydrateWorkspaceData({
       dbState.inventoryItems = (inventoryRes.data || []).map(mapInventoryItemFromDb);
       dbState.inventoryCustomCategories = (invCatsRes.data || []).map((row) => ({
         id: row.id,
-        outletId: row.outlet_id,
         group: row.category_group,
         labelId: row.label_id,
         labelEn: row.label_en,
@@ -403,7 +411,6 @@ export async function hydrateWorkspaceData({
       dbState.goodsReceipts = (grRes.data || []).map(mapGoodsReceiptFromDb);
       dbState.transactionCategories = (trxCatsRes.data || []).map((row) => ({
         id: row.id,
-        outletId: row.outlet_id,
         type: row.type,
         labelId: row.label_id,
         labelEn: row.label_en,
@@ -417,7 +424,7 @@ export async function hydrateWorkspaceData({
       const sr = shiftStateRes.data;
       dbState.cashRegisterShift = sr
         ? {
-            outletId: sr.outlet_id,
+            id: sr.id ?? 1,
             shiftId: sr.shift_id,
             openingCashBalance: sr.opening_cash_balance != null ? Number(sr.opening_cash_balance) : null,
             includePriorBaseline: sr.include_prior_baseline !== false,
@@ -435,7 +442,6 @@ export async function hydrateWorkspaceData({
 
       dbState.cashOpnameRecords = (opnameRes.data || []).map((row) => ({
         id: row.id,
-        outletId: row.outlet_id,
         cashierId: row.cashier_id,
         cashierName: row.cashier_name,
         systemBalance: Number(row.system_balance || 0),
@@ -448,7 +454,6 @@ export async function hydrateWorkspaceData({
 
       dbState.financialAdjustments = (adjRes.data || []).map((row) => ({
         id: row.id,
-        outletId: row.outlet_id,
         accountId: row.account_id,
         accountCode: row.account_code || '',
         accountNameId: row.account_name_id || '',

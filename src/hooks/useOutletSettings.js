@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useAuth } from '../context/authStore';
-import { DATA_SYNC_EVENT, dbState } from '../lib/workspaceSync';
+import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
 import {
   fetchOutletSettings,
   getOutletSettings,
@@ -9,14 +8,10 @@ import {
 import { getTaxConfig } from '../services/taxService';
 
 /**
- * Subscribes components to active outlet_settings & tax_configs and reloads
- * automatically whenever the selected outlet changes or settings are updated.
+ * Subscribes components to single-store settings & tax config and reloads
+ * automatically whenever settings or tax configuration are updated.
  */
 export function useOutletSettings({ autoFetch = false } = {}) {
-  const { activeOutlet, session } = useAuth();
-  const outletId =
-    activeOutlet?.id || session?.outletId || dbState.activeOutletId || 'OUTLET-001';
-
   const [settings, setSettings] = useState(() => getOutletSettings());
   const [taxConfig, setTaxConfig] = useState(() => getTaxConfig());
   const [isLoading, setIsLoading] = useState(false);
@@ -26,20 +21,17 @@ export function useOutletSettings({ autoFetch = false } = {}) {
     setTaxConfig(getTaxConfig());
   }, []);
 
-  const refresh = useCallback(
-    async (targetOutletId = outletId) => {
-      setIsLoading(true);
-      try {
-        const fresh = await fetchOutletSettings(targetOutletId);
-        setSettings(fresh);
-        setTaxConfig(getTaxConfig());
-        return fresh;
-      } finally {
-        setIsLoading(false);
-      }
-    },
-    [outletId],
-  );
+  const refresh = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const fresh = await fetchOutletSettings();
+      setSettings(fresh);
+      setTaxConfig(getTaxConfig());
+      return fresh;
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     const handleSettingsEvent = (event) => {
@@ -64,14 +56,10 @@ export function useOutletSettings({ autoFetch = false } = {}) {
   }, [syncLocal]);
 
   useEffect(() => {
-    if (!outletId) return undefined;
-    const needsSync =
-      autoFetch ||
-      (dbState.outletSettings?.outletId && dbState.outletSettings.outletId !== outletId);
-    if (!needsSync) return undefined;
+    if (!autoFetch) return undefined;
 
     let active = true;
-    fetchOutletSettings(outletId)
+    fetchOutletSettings()
       .then((fresh) => {
         if (!active) return;
         setSettings(fresh);
@@ -82,10 +70,9 @@ export function useOutletSettings({ autoFetch = false } = {}) {
     return () => {
       active = false;
     };
-  }, [outletId, autoFetch]);
+  }, [autoFetch]);
 
   return {
-    outletId,
     settings,
     taxConfig,
     isLoading,

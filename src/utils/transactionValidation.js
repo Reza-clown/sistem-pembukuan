@@ -233,14 +233,13 @@ export function validateTransactionForm(
       const duplicate = existingTransactions.some(
         (trx) =>
           trx.id !== formData.id &&
-          trx.outletId === formData.outletId &&
           trx.receiptNumber &&
           trx.receiptNumber.toLowerCase() === trimmedReceipt.toLowerCase(),
       );
       if (duplicate) {
         errors.receiptNumber = isId
-          ? `Nomor nota "${trimmedReceipt}" sudah pernah dicatat di gerai ini.`
-          : `Receipt number "${trimmedReceipt}" has already been recorded at this outlet.`;
+          ? `Nomor nota "${trimmedReceipt}" sudah pernah dicatat di toko ini.`
+          : `Receipt number "${trimmedReceipt}" has already been recorded in this store.`;
       }
     }
   }

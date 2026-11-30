@@ -1,7 +1,7 @@
 import { TAX_SCHEME_OPTIONS } from '../constants/financialData';
 
 /**
- * Normalizes outlet tax & charge settings from merged outlet_settings + tax_configs.
+ * Normalizes store tax & charge settings from merged store_settings + tax_configs.
  */
 export function resolveOutletTaxSettings(outletSettings = {}, taxConfig = {}) {
   const taxExtras = outletSettings?.taxExtras || {};

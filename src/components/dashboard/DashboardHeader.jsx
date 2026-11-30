@@ -9,6 +9,8 @@ export default function DashboardHeader({
   onChangePeriod,
   onOpenRecordSale,
   onDownloadReport,
+  canCreateTransaction = true,
+  canExportReport = true,
 }) {
   const [periodMenuOpen, setPeriodMenuOpen] = useState(false);
   const dropdownRef = useRef(null);
@@ -116,23 +118,27 @@ export default function DashboardHeader({
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={onDownloadReport}
-          className="btn-press flex h-11 items-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 text-sm font-semibold text-[var(--app-text-primary)] shadow-2xs transition-colors hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
-        >
-          <Download className="h-4 w-4 text-[var(--app-text-secondary)]" aria-hidden="true" />
-          <span>{copy.downloadReportBtn}</span>
-        </button>
+        {canExportReport && (
+          <button
+            type="button"
+            onClick={onDownloadReport}
+            className="btn-press flex h-11 items-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 text-sm font-semibold text-[var(--app-text-primary)] shadow-2xs transition-colors hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+          >
+            <Download className="h-4 w-4 text-[var(--app-text-secondary)]" aria-hidden="true" />
+            <span>{copy.downloadReportBtn}</span>
+          </button>
+        )}
 
-        <button
-          type="button"
-          onClick={onOpenRecordSale}
-          className="btn-press flex h-11 items-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 text-sm font-semibold text-white shadow-[0_4px_14px_-3px_rgba(242,92,16,0.32)] transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] dark:shadow-[0_6px_20px_-4px_rgba(242,92,16,0.44)]"
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>{copy.recordSaleBtn}</span>
-        </button>
+        {canCreateTransaction && (
+          <button
+            type="button"
+            onClick={onOpenRecordSale}
+            className="btn-press flex h-11 items-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 text-sm font-semibold text-white shadow-[0_4px_14px_-3px_rgba(242,92,16,0.32)] transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] dark:shadow-[0_6px_20px_-4px_rgba(242,92,16,0.44)]"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>{copy.recordSaleBtn}</span>
+          </button>
+        )}
       </div>
     </section>
   );

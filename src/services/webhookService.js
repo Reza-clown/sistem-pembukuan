@@ -61,10 +61,7 @@ async function persistWebhookLog(entry) {
   const client = requireSupabaseClient();
   const { data, error } = await client
     .from('webhook_logs')
-    .insert(mapWebhookLogToDb({
-      ...entry,
-      outletId: entry.outletId || dbState.activeOutletId || 'OUTLET-001',
-    }))
+    .insert(mapWebhookLogToDb(entry))
     .select('*')
     .single();
 
@@ -162,7 +159,6 @@ export async function runWebhookHealthCheck(targetIntegrationId = null) {
 
   const logEntry = {
     id: `WHL-TEST-${Date.now()}`,
-    outletId: dbState.activeOutletId || 'OUTLET-001',
     integrationId: targetIntegrationId || 'ALL-ACTIVE',
     platform: targetIntegrationId
       ? targets[0]?.platform || 'custom_webhook'
@@ -199,7 +195,6 @@ export async function ingestSimulatedWebhookEvent(
 ) {
   const client = requireSupabaseClient();
   const nowIso = getCurrentIsoNowWib();
-  const outletId = dbState.activeOutletId || 'OUTLET-001';
   const platform = eventPayload.platform || 'gofood';
   const externalReviewId = String(eventPayload.externalReviewId ?? '').trim();
   const reviewerName = sanitizeReviewText(eventPayload.reviewerName);
@@ -218,7 +213,6 @@ export async function ingestSimulatedWebhookEvent(
   ) {
     const failedLog = {
       id: `WHL-ERR-${Date.now()}`,
-      outletId,
       integrationId: `SIM-${platform.toUpperCase()}`,
       platform,
       eventType: eventPayload.eventType || 'review.created',
@@ -246,7 +240,6 @@ export async function ingestSimulatedWebhookEvent(
   if (isDuplicateExternalReview(currentReviews, platform, externalReviewId)) {
     const dupLog = {
       id: `WHL-DUP-${Date.now()}`,
-      outletId,
       integrationId: `SIM-${platform.toUpperCase()}`,
       platform,
       eventType: eventPayload.eventType || 'review.created',
@@ -278,7 +271,6 @@ export async function ingestSimulatedWebhookEvent(
   const sentiment = classifyDemoHeuristicSentiment(reviewText, rating);
   const reviewDraft = {
     id: `REV-${String(nextIdNum).padStart(3, '0')}`,
-    outletId,
     platform,
     externalReviewId,
     reviewerName,
@@ -339,7 +331,6 @@ export async function ingestSimulatedWebhookEvent(
 
   const okLog = {
     id: `WHL-OK-${Date.now()}`,
-    outletId,
     integrationId: `SIM-${platform.toUpperCase()}`,
     platform,
     eventType: eventPayload.eventType || 'review.created',

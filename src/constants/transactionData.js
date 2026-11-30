@@ -1,10 +1,9 @@
-export const OUTLET_CASHIER_SESSION = {
-  outletId: 'OUTLET-001',
+﻿export const OUTLET_CASHIER_SESSION = {
   outletName: 'PumpkinutFood Khas Cepu',
   outletAddress: 'Jl. Giyanti 40, Kali Gagakan, Ngroto, Kec. Cepu, Kabupaten Blora, Jawa Tengah',
   cashierId: 'USER-001',
-  cashierName: 'Arif Yuridul Firdaus',
-  cashierRole: 'Owner Gerai',
+  cashierName: 'Owner Toko',
+  cashierRole: 'Owner Toko',
   permissions: {
     canEditTransaction: true,
     canVoidTransaction: true,
@@ -174,8 +173,8 @@ export const NON_CASH_ACCOUNTS = [
   {
     id: 'ACC-BCA-8821',
     paymentChannelId: 'PAY-002',
-    labelId: 'Transfer Bank BCA (•••• 8821)',
-    labelEn: 'BCA Bank Transfer (•••• 8821)',
+    labelId: 'Transfer Bank BCA (â€¢â€¢â€¢â€¢ 8821)',
+    labelEn: 'BCA Bank Transfer (â€¢â€¢â€¢â€¢ 8821)',
     shortLabel: 'Transfer BCA',
     channelType: 'Transfer',
     destinationLabel: 'BCA Bisnis (8820-****-33)',
@@ -183,8 +182,8 @@ export const NON_CASH_ACCOUNTS = [
   {
     id: 'ACC-MDR-4410',
     paymentChannelId: 'PAY-003',
-    labelId: 'Transfer Bank Mandiri (•••• 4410)',
-    labelEn: 'Mandiri Bank Transfer (•••• 4410)',
+    labelId: 'Transfer Bank Mandiri (â€¢â€¢â€¢â€¢ 4410)',
+    labelEn: 'Mandiri Bank Transfer (â€¢â€¢â€¢â€¢ 4410)',
     shortLabel: 'Transfer Mandiri',
     channelType: 'Transfer',
     destinationLabel: 'Mandiri Giro (1370-****-44)',
@@ -210,7 +209,6 @@ export const INITIAL_SHIFT_BASELINE = {
 export const INITIAL_RECENT_POS_TRANSACTIONS = [
   {
     id: 'TRX-20261119-0031',
-    outletId: 'OUTLET-001',
     outletName: 'PumpkinutFood Khas Cepu',
     cashierId: 'USER-001',
     cashierName: 'Arif Yuridul Firdaus',
@@ -243,7 +241,6 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   },
   {
     id: 'TRX-20261119-0030',
-    outletId: 'OUTLET-001',
     outletName: 'PumpkinutFood Khas Cepu',
     cashierId: 'USER-001',
     cashierName: 'Arif Yuridul Firdaus',
@@ -276,7 +273,6 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   },
   {
     id: 'TRX-20261119-0029',
-    outletId: 'OUTLET-001',
     outletName: 'PumpkinutFood Khas Cepu',
     cashierId: 'USER-001',
     cashierName: 'Arif Yuridul Firdaus',
@@ -309,7 +305,6 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   },
   {
     id: 'TRX-20261118-0042',
-    outletId: 'OUTLET-001',
     outletName: 'PumpkinutFood Khas Cepu',
     cashierId: 'USER-001',
     cashierName: 'Arif Yuridul Firdaus',
@@ -334,7 +329,6 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   },
   {
     id: 'TRX-20261118-0019',
-    outletId: 'OUTLET-001',
     outletName: 'PumpkinutFood Khas Cepu',
     cashierId: 'USER-002',
     cashierName: 'Siti Aminah',
@@ -359,7 +353,6 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   },
   {
     id: 'TRX-20261118-0041',
-    outletId: 'OUTLET-001',
     outletName: 'PumpkinutFood Khas Cepu',
     cashierId: 'USER-001',
     cashierName: 'Arif Yuridul Firdaus',
@@ -384,7 +377,6 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   },
   {
     id: 'TRX-20261117-0018',
-    outletId: 'OUTLET-001',
     outletName: 'PumpkinutFood Khas Cepu',
     cashierId: 'USER-002',
     cashierName: 'Siti Aminah',
@@ -409,7 +401,6 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   },
   {
     id: 'TRX-20261117-0017',
-    outletId: 'OUTLET-001',
     outletName: 'PumpkinutFood Khas Cepu',
     cashierId: 'USER-001',
     cashierName: 'Arif Yuridul Firdaus',
@@ -434,7 +425,6 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   },
   {
     id: 'TRX-20261116-0016',
-    outletId: 'OUTLET-001',
     outletName: 'PumpkinutFood Khas Cepu',
     cashierId: 'USER-003',
     cashierName: 'Jhony Peters',
@@ -459,7 +449,6 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   },
   {
     id: 'TRX-20261116-0040',
-    outletId: 'OUTLET-001',
     outletName: 'PumpkinutFood Khas Cepu',
     cashierId: 'USER-003',
     cashierName: 'Jhony Peters',
@@ -484,7 +473,6 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   },
   {
     id: 'TRX-20261115-0039',
-    outletId: 'OUTLET-001',
     outletName: 'PumpkinutFood Khas Cepu',
     cashierId: 'USER-002',
     cashierName: 'Siti Aminah',
@@ -509,7 +497,6 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   },
   {
     id: 'TRX-20261114-0018',
-    outletId: 'OUTLET-001',
     outletName: 'PumpkinutFood Khas Cepu',
     cashierId: 'USER-002',
     cashierName: 'Siti Aminah',
@@ -553,7 +540,6 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   },
   {
     id: 'TRX-20261114-0037',
-    outletId: 'OUTLET-001',
     outletName: 'PumpkinutFood Khas Cepu',
     cashierId: 'USER-001',
     cashierName: 'Arif Yuridul Firdaus',
@@ -578,7 +564,6 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   },
   {
     id: 'TRX-20261113-0015',
-    outletId: 'OUTLET-001',
     outletName: 'PumpkinutFood Khas Cepu',
     cashierId: 'USER-001',
     cashierName: 'Arif Yuridul Firdaus',
@@ -603,7 +588,6 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   },
   {
     id: 'TRX-20261112-0036',
-    outletId: 'OUTLET-001',
     outletName: 'PumpkinutFood Khas Cepu',
     cashierId: 'USER-004',
     cashierName: 'Marks Hoverson',
@@ -628,7 +612,6 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   },
   {
     id: 'TRX-20261111-0014',
-    outletId: 'OUTLET-001',
     outletName: 'PumpkinutFood Khas Cepu',
     cashierId: 'USER-002',
     cashierName: 'Siti Aminah',
@@ -653,7 +636,6 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   },
   {
     id: 'TRX-20261110-0035',
-    outletId: 'OUTLET-001',
     outletName: 'PumpkinutFood Khas Cepu',
     cashierId: 'USER-004',
     cashierName: 'Marks Hoverson',
@@ -678,7 +660,6 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   },
   {
     id: 'TRX-20261108-0034',
-    outletId: 'OUTLET-001',
     outletName: 'PumpkinutFood Khas Cepu',
     cashierId: 'USER-003',
     cashierName: 'Jhony Peters',
@@ -703,7 +684,6 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   },
   {
     id: 'TRX-20261106-0013',
-    outletId: 'OUTLET-001',
     outletName: 'PumpkinutFood Khas Cepu',
     cashierId: 'USER-001',
     cashierName: 'Arif Yuridul Firdaus',
@@ -728,7 +708,6 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   },
   {
     id: 'TRX-20261105-0033',
-    outletId: 'OUTLET-001',
     outletName: 'PumpkinutFood Khas Cepu',
     cashierId: 'USER-002',
     cashierName: 'Siti Aminah',
@@ -753,7 +732,6 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   },
   {
     id: 'TRX-20261103-0012',
-    outletId: 'OUTLET-001',
     outletName: 'PumpkinutFood Khas Cepu',
     cashierId: 'USER-001',
     cashierName: 'Arif Yuridul Firdaus',
@@ -778,7 +756,6 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   },
   {
     id: 'TRX-20261102-0032',
-    outletId: 'OUTLET-001',
     outletName: 'PumpkinutFood Khas Cepu',
     cashierId: 'USER-004',
     cashierName: 'Marks Hoverson',
@@ -803,7 +780,6 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   },
   {
     id: 'TRX-20261030-0031',
-    outletId: 'OUTLET-001',
     outletName: 'PumpkinutFood Khas Cepu',
     cashierId: 'USER-001',
     cashierName: 'Arif Yuridul Firdaus',
@@ -828,7 +804,6 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   },
   {
     id: 'TRX-20261028-0011',
-    outletId: 'OUTLET-001',
     outletName: 'PumpkinutFood Khas Cepu',
     cashierId: 'USER-001',
     cashierName: 'Arif Yuridul Firdaus',
@@ -853,7 +828,6 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   },
   {
     id: 'TRX-20261025-0030',
-    outletId: 'OUTLET-001',
     outletName: 'PumpkinutFood Khas Cepu',
     cashierId: 'USER-002',
     cashierName: 'Siti Aminah',
@@ -878,7 +852,6 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   },
   {
     id: 'TRX-20261022-0010',
-    outletId: 'OUTLET-001',
     outletName: 'PumpkinutFood Khas Cepu',
     cashierId: 'USER-002',
     cashierName: 'Siti Aminah',
@@ -903,7 +876,6 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   },
   {
     id: 'TRX-20261018-0029',
-    outletId: 'OUTLET-001',
     outletName: 'PumpkinutFood Khas Cepu',
     cashierId: 'USER-003',
     cashierName: 'Jhony Peters',
@@ -928,7 +900,6 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   },
   {
     id: 'TRX-20261014-0009',
-    outletId: 'OUTLET-001',
     outletName: 'PumpkinutFood Khas Cepu',
     cashierId: 'USER-004',
     cashierName: 'Marks Hoverson',
@@ -953,7 +924,6 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   },
   {
     id: 'TRX-20261010-0028',
-    outletId: 'OUTLET-001',
     outletName: 'PumpkinutFood Khas Cepu',
     cashierId: 'USER-004',
     cashierName: 'Marks Hoverson',
@@ -978,7 +948,6 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   },
   {
     id: 'TRX-20261005-0008',
-    outletId: 'OUTLET-001',
     outletName: 'PumpkinutFood Khas Cepu',
     cashierId: 'USER-001',
     cashierName: 'Arif Yuridul Firdaus',
@@ -1003,7 +972,6 @@ export const INITIAL_RECENT_POS_TRANSACTIONS = [
   },
   {
     id: 'TRX-20261003-0027',
-    outletId: 'OUTLET-001',
     outletName: 'PumpkinutFood Khas Cepu',
     cashierId: 'USER-002',
     cashierName: 'Siti Aminah',
@@ -1241,7 +1209,7 @@ export const TRANSACTION_COPY = {
     errorSummaryTitle: 'Periksa kembali isian formulir:',
     localDemoNotice: 'Mode demo: data tersimpan lokal di browser.',
     footerBrand: 'PumpkinutFood Finance',
-    footerCopyright: '© 2026. Khusus Mitra UMKM Kuliner Indonesia.',
+    footerCopyright: 'Â© 2026. Khusus Mitra UMKM Kuliner Indonesia.',
     footerGuide: 'Panduan Kasir',
     footerTax: 'Bantuan Pajak UMKM',
     footerPrivacy: 'Privasi Data',
@@ -1325,7 +1293,7 @@ export const TRANSACTION_COPY = {
     localDemoNotice:
       'Browser local storage is active as a demo fallback until the backend API is connected.',
     footerBrand: 'PumpkinutFood Finance',
-    footerCopyright: '© 2026. Built for Indonesian Culinary SMEs.',
+    footerCopyright: 'Â© 2026. Built for Indonesian Culinary SMEs.',
     footerGuide: 'Cashier Guide',
     footerTax: 'SME Tax Help',
     footerPrivacy: 'Data Privacy',
@@ -1403,7 +1371,7 @@ export const TRANSACTION_HISTORY_COPY = {
     saveChangesBtn: 'Simpan Perubahan',
     confirmVoidBtn: 'Konfirmasi Pembatalan',
     footerBrand: 'PumpkinutFood Finance',
-    footerCopyright: '© 2026. Khusus Mitra UMKM Kuliner Indonesia.',
+    footerCopyright: 'Â© 2026. Khusus Mitra UMKM Kuliner Indonesia.',
     footerGuide: 'Panduan Kasir',
     footerTax: 'Bantuan Pajak UMKM',
     footerPrivacy: 'Privasi Data',
@@ -1478,7 +1446,7 @@ export const TRANSACTION_HISTORY_COPY = {
     saveChangesBtn: 'Save Changes',
     confirmVoidBtn: 'Confirm Void',
     footerBrand: 'PumpkinutFood Finance',
-    footerCopyright: '© 2026. Built for Indonesian Culinary SMEs.',
+    footerCopyright: 'Â© 2026. Built for Indonesian Culinary SMEs.',
     footerGuide: 'Cashier Guide',
     footerTax: 'SME Tax Help',
     footerPrivacy: 'Data Privacy',

@@ -91,10 +91,8 @@ export function addCustomCategory(type, labelId, labelEn = labelId) {
     throw new Error('Kategori dengan nama tersebut sudah tersedia.');
   }
 
-  const outletId = dbState.activeOutletId || OUTLET_CASHIER_SESSION.outletId;
   const newCategory = {
     id: newId,
-    outletId,
     type,
     labelId: cleanIdLabel,
     labelEn: cleanEnLabel || cleanIdLabel,
@@ -110,7 +108,6 @@ export function addCustomCategory(type, labelId, labelEn = labelId) {
   if (supabase) {
     void supabase.from('transaction_categories').upsert({
       id: newCategory.id,
-      outlet_id: outletId,
       type,
       label_id: newCategory.labelId,
       label_en: newCategory.labelEn,
@@ -183,7 +180,6 @@ export async function fetchTransactionLedger(filters = {}) {
   dbState.transactions = sortByNewest((trxRes.data || []).map(mapTransactionFromDb));
   dbState.transactionCategories = (catRes.data || []).map((row) => ({
     id: row.id,
-    outletId: row.outlet_id,
     type: row.type,
     labelId: row.label_id,
     labelEn: row.label_en,
@@ -207,18 +203,16 @@ export async function createTransaction(payload) {
   const client = requireSupabaseClient();
   const currentList = getRecentTransactions();
   const trimmedReceipt = String(payload.receiptNumber ?? '').trim();
-  const activeOutletId = dbState.activeOutletId || OUTLET_CASHIER_SESSION.outletId;
 
   if (trimmedReceipt) {
     const duplicate = currentList.some(
       (trx) =>
-        trx.outletId === activeOutletId &&
         trx.receiptNumber &&
         trx.receiptNumber.toLowerCase() === trimmedReceipt.toLowerCase(),
     );
     if (duplicate) {
       throw new Error(
-        `Nomor nota "${trimmedReceipt}" sudah tercatat di gerai ini.`,
+        `Nomor nota "${trimmedReceipt}" sudah tercatat di toko ini.`,
       );
     }
   }
@@ -236,9 +230,7 @@ export async function createTransaction(payload) {
     : 'confirmed';
   const txId = generateTransactionId(currentList, isoTransactionDate);
 
-  const liveSettings = dbState.outletSettings;
-  const liveOutletName =
-    liveSettings?.profile?.displayName || OUTLET_CASHIER_SESSION.outletName;
+  const liveSettings = dbState.storeSettings;
   const liveCashierName =
     dbState.profile?.full_name ||
     liveSettings?.owner?.name ||
@@ -268,8 +260,6 @@ export async function createTransaction(payload) {
 
   const draft = {
     id: txId,
-    outletId: activeOutletId,
-    outletName: liveOutletName,
     userId: dbState.activeUserId || null,
     cashierId: liveCashierId,
     cashierName: liveCashierName,
@@ -367,26 +357,7 @@ export async function createTransaction(payload) {
   dbState.transactions = nextList;
   emitDataSync('transactions');
 
-  const amountDisplay = formatRupiah(created.amount, true);
-  const timeDisplay = formatWibTimeOnly(created.transactionDate);
-  const isExpense = created.type === 'expense';
-  if (liveSettings?.notifications?.newTransaction !== false) {
-    addSharedNotification({
-      id: `notif-${created.id}`,
-      titleId: isExpense
-        ? `Pengeluaran Tercatat: ${created.categoryBadgeId}`
-        : `Pemasukan Tercatat: ${created.categoryBadgeId}`,
-      titleEn: isExpense
-        ? `Expense Recorded: ${created.categoryBadgeEn}`
-        : `Income Recorded: ${created.categoryBadgeEn}`,
-      descId: `${created.description} (${amountDisplay} via ${created.paymentLabel}).`,
-      descEn: `${created.description} (${amountDisplay} via ${created.paymentLabel}).`,
-      timeId: `Baru saja (${timeDisplay})`,
-      timeEn: `Just now (${timeDisplay})`,
-      unread: true,
-      type: isExpense ? 'warning' : 'success',
-    });
-  }
+  // Notifikasi "Transaksi Tercatat" / "Menunggu Verifikasi" dipicu otomatis oleh trigger PostgreSQL store_notifications.
 
   return {
     transaction: created,
@@ -418,7 +389,6 @@ export async function updateTransaction(
     const duplicate = currentList.some(
       (trx) =>
         trx.id !== trxId &&
-        trx.outletId === (target.outletId || OUTLET_CASHIER_SESSION.outletId) &&
         trx.receiptNumber &&
         trx.receiptNumber.toLowerCase() === trimmedReceipt.toLowerCase(),
     );
@@ -849,44 +819,83 @@ export function getSharedNotifications() {
   return Array.isArray(dbState.notifications) ? dbState.notifications : [];
 }
 
+function inferNotificationRoute(notification = {}) {
+  if (notification.targetRoute) return notification.targetRoute;
+  const text = `${notification.title || notification.titleId || ''} ${notification.id || ''}`.toLowerCase();
+  if (text.includes('trx') || text.includes('transaksi') || text.includes('opname')) {
+    return '/riwayat-transaksi';
+  }
+  if (text.includes('stok') || text.includes('po') || text.includes('menu') || text.includes('supplier')) {
+    return '/menu-inventaris';
+  }
+  if (text.includes('pajak') || text.includes('tax') || text.includes('jurnal') || text.includes('keuangan')) {
+    return '/laporan-keuangan';
+  }
+  if (text.includes('staf') || text.includes('insentif') || text.includes('shift')) {
+    return '/mitra-gerai-staf';
+  }
+  if (text.includes('ulasan') || text.includes('komplain') || text.includes('webhook')) {
+    return '/ulasan-kepuasan';
+  }
+  if (text.includes('tiket') || text.includes('bantuan')) {
+    return '/pusat-bantuan';
+  }
+  return null;
+}
+
 export function addSharedNotification(notification) {
-  const current = getSharedNotifications();
-  const next = [notification, ...current].slice(0, 40);
-  dbState.notifications = next;
-  emitDataSync('notifications');
-  void persistNotificationToDb(notification);
-  return next;
+  if (!notification) return getSharedNotifications();
+  const normalized = {
+    ...notification,
+    title: notification.title || notification.titleId || 'Notifikasi Toko',
+    message: notification.message || notification.descId || '',
+    targetRoute: inferNotificationRoute(notification),
+    type:
+      notification.type === 'warning' || notification.type === 'error'
+        ? 'stock'
+        : notification.type === 'success'
+          ? 'transaction'
+          : notification.type || 'system',
+    unread: true,
+    isRead: false,
+    createdAt: notification.createdAt || new Date().toISOString(),
+  };
+  void persistNotificationToDb(normalized);
+  return getSharedNotifications();
 }
 
 export function markAllSharedNotificationsRead() {
+  const readAt = new Date().toISOString();
   const next = getSharedNotifications().map((item) => ({
     ...item,
+    isRead: true,
     unread: false,
+    readAt: item.readAt || readAt,
   }));
   dbState.notifications = next;
   emitDataSync('notifications');
 
   if (supabase && dbState.activeUserId) {
     void supabase
-      .from('notifications')
-      .update({ unread: false })
-      .eq('outlet_id', dbState.activeOutletId || 'OUTLET-001')
-      .eq('unread', true);
+      .from('store_notifications')
+      .update({ is_read: true, read_at: readAt })
+      .eq('is_read', false);
   }
   return next;
 }
 
 export function markSharedNotificationRead(notifId) {
+  const readAt = new Date().toISOString();
   const next = getSharedNotifications().map((item) =>
-    item.id === notifId ? { ...item, unread: false } : item,
+    item.id === notifId ? { ...item, isRead: true, unread: false, readAt } : item,
   );
   dbState.notifications = next;
   emitDataSync('notifications');
 
   if (supabase && dbState.activeUserId && notifId) {
     void supabase
-      .from('notifications')
-      .update({ unread: false })
+      .from('store_notifications')
+      .update({ is_read: true, read_at: readAt })
       .eq('id', notifId);
   }
   return next;

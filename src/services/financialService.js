@@ -77,7 +77,6 @@ export async function createAdjustingJournalEntry(
     throw new Error('Pos akun keuangan tidak ditemukan.');
   }
 
-  const outletId = payload.outletId || dbState.activeOutletId || 'OUTLET-001';
   const cleanAmount = Math.round(Number(payload.amount));
   const nowIso = getCurrentIsoNowWib();
   const journalId = `JRN-${Date.now().toString().slice(-6)}`;
@@ -88,7 +87,6 @@ export async function createAdjustingJournalEntry(
     .from('financial_adjustments')
     .insert({
       id: journalId,
-      outlet_id: outletId,
       account_id: targetAcc.id,
       account_code: targetAcc.code,
       account_name_id: targetAcc.nameId,
@@ -115,7 +113,6 @@ export async function createAdjustingJournalEntry(
 
   const journal = {
     id: data.id,
-    outletId: data.outlet_id,
     accountId: data.account_id,
     accountCode: data.account_code,
     accountNameId: data.account_name_id,
@@ -136,7 +133,6 @@ export async function createAdjustingJournalEntry(
   const dirLabelEn = payload.direction === 'increase' ? 'Increase' : 'Decrease';
 
   await appendAuditLog({
-    outletId,
     module: 'financial',
     entityId: targetAcc.id,
     action: 'adjusting_journal',
@@ -176,7 +172,6 @@ export async function updateAccountCategoryMeta(
     throw new Error('Pos akun tidak ditemukan.');
   }
 
-  const outletId = dbState.activeOutletId || 'OUTLET-001';
   const overrides = getAccountOverrides();
   const prev = overrides[accountId] || {};
   const nextOverride = {
@@ -191,8 +186,7 @@ export async function updateAccountCategoryMeta(
     .from('financial_account_overrides')
     .upsert(
       {
-        id: `${outletId}_${accountId}`,
-        outlet_id: outletId,
+        id: `STORE-001_${accountId}`,
         account_id: accountId,
         status: nextOverride.status || null,
         sub_category_label_id: nextOverride.subCategoryLabelId || null,
@@ -220,7 +214,6 @@ export async function updateAccountCategoryMeta(
   emitDataSync('financial');
 
   await appendAuditLog({
-    outletId,
     module: 'financial',
     entityId: accountId,
     action: 'meta_updated',

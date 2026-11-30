@@ -13,25 +13,27 @@ import {
   resetWorkspaceCache,
 } from '../lib/workspaceSync';
 import {
-  mapOutletFromDb,
-  mapOutletSettingsFromDb,
   mapRoleFromDb,
   mapStaffFromDb,
+  mapStoreSettingsFromDb,
 } from '../lib/supabaseMappers';
-import { INITIAL_ROLE_PERMISSIONS } from '../constants/staffData';
+import {
+  computeEffectivePermissions,
+  normalizeRoleKey,
+} from '../constants/permissions';
 import {
   formatDisplayNameFromEmail,
   resolveActiveUserIdentity,
 } from '../utils/userIdentity';
 
-function buildEffectivePermissions(roleId, roleCaps = {}, customCaps = {}, staffCaps = {}) {
-  const baseDefaults = INITIAL_ROLE_PERMISSIONS[roleId] || INITIAL_ROLE_PERMISSIONS.cashier || {};
-  return {
-    ...baseDefaults,
-    ...(roleCaps || {}),
-    ...(staffCaps || {}),
-    ...(customCaps || {}),
-  };
+function arePermissionMapsEqual(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  for (const key of keys) {
+    if (Boolean(a[key]) !== Boolean(b[key])) return false;
+  }
+  return true;
 }
 
 function normalizeAuthError(error) {
@@ -86,10 +88,10 @@ export function AuthProvider({ children }) {
   const [supabaseSession, setSupabaseSession] = useState(null);
   const [profile, setProfile] = useState(null);
   const [staffMember, setStaffMember] = useState(null);
-  const [activeOutlet, setActiveOutlet] = useState(null);
+  const [storeSettings, setStoreSettings] = useState(null);
   const [roleInfo, setRoleInfo] = useState(null);
-  const [outletSettingsMeta, setOutletSettingsMeta] = useState(null);
   const [permissions, setPermissions] = useState(null);
+  const [rbacRevision, setRbacRevision] = useState(0);
   const [isAuthLoading, setIsAuthLoading] = useState(Boolean(isSupabaseConfigured && supabase));
   const [isHydrating, setIsHydrating] = useState(false);
   const [authError, setAuthError] = useState('');
@@ -104,10 +106,10 @@ export function AuthProvider({ children }) {
     setSupabaseSession(null);
     setProfile(null);
     setStaffMember(null);
-    setActiveOutlet(null);
+    setStoreSettings(null);
     setRoleInfo(null);
-    setOutletSettingsMeta(null);
     setPermissions(null);
+    setRbacRevision(0);
     resetWorkspaceCache();
     try {
       window.localStorage.removeItem(AUTH_SESSION_STORAGE_KEY);
@@ -117,7 +119,7 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  const runWorkspaceHydration = useCallback(async (userId, outletId, { force = false } = {}) => {
+  const runWorkspaceHydration = useCallback(async (userId, { force = false } = {}) => {
     if (mountedRef.current) {
       setIsHydrating(true);
     }
@@ -125,12 +127,11 @@ export function AuthProvider({ children }) {
       await hydrateWorkspaceData({
         force,
         userId,
-        outletId,
       });
     } catch (hydrateErr) {
       console.error('[AuthContext] Workspace hydration warning:', hydrateErr);
       if (mountedRef.current) {
-        setAuthError(hydrateErr?.message || 'Gagal memuat sebagian data gerai.');
+        setAuthError(hydrateErr?.message || 'Gagal memuat sebagian data toko.');
       }
     } finally {
       if (mountedRef.current) {
@@ -246,39 +247,6 @@ export function AuthProvider({ children }) {
           matchedStaffRow = stfByEmail || null;
         }
 
-        // Resolve outlet from DB (profile -> staff -> first active outlet)
-        const candidateOutletId =
-          profileRow?.outlet_id || matchedStaffRow?.outlet_id || null;
-
-        let outletRow = null;
-        if (candidateOutletId) {
-          const { data: outData } = await withAuthTimeout(
-            supabase
-              .from('outlets')
-              .select('*')
-              .eq('id', candidateOutletId)
-              .maybeSingle(),
-            10000,
-            'memuat gerai aktif',
-          );
-          outletRow = outData || null;
-        }
-        if (!outletRow) {
-          const { data: fallbackOutlet } = await withAuthTimeout(
-            supabase
-              .from('outlets')
-              .select('*')
-              .order('created_at', { ascending: true })
-              .limit(1)
-              .maybeSingle(),
-            10000,
-            'memuat gerai utama',
-          );
-          outletRow = fallbackOutlet || null;
-        }
-
-        const resolvedOutletId =
-          outletRow?.id || candidateOutletId || 'OUTLET-001';
         const resolvedRoleId =
           profileRow?.role_id || matchedStaffRow?.permission_role || 'owner';
 
@@ -296,7 +264,6 @@ export function AuthProvider({ children }) {
                 {
                   id: authUser.id,
                   staff_id: matchedStaffRow?.id || null,
-                  outlet_id: resolvedOutletId,
                   full_name: derivedFullName,
                   email: authUser.email || matchedStaffRow?.email || null,
                   role_id: resolvedRoleId,
@@ -324,9 +291,6 @@ export function AuthProvider({ children }) {
           }
           if (!String(profileRow.full_name || '').trim()) {
             profilePatch.full_name = derivedFullName;
-          }
-          if (!profileRow.outlet_id && resolvedOutletId) {
-            profilePatch.outlet_id = resolvedOutletId;
           }
           if (Object.keys(profilePatch).length > 0) {
             const { data: syncedProfile } = await withAuthTimeout(
@@ -363,6 +327,7 @@ export function AuthProvider({ children }) {
         if (isAccountInactive) {
           await supabase.auth.signOut();
           clearAuthAndWorkspaceState();
+          setAuthError('Akun Anda berstatus nonaktif. Hubungi Owner/Admin untuk mengaktifkan kembali.');
           return { ok: false, reason: 'inactive' };
         }
 
@@ -378,7 +343,7 @@ export function AuthProvider({ children }) {
           .then(() => {})
           .catch(() => {});
 
-        const [{ data: roleRow }, { data: staffPermRow }, { data: outletSettingsRow }] =
+        const [{ data: roleRow }, { data: staffPermRow }, { data: storeSettingsRow }] =
           await withAuthTimeout(
             Promise.all([
               supabase.from('roles').select('*').eq('id', resolvedRoleId).maybeSingle(),
@@ -390,31 +355,29 @@ export function AuthProvider({ children }) {
                     .maybeSingle()
                 : Promise.resolve({ data: null }),
               supabase
-                .from('outlet_settings')
+                .from('store_settings')
                 .select('*')
-                .eq('outlet_id', resolvedOutletId)
+                .eq('id', 1)
                 .maybeSingle(),
             ]),
             10000,
-            'memuat hak akses dan gerai',
+            'memuat hak akses dan pengaturan toko',
           );
 
         const mappedStaff = mapStaffFromDb(matchedStaffRow);
-        const mappedOutlet = mapOutletFromDb(outletRow);
         const mappedRole = mapRoleFromDb(roleRow);
-        const mappedSettings = mapOutletSettingsFromDb(outletSettingsRow);
+        const mappedSettings = mapStoreSettingsFromDb(storeSettingsRow);
 
-        const effectivePerms = buildEffectivePermissions(
-          resolvedRoleId,
-          roleRow?.capabilities,
-          profileRow?.custom_permissions,
-          staffPermRow?.capabilities,
-        );
+        const effectivePerms = computeEffectivePermissions({
+          roleId: resolvedRoleId,
+          roleMatrix: roleRow?.capabilities ? { [resolvedRoleId]: roleRow.capabilities } : null,
+          customPermissions: profileRow?.custom_permissions,
+          staffOverrideCapabilities: staffPermRow?.capabilities,
+        });
 
         const finalProfile = profileRow || {
           id: authUser.id,
           staff_id: matchedStaffRow?.id || null,
-          outlet_id: resolvedOutletId,
           full_name: derivedFullName,
           email: authUser.email,
           role_id: resolvedRoleId,
@@ -434,25 +397,22 @@ export function AuthProvider({ children }) {
 
         dbState.activeUserId = authUser.id;
         dbState.activeUserEmail = authUser.email || finalProfile.email || null;
-        dbState.activeOutletId = resolvedOutletId;
         dbState.profile = finalProfile;
         dbState.activeStaffMember = mappedStaff;
-        dbState.activeOutlet = mappedOutlet;
         dbState.activeRole = mappedRole;
         if (mappedSettings) {
-          dbState.outletSettings = mappedSettings;
+          dbState.storeSettings = mappedSettings;
         }
 
         activeAuthUserIdRef.current = authUser.id;
         setSupabaseSession(effectiveSession);
         setProfile(finalProfile);
         setStaffMember(mappedStaff);
-        setActiveOutlet(mappedOutlet);
+        setStoreSettings(mappedSettings);
         setRoleInfo(mappedRole);
-        setOutletSettingsMeta(mappedSettings);
         setPermissions(effectivePerms);
 
-        const hydrationPromise = runWorkspaceHydration(authUser.id, resolvedOutletId, {
+        const hydrationPromise = runWorkspaceHydration(authUser.id, {
           force: forceHydrate || isUserSwitch,
         });
 
@@ -464,7 +424,7 @@ export function AuthProvider({ children }) {
           ok: true,
           profile: finalProfile,
           staff: mappedStaff,
-          outlet: mappedOutlet,
+          storeSettings: mappedSettings,
           role: mappedRole,
           permissions: effectivePerms,
         };
@@ -511,8 +471,7 @@ export function AuthProvider({ children }) {
         if (data?.session?.user) {
           activeAuthUserIdRef.current = data.session.user.id;
           setSupabaseSession(data.session);
-          setIsAuthLoading(false);
-          loadUserContextAndWorkspace(data.session, {
+          await loadUserContextAndWorkspace(data.session, {
             commitSession: true,
             awaitHydration: false,
           }).catch((err) => {
@@ -586,24 +545,210 @@ export function AuthProvider({ children }) {
     };
   }, [clearAuthAndWorkspaceState, loadUserContextAndWorkspace]);
 
-  // Keep effective permissions synced when Role Matrix or user permissions change live
+  // Keep effective permissions synced when Role Matrix or user permissions change live (local same-tab sync)
   useEffect(() => {
     const syncPermissions = (event) => {
       const scope = event?.detail?.scope;
       if (scope !== 'permissions' && scope !== 'all' && scope !== 'staff') return;
       if (!dbState.profile?.id) return;
-      const roleId = dbState.profile.role_id || 'cashier';
-      const matrixCaps = dbState.rolePermissionsMatrix?.[roleId] || {};
+
+      const isInactive =
+        dbState.profile.is_active === false || dbState.profile.status === 'inactive';
+      if (isInactive) {
+        if (supabase) {
+          void supabase.auth.signOut().catch(() => {});
+        }
+        clearAuthAndWorkspaceState();
+        setAuthError('Akun Anda telah dinonaktifkan oleh Owner/Admin.');
+        return;
+      }
+
+      const roleId = normalizeRoleKey(dbState.profile.role_id || 'cashier');
       const staffCaps = dbState.profile.staff_id
         ? dbState.staffPermissionsMap?.[dbState.profile.staff_id]?.capabilities
-        : {};
+        : null;
       const customCaps = dbState.profile.custom_permissions || {};
-      setPermissions(buildEffectivePermissions(roleId, matrixCaps, customCaps, staffCaps));
-      setProfile({ ...dbState.profile });
+      const nextPerms = computeEffectivePermissions({
+        roleId,
+        roleMatrix: dbState.rolePermissionsMatrix,
+        customPermissions: customCaps,
+        staffOverrideCapabilities: staffCaps,
+      });
+
+      setProfile((prev) => {
+        if (prev?.role_id !== dbState.profile.role_id) {
+          setRbacRevision((r) => r + 1);
+        }
+        return { ...dbState.profile };
+      });
+      setPermissions((prev) => {
+        if (prev && !arePermissionMapsEqual(prev, nextPerms)) {
+          setRbacRevision((r) => r + 1);
+        }
+        return nextPerms;
+      });
     };
     window.addEventListener(DATA_SYNC_EVENT, syncPermissions);
     return () => window.removeEventListener(DATA_SYNC_EVENT, syncPermissions);
-  }, []);
+  }, [clearAuthAndWorkspaceState]);
+
+  // Supabase Realtime RBAC subscription: listen to active user's profile & roles matrix changes live
+  useEffect(() => {
+    const activeUserId = supabaseSession?.user?.id;
+    if (!isSupabaseConfigured || !supabase || !activeUserId) {
+      return undefined;
+    }
+
+    let isActiveSubscription = true;
+
+    const applyUpdatedProfile = async (nextProfile) => {
+      if (!isActiveSubscription || !nextProfile?.id) return;
+
+      const isInactive =
+        nextProfile.is_active === false || nextProfile.status === 'inactive';
+      if (isInactive) {
+        await supabase.auth.signOut().catch(() => {});
+        if (!isActiveSubscription) return;
+        clearAuthAndWorkspaceState();
+        setAuthError('Akun Anda telah dinonaktifkan oleh Owner/Admin.');
+        return;
+      }
+
+      const nextRoleId = normalizeRoleKey(nextProfile.role_id || 'cashier');
+      const prevRoleId = normalizeRoleKey(dbState.profile?.role_id || 'cashier');
+
+      let matrixSnapshot =
+        dbState.rolePermissionsMatrix && typeof dbState.rolePermissionsMatrix === 'object'
+          ? { ...dbState.rolePermissionsMatrix }
+          : {};
+
+      if (nextRoleId !== prevRoleId || !matrixSnapshot[nextRoleId]) {
+        const { data: fetchedRole } = await supabase
+          .from('roles')
+          .select('*')
+          .eq('id', nextRoleId)
+          .maybeSingle();
+        if (!isActiveSubscription) return;
+        if (fetchedRole) {
+          const mappedRole = mapRoleFromDb(fetchedRole);
+          matrixSnapshot[nextRoleId] = fetchedRole.capabilities || {};
+          dbState.rolePermissionsMatrix = matrixSnapshot;
+          dbState.activeRole = mappedRole;
+          setRoleInfo(mappedRole);
+        }
+      }
+
+      const customCaps =
+        nextProfile.custom_permissions && typeof nextProfile.custom_permissions === 'object'
+          ? nextProfile.custom_permissions
+          : {};
+
+      dbState.profile = nextProfile;
+      if (nextProfile.staff_id && dbState.staffPermissionsMap) {
+        dbState.staffPermissionsMap = {
+          ...dbState.staffPermissionsMap,
+          [nextProfile.staff_id]: {
+            permissionRole: nextRoleId,
+            capabilities: customCaps,
+            updatedAt: nextProfile.updated_at || new Date().toISOString(),
+          },
+        };
+      }
+
+      const nextPerms = computeEffectivePermissions({
+        roleId: nextRoleId,
+        roleMatrix: matrixSnapshot,
+        customPermissions: customCaps,
+      });
+
+      const roleChanged = nextRoleId !== prevRoleId;
+      let permsChanged = roleChanged;
+
+      setProfile({ ...nextProfile });
+      setPermissions((prev) => {
+        if (prev && !arePermissionMapsEqual(prev, nextPerms)) {
+          permsChanged = true;
+        }
+        return nextPerms;
+      });
+
+      if (roleChanged || permsChanged) {
+        setRbacRevision((r) => r + 1);
+      }
+    };
+
+    const applyUpdatedRoleRow = (nextRoleRow) => {
+      if (!isActiveSubscription || !nextRoleRow?.id) return;
+      const roleKey = normalizeRoleKey(nextRoleRow.id);
+      const nextMatrix = {
+        ...(dbState.rolePermissionsMatrix || {}),
+        [roleKey]: nextRoleRow.capabilities || {},
+      };
+      dbState.rolePermissionsMatrix = nextMatrix;
+
+      const currentRoleId = normalizeRoleKey(dbState.profile?.role_id || 'cashier');
+      if (roleKey !== currentRoleId) return;
+
+      const mappedRole = mapRoleFromDb(nextRoleRow);
+      dbState.activeRole = mappedRole;
+      setRoleInfo(mappedRole);
+
+      const nextPerms = computeEffectivePermissions({
+        roleId: currentRoleId,
+        roleMatrix: nextMatrix,
+        customPermissions: dbState.profile?.custom_permissions || {},
+      });
+
+      setPermissions((prev) => {
+        if (prev && !arePermissionMapsEqual(prev, nextPerms)) {
+          setRbacRevision((r) => r + 1);
+        }
+        return nextPerms;
+      });
+    };
+
+    const channel = supabase
+      .channel(`rbac-sync-${activeUserId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'profiles',
+          filter: `id=eq.${activeUserId}`,
+        },
+        (payload) => {
+          if (payload?.eventType === 'DELETE') {
+            void supabase.auth.signOut().catch(() => {});
+            clearAuthAndWorkspaceState();
+            setAuthError('Profil akun Anda tidak lagi tersedia di sistem.');
+            return;
+          }
+          if (payload?.new) {
+            void applyUpdatedProfile(payload.new);
+          }
+        },
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'roles',
+        },
+        (payload) => {
+          if (payload?.new) {
+            applyUpdatedRoleRow(payload.new);
+          }
+        },
+      )
+      .subscribe();
+
+    return () => {
+      isActiveSubscription = false;
+      supabase.removeChannel(channel);
+    };
+  }, [supabaseSession?.user?.id, clearAuthAndWorkspaceState]);
 
   const signIn = useCallback(
     async ({ email, password }) => {
@@ -650,8 +795,8 @@ export function AuthProvider({ children }) {
         if (!ctx.ok && ctx.reason === 'inactive') {
           return {
             ok: false,
-            messageId: 'Akun Anda berstatus nonaktif. Hubungi Owner atau Admin gerai.',
-            messageEn: 'Your account is inactive. Contact the outlet Owner or Admin.',
+            messageId: 'Akun Anda berstatus nonaktif. Hubungi Owner atau Admin toko.',
+            messageEn: 'Your account is inactive. Contact the store Owner or Admin.',
           };
         }
 
@@ -679,7 +824,6 @@ export function AuthProvider({ children }) {
             cleanEmail,
           email: data.session.user.email || cleanEmail,
           role: ctx.profile?.role_id || ctx.staff?.permissionRole || 'owner',
-          outletId: ctx.profile?.outlet_id || ctx.staff?.outletId || 'OUTLET-001',
         };
 
         return {
@@ -700,7 +844,7 @@ export function AuthProvider({ children }) {
   );
 
   const signUp = useCallback(
-    async ({ fullName, email, password, outletId = 'OUTLET-001', roleId = 'cashier' }) => {
+    async ({ fullName, email, password, roleId = 'cashier' }) => {
       if (!isSupabaseConfigured || !supabase) {
         return {
           ok: false,
@@ -730,7 +874,6 @@ export function AuthProvider({ children }) {
             options: {
               data: {
                 full_name: cleanName,
-                outlet_id: outletId || 'OUTLET-001',
                 role_id: roleId || 'cashier',
               },
             },
@@ -765,7 +908,6 @@ export function AuthProvider({ children }) {
           name: ctx.profile?.full_name || cleanName,
           email: data.session.user.email || cleanEmail,
           role: ctx.profile?.role_id || roleId || 'cashier',
-          outletId: ctx.profile?.outlet_id || outletId || 'OUTLET-001',
         };
 
         return {
@@ -793,7 +935,6 @@ export function AuthProvider({ children }) {
         prev || {
           id: userObj.authUserId || userObj.id,
           staff_id: userObj.id,
-          outlet_id: userObj.outletId || 'OUTLET-001',
           full_name: userObj.name || userObj.email,
           email: userObj.email,
           role_id: userObj.role || 'owner',
@@ -859,16 +1000,14 @@ export function AuthProvider({ children }) {
       user: supabaseSession.user,
       profile,
       staffMember,
-      activeOutlet,
-      outletSettings: outletSettingsMeta,
+      storeSettings,
       roleInfo,
     });
   }, [
     supabaseSession,
     profile,
     staffMember,
-    activeOutlet,
-    outletSettingsMeta,
+    storeSettings,
     roleInfo,
   ]);
 
@@ -884,9 +1023,8 @@ export function AuthProvider({ children }) {
       role: userIdentity.roleId,
       roleLabelId: userIdentity.roleLabelId,
       roleLabelEn: userIdentity.roleLabelEn,
-      outletId: userIdentity.outletId,
-      outletName: userIdentity.outletName,
-      outletAddress: userIdentity.outletAddress,
+      storeName: userIdentity.storeName,
+      storeAddress: userIdentity.storeAddress,
       accessToken: supabaseSession.access_token,
       loggedInAt: profile?.last_login_at || supabaseSession.user.last_sign_in_at,
     };
@@ -898,10 +1036,11 @@ export function AuthProvider({ children }) {
       user: supabaseSession?.user || null,
       profile,
       staffMember,
-      activeOutlet,
+      storeSettings,
       roleInfo,
       userIdentity,
       permissions,
+      rbacRevision,
       isAuthenticated: Boolean(supabaseSession?.user),
       isAuthLoading,
       isHydrating,
@@ -918,10 +1057,11 @@ export function AuthProvider({ children }) {
       supabaseSession,
       profile,
       staffMember,
-      activeOutlet,
+      storeSettings,
       roleInfo,
       userIdentity,
       permissions,
+      rbacRevision,
       isAuthLoading,
       isHydrating,
       authError,

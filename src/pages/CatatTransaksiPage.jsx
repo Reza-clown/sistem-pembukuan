@@ -593,7 +593,7 @@ export default function CatatTransaksiPage({
       title: copy.footerTax,
       body:
         lang === 'ID'
-          ? 'Setiap transaksi penjualan yang tercatat otomatis dikelompokkan per kategori untuk mempermudah rekap omzet bulanan dan perhitungan PPh Final UMKM (0,5%) maupun PB1 daerah sesuai pengaturan gerai.'
+          ? 'Setiap transaksi penjualan yang tercatat otomatis dikelompokkan per kategori untuk mempermudah rekap omzet bulanan dan perhitungan PPh Final UMKM (0,5%) maupun PB1 daerah sesuai pengaturan toko.'
           : 'Recorded sales are categorized automatically to streamline monthly gross revenue tracking and SME final income tax or local restaurant tax reporting.',
     },
     privacy: {

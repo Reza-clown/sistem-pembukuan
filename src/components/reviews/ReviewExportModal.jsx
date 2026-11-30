@@ -8,7 +8,6 @@ export default function ReviewExportModal({
   allReviews = [],
   filteredReviews = [],
   activeFiltersLabel = '',
-  outletsMap = {},
   kpis = null,
   productHighlights = [],
   canExport = true,
@@ -48,7 +47,7 @@ export default function ReviewExportModal({
         sentimentFilter,
         responseStatusFilter,
       },
-      outletsMap,
+      {},
     );
     return sortReviews(filtered, 'newest');
   }, [
@@ -60,7 +59,6 @@ export default function ReviewExportModal({
     ratingFilter,
     sentimentFilter,
     responseStatusFilter,
-    outletsMap,
   ]);
 
   const handleSubmit = async (e) => {

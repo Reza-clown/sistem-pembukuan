@@ -63,7 +63,7 @@ export default function OutletProfileSection({
       <SettingsSectionCard
         id="settings-card-identity"
         icon={Store}
-        title={isId ? 'Identitas Gerai' : 'Outlet Identity'}
+        title={isId ? 'Identitas Toko' : 'Store Identity'}
       >
         <div className="space-y-5">
           {/* Compact Operational Status Selector */}
@@ -73,7 +73,7 @@ export default function OutletProfileSection({
             </p>
             <div
               role="radiogroup"
-              aria-label={isId ? 'Pilih status operasional gerai' : 'Select outlet status'}
+              aria-label={isId ? 'Pilih status operasional toko' : 'Select store status'}
               className="grid grid-cols-1 gap-2.5 sm:grid-cols-3"
             >
               {OPERATIONAL_STATUS_OPTIONS.map((opt) => {
@@ -125,7 +125,7 @@ export default function OutletProfileSection({
                 htmlFor="settings-profile-name"
                 className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
               >
-                {isId ? 'Nama Resmi Gerai' : 'Legal Outlet Name'}{' '}
+                {isId ? 'Nama Resmi Toko' : 'Legal Store Name'}{' '}
                 <span className="text-[var(--app-danger-text)]">*</span>
               </label>
               <input
@@ -136,7 +136,7 @@ export default function OutletProfileSection({
                 onBlur={onBlurValidate}
                 aria-invalid={Boolean(errors.profileName)}
                 aria-describedby={errors.profileName ? 'err-profile-name' : undefined}
-                placeholder="Gerai Produksi Khas Cepu"
+                placeholder="PumpkinutFood Khas Cepu"
                 className={inputBaseClass(Boolean(errors.profileName))}
               />
               <FieldError id="err-profile-name" message={errors.profileName} />

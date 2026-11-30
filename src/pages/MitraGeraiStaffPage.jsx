@@ -39,8 +39,8 @@ import {
   createSystemUserAccount,
   exportStaffRecapCsv,
   fetchStaffDirectory,
-  getOutlets,
   getStaffMembers,
+  getStoreProfile,
   toggleStaffMemberStatus,
   updateStaffMember,
 } from '../services/staffService';
@@ -81,6 +81,7 @@ import {
 import { getCurrentMonthPeriodKey, getTodayWibKey } from '../utils/dateFormatter';
 import { useAuth } from '../context/authStore';
 import { getActiveActorName } from '../utils/userIdentity';
+import { normalizeRoleKey } from '../constants/permissions';
 
 function StaffPageSkeleton({ label }) {
   return (
@@ -185,10 +186,9 @@ export default function MitraGeraiStaffPage({
     getSharedNotifications(),
   );
 
-  const { session, userIdentity, permissions: authPermissions, activeOutlet } = useAuth();
+  const { session, userIdentity, permissions: authPermissions } = useAuth();
   // Domain State
-  const [outlets, setOutlets] = useState(() => getOutlets());
-  const activeOutletId = activeOutlet?.id || session?.outletId || outlets[0]?.id || 'OUTLET-001';
+  const [storeProfile, setStoreProfile] = useState(() => getStoreProfile());
   const [staffList, setStaffList] = useState(() => getStaffMembers());
   const [shiftTemplates, setShiftTemplates] = useState(() => getShiftTemplates());
   const [shiftAssignments, setShiftAssignments] = useState(() =>
@@ -275,15 +275,15 @@ export default function MitraGeraiStaffPage({
     () => authPermissions || getStaffEffectivePermissions(actorStaff),
     [authPermissions, actorStaff],
   );
-
-  const outletsMap = useMemo(
-    () => Object.fromEntries(outlets.map((o) => [o.id, o])),
-    [outlets],
+  const actorRoleKey = normalizeRoleKey(
+    userIdentity?.roleId || session?.role || actorStaff?.permissionRole || 'cashier',
   );
+  const isLimitedCashierScope =
+    actorRoleKey === 'cashier' && !actorPermissions.staff_management;
 
   const syncAll = useCallback(() => {
     const latestTrx = getRecentTransactions();
-    setOutlets(getOutlets());
+    setStoreProfile(getStoreProfile());
     setStaffList(getStaffMembers());
     setShiftTemplates(getShiftTemplates());
     setShiftAssignments(getShiftAssignments());
@@ -297,23 +297,23 @@ export default function MitraGeraiStaffPage({
   const reloadDirectory = useCallback(async () => {
     setUiState('loading');
     try {
-      await fetchStaffDirectory({ outletId: activeOutletId });
+      await fetchStaffDirectory();
       syncAll();
       setUiState('ready');
     } catch {
       setUiState('error');
     }
-  }, [activeOutletId, syncAll]);
+  }, [syncAll]);
 
   useEffect(() => {
-    void fetchStaffDirectory({ outletId: activeOutletId })
+    void fetchStaffDirectory()
       .then(() => syncAll())
       .catch(() => {});
 
     const handleSync = () => syncAll();
     window.addEventListener(DATA_SYNC_EVENT, handleSync);
     return () => window.removeEventListener(DATA_SYNC_EVENT, handleSync);
-  }, [activeOutletId, syncAll]);
+  }, [syncAll]);
 
   const effectiveStaffList = useMemo(
     () => (uiState === 'empty' ? [] : staffList),
@@ -332,19 +332,6 @@ export default function MitraGeraiStaffPage({
     [uiState, incentiveRecords],
   );
 
-  // Scope staff by active outlet selector
-  const outletScopedStaff = useMemo(() => {
-    return effectiveStaffList.filter((m) => {
-      if (activeOutletId === 'all') return true;
-      if (m.permissionRole === 'owner' || m.role === 'owner') return true;
-      return (
-        m.outletId === activeOutletId ||
-        (Array.isArray(m.assignedOutletIds) &&
-          m.assignedOutletIds.includes(activeOutletId))
-      );
-    });
-  }, [effectiveStaffList, activeOutletId]);
-
   const currentPeriodKey = getCurrentMonthPeriodKey();
   const todayWibKey = getTodayWibKey();
 
@@ -360,15 +347,15 @@ export default function MitraGeraiStaffPage({
 
   const attendanceByStaffId = useMemo(() => {
     const map = {};
-    for (const s of outletScopedStaff) {
+    for (const s of effectiveStaffList) {
       map[s.id] = getStaffTodayAttendance(s.id, effectiveAttendance, todayWibKey);
     }
     return map;
-  }, [outletScopedStaff, effectiveAttendance, todayWibKey]);
+  }, [effectiveStaffList, effectiveAttendance, todayWibKey]);
 
   // Attach computed deterministic performance & approved incentive totals
   const enrichedStaff = useMemo(() => {
-    return outletScopedStaff.map((member) => {
+    return effectiveStaffList.map((member) => {
       const perf = calculateStaffPerformance(member, effectiveAttendance);
       const activityVolume =
         member.department === 'kitchen'
@@ -383,7 +370,7 @@ export default function MitraGeraiStaffPage({
         approvedIncentiveTotal: incentivesByStaffId[member.id] || 0,
       };
     });
-  }, [outletScopedStaff, effectiveAttendance, incentivesByStaffId]);
+  }, [effectiveStaffList, effectiveAttendance, incentivesByStaffId]);
 
   const kpis = useMemo(
     () =>
@@ -393,7 +380,6 @@ export default function MitraGeraiStaffPage({
         incentives: effectiveIncentives,
         attendanceLogs: effectiveAttendance,
         cashierShiftSummary: uiState === 'empty' ? { isShiftOpened: false } : cashierShift,
-        activeOutletId,
         periodKey: currentPeriodKey,
         todayKey: todayWibKey,
       }),
@@ -404,7 +390,6 @@ export default function MitraGeraiStaffPage({
       effectiveAttendance,
       cashierShift,
       uiState,
-      activeOutletId,
       currentPeriodKey,
       todayWibKey,
     ],
@@ -421,9 +406,20 @@ export default function MitraGeraiStaffPage({
     };
   }, [enrichedStaff]);
 
+  const actorStaffId = actorStaff?.id || null;
+  const sessionAuthUserId = session?.authUserId || null;
+
   const filteredStaff = useMemo(() => {
     const q = debouncedSearch.trim().toLowerCase();
     return enrichedStaff.filter((member) => {
+      if (isLimitedCashierScope) {
+        const isSelf =
+          (actorStaffId && member.id === actorStaffId) ||
+          (sessionAuthUserId && member.authUserId === sessionAuthUserId);
+        if (member.department !== 'cashier' && !isSelf) {
+          return false;
+        }
+      }
       // Category tab
       if (activeTab !== 'all' && member.department !== activeTab) {
         return false;
@@ -468,7 +464,6 @@ export default function MitraGeraiStaffPage({
       }
 
       if (q) {
-        const outletLabel = outletsMap[member.outletId]?.name || '';
         const haystack = [
           member.name,
           member.email,
@@ -477,7 +472,6 @@ export default function MitraGeraiStaffPage({
           member.position,
           member.roleId,
           member.roleEn,
-          outletLabel,
         ]
           .join(' ')
           .toLowerCase();
@@ -488,11 +482,13 @@ export default function MitraGeraiStaffPage({
     });
   }, [
     enrichedStaff,
+    isLimitedCashierScope,
+    actorStaffId,
+    sessionAuthUserId,
     activeTab,
     roleFilter,
     statusFilter,
     debouncedSearch,
-    outletsMap,
   ]);
 
   const sortedStaff = useMemo(() => {
@@ -540,14 +536,12 @@ export default function MitraGeraiStaffPage({
         staffList: effectiveStaffList,
         incentives: effectiveIncentives,
         attendanceLogs: effectiveAttendance,
-        activeOutletId,
         periodKey: currentPeriodKey,
       }),
     [
       effectiveStaffList,
       effectiveIncentives,
       effectiveAttendance,
-      activeOutletId,
       currentPeriodKey,
     ],
   );
@@ -576,7 +570,6 @@ export default function MitraGeraiStaffPage({
     try {
       const res = exportStaffRecapCsv({
         rows: sortedStaff,
-        outletsMap,
         attendanceByStaffId,
         incentivesByStaffId,
         hasContactPermission: Boolean(actorPermissions.view),
@@ -661,11 +654,10 @@ export default function MitraGeraiStaffPage({
     );
   };
 
-  const handleDuplicateSchedule = async (sourceDate, targetDate, outletScope) => {
+  const handleDuplicateSchedule = async (sourceDate, targetDate) => {
     const res = await duplicateDaySchedule(
       sourceDate,
       targetDate,
-      outletScope,
       actorStaff?.name,
     );
     syncAll();
@@ -917,7 +909,7 @@ export default function MitraGeraiStaffPage({
               {copy.pageTitle}
             </h1>
 
-            <SingleOutletBadge outlet={outlets[0]} lang={lang} />
+            <SingleOutletBadge lang={lang} />
           </div>
 
           <p className="mt-1 text-sm text-[var(--app-text-secondary)]">
@@ -926,28 +918,31 @@ export default function MitraGeraiStaffPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={handleExportRecap}
-            disabled={uiState === 'loading' || uiState === 'error' || !actorPermissions.export}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] shadow-2xs transition-colors hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] disabled:opacity-50"
-          >
-            <Download
-              className="h-4 w-4 text-[var(--app-text-secondary)]"
-              aria-hidden="true"
-            />
-            <span>{copy.exportBtn}</span>
-          </button>
+          {actorPermissions.export && (
+            <button
+              type="button"
+              onClick={handleExportRecap}
+              disabled={uiState === 'loading' || uiState === 'error'}
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] shadow-2xs transition-colors hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] disabled:opacity-50"
+            >
+              <Download
+                className="h-4 w-4 text-[var(--app-text-secondary)]"
+                aria-hidden="true"
+              />
+              <span>{copy.exportBtn}</span>
+            </button>
+          )}
 
-          <button
-            type="button"
-            disabled={!actorPermissions.create}
-            onClick={() => setStaffModalState({ editing: null })}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] disabled:opacity-50"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>{copy.addStaffBtn}</span>
-          </button>
+          {!isLimitedCashierScope && actorPermissions.create && (
+            <button
+              type="button"
+              onClick={() => setStaffModalState({ editing: null })}
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)]"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>{copy.addStaffBtn}</span>
+            </button>
+          )}
         </div>
       </header>
 
@@ -1066,7 +1061,7 @@ export default function MitraGeraiStaffPage({
             <div className="lg:col-span-8">
               <StaffTable
                 rows={paginatedStaff}
-                allStaffCount={outletScopedStaff.length}
+                allStaffCount={effectiveStaffList.length}
                 totalEntries={sortedStaff.length}
                 page={safePage}
                 pageSize={pageSize}
@@ -1189,7 +1184,7 @@ export default function MitraGeraiStaffPage({
         <AddStaffModal
           editingStaff={staffModalState.editing}
           existingStaff={staffList}
-          outlets={outlets}
+          storeProfile={storeProfile}
           shiftTemplates={shiftTemplates}
           canCreateAuthAccount={Boolean(actorPermissions.staff_management)}
           onSave={handleSaveStaff}
@@ -1206,7 +1201,7 @@ export default function MitraGeraiStaffPage({
             profileDrawerState.staff
           }
           initialTab={profileDrawerState.initialTab}
-          outletsMap={outletsMap}
+          storeProfile={storeProfile}
           attendanceLogs={attendanceLogs}
           shiftAssignments={shiftAssignments}
           incentiveRecords={incentiveRecords}
@@ -1232,7 +1227,7 @@ export default function MitraGeraiStaffPage({
         <ShiftScheduleModal
           initialStaff={scheduleModalState.staff}
           staffList={staffList}
-          outlets={outlets}
+          storeProfile={storeProfile}
           shiftTemplates={shiftTemplates}
           shiftAssignments={shiftAssignments}
           onAssignOrMoveShift={handleAssignOrMoveShift}
@@ -1280,7 +1275,7 @@ export default function MitraGeraiStaffPage({
           initialMode={cashierShiftModalMode}
           cashierShift={cashierShift}
           staffList={staffList}
-          outlets={outlets}
+          storeProfile={storeProfile}
           shiftTemplates={shiftTemplates}
           onOpenShift={handleOpenCashierShift}
           onReconcileOrClose={handleReconcileOrCloseShift}

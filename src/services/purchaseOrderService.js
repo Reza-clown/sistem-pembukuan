@@ -182,7 +182,6 @@ function backfillGoodsReceiptsFromOrders(orders) {
         idempotencyKey: rcv.idempotencyKey || null,
         purchaseOrderId: po.id,
         poNumber: po.poNumber,
-        outletId: po.outletId || dbState.activeOutletId || INVENTORY_OUTLET_CONTEXT.outletId,
         supplierId: po.supplierId,
         supplierName: po.supplierSnapshot?.name || po.supplierName,
         supplierSnapshot: po.supplierSnapshot,
@@ -375,7 +374,6 @@ export async function createPurchaseOrder(
   const draft = {
     id: `${poNumber}-${String(Date.now()).slice(-3)}`,
     poNumber,
-    outletId: dbState.activeOutletId || INVENTORY_OUTLET_CONTEXT.outletId,
     supplierId: supplierObj.id,
     supplierName: supplierObj.name,
     supplierSnapshot,
@@ -618,7 +616,6 @@ export async function receivePurchaseOrder(
     const seq = String(currentMovements.length + idx + 1).padStart(3, '0');
     newMovementsDraft.push({
       id: `MOV-${compactDate}-${seq}${idx}`,
-      outletId: targetPo.outletId || dbState.activeOutletId || 'OUTLET-001',
       inventoryItemId: invTarget.id,
       itemName: invTarget.name,
       itemSku: invTarget.sku,
@@ -698,7 +695,6 @@ export async function receivePurchaseOrder(
 
   const goodsReceiptRecord = {
     ...receiptEntry,
-    outletId: targetPo.outletId || dbState.activeOutletId || INVENTORY_OUTLET_CONTEXT.outletId,
     supplierName: supplierDisplayName,
     supplierSnapshot: targetPo.supplierSnapshot,
     totalQuantity,

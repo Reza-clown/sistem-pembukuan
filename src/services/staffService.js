@@ -9,7 +9,6 @@ import {
   supabase,
 } from '../lib/supabaseClient';
 import {
-  mapOutletFromDb,
   mapStaffFromDb,
   mapStaffToDb,
 } from '../lib/supabaseMappers';
@@ -64,56 +63,21 @@ function deriveInitials(name) {
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 }
 
-export function getOutlets() {
-  return Array.isArray(dbState.outlets) ? dbState.outlets : [];
-}
-
-export function syncPrimaryOutletFromSettings(patch = {}) {
-  const outlets = getOutlets();
-  const current = outlets[0] || {
-    id: dbState.activeOutletId || 'OUTLET-001',
-    code: 'CPU-01',
-    name: 'Gerai Produksi Khas Cepu',
-    shortName: 'Khas Cepu',
-    address: '',
-    status: 'active',
-    drawers: ['Laci #01', 'Laci #02'],
+export function getStoreProfile() {
+  const settings = dbState.storeSettings || {};
+  const profile = settings.profile || {};
+  return {
+    id: 'STORE-001',
+    code: profile.code || 'CPU-01',
+    name: profile.name || profile.displayName || 'PumpkinutFood Khas Cepu',
+    displayName: profile.displayName || profile.name || 'PumpkinutFood Khas Cepu',
+    shortName: profile.shortName || 'Khas Cepu',
+    address: profile.address || 'Jl. Giyanti 40, Kali Gagakan, Ngroto, Kec. Cepu, Kabupaten Blora, Jawa Tengah',
+    status: profile.operationalStatus === 'temp_closed' ? 'inactive' : 'active',
+    drawers: Array.isArray(settings.pos?.drawers) && settings.pos.drawers.length > 0
+      ? settings.pos.drawers
+      : ['Laci #01', 'Laci #02'],
   };
-  const nextDrawers =
-    Array.isArray(patch.drawers) && patch.drawers.length > 0
-      ? patch.drawers
-      : current.drawers;
-
-  const updatedOutlet = {
-    ...current,
-    code: patch.code !== undefined ? String(patch.code).trim().toUpperCase() : current.code,
-    name: patch.name !== undefined ? String(patch.name).trim() : current.name,
-    shortName: patch.shortName !== undefined ? String(patch.shortName).trim() : current.shortName,
-    address: patch.address !== undefined ? String(patch.address).trim() : current.address,
-    status: patch.status !== undefined ? patch.status : current.status,
-    drawers: nextDrawers,
-  };
-  const nextOutlets =
-    outlets.length > 0
-      ? [updatedOutlet, ...outlets.slice(1)]
-      : [updatedOutlet];
-  dbState.outlets = nextOutlets;
-  emitDataSync('outlets');
-
-  if (supabase && dbState.activeUserId && updatedOutlet.id) {
-    void supabase
-      .from('outlets')
-      .update({
-        code: updatedOutlet.code,
-        name: updatedOutlet.name,
-        short_name: updatedOutlet.shortName,
-        address: updatedOutlet.address,
-        status: updatedOutlet.status,
-        drawers: updatedOutlet.drawers,
-      })
-      .eq('id', updatedOutlet.id);
-  }
-  return nextOutlets;
 }
 
 const PROFILE_ROLE_STAFF_DEFAULTS = {
@@ -254,8 +218,6 @@ export function getStaffMembers() {
     );
     const defaults =
       PROFILE_ROLE_STAFF_DEFAULTS[permRole] || PROFILE_ROLE_STAFF_DEFAULTS.cashier;
-    const outletId =
-      profile?.outlet_id || staff?.outletId || dbState.activeOutletId || 'OUTLET-001';
     const isInactive =
       profile?.status === 'inactive' ||
       profile?.is_active === false ||
@@ -272,9 +234,6 @@ export function getStaffMembers() {
     );
 
     if (staff) {
-      const assignedOutlets = Array.from(
-        new Set([outletId, ...(staff.assignedOutletIds || [])].filter(Boolean)),
-      );
       merged.push({
         ...staff,
         profileId: profile.id,
@@ -282,8 +241,6 @@ export function getStaffMembers() {
         staffId: staff.id,
         isProfileOnly: false,
         hasAuthAccount: true,
-        outletId,
-        assignedOutletIds: assignedOutlets,
         name: cleanName,
         initials: deriveInitials(cleanName),
         email: cleanEmail,
@@ -320,8 +277,6 @@ export function getStaffMembers() {
         userId: `AUTH-${String(profile.id || '').slice(0, 6).toUpperCase()}`,
         isProfileOnly: true,
         hasAuthAccount: true,
-        outletId,
-        assignedOutletIds: [outletId],
         name: cleanName,
         initials: deriveInitials(cleanName),
         avatarTone: permRole === 'owner' ? 'amber' : 'teal',
@@ -337,8 +292,8 @@ export function getStaffMembers() {
             ? 'Produksi & Kualitas Dapur'
             : dept === 'logistics'
               ? 'Pengiriman & Inventaris'
-              : 'Manajemen & Operasional Gerai',
-        responsibilityEn: 'Management & Outlet Operations',
+              : 'Manajemen & Operasional Toko',
+        responsibilityEn: 'Management & Store Operations',
         department: dept,
         status: isInactive ? 'inactive' : 'active',
         operationalStatus: isInactive ? 'inactive' : 'on_duty',
@@ -457,12 +412,6 @@ export function validateStaffPayload(
     }
   }
 
-  if (!payload.outletId) {
-    errors.outletId = isId
-      ? 'Pilih gerai penempatan utama staf.'
-      : 'Please select primary outlet assignment.';
-  }
-
   if (!payload.role) {
     errors.role = isId ? 'Pilih peran operasional staf.' : 'Please select staff role.';
   }
@@ -534,7 +483,7 @@ export function validateStaffPayload(
 
 export async function fetchStaffDirectory(filters = {}) {
   const client = requireSupabaseClient();
-  const [staffRes, profilesRes, outletsRes, rolesRes, staffPermsRes] =
+  const [staffRes, profilesRes, rolesRes, staffPermsRes] =
     await Promise.all([
       client
         .from('staff_members')
@@ -545,24 +494,22 @@ export async function fetchStaffDirectory(filters = {}) {
         .select('*')
         .order('created_at', { ascending: true })
         .then((res) => (res.error ? { data: null, error: null } : res)),
-      client.from('outlets').select('*').order('created_at', { ascending: true }),
       client.from('roles').select('*').order('id', { ascending: true }),
       client.from('staff_permissions').select('*'),
     ]);
 
-  const err = staffRes.error || outletsRes.error;
+  const err = staffRes.error;
   if (err) {
     throw new Error(
       formatSupabaseError(
         err,
-        'Gagal memuat data staf & gerai dari database.',
-        'Failed to load staff and outlets directory from database.',
+        'Gagal memuat data staf toko dari database.',
+        'Failed to load store staff directory from database.',
       ),
     );
   }
 
   dbState.staffMembers = (staffRes.data || []).map(mapStaffFromDb);
-  dbState.outlets = (outletsRes.data || []).map(mapOutletFromDb);
 
   if (Array.isArray(profilesRes?.data)) {
     const existingProfiles = Array.isArray(dbState.profiles) ? dbState.profiles : [];
@@ -585,9 +532,6 @@ export async function fetchStaffDirectory(filters = {}) {
       permMap[row.staff_id] = {
         permissionRole: row.permission_role,
         capabilities: row.capabilities || {},
-        authorizedOutlets: Array.isArray(row.authorized_outlets)
-          ? row.authorized_outlets
-          : [row.outlet_id || 'OUTLET-001'],
         updatedAt: row.updated_at,
       };
     });
@@ -602,7 +546,7 @@ export async function fetchStaffDirectory(filters = {}) {
     endpoint: STAFF_API_ENDPOINTS.LIST,
     filters,
     staff: getStaffMembers(),
-    outlets: getOutlets(),
+    storeProfile: getStoreProfile(),
     lastSyncedAt: getCurrentIsoNowWib(),
   };
 }
@@ -678,10 +622,6 @@ export async function createStaffMember(
       ? `${templateObj.nameEn.split(' ')[0]} (${shiftRangeText})`
       : `Shift (${shiftRangeText})`;
 
-  const assignedOutlets = Array.from(
-    new Set([payload.outletId, ...(payload.assignedOutletIds || [])].filter(Boolean)),
-  );
-
   const opStatus = payload.operationalStatus || 'on_duty';
   const statusBadgeId =
     opStatus === 'active_pos'
@@ -710,8 +650,6 @@ export async function createStaffMember(
   const draft = {
     id: cleanId,
     userId: `USER-${cleanId.replace(/\D/g, '') || Date.now()}`,
-    outletId: payload.outletId,
-    assignedOutletIds: assignedOutlets,
     name: String(payload.name).trim(),
     initials: deriveInitials(payload.name),
     avatarTone: tone,
@@ -728,9 +666,9 @@ export async function createStaffMember(
         ? 'Produksi & Kualitas Dapur'
         : roleMeta.department === 'logistics'
           ? 'Pengiriman & Inventaris'
-          : 'Operasional Kasir Gerai'),
+          : 'Operasional Kasir Toko'),
     responsibilityEn:
-      String(payload.responsibility ?? '').trim() || 'Outlet Operations',
+      String(payload.responsibility ?? '').trim() || 'Store Operations',
     department: roleMeta.department,
     status: payload.status === 'inactive' ? 'inactive' : 'active',
     operationalStatus: opStatus,
@@ -773,7 +711,6 @@ export async function createStaffMember(
   emitDataSync('staff');
 
   await appendAuditLog({
-    outletId: created.outletId,
     module: 'staff',
     entityId: created.id,
     action: 'created',
@@ -861,15 +798,6 @@ export async function updateStaffMember(
       ? `${templateObj.nameEn.split(' ')[0]} (${shiftRangeText})`
       : `Shift (${shiftRangeText})`;
 
-  const assignedOutlets = Array.from(
-    new Set(
-      [
-        payload.outletId || target.outletId,
-        ...(payload.assignedOutletIds || target.assignedOutletIds || []),
-      ].filter(Boolean),
-    ),
-  );
-
   const opStatus = payload.operationalStatus || target.operationalStatus;
   const statusBadgeId =
     opStatus === 'active_pos'
@@ -911,8 +839,6 @@ export async function updateStaffMember(
     ...target,
     id: resolvedStaffId,
     authUserId: target.profileId || target.authUserId || null,
-    outletId: payload.outletId || target.outletId,
-    assignedOutletIds: assignedOutlets,
     name: String(payload.name ?? target.name).trim(),
     initials: deriveInitials(payload.name ?? target.name),
     phone:
@@ -985,7 +911,6 @@ export async function updateStaffMember(
         staff_id: updated.id,
         full_name: updated.name,
         email: updated.email || undefined,
-        outlet_id: updated.outletId,
         role_id: updated.permissionRole,
         status: updated.status === 'inactive' ? 'inactive' : 'active',
         is_active: updated.status !== 'inactive',
@@ -1011,7 +936,6 @@ export async function updateStaffMember(
   emitDataSync('permissions');
 
   await appendAuditLog({
-    outletId: updated.outletId,
     module: 'staff',
     entityId: updated.id,
     action: 'updated',
@@ -1120,7 +1044,6 @@ export async function toggleStaffMemberStatus(
   emitDataSync('permissions');
 
   await appendAuditLog({
-    outletId: target.outletId,
     module: 'staff',
     entityId: target.id,
     action: resolvedStatus === 'inactive' ? 'deactivated' : 'reactivated',
@@ -1163,7 +1086,6 @@ function escapeCsvCell(value) {
 
 export function exportStaffRecapCsv({
   rows = [],
-  outletsMap = {},
   attendanceByStaffId = {},
   incentivesByStaffId = {},
   hasContactPermission = true,
@@ -1177,6 +1099,7 @@ export function exportStaffRecapCsv({
     );
   }
 
+  const storeProfile = getStoreProfile();
   const isId = lang === 'ID';
   const headers = isId
     ? [
@@ -1184,7 +1107,7 @@ export function exportStaffRecapCsv({
         'Nama Staf',
         'Role',
         'Jabatan',
-        'Outlet',
+        'Toko',
         'Nomor Kontak',
         'Status Keanggotaan',
         'Status Presensi',
@@ -1199,7 +1122,7 @@ export function exportStaffRecapCsv({
         'Staff Name',
         'Role',
         'Position',
-        'Outlet',
+        'Store',
         'Contact Number',
         'Membership Status',
         'Attendance Status',
@@ -1213,8 +1136,7 @@ export function exportStaffRecapCsv({
   const csvRows = [headers];
 
   for (const row of rows) {
-    const outletName =
-      outletsMap[row.outletId]?.shortName || row.outletId || 'Khas Cepu';
+    const storeName = storeProfile.shortName || storeProfile.name || 'Khas Cepu';
     const contactVal = hasContactPermission
       ? row.phone || '-'
       : isId
@@ -1259,7 +1181,7 @@ export function exportStaffRecapCsv({
       row.name,
       isId ? row.roleId : row.roleEn,
       row.position,
-      outletName,
+      storeName,
       contactVal,
       membershipStatus,
       attStatus,
@@ -1404,10 +1326,6 @@ export async function createSystemUserAccount(
   const status = payload.status === 'inactive' ? 'inactive' : 'active';
   const opStatus =
     status === 'inactive' ? 'inactive' : payload.operationalStatus || 'on_duty';
-  const outletId = payload.outletId || dbState.activeOutletId || 'OUTLET-001';
-  const assignedOutlets = Array.from(
-    new Set([outletId, ...(payload.assignedOutletIds || [])].filter(Boolean)),
-  );
   const workDays =
     Array.isArray(payload.workDays) && payload.workDays.length > 0
       ? payload.workDays
@@ -1431,7 +1349,6 @@ export async function createSystemUserAccount(
         password: payload.newPassword,
         fullName: cleanName,
         roleId: permRole,
-        outletId,
         status,
         position: cleanPosition,
         phone: cleanPhone,
@@ -1507,8 +1424,6 @@ export async function createSystemUserAccount(
     id: fnData.staff?.id || newId,
     userId: `USER-${(fnData.staff?.id || newId).replace(/\D/g, '') || Date.now()}`,
     authUserId: authUid,
-    outletId,
-    assignedOutletIds: assignedOutlets,
     name: cleanName,
     initials: deriveInitials(cleanName),
     avatarTone: AVATAR_TONES[rawStaffList.length % AVATAR_TONES.length],
@@ -1525,8 +1440,8 @@ export async function createSystemUserAccount(
         ? 'Produksi & Kualitas Dapur'
         : roleMeta.department === 'logistics'
           ? 'Pengiriman & Inventaris'
-          : 'Akses Sistem & Kasir Gerai'),
-    responsibilityEn: 'System & Outlet Operations',
+          : 'Akses Sistem & Kasir Toko'),
+    responsibilityEn: 'System & Store Operations',
     department: roleMeta.department,
     status,
     operationalStatus: opStatus,
@@ -1595,7 +1510,6 @@ export async function createSystemUserAccount(
         staffName: cleanName,
         permissionRole: permRole,
         capabilities: payload.capabilities,
-        authorizedOutlets: assignedOutlets,
         actorName,
       }).catch(() => {});
     }
@@ -1605,7 +1519,6 @@ export async function createSystemUserAccount(
   emitDataSync('permissions');
 
   await appendAuditLog({
-    outletId,
     module: 'staff',
     entityId: createdStaff?.id || authUid,
     action: 'created',
@@ -1628,7 +1541,7 @@ export async function createSystemUserAccount(
   });
 
   return {
-    staff: createdStaff || { id: authUid, profileId: authUid, authUserId: authUid, name: cleanName, email: cleanEmail, permissionRole: permRole, outletId, status },
+    staff: createdStaff || { id: authUid, profileId: authUid, authUserId: authUid, name: cleanName, email: cleanEmail, permissionRole: permRole, status },
     staffList: getStaffMembers(),
     endpoint: STAFF_API_ENDPOINTS.CREATE,
   };
@@ -1675,7 +1588,6 @@ export async function updateUserBasicInfo(
   const cleanEmail = String(payload.email).trim().toLowerCase();
   const cleanPhone = String(payload.phone ?? '').trim();
   const cleanPosition = String(payload.position || target.position || '').trim();
-  const nextOutletId = payload.outletId || target.outletId || dbState.activeOutletId || 'OUTLET-001';
 
   const realProfileId = target.profileId || target.authUserId || null;
   const realStaffId = target.staffId || null;
@@ -1686,7 +1598,6 @@ export async function updateUserBasicInfo(
       .update({
         full_name: cleanName,
         email: cleanEmail,
-        outlet_id: nextOutletId,
         status: nextStatus,
         is_active: nextStatus !== 'inactive',
       })
@@ -1739,7 +1650,6 @@ export async function updateUserBasicInfo(
         email: cleanEmail,
         phone: cleanPhone || null,
         position: cleanPosition,
-        outlet_id: nextOutletId,
         status: nextStatus,
         operational_status: nextOpStatus,
         status_badge_id: nextBadgeId,
@@ -1769,7 +1679,6 @@ export async function updateUserBasicInfo(
   emitDataSync('permissions');
 
   await appendAuditLog({
-    outletId: nextOutletId,
     module: 'staff',
     entityId: realStaffId || realProfileId,
     action: statusChanged
@@ -1803,7 +1712,7 @@ export async function updateUserBasicInfo(
   }).catch(() => {});
 
   return {
-    staff: updatedStaff || { ...target, name: cleanName, email: cleanEmail, status: nextStatus, outletId: nextOutletId },
+    staff: updatedStaff || { ...target, name: cleanName, email: cleanEmail, status: nextStatus },
     staffList: getStaffMembers(),
     endpoint: STAFF_API_ENDPOINTS.UPDATE,
   };

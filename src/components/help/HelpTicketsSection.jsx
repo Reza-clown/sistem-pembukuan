@@ -509,7 +509,7 @@ export default function HelpTicketsSection({
             <div className="flex flex-col gap-3 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
                 <p className="text-xs font-extrabold text-[var(--app-text-primary)]">
-                  {outletProfile?.displayName || 'Gerai Produksi Khas Cepu'} (
+                  {outletProfile?.displayName || 'PumpkinutFood Khas Cepu'} (
                   {outletProfile?.code || 'CPU-01'})
                 </p>
                 <p className="mt-0.5 text-xs text-[var(--app-text-secondary)]">
@@ -521,16 +521,16 @@ export default function HelpTicketsSection({
                 type="button"
                 onClick={() =>
                   onCopyText(
-                    `${outletProfile?.displayName || 'Gerai Aktif'} (${outletProfile?.code || 'CPU-01'}) - ${outletProfile?.email || 'admin@pumpkinutfood.id'}`,
+                    `${outletProfile?.displayName || 'PumpkinutFood Khas Cepu'} (${outletProfile?.code || 'CPU-01'}) - ${outletProfile?.email || 'admin@pumpkinutfood.id'}`,
                     isId
-                      ? 'Identitas gerai berhasil disalin ke clipboard.'
-                      : 'Outlet identity copied to clipboard.',
+                      ? 'Identitas toko berhasil disalin ke clipboard.'
+                      : 'Store identity copied to clipboard.',
                   )
                 }
                 className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 py-1.5 text-xs font-bold text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)]"
               >
                 <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{isId ? 'Salin ID Gerai' : 'Copy Outlet ID'}</span>
+                <span>{isId ? 'Salin ID Toko' : 'Copy Store ID'}</span>
               </button>
             </div>
 
@@ -610,7 +610,7 @@ export default function HelpTicketsSection({
             {selectedTicket.diagnosticSummary && (
               <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3">
                 <p className="mb-1 text-[11px] font-bold text-[var(--app-text-secondary)]">
-                  {isId ? 'Lampiran Diagnostik Gerai' : 'Attached Outlet Diagnostics'}
+                  {isId ? 'Lampiran Diagnostik Toko' : 'Attached Store Diagnostics'}
                 </p>
                 <pre className="whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-[var(--app-text-secondary)]">
                   {selectedTicket.diagnosticSummary}

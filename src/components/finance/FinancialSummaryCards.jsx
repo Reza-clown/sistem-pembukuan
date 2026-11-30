@@ -325,11 +325,11 @@ export default function FinancialSummaryCards({
               </h2>
             </div>
             <TermTooltip
-              label={isId ? 'Penjelasan Pajak Usaha' : 'About Outlet Tax'}
+              label={isId ? 'Penjelasan Pajak Usaha' : 'About Store Tax'}
               explanation={
                 isId
-                  ? 'Estimasi kewajiban Pajak Restoran Daerah (PB1) atau PPh Final UMKM sesuai tarif di Pengaturan Gerai.'
-                  : 'Estimated local restaurant tax (PB1) or SME final tax based on your configured outlet rate.'
+                  ? 'Estimasi kewajiban Pajak Restoran Daerah (PB1) atau PPh Final UMKM sesuai tarif di Pengaturan Toko.'
+                  : 'Estimated local restaurant tax (PB1) or SME final tax based on your configured store rate.'
               }
             />
           </div>

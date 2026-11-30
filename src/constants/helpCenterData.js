@@ -1,4 +1,4 @@
-export const HELP_CENTER_API_ENDPOINTS = {
+﻿export const HELP_CENTER_API_ENDPOINTS = {
   GUIDES: '/api/v1/help/guides',
   FAQS: '/api/v1/help/faqs',
   DIAGNOSTICS: '/api/v1/help/diagnostics',
@@ -104,13 +104,13 @@ export const HELP_GUIDES = [
     actionRoute: '/pengaturan-gerai',
     actionState: { initialTab: 'pos_receipt' },
     stepsId: [
-      'Buka menu Pengaturan Gerai lalu pilih tab Kasir & Struk Thermal.',
+      'Buka menu Pengaturan Toko lalu pilih tab Kasir & Struk Thermal.',
       'Pastikan daftar laci kasir aktif (misalnya Laci #01 dan Laci #02) sudah sesuai meja kasir yang beroperasi.',
       'Isi Saldo Awal Kas Default (contoh: Rp 500.000) dan jam target tutup shift harian.',
       'Pilih lebar kertas printer thermal (80mm Standar atau 58mm Mini) lalu periksa pratinjau struk di sisi kanan sebelum menekan Simpan Pengaturan.',
     ],
     stepsEn: [
-      'Open Outlet Settings and select the POS & Thermal Receipt tab.',
+      'Open Store Settings and select the POS & Thermal Receipt tab.',
       'Confirm the active drawer list (such as Drawer #01 and Drawer #02) matches physical counters in use.',
       'Set the Default Opening Cash Float and daily shift close time.',
       'Choose thermal paper width (80mm Standard or 58mm Mini), check the live receipt preview, and click Save Settings.',
@@ -161,8 +161,8 @@ export const HELP_GUIDES = [
       'When a completed sale with menu items is saved in Record Transaction, raw material stock deducts automatically when Auto Deduct Recipe Stock is enabled.',
       'Use Stock Adjustment (Opname / Restock / Spoilage) whenever physical kitchen counts differ from ledger quantities.',
     ],
-    noteId: 'Ambang batas peringatan stok menipis (%) dapat diubah dari Pengaturan Gerai -> Pajak & Pembukuan.',
-    noteEn: 'The low-stock alert threshold (%) can be tuned under Outlet Settings -> Tax & Bookkeeping.',
+    noteId: 'Ambang batas peringatan stok menipis (%) dapat diubah dari Pengaturan Toko -> Pajak & Target.',
+    noteEn: 'The low-stock alert threshold (%) can be tuned under Store Settings -> Tax & Targets.',
   },
   {
     id: 'guide-tax-shu',
@@ -176,14 +176,14 @@ export const HELP_GUIDES = [
     actionRoute: '/pengaturan-gerai',
     actionState: { initialTab: 'tax_finance' },
     stepsId: [
-      'Buka Pengaturan Gerai -> Pajak & Pembukuan.',
+      'Buka Pengaturan Toko -> Pajak & Target.',
       'Pilih skema pajak yang berlaku (PB1 Restoran 10% atau PPh Final UMKM 0,5%), lalu isi NPWPD dan tanggal jatuh tempo SPTPD bulanan.',
-      'Atur mode inklusif atau eksklusif pajak dan persentase Service Charge jika gerai memberlakukan biaya layanan.',
+      'Atur mode inklusif atau eksklusif pajak dan persentase Service Charge jika toko memberlakukan biaya layanan.',
       'Pada bagian Pembukuan & SHU, atur target omzet harian dan pastikan jumlah Cadangan Modal + Bagi Hasil Pemilik tepat 100%.',
       'Simpan pengaturan lalu buka Laporan Keuangan untuk memastikan kartu Ringkasan Pajak sudah memakai tarif terbaru.',
     ],
     stepsEn: [
-      'Go to Outlet Settings -> Tax & Bookkeeping.',
+      'Go to Store Settings -> Tax & Targets.',
       'Select the active tax scheme (10% PB1 Restaurant Tax or 0.5% SME Final Tax), and verify NPWPD and monthly due day.',
       'Set exclusive or inclusive tax calculation and optional Service Charge percentage.',
       'Set daily revenue target and ensure Capital Reserve % plus Owner Distribution % equals 100%.',
@@ -228,13 +228,13 @@ export const HELP_GUIDES = [
     actionRoute: '/pengaturan-gerai',
     actionState: { initialTab: 'system_backup' },
     stepsId: [
-      'Buka Pengaturan Gerai -> Akun, Tampilan & Backup lalu gulir ke kartu Cadangan & Pemulihan Data Lokal (JSON).',
+      'Buka Pengaturan Toko -> Akun, Tampilan & Backup lalu gulir ke kartu Cadangan & Pemulihan Data Lokal (JSON).',
       'Klik Unduh Backup Lengkap (.json) untuk menyimpan seluruh data berawalan pumpkinut_ dari browser ini.',
-      'Untuk memulihkan di perangkat baru, klik Pulihkan dari File (.json), pilih arsip hasil unduhan, periksa ringkasan gerai pada modal konfirmasi, lalu konfirmasi pemulihan.',
-      'Simpan file backup di folder terpisah atau cloud drive internal gerai minimal seminggu sekali.',
+      'Untuk memulihkan di perangkat baru, klik Pulihkan dari File (.json), pilih arsip hasil unduhan, periksa ringkasan toko pada modal konfirmasi, lalu konfirmasi pemulihan.',
+      'Simpan file backup di folder terpisah atau cloud drive internal toko minimal seminggu sekali.',
     ],
     stepsEn: [
-      'Open Outlet Settings -> Account, UI & Backup and scroll to Local Backup & Restore (JSON).',
+      'Open Store Settings -> Account, UI & Backup and scroll to Local Backup & Restore (JSON).',
       'Click Download Full Backup (.json) to archive all pumpkinut_ modules stored in this browser.',
       'To restore on another terminal, click Restore from File (.json), inspect the outlet summary in the confirmation modal, and confirm.',
       'Store weekly backup files outside browser storage (such as an external folder or internal drive).',
@@ -251,9 +251,9 @@ export const HELP_FAQS = [
     questionId: 'Mengapa stok bahan baku di Menu & Inventaris tidak berkurang setelah saya mencatat transaksi?',
     questionEn: 'Why did raw material stock not decrease after recording a sales transaction?',
     answerId:
-      'Pemotongan stok resep otomatis hanya berjalan jika tiga syarat terpenuhi: (1) transaksi berstatus lunas (bukan Pending/Void), (2) item dipilih dari daftar Menu pada form Catat Transaksi sehingga data komposisi resep terlampir, dan (3) opsi Potong Stok Resep Otomatis di Pengaturan Gerai -> Kasir & Struk Thermal dalam keadaan aktif.',
+      'Pemotongan stok resep otomatis hanya berjalan jika tiga syarat terpenuhi: (1) transaksi berstatus lunas (bukan Pending/Void), (2) item dipilih dari daftar Menu pada form Catat Transaksi sehingga data komposisi resep terlampir, dan (3) opsi Potong Stok Resep Otomatis di Pengaturan Toko -> Kasir & Struk Thermal dalam keadaan aktif.',
     answerEn:
-      'Automatic recipe deduction runs only when three conditions are met: (1) the transaction is completed (not Pending or Voided), (2) menu items were selected inside Record Transaction so BOM quantities are attached, and (3) Auto Deduct Recipe Stock is enabled under Outlet Settings -> POS & Thermal Receipt.',
+      'Automatic recipe deduction runs only when three conditions are met: (1) the transaction is completed (not Pending or Voided), (2) menu items were selected inside Record Transaction so BOM quantities are attached, and (3) Auto Deduct Recipe Stock is enabled under Store Settings -> POS & Thermal Receipt.',
     actionLabelId: 'Periksa Pengaturan Kasir',
     actionLabelEn: 'Check POS Settings',
     actionRoute: '/pengaturan-gerai',
@@ -278,9 +278,9 @@ export const HELP_FAQS = [
     questionId: 'Jika saya mengubah tarif pajak PB1 dari 10% menjadi skema UMKM 0,5%, apakah Laporan Keuangan ikut berubah?',
     questionEn: 'If I switch PB1 tax from 10% to 0.5% SME Final Tax, does Financial Reports update automatically?',
     answerId:
-      'Ya. Perubahan skema, persentase tarif pajak, tanggal jatuh tempo SPTPD, dan NPWPD pada Pengaturan Gerai -> Pajak & Pembukuan langsung disimpan ke layanan pajak dan otomatis memperbarui perhitungan kartu Ringkasan Pajak di Laporan Keuangan.',
+      'Ya. Perubahan skema, persentase tarif pajak, tanggal jatuh tempo SPTPD, dan NPWPD pada Pengaturan Toko -> Pajak & Target langsung disimpan ke layanan pajak dan otomatis memperbarui perhitungan kartu Ringkasan Pajak di Laporan Keuangan.',
     answerEn:
-      'Yes. Updating the tax scheme, percentage rate, SPTPD due day, or NPWPD in Outlet Settings -> Tax & Bookkeeping persists directly to the tax service and updates the Tax Summary card in Financial Reports.',
+      'Yes. Updating the tax scheme, percentage rate, SPTPD due day, or NPWPD in Store Settings -> Tax & Targets persists directly to the tax service and updates the Tax Summary card in Financial Reports.',
     actionLabelId: 'Buka Laporan Keuangan',
     actionLabelEn: 'Open Financial Reports',
     actionRoute: '/laporan-keuangan',
@@ -288,12 +288,12 @@ export const HELP_FAQS = [
   {
     id: 'faq-reset-settings',
     module: 'staff_settings',
-    questionId: 'Apakah menekan "Reset Pengaturan Gerai" akan menghapus transaksi kasir dan data stok saya?',
-    questionEn: 'Does clicking "Reset Outlet Settings" delete my transactions, staff, or inventory stock?',
+    questionId: 'Apakah menekan "Reset Pengaturan Toko" akan menghapus transaksi kasir dan data stok saya?',
+    questionEn: 'Does clicking "Reset Store Settings" delete my transactions, staff, or inventory stock?',
     answerId:
-      'Tidak. Tombol Reset Pengaturan Gerai hanya mengembalikan profil gerai, jam operasional, daftar laci default, format struk, dan tarif pajak PB1 (10%) ke standar awal Gerai Produksi Khas Cepu. Seluruh transaksi kasir, daftar staf, dan stok inventaris bahan baku tetap aman.',
+      'Tidak. Tombol Reset Pengaturan Toko hanya mengembalikan profil toko, jam operasional, daftar laci default, format struk, dan tarif pajak PB1 (10%) ke standar awal PumpkinutFood Khas Cepu. Seluruh transaksi kasir, daftar staf, dan stok inventaris bahan baku tetap aman.',
     answerEn:
-      'No. Resetting Outlet Settings only restores outlet identity, operating hours, default drawers, receipt layout, and PB1 (10%) tax config to the Khas Cepu baseline. Cashier transactions, staff records, and inventory stock remain untouched.',
+      'No. Resetting Store Settings only restores store identity, operating hours, default drawers, receipt layout, and PB1 (10%) tax config to the Khas Cepu baseline. Cashier transactions, staff records, and inventory stock remain untouched.',
     actionLabelId: 'Buka Pengaturan Backup & Reset',
     actionLabelEn: 'Open Backup & Reset Settings',
     actionRoute: '/pengaturan-gerai',
@@ -305,9 +305,9 @@ export const HELP_FAQS = [
     questionId: 'Bagaimana cara memindahkan data pembukuan ke laptop atau browser kasir lain?',
     questionEn: 'How do I transfer bookkeeping data to another cashier laptop or browser?',
     answerId:
-      'Pada mode frontend lokal saat ini, seluruh data tersimpan di localStorage browser dengan awalan kunci pumpkinut_. Gunakan tombol Unduh Backup Lengkap (.json) pada Pengaturan Gerai -> Akun, Tampilan & Backup, lalu pilih Pulihkan dari File (.json) di perangkat tujuan.',
+      'Pada mode frontend lokal saat ini, seluruh data tersimpan di localStorage browser dengan awalan kunci pumpkinut_. Gunakan tombol Unduh Backup Lengkap (.json) pada Pengaturan Toko -> Akun, Tampilan & Backup, lalu pilih Pulihkan dari File (.json) di perangkat tujuan.',
     answerEn:
-      'In local frontend mode, data lives in browser localStorage under keys prefixed with pumpkinut_. Download a Full Backup (.json) from Outlet Settings -> Account, UI & Backup and restore that file on the destination browser.',
+      'In local frontend mode, data lives in browser localStorage under keys prefixed with pumpkinut_. Download a Full Backup (.json) from Store Settings -> Account, UI & Backup and restore that file on the destination browser.',
     actionLabelId: 'Unduh Backup Sekarang',
     actionLabelEn: 'Download Backup Now',
     actionType: 'backup',
@@ -329,8 +329,8 @@ export const HELP_FAQS = [
   {
     id: 'faq-shu-split',
     module: 'finance',
-    questionId: 'Bagaimana cara kerja rasio Cadangan Modal dan Bagi Hasil (SHU) pada Pengaturan Gerai?',
-    questionEn: 'How does the Capital Reserve and SHU Distribution ratio work in Outlet Settings?',
+    questionId: 'Bagaimana cara kerja rasio Cadangan Modal dan Bagi Hasil (SHU) pada Pengaturan Toko?',
+    questionEn: 'How does the Capital Reserve and SHU Distribution ratio work in Store Settings?',
     answerId:
       'Persentase Cadangan Modal (default 30%) dan Bagi Hasil Pemilik / SHU (default 70%) digunakan sebagai acuan pembagian laba bersih bulanan gerai. Sistem memastikan kedua angka selalu berjumlah tepat 100% agar tidak ada selisih alokasi laba saat tutup buku tanggal 28.',
     answerEn:
@@ -386,7 +386,6 @@ export const TICKET_FIELD_ID_MAP = {
 export const INITIAL_SUPPORT_TICKETS = [
   {
     id: 'TKT-20261118-001',
-    outletId: 'OUTLET-001',
     outletName: 'Gerai Produksi Khas Cepu',
     category: 'bank_transfer',
     priority: 'high',
@@ -421,7 +420,6 @@ export const INITIAL_SUPPORT_TICKETS = [
   },
   {
     id: 'TKT-20261115-002',
-    outletId: 'OUTLET-001',
     outletName: 'Gerai Produksi Khas Cepu',
     category: 'pos_cashier',
     priority: 'normal',
@@ -449,7 +447,7 @@ export const INITIAL_SUPPORT_TICKETS = [
         id: 'MSG-SEED-04',
         senderRole: 'admin',
         senderName: 'Admin Support Pumpkinut',
-        text: 'Laci #02 sudah ditambahkan pada Pengaturan Gerai -> Kasir & Struk Thermal dan langsung tersinkron ke form Catat Transaksi.',
+        text: 'Laci #02 sudah ditambahkan pada Pengaturan Toko -> Kasir & Struk Thermal dan langsung tersinkron ke form Catat Transaksi.',
         at: '2026-11-15T15:05:00+07:00',
       },
     ],
@@ -585,10 +583,10 @@ export const HELP_MODULE_DIRECTORY = [
   {
     id: 'outlet-settings',
     route: '/pengaturan-gerai',
-    titleId: 'Pengaturan Gerai',
-    titleEn: 'Outlet Settings',
+    titleId: 'Pengaturan Toko',
+    titleEn: 'Store Settings',
     descId: 'Konfigurasi profil Cepu, jam operasional, lebar struk, pajak, dan backup JSON.',
-    descEn: 'Configure Cepu outlet profile, hours, receipt format, tax, and JSON backups.',
+    descEn: 'Configure Cepu store profile, hours, receipt format, tax, and JSON backups.',
   },
 ];
 
@@ -616,7 +614,7 @@ export const HELP_CENTER_COPY = {
     restoreViewBtn: 'Tampilkan Kembali',
     openTicketEmptyBtn: 'Buat Tiket',
     footerBrand: 'Pumpkinutfood Finance',
-    footerCopyright: '© 2026. Pusat Bantuan Operasional.',
+    footerCopyright: 'Â© 2026. Pusat Bantuan Operasional.',
     footerUsage: 'Panduan',
     footerPrivacy: 'Privasi',
     footerContact: 'Kontak Admin',
@@ -646,7 +644,7 @@ export const HELP_CENTER_COPY = {
     restoreViewBtn: 'Restore View',
     openTicketEmptyBtn: 'Create Ticket',
     footerBrand: 'Pumpkinutfood Finance',
-    footerCopyright: '© 2026. Operations Help Center.',
+    footerCopyright: 'Â© 2026. Operations Help Center.',
     footerUsage: 'Guide',
     footerPrivacy: 'Privacy',
     footerContact: 'Contact Admin',

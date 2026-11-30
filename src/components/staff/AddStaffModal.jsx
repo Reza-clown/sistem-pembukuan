@@ -25,7 +25,7 @@ const WORKDAY_OPTIONS = [
 export default function AddStaffModal({
   editingStaff,
   existingStaff,
-  outlets,
+  storeProfile = null,
   shiftTemplates,
   canCreateAuthAccount = false,
   onSave,
@@ -42,10 +42,6 @@ export default function AddStaffModal({
         name: editingStaff.name || '',
         phone: editingStaff.phone || '',
         email: editingStaff.email || '',
-        outletId: editingStaff.outletId || outlets[0]?.id || 'OUTLET-001',
-        assignedOutletIds: editingStaff.assignedOutletIds || [
-          editingStaff.outletId || 'OUTLET-001',
-        ],
         role: editingStaff.role || 'cashier',
         position: editingStaff.position || '',
         responsibility: editingStaff.responsibilityId || '',
@@ -68,8 +64,6 @@ export default function AddStaffModal({
       name: '',
       phone: '',
       email: '',
-      outletId: outlets[0]?.id || 'OUTLET-001',
-      assignedOutletIds: [outlets[0]?.id || 'OUTLET-001'],
       role: 'cashier',
       position: '',
       responsibility: '',
@@ -126,10 +120,10 @@ export default function AddStaffModal({
     });
   };
 
-  const primaryOutlet = outlets[0] || {
-    id: 'OUTLET-001',
-    name: 'Gerai Produksi Khas Cepu',
-  };
+  const activeStoreName =
+    storeProfile?.displayName ||
+    storeProfile?.name ||
+    'PumpkinutFood Khas Cepu';
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -308,18 +302,18 @@ export default function AddStaffModal({
           </div>
         </section>
 
-        {/* 2. Informasi Pekerjaan & Penempatan Gerai */}
+        {/* 2. Informasi Pekerjaan & Jabatan */}
         <section className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4">
           <h4 className="mb-3 text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]">
-            {isId ? '2. Informasi Pekerjaan & Penempatan Gerai' : '2. Employment & Outlet Placement'}
+            {isId ? '2. Informasi Pekerjaan & Jabatan' : '2. Employment & Role Details'}
           </h4>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
               <span className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]">
-                {isId ? 'Lokasi Produksi' : 'Production Outlet'}
+                {isId ? 'Toko Operasional' : 'Operating Store'}
               </span>
               <div className="flex h-10 items-center rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 text-xs font-bold text-[var(--app-text-primary)]">
-                <span className="truncate">{primaryOutlet.name}</span>
+                <span className="truncate">{activeStoreName}</span>
               </div>
             </div>
 

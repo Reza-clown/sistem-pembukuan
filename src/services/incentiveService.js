@@ -81,7 +81,6 @@ export async function saveIncentiveScheme(schemePayload) {
       }
     : {
         id: `SCH-${Date.now().toString().slice(-4)}`,
-        outletId: dbState.activeOutletId || 'OUTLET-001',
         type: schemePayload.type || 'sales_target',
         nameId: cleanName,
         nameEn: String(schemePayload.nameEn || cleanName).trim(),
@@ -89,8 +88,8 @@ export async function saveIncentiveScheme(schemePayload) {
         targetLabelEn: String(schemePayload.targetLabelEn || 'Target achieved').trim(),
         periodType: schemePayload.periodType || 'monthly',
         defaultAmount: amount,
-        eligibilityId: String(schemePayload.eligibilityId || 'Sesuai kebijakan gerai.').trim(),
-        eligibilityEn: String(schemePayload.eligibilityEn || 'Per outlet policy.').trim(),
+        eligibilityId: String(schemePayload.eligibilityId || 'Sesuai kebijakan toko.').trim(),
+        eligibilityEn: String(schemePayload.eligibilityEn || 'Per store policy.').trim(),
         isActive: true,
       };
 
@@ -142,10 +141,9 @@ export async function createIncentiveAward(
   const draft = {
     id: `INC-${period.replace('-', '')}-${Date.now().toString().slice(-4)}`,
     staffId: staffMember.id,
-    outletId: staffMember.outletId,
     incentiveType: scheme?.type || 'sales_target',
-    titleId: scheme?.nameId || 'Bonus Insentif Gerai',
-    titleEn: scheme?.nameEn || 'Outlet Incentive Bonus',
+    titleId: scheme?.nameId || 'Bonus Insentif Toko',
+    titleEn: scheme?.nameEn || 'Store Incentive Bonus',
     period,
     weekLabelId: 'Periode Berjalan',
     weekLabelEn: 'Current Cycle',
@@ -346,13 +344,10 @@ export function buildIncentiveLeaderboard({
   staffList = [],
   incentives = [],
   attendanceLogs = [],
-  activeOutletId = 'all',
   periodKey = getCurrentMonthPeriodKey(),
 }) {
   const scopedStaff = staffList.filter(
-    (m) =>
-      m.status !== 'inactive' &&
-      (activeOutletId === 'all' || m.outletId === activeOutletId),
+    (m) => m.status !== 'inactive',
   );
 
   const ranked = scopedStaff.map((member) => {

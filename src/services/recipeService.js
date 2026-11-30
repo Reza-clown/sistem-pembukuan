@@ -167,7 +167,6 @@ export async function saveRecipe(
   const recipeDraft = existingRecipe
     ? {
         ...existingRecipe,
-        outletId: targetProduct.outletId || dbState.activeOutletId || 'OUTLET-001',
         name: String(payload.name || targetProduct.name).trim(),
         yieldQuantity: Math.max(1, Number(payload.yieldQuantity) || 1),
         yieldUnit: String(payload.yieldUnit || 'Porsi').trim(),
@@ -177,7 +176,6 @@ export async function saveRecipe(
       }
     : {
         id: `RCP-${String(currentRecipes.length + 1).padStart(3, '0')}-${String(Date.now()).slice(-3)}`,
-        outletId: targetProduct.outletId || dbState.activeOutletId || 'OUTLET-001',
         productId: targetProduct.id,
         name: String(payload.name || targetProduct.name).trim(),
         yieldQuantity: Math.max(1, Number(payload.yieldQuantity) || 1),

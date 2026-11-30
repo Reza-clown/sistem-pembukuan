@@ -102,10 +102,10 @@ export default function HelpShortcutsSection({
             <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3.5">
                 <dt className="text-[11px] font-semibold text-[var(--app-text-muted)]">
-                  {isId ? 'Gerai Aktif' : 'Active Outlet'}
+                  {isId ? 'Toko Aktif' : 'Active Store'}
                 </dt>
                 <dd className="mt-1 text-xs font-extrabold text-[var(--app-text-primary)]">
-                  {env.outletName || 'Gerai Produksi Khas Cepu'} ({env.outletCode || 'CPU-01'})
+                  {env.outletName || 'PumpkinutFood Khas Cepu'} ({env.outletCode || 'CPU-01'})
                 </dd>
               </div>
               <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3.5">

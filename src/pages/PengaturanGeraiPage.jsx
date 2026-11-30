@@ -46,7 +46,7 @@ import {
   sendTestOutletNotification,
 } from '../services/outletSettingsService';
 import { getProfitLossReport } from '../services/profitLossService';
-import { getOutlets, getStaffMembers } from '../services/staffService';
+import { getStaffMembers } from '../services/staffService';
 import { getTaxConfig, fetchTaxData } from '../services/taxService';
 import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
 import { useAuth } from '../context/authStore';
@@ -161,10 +161,10 @@ export default function PengaturanGeraiPage({
   const navigate = useNavigate();
   const location = useLocation();
   const {
-    session,
     userIdentity,
-    activeOutlet: authActiveOutlet,
+    permissions: authPermissions,
   } = useAuth();
+  const canUpdateSettings = authPermissions ? Boolean(authPermissions.update) : true;
   const isId = lang === 'ID';
   const shellCopy = DASHBOARD_COPY[lang] || DASHBOARD_COPY.ID;
   const copy = OUTLET_SETTINGS_COPY[lang] || OUTLET_SETTINGS_COPY.ID;
@@ -183,10 +183,7 @@ export default function PengaturanGeraiPage({
   const [savedTax, setSavedTax] = useState(() => buildTaxFormFromConfig(getTaxConfig()));
   const [draftTax, setDraftTax] = useState(() => buildTaxFormFromConfig(getTaxConfig()));
   const [auditLogs, setAuditLogs] = useState(() => getOutletSettingsAuditLogs());
-  const [outlets, setOutlets] = useState(() => getOutlets());
 
-  const activeOutletId =
-    authActiveOutlet?.id || session?.outletId || outlets[0]?.id || 'OUTLET-001';
   const activeActorName = userIdentity?.name || getActiveActorName();
   const [staffList] = useState(() => getStaffMembers());
   const [posTransactions, setPosTransactions] = useState(() =>
@@ -194,8 +191,8 @@ export default function PengaturanGeraiPage({
   );
   const plSummary = useMemo(() => {
     void posTransactions;
-    return getProfitLossReport({ period: 'month', outletId: activeOutletId }).summary;
-  }, [activeOutletId, posTransactions]);
+    return getProfitLossReport({ period: 'month' }).summary;
+  }, [posTransactions]);
 
   const monthlyTaxableIncome = useMemo(() => {
     const currentMonthKey = getCurrentMonthPeriodKey();
@@ -203,9 +200,6 @@ export default function PengaturanGeraiPage({
       .filter((trx) => {
         if (trx.status !== 'completed' || trx.type !== 'income') return false;
         if (trx.isTaxable === false) return false;
-        if (activeOutletId && activeOutletId !== 'all' && trx.outletId && trx.outletId !== activeOutletId) {
-          return false;
-        }
         return getWibDateKey(trx.transactionDate).slice(0, 7) === currentMonthKey;
       })
       .reduce(
@@ -213,7 +207,7 @@ export default function PengaturanGeraiPage({
           sum + Math.max(0, Math.round(Number(trx.totalAmount ?? trx.amount) || 0)),
         0,
       );
-  }, [posTransactions, activeOutletId]);
+  }, [posTransactions]);
 
   const [fieldErrors, setFieldErrors] = useState({});
   const [isSaving, setIsSaving] = useState(false);
@@ -237,7 +231,6 @@ export default function PengaturanGeraiPage({
       setSavedSettings(nextSettings);
       setSavedTax(nextTax);
       setAuditLogs(getOutletSettingsAuditLogs());
-      setOutlets(getOutlets());
       setPosTransactions(getRecentTransactions());
       setNotifications(getSharedNotifications());
     };
@@ -245,7 +238,7 @@ export default function PengaturanGeraiPage({
 
     let active = true;
     Promise.all([
-      fetchOutletSettings(activeOutletId),
+      fetchOutletSettings(),
       fetchTaxData(),
       fetchTransactionLedger().catch(() => null),
     ])
@@ -258,7 +251,6 @@ export default function PengaturanGeraiPage({
         setSavedTax(freshTax);
         setDraftTax(freshTax);
         setAuditLogs(getOutletSettingsAuditLogs());
-        setOutlets(getOutlets());
         setPosTransactions(getRecentTransactions());
         setNotifications(getSharedNotifications());
       })
@@ -267,8 +259,8 @@ export default function PengaturanGeraiPage({
           showToast(
             err?.message ||
               (lang === 'ID'
-                ? 'Gagal memuat pengaturan gerai dari database Supabase.'
-                : 'Failed to load outlet settings from Supabase database.'),
+                ? 'Gagal memuat pengaturan toko dari database Supabase.'
+                : 'Failed to load store settings from Supabase database.'),
             'error',
           );
         }
@@ -279,7 +271,7 @@ export default function PengaturanGeraiPage({
       window.removeEventListener(DATA_SYNC_EVENT, syncFromDb);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
-  }, [activeOutletId, lang, showToast]);
+  }, [lang, showToast]);
 
   const dirtyTabsMap = useMemo(() => {
     const map = {};
@@ -349,7 +341,6 @@ export default function PengaturanGeraiPage({
       setSavedTax(freshTax);
       setDraftTax(freshTax);
       setAuditLogs(getOutletSettingsAuditLogs());
-      setOutlets(getOutlets());
       setFieldErrors({});
       setUiState('ready');
     }, 180);
@@ -422,7 +413,6 @@ export default function PengaturanGeraiPage({
       setSavedSettings(res.settings);
       setDraftSettings(res.settings);
       setAuditLogs(res.auditLogs);
-      setOutlets(getOutlets());
 
       const tabMeta = OUTLET_SETTINGS_TABS.find((t) => t.id === tabToSave);
       showToast(
@@ -518,14 +508,14 @@ export default function PengaturanGeraiPage({
     }
   };
 
-  const handleSendTestNotification = () => {
-    const res = sendTestOutletNotification(activeActorName, lang);
+  const handleSendTestNotification = async () => {
+    const res = await sendTestOutletNotification(activeActorName, lang);
     setNotifications(res.notifications);
     setAuditLogs(res.auditLogs);
     showToast(
       isId
-        ? 'Tes notifikasi baru telah dikirim ke lonceng Topbar.'
-        : 'Test alert delivered to the Topbar notification bell.',
+        ? 'Tes notifikasi real-time telah dikirim ke lonceng Topbar.'
+        : 'Test realtime alert delivered to the Topbar notification bell.',
     );
   };
 
@@ -551,7 +541,6 @@ export default function PengaturanGeraiPage({
     setSavedTax(freshTax);
     setDraftTax(freshTax);
     setAuditLogs(res.auditLogs);
-    setOutlets(getOutlets());
     setLang(res.settings.system.lang);
     setDarkMode(res.settings.system.darkMode);
     setFieldErrors({});
@@ -570,12 +559,11 @@ export default function PengaturanGeraiPage({
     setSavedTax(freshTax);
     setDraftTax(freshTax);
     setAuditLogs(res.auditLogs);
-    setOutlets(getOutlets());
     setFieldErrors({});
     showToast(
       isId
-        ? 'Pengaturan gerai dikembalikan ke standar awal Khas Cepu.'
-        : 'Outlet settings reset to Khas Cepu baseline.',
+        ? 'Pengaturan toko dikembalikan ke standar awal Khas Cepu.'
+        : 'Store settings reset to Khas Cepu baseline.',
     );
   };
 
@@ -649,16 +637,6 @@ export default function PengaturanGeraiPage({
         rawTransaction: trx,
       })),
     [posTransactions, savedSettings.owner.name],
-  );
-
-  const activeOutlet = useMemo(
-    () => outlets[0] || {
-      id: savedSettings.profile.id,
-      code: savedSettings.profile.code,
-      name: savedSettings.profile.name,
-      address: savedSettings.profile.address,
-    },
-    [outlets, savedSettings.profile],
   );
 
   const scheduleSummary = useMemo(
@@ -807,7 +785,7 @@ export default function PengaturanGeraiPage({
                 {scheduleSummary.statusBadge}: {scheduleSummary.detailText}
               </span>
             </span>
-            <SingleOutletBadge outlet={activeOutlet} lang={lang} />
+            <SingleOutletBadge lang={lang} />
           </div>
 
           <p className="mt-1.5 max-w-3xl text-sm text-[var(--app-text-secondary)]">
@@ -816,19 +794,21 @@ export default function PengaturanGeraiPage({
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => handleSaveActiveSection(activeTab)}
-            disabled={uiState !== 'ready' || isSaving || !isActiveTabDirty}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] disabled:opacity-45"
-          >
-            {isSaving ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <Save className="h-4 w-4" aria-hidden="true" />
-            )}
-            <span>{isSaving ? copy.savingBtn : copy.saveSectionBtn}</span>
-          </button>
+          {canUpdateSettings && (
+            <button
+              type="button"
+              onClick={() => handleSaveActiveSection(activeTab)}
+              disabled={uiState !== 'ready' || isSaving || !isActiveTabDirty}
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] disabled:opacity-45"
+            >
+              {isSaving ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Save className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span>{isSaving ? copy.savingBtn : copy.saveSectionBtn}</span>
+            </button>
+          )}
         </div>
       </header>
 
@@ -895,7 +875,7 @@ export default function PengaturanGeraiPage({
           {/* Left Rail Vertical Settings Navigation (Mobile: Horizontal Scrollable Tabs) */}
           <aside className="lg:col-span-3 lg:sticky lg:top-6">
             <nav
-              aria-label={isId ? 'Kategori Pengaturan Gerai' : 'Outlet Settings Categories'}
+              aria-label={isId ? 'Kategori Pengaturan Toko' : 'Store Settings Categories'}
               role="tablist"
               className="surface-card flex gap-1.5 overflow-x-auto rounded-2xl p-2 lg:flex-col lg:overflow-visible"
             >
@@ -1047,7 +1027,7 @@ export default function PengaturanGeraiPage({
                   onBlurValidate={handleBlurValidate}
                   onNavigateReports={() =>
                     navigate('/laporan-keuangan', {
-                      state: { openTaxTab: true, outletId: activeOutletId },
+                      state: { openTaxTab: true },
                     })
                   }
                   lang={lang}
@@ -1111,7 +1091,7 @@ export default function PengaturanGeraiPage({
               )}
 
               {/* Sticky Unsaved Changes Action Bar */}
-              {isActiveTabDirty && (
+              {canUpdateSettings && isActiveTabDirty && (
                 <div
                   role="region"
                   aria-label={isId ? 'Aksi simpan perubahan' : 'Save changes bar'}

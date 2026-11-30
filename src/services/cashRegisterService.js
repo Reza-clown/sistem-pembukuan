@@ -23,7 +23,7 @@ export function getShiftConfig() {
     return existing;
   }
   return {
-    outletId: dbState.activeOutletId || OUTLET_CASHIER_SESSION.outletId,
+    id: 1,
     shiftId: INITIAL_SHIFT_BASELINE.shiftId,
     openingCashBalance: INITIAL_SHIFT_BASELINE.openingCashBalance,
     includePriorBaseline: true,
@@ -35,9 +35,8 @@ export function getShiftConfig() {
 
 export async function fetchCashRegisterData() {
   const client = requireSupabaseClient();
-  const outletId = dbState.activeOutletId || OUTLET_CASHIER_SESSION.outletId;
   const [shiftRes, opnameRes] = await Promise.all([
-    client.from('cash_register_shifts').select('*').eq('outlet_id', outletId).maybeSingle(),
+    client.from('cash_register_shifts').select('*').limit(1).maybeSingle(),
     client.from('cash_opname_records').select('*').order('recorded_at', { ascending: false }).limit(100),
   ]);
 
@@ -55,7 +54,7 @@ export async function fetchCashRegisterData() {
   if (shiftRes.data) {
     const sr = shiftRes.data;
     dbState.cashRegisterShift = {
-      outletId: sr.outlet_id,
+      id: sr.id ?? 1,
       shiftId: sr.shift_id,
       openingCashBalance: sr.opening_cash_balance != null ? Number(sr.opening_cash_balance) : null,
       includePriorBaseline: sr.include_prior_baseline !== false,
@@ -73,7 +72,6 @@ export async function fetchCashRegisterData() {
 
   dbState.cashOpnameRecords = (opnameRes.data || []).map((row) => ({
     id: row.id,
-    outletId: row.outlet_id,
     cashierId: row.cashier_id,
     cashierName: row.cashier_name,
     systemBalance: Number(row.system_balance || 0),
@@ -95,10 +93,9 @@ function persistShiftConfig(updated) {
   dbState.cashRegisterShift = updated;
   emitDataSync('cashRegister');
   if (!supabase || !dbState.activeUserId) return;
-  const outletId = updated.outletId || dbState.activeOutletId || OUTLET_CASHIER_SESSION.outletId;
   void supabase.from('cash_register_shifts').upsert(
     {
-      outlet_id: outletId,
+      id: 1,
       shift_id: updated.shiftId || INITIAL_SHIFT_BASELINE.shiftId,
       opening_cash_balance: updated.openingCashBalance,
       include_prior_baseline: updated.includePriorBaseline !== false,
@@ -111,7 +108,7 @@ function persistShiftConfig(updated) {
       opening_note: updated.openingNote || null,
       history: Array.isArray(updated.history) ? updated.history : [],
     },
-    { onConflict: 'outlet_id' },
+    { onConflict: 'id' },
   );
 }
 
@@ -292,13 +289,11 @@ export async function submitCashOpname({
   if (difference > 0) status = 'surplus';
   if (difference < 0) status = 'deficit';
 
-  const outletId = dbState.activeOutletId || OUTLET_CASHIER_SESSION.outletId;
   const cashierId = dbState.profile?.staff_id || OUTLET_CASHIER_SESSION.cashierId;
   const cashierName = dbState.profile?.full_name || OUTLET_CASHIER_SESSION.cashierName;
 
   const draft = {
     id: `OPN-${Date.now()}`,
-    outlet_id: outletId,
     cashier_id: cashierId,
     cashier_name: cashierName,
     system_balance: systemCash,
@@ -327,7 +322,6 @@ export async function submitCashOpname({
 
   const record = {
     id: data.id,
-    outletId: data.outlet_id,
     cashierId: data.cashier_id,
     cashierName: data.cashier_name,
     systemBalance: Number(data.system_balance || 0),

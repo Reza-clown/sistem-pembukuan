@@ -189,7 +189,6 @@ export function calculateProfitLossStatement({
   customStartDate = '',
   customEndDate = '',
   referenceDate = new Date(),
-  outletId = 'OUTLET-001',
   isEmptySimulation = false,
 }) {
   if (isEmptySimulation) {
@@ -240,9 +239,6 @@ export function calculateProfitLossStatement({
   const isExactBaseMonth = period === 'month' || period === '30d';
 
   const scopedTransactions = transactions.filter((trx) => {
-    if (outletId !== 'all' && trx.outletId && trx.outletId !== outletId) {
-      return false;
-    }
     const ts = getTransactionTimestampMs(trx);
     return ts >= bounds.startMs && ts <= bounds.endMs;
   });
@@ -272,7 +268,6 @@ export function calculateProfitLossStatement({
 
   // Apply auditable adjusting journal entries.
   for (const adj of adjustments) {
-    if (adj.outletId && outletId !== 'all' && adj.outletId !== outletId) continue;
     const delta = adj.direction === 'decrease' ? -Math.abs(adj.amount) : Math.abs(adj.amount);
     accountAmountDeltas[adj.accountId] = (accountAmountDeltas[adj.accountId] || 0) + delta;
   }
@@ -428,9 +423,6 @@ export function calculateProfitLossStatement({
   // Inventory stock purchases vs actual production COGS separation.
   const liveReceiptPurchases = (goodsReceipts || []).reduce((sum, grn) => {
     if (grn.isDemoSeed) return sum;
-    if (outletId !== 'all' && grn.outletId && grn.outletId !== outletId) {
-      return sum;
-    }
     const ts = Date.parse(grn.receivedAt || `${grn.receivedDate}T12:00:00+07:00`);
     if (Number.isFinite(ts) && (ts < bounds.startMs || ts > bounds.endMs)) {
       return sum;

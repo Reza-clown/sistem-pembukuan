@@ -8,7 +8,7 @@ import { getDefaultLandingRoute } from '../constants/permissions';
 
 export default function LoginPage({ lang, setLang, darkMode, setDarkMode }) {
   const navigate = useNavigate();
-  const { signIn, permissions } = useAuth();
+  const { signIn, permissions, authError } = useAuth();
 
   const handleAuthenticate = useCallback(
     async ({ email, password }) => {
@@ -18,8 +18,10 @@ export default function LoginPage({ lang, setLang, darkMode, setDarkMode }) {
   );
 
   const handleAuthSuccess = useCallback(
-    (user) => {
-      const targetRoute = getDefaultLandingRoute(user?.role, permissions);
+    (authResult) => {
+      const user = authResult?.user || authResult;
+      const effectivePerms = authResult?.permissions || permissions;
+      const targetRoute = getDefaultLandingRoute(user?.role, effectivePerms);
       navigate(targetRoute, { replace: true });
     },
     [navigate, permissions],
@@ -35,6 +37,7 @@ export default function LoginPage({ lang, setLang, darkMode, setDarkMode }) {
         setDarkMode={setDarkMode}
         onAuthenticate={handleAuthenticate}
         onAuthSuccess={handleAuthSuccess}
+        externalAuthError={authError}
       />
     </main>
   );

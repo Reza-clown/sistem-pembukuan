@@ -176,13 +176,15 @@ export default function TransactionTable({
           <p className="mt-1 max-w-md text-xs text-[var(--app-text-secondary)]">
             {copy.emptySubtitle}
           </p>
-          <button
-            type="button"
-            onClick={onNavigateCreate}
-            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[var(--app-primary-hover)]"
-          >
-            <span>{copy.addTransactionBtn}</span>
-          </button>
+          {permissions?.canCreateTransaction !== false && onNavigateCreate && (
+            <button
+              type="button"
+              onClick={onNavigateCreate}
+              className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[var(--app-primary-hover)]"
+            >
+              <span>{copy.addTransactionBtn}</span>
+            </button>
+          )}
         </div>
       ) : totalEntries === 0 ? (
         <div className="flex flex-col items-center justify-center px-6 py-14 text-center">

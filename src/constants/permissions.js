@@ -38,9 +38,9 @@ export const ROLE_DEFAULT_MENUS = {
     'reviews',
     'help-center',
   ],
-  cashier: ['pos-entry', 'transactions', 'inventory', 'help-center'],
+  cashier: ['pos-entry', 'transactions', 'inventory', 'staff', 'reviews', 'help-center'],
   kitchen: ['inventory', 'staff', 'help-center'],
-  logistics: ['inventory', 'suppliers', 'help-center'],
+  logistics: ['inventory', 'suppliers', 'staff', 'help-center'],
 };
 
 export const ROLE_DEFAULT_LANDING_ROUTE = {
@@ -77,6 +77,53 @@ export function normalizeRoleKey(roleId) {
   return 'cashier';
 }
 
+export function computeEffectivePermissions({
+  roleId = 'cashier',
+  roleMatrix = null,
+  customPermissions = null,
+  staffOverrideCapabilities = null,
+} = {}) {
+  const normRole = normalizeRoleKey(roleId);
+  const defaultRoleCaps =
+    INITIAL_ROLE_PERMISSIONS[normRole] || INITIAL_ROLE_PERMISSIONS.cashier;
+  const dbRoleCaps =
+    roleMatrix && typeof roleMatrix === 'object' && roleMatrix[normRole]
+      ? roleMatrix[normRole]
+      : {};
+  const customCaps =
+    customPermissions && typeof customPermissions === 'object'
+      ? customPermissions
+      : {};
+  const staffCaps =
+    staffOverrideCapabilities && typeof staffOverrideCapabilities === 'object'
+      ? staffOverrideCapabilities
+      : {};
+
+  const merged = {
+    ...defaultRoleCaps,
+    ...dbRoleCaps,
+    ...customCaps,
+    ...staffCaps,
+  };
+
+  if (normRole === 'owner') {
+    return {
+      ...merged,
+      view: true,
+      create: true,
+      update: true,
+      archive: true,
+      approve: true,
+      export: true,
+      financial_access: true,
+      shift_management: true,
+      staff_management: true,
+    };
+  }
+
+  return merged;
+}
+
 export function canAccessMenu(menuId, roleId = 'owner', permissions = null) {
   if (!menuId) return true;
   if (menuId === 'logout') return true;
@@ -99,18 +146,19 @@ export function canAccessMenu(menuId, roleId = 'owner', permissions = null) {
     return perms.view !== false;
   }
 
+  if (perms.view === false) {
+    return false;
+  }
+
   // Capability-driven dynamic unlocks & restrictions from Matriks Role / Kelola
   if (menuId === 'access-control') {
     return Boolean(perms.staff_management);
   }
   if (menuId === 'reports') {
-    return Boolean(perms.financial_access) && perms.view !== false;
+    return Boolean(perms.financial_access);
   }
   if (menuId === 'outlet-settings') {
-    return (
-      (normRole === 'manager' || Boolean(perms.staff_management)) &&
-      perms.update !== false
-    );
+    return normRole === 'manager' || Boolean(perms.staff_management);
   }
   if (menuId === 'pos-entry') {
     if (normRole === 'kitchen' || normRole === 'logistics') {
@@ -118,13 +166,19 @@ export function canAccessMenu(menuId, roleId = 'owner', permissions = null) {
     }
     return Boolean(perms.create);
   }
-
-  const allowedByRole = ROLE_DEFAULT_MENUS[normRole] || ROLE_DEFAULT_MENUS.cashier;
-  if (!allowedByRole.includes(menuId)) {
-    return false;
+  if (menuId === 'staff') {
+    if (normRole === 'cashier') {
+      return Boolean(perms.shift_management || perms.staff_management);
+    }
+    return Boolean(
+      ROLE_DEFAULT_MENUS[normRole]?.includes('staff') ||
+        perms.shift_management ||
+        perms.staff_management,
+    );
   }
 
-  return perms.view !== false;
+  const allowedByRole = ROLE_DEFAULT_MENUS[normRole] || ROLE_DEFAULT_MENUS.cashier;
+  return allowedByRole.includes(menuId);
 }
 
 export function canAccessRoute(pathname, roleId = 'owner', permissions = null) {

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertCircle,
   BookOpenCheck,
@@ -19,8 +19,69 @@ import { formatWibDate, formatWibDateTime } from '../../utils/dateFormatter';
 import { getFinancialAuditLogs } from '../../services/financialService';
 import { getAccountSourceTransactions } from '../../services/profitLossService';
 
+const ACCOUNT_OPTGROUPS = [
+  {
+    key: '4',
+    labelId: 'Pemasukan (Penjualan)',
+    labelEn: 'Revenue (Sales)',
+    shortId: 'Pemasukan',
+    shortEn: 'Revenue',
+  },
+  {
+    key: '5',
+    labelId: 'Bahan Baku & Kemasan',
+    labelEn: 'Ingredients & Packaging',
+    shortId: 'Bahan Baku & Kemasan',
+    shortEn: 'Ingredients & Packaging',
+  },
+  {
+    key: '6',
+    labelId: 'Biaya Operasional Toko',
+    labelEn: 'Store Operating Expenses',
+    shortId: 'Biaya Operasional Toko',
+    shortEn: 'Store Operating Expenses',
+  },
+  {
+    key: '7',
+    labelId: 'Pajak',
+    labelEn: 'Tax',
+    shortId: 'Pajak',
+    shortEn: 'Tax',
+  },
+  {
+    key: '8',
+    labelId: 'Laba & Cadangan Kas',
+    labelEn: 'Profit & Cash Reserves',
+    shortId: 'Laba & Cadangan Kas',
+    shortEn: 'Profit & Cash Reserves',
+  },
+];
+
+function resolveAccountGroupKey(account) {
+  const firstDigit = String(account?.code ?? '').trim().charAt(0);
+  if (['4', '5', '6', '7', '8'].includes(firstDigit)) {
+    return firstDigit;
+  }
+  if (account?.categoryGroup === 'revenue' || account?.accountType === 'income') {
+    return '4';
+  }
+  if (account?.categoryGroup === 'cogs') {
+    return '5';
+  }
+  if (account?.categoryGroup === 'opex') {
+    return '6';
+  }
+  if (account?.accountType === 'tax') {
+    return '7';
+  }
+  if (account?.accountType === 'shu' || account?.categoryGroup === 'tax_shu') {
+    return '8';
+  }
+  return 'other';
+}
+
 export function AdjustingJournalModal({
-  accounts,
+  accounts = [],
   initialAccountId = 'ACC-001',
   onSubmitJournal,
   onClose,
@@ -37,6 +98,48 @@ export function AdjustingJournalModal({
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
 
+  const groupedAccounts = useMemo(() => {
+    const buckets = new Map();
+    for (const acc of accounts) {
+      const groupKey = resolveAccountGroupKey(acc);
+      if (!buckets.has(groupKey)) buckets.set(groupKey, []);
+      buckets.get(groupKey).push(acc);
+    }
+
+    const ordered = [];
+    for (const meta of ACCOUNT_OPTGROUPS) {
+      const items = buckets.get(meta.key);
+      if (items?.length) {
+        ordered.push({ ...meta, items });
+        buckets.delete(meta.key);
+      }
+    }
+
+    for (const [key, items] of buckets.entries()) {
+      if (items?.length) {
+        ordered.push({
+          key,
+          labelId: 'Kategori Lainnya',
+          labelEn: 'Other Categories',
+          shortId: 'Kategori Lainnya',
+          shortEn: 'Other Categories',
+          items,
+        });
+      }
+    }
+    return ordered;
+  }, [accounts]);
+
+  const selectedAccount = useMemo(
+    () => accounts.find((a) => a.id === form.accountId) || accounts[0] || null,
+    [accounts, form.accountId],
+  );
+  const selectedGroupMeta = useMemo(() => {
+    if (!selectedAccount) return null;
+    const key = resolveAccountGroupKey(selectedAccount);
+    return ACCOUNT_OPTGROUPS.find((g) => g.key === key) || null;
+  }, [selectedAccount]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (isSaving) return;
@@ -46,7 +149,12 @@ export function AdjustingJournalModal({
       await onSubmitJournal({ ...form, lang });
       onClose();
     } catch (err) {
-      setError(err?.message || 'Gagal mencatat jurnal penyesuaian.');
+      setError(
+        err?.message ||
+          (isId
+            ? 'Gagal menyimpan koreksi catatan keuangan.'
+            : 'Failed to save financial correction.'),
+      );
     } finally {
       setIsSaving(false);
     }
@@ -55,11 +163,11 @@ export function AdjustingJournalModal({
   return (
     <InventoryModalShell
       titleId="adjusting-journal-title"
-      title={isId ? 'Catat Jurnal Penyesuaian (Audit Trail)' : 'Record Adjusting Journal Entry'}
+      title={isId ? 'Koreksi Catatan Keuangan' : 'Financial Record Correction'}
       subtitle={
         isId
-          ? 'Nilai laporan agregasi tidak diubah secara langsung. Koreksi dilakukan melalui jurnal resmi dengan alasan & identitas pencatat.'
-          : 'Aggregated ledger totals cannot be edited directly. Corrections require an auditable adjusting journal entry.'
+          ? 'Catat koreksi jika ada selisih angka pada laporan. Riwayat perubahan otomatis tersimpan beserta nama pencatat.'
+          : 'Record a correction if any figures differ in the report. Change history is saved automatically with your name.'
       }
       maxWidthClass="max-w-lg"
       onClose={onClose}
@@ -70,7 +178,7 @@ export function AdjustingJournalModal({
             htmlFor="adj-account-select"
             className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
           >
-            {isId ? 'Pilih Pos Akun Keuangan' : 'Target Financial Account'}
+            {isId ? 'Pilih Kategori Keuangan' : 'Select Financial Category'}
           </label>
           <select
             id="adj-account-select"
@@ -78,12 +186,26 @@ export function AdjustingJournalModal({
             onChange={(e) => setForm((p) => ({ ...p, accountId: e.target.value }))}
             className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-semibold text-[var(--app-text-primary)]"
           >
-            {accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.displayCode} ({a.code}) - {isId ? a.nameId : a.nameEn}
-              </option>
+            {groupedAccounts.map((group) => (
+              <optgroup
+                key={group.key}
+                label={isId ? group.labelId : group.labelEn}
+              >
+                {group.items.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {isId ? a.nameId : a.nameEn}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </select>
+          {selectedAccount && (
+            <p className="mt-1.5 text-[11px] font-medium text-[var(--app-text-muted)]">
+              {isId
+                ? `Info akun: ${selectedGroupMeta?.shortId || selectedAccount.categoryLabelId || 'Kategori Keuangan'}${selectedAccount.code ? ` • Kode ${selectedAccount.code}` : ''}`
+                : `Account info: ${selectedGroupMeta?.shortEn || selectedAccount.categoryLabelEn || 'Financial Category'}${selectedAccount.code ? ` • Code ${selectedAccount.code}` : ''}`}
+            </p>
+          )}
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -92,7 +214,7 @@ export function AdjustingJournalModal({
               htmlFor="adj-direction-select"
               className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
-              {isId ? 'Arah Penyesuaian' : 'Adjustment Type'}
+              {isId ? 'Jenis Koreksi' : 'Correction Type'}
             </label>
             <select
               id="adj-direction-select"
@@ -100,8 +222,8 @@ export function AdjustingJournalModal({
               onChange={(e) => setForm((p) => ({ ...p, direction: e.target.value }))}
               className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-semibold text-[var(--app-text-primary)]"
             >
-              <option value="increase">{isId ? 'Tambah Nilai Pos (+)' : 'Increase Account (+)'}</option>
-              <option value="decrease">{isId ? 'Kurangi Nilai Pos (-)' : 'Decrease Account (-)'}</option>
+              <option value="increase">{isId ? 'Tambah Nominal (+)' : 'Increase Amount (+)'}</option>
+              <option value="decrease">{isId ? 'Kurangi Nominal (-)' : 'Decrease Amount (-)'}</option>
             </select>
           </div>
 
@@ -110,7 +232,7 @@ export function AdjustingJournalModal({
               htmlFor="adj-amount-input"
               className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
-              {isId ? 'Nominal Koreksi (IDR)' : 'Adjustment Amount (IDR)'}
+              {isId ? 'Nominal Koreksi (Rp)' : 'Correction Amount (IDR)'}
             </label>
             <div className="flex h-11 items-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3">
               <span className="text-xs font-bold text-[var(--app-text-secondary)]">Rp</span>
@@ -133,7 +255,7 @@ export function AdjustingJournalModal({
             htmlFor="adj-ref-input"
             className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
           >
-            {isId ? 'Nomor Referensi Dokumen' : 'Reference Voucher'}
+            {isId ? 'Nomor Bukti / Referensi' : 'Reference Number'}
           </label>
           <input
             id="adj-ref-input"
@@ -149,7 +271,7 @@ export function AdjustingJournalModal({
             htmlFor="adj-reason-input"
             className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
           >
-            {isId ? 'Alasan Koreksi (Wajib untuk Audit)' : 'Audit Reason (Required)'}
+            {isId ? 'Alasan Koreksi (Wajib)' : 'Correction Reason (Required)'}
           </label>
           <textarea
             id="adj-reason-input"
@@ -161,8 +283,8 @@ export function AdjustingJournalModal({
             }}
             placeholder={
               isId
-                ? 'Contoh: Penyesuaian selisih mutasi bank akhir bulan atau akrual tagihan listrik.'
-                : 'e.g. Month-end bank mutation timing adjustment or utility accrual.'
+                ? 'Contoh: Selisih transfer masuk akhir bulan atau tagihan listrik susulan.'
+                : 'e.g. Month-end bank transfer difference or late utility bill.'
             }
             className="w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] p-3 text-xs text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)]"
           />
@@ -193,7 +315,7 @@ export function AdjustingJournalModal({
             ) : (
               <BookOpenCheck className="h-3.5 w-3.5" aria-hidden="true" />
             )}
-            <span>{isId ? 'Simpan Jurnal Penyesuaian' : 'Post Adjusting Entry'}</span>
+            <span>{isId ? 'Simpan Koreksi' : 'Save Correction'}</span>
           </button>
         </div>
       </form>

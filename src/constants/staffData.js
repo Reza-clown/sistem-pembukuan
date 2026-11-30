@@ -1,16 +1,3 @@
-export const INITIAL_OUTLETS = [
-  {
-    id: 'OUTLET-001',
-    code: 'CPU-01',
-    name: 'Gerai Produksi Khas Cepu',
-    shortName: 'Khas Cepu',
-    address: 'Jl. Giyanti 40, Kali Gagakan, Ngroto, Kec. Cepu, Kabupaten Blora, Jawa Tengah',
-    status: 'active',
-    isDemoPrepared: false,
-    drawers: ['Laci #01', 'Laci #02'],
-  },
-];
-
 export const STAFF_CATEGORY_TABS = [
   { id: 'all', labelId: 'Semua Anggota', labelEn: 'All Members' },
   { id: 'cashier', labelId: 'Kasir & Kas', labelEn: 'Cashier & Register' },
@@ -36,7 +23,6 @@ export const STAFF_ROLES = [
 export const SHIFT_TEMPLATES = [
   {
     id: 'SHIFT-FLEX',
-    outletId: 'OUTLET-001',
     nameId: 'Shift Fleksibel',
     nameEn: 'Flexible Shift',
     shiftType: 'flexible',
@@ -50,7 +36,6 @@ export const SHIFT_TEMPLATES = [
   },
   {
     id: 'SHIFT-MORNING',
-    outletId: 'OUTLET-001',
     nameId: 'Pagi (08:00-16:00)',
     nameEn: 'Morning (08:00-16:00)',
     shiftType: 'morning',
@@ -64,7 +49,6 @@ export const SHIFT_TEMPLATES = [
   },
   {
     id: 'SHIFT-MORNING-BAR',
-    outletId: 'OUTLET-001',
     nameId: 'Pagi (07:30-15:30)',
     nameEn: 'Morning Bar (07:30-15:30)',
     shiftType: 'morning',
@@ -78,7 +62,6 @@ export const SHIFT_TEMPLATES = [
   },
   {
     id: 'SHIFT-MORNING-KITCHEN',
-    outletId: 'OUTLET-001',
     nameId: 'Pagi (07:00-15:00)',
     nameEn: 'Early Kitchen (07:00-15:00)',
     shiftType: 'morning',
@@ -92,7 +75,6 @@ export const SHIFT_TEMPLATES = [
   },
   {
     id: 'SHIFT-DAY',
-    outletId: 'OUTLET-001',
     nameId: 'Siang (11:00-19:00)',
     nameEn: 'Midday (11:00-19:00)',
     shiftType: 'day',
@@ -106,7 +88,6 @@ export const SHIFT_TEMPLATES = [
   },
   {
     id: 'SHIFT-AFTERNOON',
-    outletId: 'OUTLET-001',
     nameId: 'Sore (15:30-22:00)',
     nameEn: 'Afternoon (15:30-22:00)',
     shiftType: 'afternoon',
@@ -120,7 +101,6 @@ export const SHIFT_TEMPLATES = [
   },
   {
     id: 'SHIFT-ONCALL',
-    outletId: 'OUTLET-001',
     nameId: 'On-Call / Pengiriman',
     nameEn: 'On-Call / Delivery',
     shiftType: 'on_call',
@@ -138,8 +118,6 @@ export const INITIAL_STAFF_LIST = [
   {
     id: 'STF-001',
     userId: 'USER-001',
-    outletId: 'OUTLET-001',
-    assignedOutletIds: ['OUTLET-001'],
     name: 'Mahfuzul',
     initials: 'M',
     avatarTone: 'amber',
@@ -182,8 +160,6 @@ export const INITIAL_STAFF_LIST = [
   {
     id: 'STF-014',
     userId: 'USER-002',
-    outletId: 'OUTLET-001',
-    assignedOutletIds: ['OUTLET-001'],
     name: 'Siti Aminah',
     initials: 'SA',
     avatarTone: 'emerald',
@@ -227,8 +203,6 @@ export const INITIAL_STAFF_LIST = [
   {
     id: 'STF-019',
     userId: 'USER-003',
-    outletId: 'OUTLET-001',
-    assignedOutletIds: ['OUTLET-001'],
     name: 'Jhony Peters',
     initials: 'JP',
     avatarTone: 'amber',
@@ -270,8 +244,6 @@ export const INITIAL_STAFF_LIST = [
   {
     id: 'STF-022',
     userId: 'USER-004',
-    outletId: 'OUTLET-001',
-    assignedOutletIds: ['OUTLET-001'],
     name: 'Marks Hoverson',
     initials: 'MH',
     avatarTone: 'slate',
@@ -313,8 +285,6 @@ export const INITIAL_STAFF_LIST = [
   {
     id: 'STF-028',
     userId: 'USER-005',
-    outletId: 'OUTLET-001',
-    assignedOutletIds: ['OUTLET-001'],
     name: 'Dewi Sartika',
     initials: 'DS',
     avatarTone: 'rose',
@@ -356,8 +326,6 @@ export const INITIAL_STAFF_LIST = [
   {
     id: 'STF-031',
     userId: 'USER-006',
-    outletId: 'OUTLET-001',
-    assignedOutletIds: ['OUTLET-001'],
     name: 'Budi Santoso',
     initials: 'BS',
     avatarTone: 'sky',
@@ -398,8 +366,6 @@ export const INITIAL_STAFF_LIST = [
   {
     id: 'STF-035',
     userId: 'USER-007',
-    outletId: 'OUTLET-001',
-    assignedOutletIds: ['OUTLET-001'],
     name: 'Rian Pratama',
     initials: 'RP',
     avatarTone: 'indigo',
@@ -441,8 +407,6 @@ export const INITIAL_STAFF_LIST = [
   {
     id: 'STF-038',
     userId: 'USER-008',
-    outletId: 'OUTLET-001',
-    assignedOutletIds: ['OUTLET-001'],
     name: 'Nadira Putri',
     initials: 'NP',
     avatarTone: 'emerald',
@@ -484,8 +448,6 @@ export const INITIAL_STAFF_LIST = [
   {
     id: 'STF-041',
     userId: 'USER-009',
-    outletId: 'OUTLET-001',
-    assignedOutletIds: ['OUTLET-001'],
     name: 'Bagas Kusuma',
     initials: 'BK',
     avatarTone: 'amber',
@@ -527,8 +489,6 @@ export const INITIAL_STAFF_LIST = [
   {
     id: 'STF-044',
     userId: 'USER-010',
-    outletId: 'OUTLET-001',
-    assignedOutletIds: ['OUTLET-001'],
     name: 'Maya Lestari',
     initials: 'ML',
     avatarTone: 'rose',
@@ -570,8 +530,6 @@ export const INITIAL_STAFF_LIST = [
   {
     id: 'STF-046',
     userId: 'USER-011',
-    outletId: 'OUTLET-001',
-    assignedOutletIds: ['OUTLET-001'],
     name: 'Fajar Nugroho',
     initials: 'FN',
     avatarTone: 'sky',
@@ -613,8 +571,6 @@ export const INITIAL_STAFF_LIST = [
   {
     id: 'STF-049',
     userId: 'USER-012',
-    outletId: 'OUTLET-001',
-    assignedOutletIds: ['OUTLET-001'],
     name: 'Ratna Wijayanti',
     initials: 'RW',
     avatarTone: 'emerald',
@@ -656,8 +612,6 @@ export const INITIAL_STAFF_LIST = [
   {
     id: 'STF-050',
     userId: 'USER-013',
-    outletId: 'OUTLET-001',
-    assignedOutletIds: ['OUTLET-001'],
     name: 'Hendra Wijaya',
     initials: 'HW',
     avatarTone: 'indigo',
@@ -698,8 +652,6 @@ export const INITIAL_STAFF_LIST = [
   {
     id: 'STF-052',
     userId: 'USER-014',
-    outletId: 'OUTLET-001',
-    assignedOutletIds: ['OUTLET-001'],
     name: 'Tegar Saputra',
     initials: 'TS',
     avatarTone: 'slate',
@@ -742,7 +694,6 @@ export const INITIAL_STAFF_LIST = [
 export const INITIAL_SHIFT_ASSIGNMENTS = [
   {
     id: 'SHF-20261119-01',
-    outletId: 'OUTLET-001',
     staffId: 'STF-001',
     templateId: 'SHIFT-FLEX',
     shiftType: 'flexible',
@@ -756,7 +707,6 @@ export const INITIAL_SHIFT_ASSIGNMENTS = [
   },
   {
     id: 'SHF-20261119-02',
-    outletId: 'OUTLET-001',
     staffId: 'STF-014',
     templateId: 'SHIFT-MORNING',
     shiftType: 'morning',
@@ -770,7 +720,6 @@ export const INITIAL_SHIFT_ASSIGNMENTS = [
   },
   {
     id: 'SHF-20261119-03',
-    outletId: 'OUTLET-001',
     staffId: 'STF-019',
     templateId: 'SHIFT-MORNING-BAR',
     shiftType: 'morning',
@@ -784,7 +733,6 @@ export const INITIAL_SHIFT_ASSIGNMENTS = [
   },
   {
     id: 'SHF-20261119-04',
-    outletId: 'OUTLET-001',
     staffId: 'STF-028',
     templateId: 'SHIFT-MORNING-KITCHEN',
     shiftType: 'morning',
@@ -798,7 +746,6 @@ export const INITIAL_SHIFT_ASSIGNMENTS = [
   },
   {
     id: 'SHF-20261119-05',
-    outletId: 'OUTLET-001',
     staffId: 'STF-031',
     templateId: 'SHIFT-ONCALL',
     shiftType: 'on_call',
@@ -812,7 +759,6 @@ export const INITIAL_SHIFT_ASSIGNMENTS = [
   },
   {
     id: 'SHF-20261119-06',
-    outletId: 'OUTLET-001',
     staffId: 'STF-041',
     templateId: 'SHIFT-MORNING-KITCHEN',
     shiftType: 'morning',
@@ -826,7 +772,6 @@ export const INITIAL_SHIFT_ASSIGNMENTS = [
   },
   {
     id: 'SHF-20261119-07',
-    outletId: 'OUTLET-001',
     staffId: 'STF-022',
     templateId: 'SHIFT-AFTERNOON',
     shiftType: 'afternoon',
@@ -840,7 +785,6 @@ export const INITIAL_SHIFT_ASSIGNMENTS = [
   },
   {
     id: 'SHF-20261119-08',
-    outletId: 'OUTLET-001',
     staffId: 'STF-035',
     templateId: 'SHIFT-AFTERNOON',
     shiftType: 'afternoon',
@@ -854,7 +798,6 @@ export const INITIAL_SHIFT_ASSIGNMENTS = [
   },
   {
     id: 'SHF-20261120-01',
-    outletId: 'OUTLET-001',
     staffId: 'STF-014',
     templateId: 'SHIFT-MORNING',
     shiftType: 'morning',
@@ -868,7 +811,6 @@ export const INITIAL_SHIFT_ASSIGNMENTS = [
   },
   {
     id: 'SHF-20261120-02',
-    outletId: 'OUTLET-001',
     staffId: 'STF-019',
     templateId: 'SHIFT-MORNING-BAR',
     shiftType: 'morning',
@@ -886,7 +828,6 @@ export const INITIAL_ATTENDANCE_LOGS = [
   {
     id: 'ATT-20261119-01',
     staffId: 'STF-014',
-    outletId: 'OUTLET-001',
     shiftId: 'SHF-20261119-02',
     workDate: '2026-11-19',
     checkInAt: '2026-11-19T07:55:00+07:00',
@@ -901,7 +842,6 @@ export const INITIAL_ATTENDANCE_LOGS = [
   {
     id: 'ATT-20261119-02',
     staffId: 'STF-019',
-    outletId: 'OUTLET-001',
     shiftId: 'SHF-20261119-03',
     workDate: '2026-11-19',
     checkInAt: '2026-11-19T07:28:00+07:00',
@@ -916,7 +856,6 @@ export const INITIAL_ATTENDANCE_LOGS = [
   {
     id: 'ATT-20261119-03',
     staffId: 'STF-028',
-    outletId: 'OUTLET-001',
     shiftId: 'SHF-20261119-04',
     workDate: '2026-11-19',
     checkInAt: '2026-11-19T06:58:00+07:00',
@@ -931,7 +870,6 @@ export const INITIAL_ATTENDANCE_LOGS = [
   {
     id: 'ATT-20261119-04',
     staffId: 'STF-031',
-    outletId: 'OUTLET-001',
     shiftId: 'SHF-20261119-05',
     workDate: '2026-11-19',
     checkInAt: '2026-11-19T08:52:00+07:00',
@@ -946,7 +884,6 @@ export const INITIAL_ATTENDANCE_LOGS = [
   {
     id: 'ATT-20261118-01',
     staffId: 'STF-022',
-    outletId: 'OUTLET-001',
     shiftId: 'SHF-20261119-07',
     workDate: '2026-11-18',
     checkInAt: '2026-11-18T15:26:00+07:00',
@@ -1047,7 +984,6 @@ export const INITIAL_INCENTIVE_RECORDS = [
   {
     id: 'INC-202611-01',
     staffId: 'STF-014',
-    outletId: 'OUTLET-001',
     incentiveType: 'sales_target',
     titleId: 'Insentif Omzet & Kasir Utama',
     titleEn: 'Lead Cashier Revenue Bonus',
@@ -1066,7 +1002,6 @@ export const INITIAL_INCENTIVE_RECORDS = [
   {
     id: 'INC-202611-02',
     staffId: 'STF-014',
-    outletId: 'OUTLET-001',
     incentiveType: 'cashier_performance',
     titleId: 'Juara Performa Kasir Pekan 2',
     titleEn: 'Week 2 Cashier Performance Winner',
@@ -1087,7 +1022,6 @@ export const INITIAL_INCENTIVE_RECORDS = [
   {
     id: 'INC-202611-03',
     staffId: 'STF-019',
-    outletId: 'OUTLET-001',
     incentiveType: 'production_target',
     titleId: 'Insentif Produksi Barista & Roti',
     titleEn: 'Barista & Bakery Production Bonus',
@@ -1106,7 +1040,6 @@ export const INITIAL_INCENTIVE_RECORDS = [
   {
     id: 'INC-202611-04',
     staffId: 'STF-019',
-    outletId: 'OUTLET-001',
     incentiveType: 'production_target',
     titleId: 'Bonus Target Latte Pekan 2',
     titleEn: 'Week 2 Latte Target Bonus',
@@ -1127,7 +1060,6 @@ export const INITIAL_INCENTIVE_RECORDS = [
   {
     id: 'INC-202611-05',
     staffId: 'STF-022',
-    outletId: 'OUTLET-001',
     incentiveType: 'cashier_performance',
     titleId: 'Insentif Shift Sore & Closing Z-Report',
     titleEn: 'Afternoon Shift & Z-Report Bonus',
@@ -1146,7 +1078,6 @@ export const INITIAL_INCENTIVE_RECORDS = [
   {
     id: 'INC-202611-06',
     staffId: 'STF-028',
-    outletId: 'OUTLET-001',
     incentiveType: 'zero_waste',
     titleId: 'Bonus Zero Waste Pie Labu',
     titleEn: 'Zero Waste Pie Production Bonus',
@@ -1165,7 +1096,6 @@ export const INITIAL_INCENTIVE_RECORDS = [
   {
     id: 'INC-202611-07',
     staffId: 'STF-031',
-    outletId: 'OUTLET-001',
     incentiveType: 'delivery_punctuality',
     titleId: 'Bonus Ketepatan Antaran B2B',
     titleEn: 'B2B Delivery Punctuality Bonus',
@@ -1184,7 +1114,6 @@ export const INITIAL_INCENTIVE_RECORDS = [
   {
     id: 'INC-202611-08',
     staffId: 'STF-035',
-    outletId: 'OUTLET-001',
     incentiveType: 'attendance_bonus',
     titleId: 'Insentif Dukungan Stok & Kasir Cadangan',
     titleEn: 'Backup Cashier & Inventory Support Bonus',
@@ -1203,7 +1132,6 @@ export const INITIAL_INCENTIVE_RECORDS = [
   {
     id: 'INC-202611-09',
     staffId: 'STF-041',
-    outletId: 'OUTLET-001',
     incentiveType: 'production_target',
     titleId: 'Usulan Bonus Pastry Pekan 2',
     titleEn: 'Week 2 Pastry Target Proposal',
@@ -1449,7 +1377,7 @@ export const STAFF_COPY = {
     sopDesc: 'Atur role kasir dan izin operasional gerai.',
     sopButton: 'Kelola Hak Akses',
     footerBrand: 'Pumpkinutfood Finance',
-    footerCopyright: '© 2026. Khusus Mitra UMKM Kuliner Indonesia.',
+    footerCopyright: 'Â© 2026. Khusus Mitra UMKM Kuliner Indonesia.',
     footerGuide: 'Panduan Kasir',
     footerTax: 'Bantuan Pajak UMKM',
     footerPrivacy: 'Privasi Data',
@@ -1481,7 +1409,7 @@ export const STAFF_COPY = {
     sopDesc: 'Manage cashier roles and store permissions.',
     sopButton: 'Manage Access',
     footerBrand: 'Pumpkinutfood Finance',
-    footerCopyright: '© 2026. Built for Indonesian Culinary SMEs.',
+    footerCopyright: 'Â© 2026. Built for Indonesian Culinary SMEs.',
     footerGuide: 'Cashier Guide',
     footerTax: 'SME Tax Support',
     footerPrivacy: 'Data Privacy',

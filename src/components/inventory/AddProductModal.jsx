@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Loader2, Plus, Trash2 } from 'lucide-react';
-import { INVENTORY_OUTLET_CONTEXT } from '../../constants/inventoryData';
 import { useProductImageSrc } from '../../hooks/useProductImage';
 import { formatRupiah, parseRupiahInput } from '../../utils/currency';
 import {
@@ -343,7 +342,6 @@ export default function AddProductModal({
       payload,
       existingProducts,
       inventoryItems,
-      INVENTORY_OUTLET_CONTEXT.outletId,
       lang,
     );
     if (!validation.isValid) {

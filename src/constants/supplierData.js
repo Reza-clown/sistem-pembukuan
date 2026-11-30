@@ -1,4 +1,4 @@
-export const SUPPLIER_API_ENDPOINTS = {
+﻿export const SUPPLIER_API_ENDPOINTS = {
   LIST: '/api/v1/suppliers',
   CREATE: '/api/v1/suppliers',
   DETAIL: '/api/v1/suppliers/:id',
@@ -94,7 +94,6 @@ export const INITIAL_SUPPLIERS = [
   {
     id: 'SUP-001',
     code: 'SUP-001',
-    outletId: 'OUTLET-001',
     name: 'Tani Jaya Mandiri',
     category: 'raw_material',
     specialtyId: 'Bahan Baku Labu & Hasil Pertanian',
@@ -119,7 +118,6 @@ export const INITIAL_SUPPLIERS = [
   {
     id: 'SUP-002',
     code: 'SUP-002',
-    outletId: 'OUTLET-001',
     name: 'CV Berkat Abadi',
     category: 'raw_material',
     specialtyId: 'Dairy, Mentega & Keju Baking',
@@ -144,7 +142,6 @@ export const INITIAL_SUPPLIERS = [
   {
     id: 'SUP-003',
     code: 'SUP-003',
-    outletId: 'OUTLET-001',
     name: 'Kemasan Pack Sentosa',
     category: 'packaging',
     specialtyId: 'Box Hamper, Cup & Seal Packaging',
@@ -169,7 +166,6 @@ export const INITIAL_SUPPLIERS = [
   {
     id: 'SUP-004',
     code: 'SUP-004',
-    outletId: 'OUTLET-001',
     name: 'PT Lumbung Pangan Nusantara',
     category: 'raw_material',
     specialtyId: 'Tepung, Gula & Bahan Kering',
@@ -194,7 +190,6 @@ export const INITIAL_SUPPLIERS = [
   {
     id: 'SUP-005',
     code: 'SUP-005',
-    outletId: 'OUTLET-001',
     name: 'Kopi & Rempah Nusantara',
     category: 'raw_material',
     specialtyId: 'Biji Kopi Arabika, Madu & Rempah',
@@ -219,7 +214,6 @@ export const INITIAL_SUPPLIERS = [
   {
     id: 'SUP-006',
     code: 'SUP-006',
-    outletId: 'OUTLET-001',
     name: 'UD Kemasan Lama Blora',
     category: 'packaging',
     specialtyId: 'Kardus Polos & Kantong Belanja Lama',
@@ -270,7 +264,7 @@ export const SUPPLIER_COPY = {
     filteredEmptyTitle: 'Supplier tidak ditemukan',
     filteredEmptySub: 'Ubah kata kunci pencarian atau filter status/kategori.',
     footerBrand: 'PumpkinutFood Finance',
-    footerCopyright: '© 2026. Khusus Mitra UMKM Kuliner Indonesia.',
+    footerCopyright: 'Â© 2026. Khusus Mitra UMKM Kuliner Indonesia.',
     footerGuide: 'Panduan Supplier & PO',
     footerSync: 'Sinkronisasi Data',
     footerPrivacy: 'Privasi & Keamanan',
@@ -302,7 +296,7 @@ export const SUPPLIER_COPY = {
     filteredEmptyTitle: 'No matching suppliers',
     filteredEmptySub: 'Adjust your search keyword, category, or status filter.',
     footerBrand: 'PumpkinutFood Finance',
-    footerCopyright: '© 2026. Built for Indonesian Culinary SMEs.',
+    footerCopyright: 'Â© 2026. Built for Indonesian Culinary SMEs.',
     footerGuide: 'Supplier & PO Guide',
     footerSync: 'Data Synchronization',
     footerPrivacy: 'Data Privacy',

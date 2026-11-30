@@ -16,10 +16,7 @@ import {
 import { dbState, emitDataSync } from '../lib/workspaceSync';
 import { getSupplierById } from './supplierService';
 import { formatRupiah } from '../utils/currency';
-import {
-  calculateItemAssetValue,
-  resolveStockStatus,
-} from '../utils/inventoryCalculations';
+import { calculateItemAssetValue } from '../utils/inventoryCalculations';
 import {
   computeAdjustedStock,
   validateMaterialForm,
@@ -77,7 +74,6 @@ export function addCustomInventoryCategory(group, labelId, labelEn = labelId) {
     .replace(/^_+|_+$/g, '');
   const created = {
     id: `cat_${slug || Date.now()}`,
-    outletId: dbState.activeOutletId || INVENTORY_OUTLET_CONTEXT.outletId,
     group,
     labelId: cleanIdLabel,
     labelEn: String(labelEn ?? cleanIdLabel).trim() || cleanIdLabel,
@@ -89,7 +85,6 @@ export function addCustomInventoryCategory(group, labelId, labelEn = labelId) {
   if (supabase) {
     void supabase.from('inventory_custom_categories').upsert({
       id: created.id,
-      outlet_id: created.outletId,
       category_group: created.group,
       label_id: created.labelId,
       label_en: created.labelEn,
@@ -101,10 +96,7 @@ export function addCustomInventoryCategory(group, labelId, labelEn = labelId) {
 
 export async function appendStockMovementRecord(movement) {
   const client = requireSupabaseClient();
-  const payload = mapStockMovementToDb({
-    ...movement,
-    outletId: movement.outletId || dbState.activeOutletId || INVENTORY_OUTLET_CONTEXT.outletId,
-  });
+  const payload = mapStockMovementToDb(movement);
 
   const { data, error } = await client
     .from('stock_movements')
@@ -168,7 +160,6 @@ export async function fetchInventoryOverview() {
   dbState.stockMovements = (movRes.data || []).map(mapStockMovementFromDb);
   dbState.inventoryCustomCategories = (catsRes.data || []).map((row) => ({
     id: row.id,
-    outletId: row.outlet_id,
     group: row.category_group,
     labelId: row.label_id,
     labelEn: row.label_en,
@@ -192,13 +183,11 @@ export async function createInventoryItem(
   const client = requireSupabaseClient();
   const currentItems = getInventoryItems();
   const existingProducts = getAllExistingProductsSnapshot();
-  const outletId = payload.outletId || dbState.activeOutletId || INVENTORY_OUTLET_CONTEXT.outletId;
 
   const validation = validateMaterialForm(
     payload,
     existingProducts,
     currentItems,
-    outletId,
     payload.lang || 'ID',
   );
   if (!validation.isValid) {
@@ -214,7 +203,6 @@ export async function createInventoryItem(
 
   const draft = {
     id: generateInventoryId(currentItems),
-    outletId,
     sku: String(payload.sku).trim().toUpperCase(),
     name: String(payload.name).trim(),
     type: itemType,
@@ -266,7 +254,6 @@ export async function createInventoryItem(
   if (initialQty > 0) {
     const mov = {
       id: generateMovementId(nextMovements, nowIso),
-      outletId,
       inventoryItemId: created.id,
       itemName: created.name,
       itemSku: created.sku,
@@ -316,7 +303,6 @@ export async function updateInventoryItem(
   }
 
   const existingProducts = getAllExistingProductsSnapshot();
-  const outletId = target.outletId || dbState.activeOutletId || INVENTORY_OUTLET_CONTEXT.outletId;
   const mergedForValidation = {
     ...target,
     ...payload,
@@ -328,7 +314,6 @@ export async function updateInventoryItem(
     mergedForValidation,
     existingProducts,
     currentItems,
-    outletId,
     payload.lang || 'ID',
   );
   if (!validation.isValid) {
@@ -466,7 +451,6 @@ export async function recordStockAdjustment(
   const movements = getStockMovements();
   const movement = {
     id: generateMovementId(movements, nowIso),
-    outletId: updatedItem.outletId,
     inventoryItemId: target.id,
     itemName: target.name,
     itemSku: target.sku,
@@ -497,27 +481,7 @@ export async function recordStockAdjustment(
   };
 
   const nextMovements = await appendStockMovementRecord(movement);
-  const newStatus = resolveStockStatus(updatedItem.quantity, updatedItem.minStock);
-
-  if (newStatus === 'low' || newStatus === 'empty') {
-    pushSharedNotification({
-      id: `notif-low-${updatedItem.id}-${Date.now()}`,
-      titleId:
-        newStatus === 'empty'
-          ? `Stok Habis: ${updatedItem.name}`
-          : `Stok Menipis: ${updatedItem.name}`,
-      titleEn:
-        newStatus === 'empty'
-          ? `Out of Stock: ${updatedItem.name}`
-          : `Low Stock Alert: ${updatedItem.name}`,
-      descId: `Tersisa ${updatedItem.quantity} ${updatedItem.unit} (Batas aman ${updatedItem.minStock} ${updatedItem.unit}). Segera buat PO restock.`,
-      descEn: `Remaining ${updatedItem.quantity} ${updatedItem.unit} (Safety threshold ${updatedItem.minStock} ${updatedItem.unit}).`,
-      timeId: `Baru saja (${formatWibTimeOnly(nowIso)})`,
-      timeEn: `Just now (${formatWibTimeOnly(nowIso)})`,
-      unread: true,
-      type: 'warning',
-    });
-  }
+  // Peringatan stok menipis dipicu otomatis oleh trigger PostgreSQL store_notifications.
 
   return {
     item: updatedItem,

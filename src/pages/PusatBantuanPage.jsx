@@ -52,7 +52,7 @@ import {
   getOutletSettings,
   OUTLET_SETTINGS_UPDATED_EVENT,
 } from '../services/outletSettingsService';
-import { getOutlets, getStaffMembers } from '../services/staffService';
+import { getStaffMembers } from '../services/staffService';
 import {
   getRecentTransactions,
   getSharedNotifications,
@@ -136,7 +136,6 @@ export default function PusatBantuanPage({
   const [onlyBookmarked, setOnlyBookmarked] = useState(false);
 
   const [outletSettings, setOutletSettings] = useState(() => getOutletSettings());
-  const [outlets, setOutlets] = useState(() => getOutlets());
   const [notifications, setNotifications] = useState(() => getSharedNotifications());
   const [staffList] = useState(() => getStaffMembers());
   const [posTransactions] = useState(() => getRecentTransactions());
@@ -193,7 +192,6 @@ export default function PusatBantuanPage({
   useEffect(() => {
     const syncHelpWorkspace = () => {
       setOutletSettings(getOutletSettings());
-      setOutlets(getOutlets());
       setHelpPrefs(getHelpPreferences());
       setChecklistState(getDailyChecklistState());
       setTickets(getSupportTickets());
@@ -206,7 +204,7 @@ export default function PusatBantuanPage({
         setTicketForm((prev) => ({
           ...prev,
           reporterName:
-            !prev.reporterName || prev.reporterName === 'Pengguna Gerai'
+            !prev.reporterName || prev.reporterName === 'Pengguna Gerai' || prev.reporterName === 'Pengguna Toko'
               ? actorName || prev.reporterName
               : prev.reporterName,
           reporterEmail: prev.reporterEmail || actorEmail,
@@ -307,7 +305,6 @@ export default function PusatBantuanPage({
     try {
       await fetchSupportTickets();
       setOutletSettings(getOutletSettings());
-      setOutlets(getOutlets());
       setHelpPrefs(getHelpPreferences());
       setChecklistState(getDailyChecklistState());
       setDiagRevision((r) => r + 1);
@@ -551,22 +548,11 @@ export default function PusatBantuanPage({
     [posTransactions, outletSettings.owner.name],
   );
 
-  const activeOutlet = useMemo(
-    () =>
-      outlets[0] || {
-        id: outletSettings.profile.id,
-        code: outletSettings.profile.code,
-        name: outletSettings.profile.name,
-        address: outletSettings.profile.address,
-      },
-    [outlets, outletSettings.profile],
-  );
-
   const footerTopicContent = {
     usage: {
       title: copy.footerUsage,
       body: isId
-        ? 'Pusat Bantuan memuat panduan operasional Pumpkinut Finance, checklist tutup shift harian kasir, pemeriksaan diagnostik langsung, dan pelacakan tiket dukungan untuk Gerai Produksi Khas Cepu.'
+        ? 'Pusat Bantuan memuat panduan operasional Pumpkinut Finance, checklist tutup shift harian kasir, pemeriksaan diagnostik langsung, dan pelacakan tiket dukungan untuk Toko Khas Cepu.'
         : 'This Help Center combines Pumpkinut Finance operational guides, daily shift-closing checklists, live diagnostics, and support ticket tracking.',
     },
     privacy: {
@@ -667,7 +653,7 @@ export default function PusatBantuanPage({
             <h1 className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] sm:text-[28px]">
               {copy.pageTitle}
             </h1>
-            <SingleOutletBadge outlet={activeOutlet} lang={lang} />
+            <SingleOutletBadge lang={lang} />
           </div>
 
           <p className="mt-1.5 max-w-3xl text-sm text-[var(--app-text-secondary)]">

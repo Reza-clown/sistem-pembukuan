@@ -104,7 +104,6 @@ export async function recordCheckIn({
   const draft = {
     id: existing?.id || `ATT-${todayKey.replace(/-/g, '')}-${staffMember.id}-${Date.now().toString().slice(-3)}`,
     staffId: staffMember.id,
-    outletId: staffMember.outletId,
     shiftId: staffMember.defaultShiftId,
     workDate: todayKey,
     checkInAt: nowIso,
@@ -142,7 +141,6 @@ export async function recordCheckIn({
   emitDataSync('attendance');
 
   await appendAuditLog({
-    outletId: staffMember.outletId,
     module: 'attendance',
     entityId: record.id,
     action: 'check_in',
@@ -203,7 +201,6 @@ export async function recordBreakAction({
     emitDataSync('attendance');
 
     await appendAuditLog({
-      outletId: staffMember.outletId,
       module: 'attendance',
       entityId: updated.id,
       action: 'break_start',
@@ -242,7 +239,6 @@ export async function recordBreakAction({
   emitDataSync('attendance');
 
   await appendAuditLog({
-    outletId: staffMember.outletId,
     module: 'attendance',
     entityId: updated.id,
     action: 'break_end',
@@ -303,7 +299,6 @@ export async function recordCheckOut({
   emitDataSync('attendance');
 
   await appendAuditLog({
-    outletId: staffMember.outletId,
     module: 'attendance',
     entityId: updated.id,
     action: 'check_out',
@@ -330,7 +325,7 @@ export async function updateAttendanceStatusManual({
 }) {
   const client = requireSupabaseClient();
   if (actorStaff) {
-    assertPermission(actorStaff, 'shift_management', staffMember.outletId);
+    assertPermission(actorStaff, 'shift_management');
   }
   const cleanNote = String(notes ?? '').trim();
   if (!cleanNote) {
@@ -350,7 +345,6 @@ export async function updateAttendanceStatusManual({
     : {
         id: `ATT-${workDate.replace(/-/g, '')}-${staffMember.id}-${Date.now().toString().slice(-3)}`,
         staffId: staffMember.id,
-        outletId: staffMember.outletId,
         shiftId: staffMember.defaultShiftId,
         workDate,
         checkInAt: nextStatus === 'present' || nextStatus === 'late' ? nowIso : null,
@@ -387,7 +381,6 @@ export async function updateAttendanceStatusManual({
   emitDataSync('attendance');
 
   await appendAuditLog({
-    outletId: staffMember.outletId,
     module: 'attendance',
     entityId: updated.id,
     action: 'manual_status',

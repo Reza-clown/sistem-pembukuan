@@ -1032,7 +1032,7 @@ export default function MenuInventarisPage({
           )}
 
           {/* Add Menu / Material Dropdown Button */}
-          {canEditInventory && (
+          {effectiveInventoryPermissions.canCreate && (
             <div ref={addMenuRef} className="relative">
             <button
               type="button"

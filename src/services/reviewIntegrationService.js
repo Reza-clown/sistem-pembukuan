@@ -92,7 +92,6 @@ export async function createReviewIntegration(payload) {
           ? 'simulasi_lokal'
           : 'menunggu_kredensial',
     isActive: payload.isActive !== false,
-    outletId: payload.outletId || dbState.activeOutletId || 'OUTLET-001',
     hasSecretConfigured: hasSecret,
     secretLast4: hasSecret ? cleanSecret.slice(-4) : null,
     lastSyncedAt: getCurrentIsoNowWib(),

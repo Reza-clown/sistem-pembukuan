@@ -89,6 +89,9 @@ export default function SupplierTable({
   onRequestDeleteSupplier,
   onClearFilters,
   onOpenAddSupplier,
+  canCreate = true,
+  canUpdate = true,
+  canArchive = true,
   lang,
   copy,
 }) {
@@ -148,14 +151,16 @@ export default function SupplierTable({
           <p className="mt-1 max-w-md text-xs text-[var(--app-text-secondary)]">
             {copy.emptySub}
           </p>
-          <button
-            type="button"
-            onClick={onOpenAddSupplier}
-            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>{copy.addSupplierBtn}</span>
-          </button>
+          {canCreate && (
+            <button
+              type="button"
+              onClick={onOpenAddSupplier}
+              className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>{copy.addSupplierBtn}</span>
+            </button>
+          )}
         </div>
       ) : totalEntries === 0 ? (
         <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
@@ -325,51 +330,55 @@ export default function SupplierTable({
                             <Eye className="h-4 w-4" aria-hidden="true" />
                           </button>
 
-                          <button
-                            type="button"
-                            onClick={() => onEditSupplier(sup)}
-                            title={isId ? 'Edit Supplier' : 'Edit Supplier'}
-                            aria-label={`${isId ? 'Edit supplier' : 'Edit supplier'}: ${sup.name}`}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--app-text-secondary)] transition-colors hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
-                          >
-                            <Pencil className="h-4 w-4" aria-hidden="true" />
-                          </button>
+                          {canUpdate && (
+                            <button
+                              type="button"
+                              onClick={() => onEditSupplier(sup)}
+                              title={isId ? 'Edit Supplier' : 'Edit Supplier'}
+                              aria-label={`${isId ? 'Edit supplier' : 'Edit supplier'}: ${sup.name}`}
+                              className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--app-text-secondary)] transition-colors hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+                            >
+                              <Pencil className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          )}
 
-                          <button
-                            type="button"
-                            onClick={() => onRequestToggleStatus(sup)}
-                            title={
-                              isActive
-                                ? isId
-                                  ? 'Nonaktifkan / Arsipkan Supplier'
-                                  : 'Deactivate / Archive'
-                                : isId
-                                  ? 'Aktifkan Kembali Supplier'
-                                  : 'Reactivate Supplier'
-                            }
-                            aria-label={`${
-                              isActive
-                                ? isId
-                                  ? 'Nonaktifkan supplier'
-                                  : 'Deactivate supplier'
-                                : isId
-                                  ? 'Aktifkan supplier'
-                                  : 'Activate supplier'
-                            }: ${sup.name}`}
-                            className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
-                              isActive
-                                ? 'text-[var(--app-warning-text)] hover:bg-[var(--app-warning-bg)]'
-                                : 'text-[var(--app-success-text)] hover:bg-[var(--app-success-bg)]'
-                            }`}
-                          >
-                            {isActive ? (
-                              <Archive className="h-4 w-4" aria-hidden="true" />
-                            ) : (
-                              <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                            )}
-                          </button>
+                          {canArchive && (
+                            <button
+                              type="button"
+                              onClick={() => onRequestToggleStatus(sup)}
+                              title={
+                                isActive
+                                  ? isId
+                                    ? 'Nonaktifkan / Arsipkan Supplier'
+                                    : 'Deactivate / Archive'
+                                  : isId
+                                    ? 'Aktifkan Kembali Supplier'
+                                    : 'Reactivate Supplier'
+                              }
+                              aria-label={`${
+                                isActive
+                                  ? isId
+                                    ? 'Nonaktifkan supplier'
+                                    : 'Deactivate supplier'
+                                  : isId
+                                    ? 'Aktifkan supplier'
+                                    : 'Activate supplier'
+                              }: ${sup.name}`}
+                              className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
+                                isActive
+                                  ? 'text-[var(--app-warning-text)] hover:bg-[var(--app-warning-bg)]'
+                                  : 'text-[var(--app-success-text)] hover:bg-[var(--app-success-bg)]'
+                              }`}
+                            >
+                              {isActive ? (
+                                <Archive className="h-4 w-4" aria-hidden="true" />
+                              ) : (
+                                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                              )}
+                            </button>
+                          )}
 
-                          {metrics.canHardDelete && (
+                          {canArchive && metrics.canHardDelete && (
                             <button
                               type="button"
                               onClick={() => onRequestDeleteSupplier(sup)}
@@ -454,26 +463,30 @@ export default function SupplierTable({
                     >
                       {isId ? 'Detail' : 'Detail'}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => onEditSupplier(sup)}
-                      className="min-h-[44px] flex-1 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-elevated)]"
-                    >
-                      {isId ? 'Edit' : 'Edit'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onRequestToggleStatus(sup)}
-                      className="min-h-[44px] flex-1 rounded-xl border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-3 text-xs font-bold text-[var(--app-warning-text)] hover:opacity-90"
-                    >
-                      {isActive
-                        ? isId
-                          ? 'Nonaktifkan'
-                          : 'Archive'
-                        : isId
-                          ? 'Aktifkan'
-                          : 'Activate'}
-                    </button>
+                    {canUpdate && (
+                      <button
+                        type="button"
+                        onClick={() => onEditSupplier(sup)}
+                        className="min-h-[44px] flex-1 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-elevated)]"
+                      >
+                        {isId ? 'Edit' : 'Edit'}
+                      </button>
+                    )}
+                    {canArchive && (
+                      <button
+                        type="button"
+                        onClick={() => onRequestToggleStatus(sup)}
+                        className="min-h-[44px] flex-1 rounded-xl border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-3 text-xs font-bold text-[var(--app-warning-text)] hover:opacity-90"
+                      >
+                        {isActive
+                          ? isId
+                            ? 'Nonaktifkan'
+                            : 'Archive'
+                          : isId
+                            ? 'Aktifkan'
+                            : 'Activate'}
+                      </button>
+                    )}
                   </div>
                 </li>
               );

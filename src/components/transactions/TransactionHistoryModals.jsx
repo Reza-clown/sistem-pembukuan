@@ -598,7 +598,6 @@ export function TransactionEditModal({
   const isId = lang === 'ID';
   const [formState, setFormState] = useState(() => ({
     id: transaction?.id,
-    outletId: transaction?.outletId || OUTLET_CASHIER_SESSION.outletId,
     type: transaction?.type || 'income',
     amount: Number(transaction?.amount) || 0,
     transactionDate: toWibDateTimeLocalValue(transaction?.transactionDate),

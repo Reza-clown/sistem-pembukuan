@@ -30,7 +30,7 @@ import {
 export default function ShiftScheduleModal({
   initialStaff = null,
   staffList,
-  outlets,
+  storeProfile = null,
   shiftTemplates,
   shiftAssignments,
   onAssignOrMoveShift,
@@ -68,7 +68,6 @@ export default function ShiftScheduleModal({
     endTime: '19:00',
     breakMinutes: 45,
     minStaff: 1,
-    outletId: outlets[0]?.id || 'OUTLET-001',
     status: 'active',
   });
 
@@ -83,7 +82,6 @@ export default function ShiftScheduleModal({
         shiftTemplates,
         shiftAssignments,
         selectedDate,
-        'all',
       ),
     [shiftTemplates, shiftAssignments, selectedDate],
   );
@@ -105,7 +103,6 @@ export default function ShiftScheduleModal({
         assignmentId: editingAssignmentId,
         staffId: selectedStaffId,
         staffName: targetStaff?.name || selectedStaffId,
-        outletId: targetStaff?.outletId || 'OUTLET-001',
         templateId: selectedTemplateId,
         workDate: selectedDate,
         status: assignStatus,
@@ -132,7 +129,7 @@ export default function ShiftScheduleModal({
     setFeedback(null);
     setIsBusy(true);
     try {
-      const res = await onDuplicateSchedule(selectedDate, duplicateTargetDate, 'all');
+      const res = await onDuplicateSchedule(selectedDate, duplicateTargetDate);
       setFeedback({
         type: 'success',
         text: isId
@@ -164,7 +161,6 @@ export default function ShiftScheduleModal({
         endTime: '19:00',
         breakMinutes: 45,
         minStaff: 1,
-        outletId: outlets[0]?.id || 'OUTLET-001',
         status: 'active',
       });
       setFeedback({
@@ -581,10 +577,10 @@ export default function ShiftScheduleModal({
 
                 <div>
                   <span className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]">
-                    {isId ? 'Gerai' : 'Outlet'}
+                    {isId ? 'Toko' : 'Store'}
                   </span>
                   <div className="flex h-10 items-center rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 text-xs font-semibold text-[var(--app-text-primary)]">
-                    <span className="truncate">{outlets[0]?.shortName || 'Khas Cepu'}</span>
+                    <span className="truncate">{storeProfile?.shortName || storeProfile?.name || 'Khas Cepu'}</span>
                   </div>
                 </div>
 
@@ -662,7 +658,6 @@ export default function ShiftScheduleModal({
                         endTime: '19:00',
                         breakMinutes: 45,
                         minStaff: 1,
-                        outletId: outlets[0]?.id || 'OUTLET-001',
                         status: 'active',
                       });
                     }}
@@ -725,7 +720,6 @@ export default function ShiftScheduleModal({
                             endTime: tpl.endTime,
                             breakMinutes: tpl.breakMinutes,
                             minStaff: tpl.minStaff,
-                            outletId: tpl.outletId,
                             status: tpl.status,
                           });
                         }}

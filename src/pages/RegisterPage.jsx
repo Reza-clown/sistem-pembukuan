@@ -113,7 +113,6 @@ export default function RegisterPage({
         fullName: cleanName,
         email: cleanEmail,
         password,
-        outletId: 'OUTLET-001',
         roleId,
       });
 
@@ -174,8 +173,8 @@ export default function RegisterPage({
               </h1>
               <p className="login-stagger login-stagger-2 text-xs leading-relaxed text-[var(--login-muted)] sm:text-sm">
                 {isId
-                  ? 'Buat akun login gerai untuk terhubung otomatis ke profil dan hak akses sistem.'
-                  : 'Create an outlet login account synced with database profiles and permissions.'}
+                  ? 'Buat akun login toko untuk terhubung otomatis ke profil dan hak akses sistem.'
+                  : 'Create a store login account synced with database profiles and permissions.'}
               </p>
             </div>
 
@@ -252,21 +251,21 @@ export default function RegisterPage({
                 </div>
               </div>
 
-              {/* Outlet & Role */}
+              {/* Store & Role */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 login-stagger login-stagger-3">
                 <div>
                   <label
-                    htmlFor="register-outlet"
+                    htmlFor="register-store"
                     className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-[var(--login-text)]"
                   >
                     <Store className="h-3.5 w-3.5 text-[var(--login-muted)]" aria-hidden="true" />
-                    <span>{isId ? 'Gerai' : 'Outlet'}</span>
+                    <span>{isId ? 'Toko' : 'Store'}</span>
                   </label>
                   <input
-                    id="register-outlet"
+                    id="register-store"
                     type="text"
                     readOnly
-                    value="Gerai Produksi Khas Cepu"
+                    value="PumpkinutFood Khas Cepu"
                     className="h-11 w-full rounded-xl border border-[var(--login-input-border)] bg-[var(--login-input-bg)] px-3 text-xs font-semibold text-[var(--login-muted)] focus:outline-none"
                   />
                 </div>

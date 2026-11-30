@@ -41,12 +41,19 @@ export function writeJsonStorage(key, value) {
 }
 
 export function pushSharedNotification(notification) {
-  const next = [
-    notification,
-    ...(Array.isArray(dbState.notifications) ? dbState.notifications : []),
-  ].slice(0, 40);
-  dbState.notifications = next;
-  emitDataSync('notifications');
-  void persistNotificationToDb(notification);
-  return next;
+  if (!notification) return [];
+  const text = `${notification.title || notification.titleId || ''} ${notification.id || ''}`.toLowerCase();
+  const inferredRoute =
+    notification.targetRoute ||
+    (text.includes('supplier') ? '/manajemen-supplier' : '/menu-inventaris');
+
+  void persistNotificationToDb({
+    ...notification,
+    title: notification.title || notification.titleId || 'Notifikasi Inventaris',
+    message: notification.message || notification.descId || '',
+    type: notification.type || 'stock',
+    targetRoute: inferredRoute,
+    targetRoles: notification.targetRoles || ['owner', 'manager', 'supervisor', 'kitchen', 'logistics'],
+  });
+  return Array.isArray(dbState.notifications) ? dbState.notifications : [];
 }

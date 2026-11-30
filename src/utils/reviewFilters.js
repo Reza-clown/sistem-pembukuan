@@ -157,7 +157,7 @@ export function deduplicateReviews(reviews = []) {
 export function filterReviews(
   reviews = [],
   filters = {},
-  outletsMap = {},
+  _storeContext = {},
   referenceDate = new Date(),
 ) {
   const {
@@ -217,7 +217,6 @@ export function filterReviews(
 
     if (q) {
       const platformMeta = getPlatformMeta(rev.platform);
-      const outletName = outletsMap[rev.outletId]?.name || 'Khas Cepu';
       const haystack = [
         rev.reviewerName,
         rev.reviewText,
@@ -227,7 +226,6 @@ export function filterReviews(
         rev.receiptNumber,
         rev.platform,
         platformMeta.label,
-        outletName,
       ]
         .filter(Boolean)
         .join(' ')

@@ -1,7 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import {
-  INVENTORY_OUTLET_CONTEXT,
   INVENTORY_UNITS,
 } from '../../constants/inventoryData';
 import { getSuppliers } from '../../services/supplierService';
@@ -114,7 +113,6 @@ export default function AddMaterialModal({
       payload,
       existingProducts,
       existingInventory,
-      INVENTORY_OUTLET_CONTEXT.outletId,
       lang,
     );
     if (!validation.isValid) {

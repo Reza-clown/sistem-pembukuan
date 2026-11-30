@@ -4,13 +4,13 @@ import {
 } from './navigationData';
 
 export const USER_PROFILE = {
-  name: 'Pengguna Gerai',
-  roleId: 'Owner Gerai',
-  roleEn: 'Outlet Owner',
-  initials: 'PG',
+  name: 'Pengguna Toko',
+  roleId: 'Owner Toko',
+  roleEn: 'Store Owner',
+  initials: 'PT',
   email: '',
-  outletName: 'Gerai Aktif',
-  outletAddress: '',
+  storeName: 'Toko Aktif',
+  storeAddress: '',
 };
 
 export const SIDEBAR_NAVIGATION = {
@@ -53,16 +53,16 @@ export const DASHBOARD_COPY = {
     searchGroupTransactions: 'Transaksi Kasir',
     searchGroupMenus: 'Menu & SKU',
     searchGroupStaff: 'Kasir & Staf',
-    notificationsTitle: 'Notifikasi Gerai',
+    notificationsTitle: 'Notifikasi Toko',
     markAllRead: 'Tandai dibaca',
-    noNotifications: 'Semua notifikasi gerai telah dibaca.',
-    profileManageAccount: 'Pengaturan Gerai',
+    noNotifications: 'Semua notifikasi toko telah dibaca.',
+    profileManageAccount: 'Pengaturan Toko',
     profileAccessControl: 'Kelola Hak Akses',
     profileHelpCenter: 'Pusat Bantuan',
     profileStatePreview: 'Simulasi State UI',
     profileSignOut: 'Keluar Sistem',
     greeting: 'Halo, Pengguna',
-    greetingSub: 'Ringkasan performa dan aktivitas gerai.',
+    greetingSub: 'Ringkasan performa dan aktivitas toko.',
     recordSaleBtn: 'Catat Transaksi',
     downloadReportBtn: 'Unduh Laporan',
     salesChartTitle: 'Penjualan & Laba Bersih',
@@ -75,7 +75,7 @@ export const DASHBOARD_COPY = {
     sortByPopular: 'Urutkan: Paling Laris',
     sortByMargin: 'Urutkan: Untung Tertinggi',
     recentTransactionsTitle: 'Catatan Kasir Terbaru',
-    recentTransactionsSub: '4 transaksi terakhir di gerai. Klik baris untuk melihat rincian.',
+    recentTransactionsSub: '4 transaksi terakhir di toko. Klik baris untuk melihat rincian.',
     viewAllBtn: 'Lihat Semua',
     showCompactBtn: 'Ringkas',
     filterStatusAll: 'Semua',
@@ -93,7 +93,7 @@ export const DASHBOARD_COPY = {
     incentiveTitle: 'Bonus Target Harian Tim',
     incentiveTargetPrefix: 'Pencapaian target',
     loadingText: 'Memuat ringkasan data pembukuan...',
-    errorTitle: 'Gagal memuat ringkasan data gerai',
+    errorTitle: 'Gagal memuat ringkasan data toko',
     errorSub:
       'Koneksi ke layanan pembukuan terputus sementara. Anda dapat mencoba memuat ulang.',
     retryBtn: 'Muat Ulang Data',
@@ -118,10 +118,10 @@ export const DASHBOARD_COPY = {
     searchGroupTransactions: 'Cashier Transactions',
     searchGroupMenus: 'Menu & SKU',
     searchGroupStaff: 'Cashiers & Staff',
-    notificationsTitle: 'Outlet Notifications',
+    notificationsTitle: 'Store Notifications',
     markAllRead: 'Mark all read',
-    noNotifications: 'All outlet notifications are up to date.',
-    profileManageAccount: 'Outlet Settings',
+    noNotifications: 'All store notifications are up to date.',
+    profileManageAccount: 'Store Settings',
     profileAccessControl: 'Access Control',
     profileHelpCenter: 'Help Center',
     profileStatePreview: 'UI State Preview',
@@ -140,7 +140,7 @@ export const DASHBOARD_COPY = {
     sortByPopular: 'Sort: Most Sold',
     sortByMargin: 'Sort: Highest Profit',
     recentTransactionsTitle: 'Recent Register Entries',
-    recentTransactionsSub: 'Latest 4 outlet entries. Click any row to view receipt details.',
+    recentTransactionsSub: 'Latest 4 store entries. Click any row to view receipt details.',
     viewAllBtn: 'View All',
     showCompactBtn: 'Compact',
     filterStatusAll: 'All',
@@ -158,7 +158,7 @@ export const DASHBOARD_COPY = {
     incentiveTitle: 'Team Daily Bonus',
     incentiveTargetPrefix: 'Daily target reached',
     loadingText: 'Loading bookkeeping summary...',
-    errorTitle: 'Unable to load outlet summary',
+    errorTitle: 'Unable to load store summary',
     errorSub:
       'Temporary connection interruption to the ledger service. Please try again.',
     retryBtn: 'Retry Loading',
@@ -767,42 +767,6 @@ export const BEST_STAFF = [
   },
 ];
 
-export const INITIAL_NOTIFICATIONS = [
-  {
-    id: 'notif-1',
-    titleId: 'Setoran Penjualan Rekening BCA Tercatat',
-    titleEn: 'BCA Sales Transfer Recorded',
-    descId: 'Dana masuk sebesar Rp 4.250.000 ke Rekening BCA •••• 8821.',
-    descEn: 'Incoming transfer of Rp 4,250,000 to BCA Account •••• 8821.',
-    timeId: '12 menit lalu',
-    timeEn: '12 mins ago',
-    unread: true,
-    type: 'success',
-  },
-  {
-    id: 'notif-2',
-    titleId: 'Peringatan Stok Bahan Pie Labu Keju Melt',
-    titleEn: 'Low Ingredient Alert: Pie Labu Keju Melt',
-    descId: 'Stok cream cheese melt tersisa untuk 14 porsi shift malam.',
-    descEn: 'Cream cheese melt stock remaining for 14 evening portions.',
-    timeId: '45 menit lalu',
-    timeEn: '45 mins ago',
-    unread: true,
-    type: 'warning',
-  },
-  {
-    id: 'notif-3',
-    titleId: 'Transaksi #TRX-8441573 Menunggu Verifikasi',
-    titleEn: 'Transaction #TRX-8441573 Awaiting Confirmation',
-    descId: 'Pesanan Meja 04 oleh Peterson Jack belum dikonfirmasi lunas.',
-    descEn: 'Table 04 order by Peterson Jack is awaiting payment confirmation.',
-    timeId: '1 jam lalu',
-    timeEn: '1 hour ago',
-    unread: false,
-    type: 'info',
-  },
-];
-
 export const MODULE_CONTEXT_INFO = {
   'pos-entry': {
     titleId: 'Catat Transaksi Kasir (POS)',
@@ -824,9 +788,9 @@ export const MODULE_CONTEXT_INFO = {
     titleId: 'Menu & Inventaris Resep',
     titleEn: 'Menu & Recipe Inventory',
     descId:
-      'Pantau HPP bahan baku kuliner, margin per porsi, dan ketersediaan stok gerai.',
+      'Pantau HPP bahan baku kuliner, margin per porsi, dan ketersediaan stok toko.',
     descEn:
-      'Monitor culinary ingredient COGS, portion margins, and active outlet stock.',
+      'Monitor culinary ingredient COGS, portion margins, and active store stock.',
   },
   suppliers: {
     titleId: 'Manajemen Supplier & Pemasok',
@@ -837,8 +801,8 @@ export const MODULE_CONTEXT_INFO = {
       'Manage ingredient and packaging suppliers integrated with Purchase Orders, goods receipt, stock, and financial reports.',
   },
   staff: {
-    titleId: 'Tim Gerai & Performa Staf',
-    titleEn: 'Outlet Team & Staff Performance',
+    titleId: 'Tim Toko & Performa Staf',
+    titleEn: 'Store Team & Staff Performance',
     descId:
       'Tinjau pencapaian transaksi per shift kasir, akurasi kas, dan distribusi insentif harian.',
     descEn:
@@ -848,21 +812,21 @@ export const MODULE_CONTEXT_INFO = {
     titleId: 'Laporan Keuangan & Laba-Rugi',
     titleEn: 'Financial & Profit-Loss Reports',
     descId:
-      'Rekapitulasi omzet, HPP, dan margin bersih gerai yang siap diekspor dalam format CSV pembukuan.',
+      'Rekapitulasi omzet, HPP, dan margin bersih toko yang siap diekspor dalam format CSV pembukuan.',
     descEn:
-      'Consolidated outlet revenue, COGS, and net margin ready for CSV bookkeeping export.',
+      'Consolidated store revenue, COGS, and net margin ready for CSV bookkeeping export.',
   },
   reviews: {
     titleId: 'Ulasan & Kepuasan Pelanggan',
     titleEn: 'Customer Reviews & Satisfaction',
     descId:
-      'Indeks kepuasan layanan gerai saat ini berada pada skor rata-rata 4,9/5 dari pelanggan kasir dan GoFood.',
+      'Indeks kepuasan layanan toko saat ini berada pada skor rata-rata 4,9/5 dari pelanggan kasir dan GoFood.',
     descEn:
-      'Current outlet satisfaction score averages 4.9/5 across dine-in and delivery channels.',
+      'Current store satisfaction score averages 4.9/5 across dine-in and delivery channels.',
   },
   'outlet-settings': {
-    titleId: 'Pengaturan Gerai Khas Cepu',
-    titleEn: 'Khas Cepu Outlet Settings',
+    titleId: 'Pengaturan Toko Khas Cepu',
+    titleEn: 'Khas Cepu Store Settings',
     descId:
       'Lokasi produksi: Jl. Giyanti 40, Kali Gagakan, Ngroto, Kec. Cepu, Kab. Blora, Jawa Tengah. Jam operasional 07:00 - 22:00 WIB, pajak PB1 10%.',
     descEn:

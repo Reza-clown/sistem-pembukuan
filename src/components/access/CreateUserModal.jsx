@@ -240,7 +240,7 @@ export default function CreateUserModal({
                   if (errors.position) setErrors((p) => ({ ...p, position: '' }));
                 }}
                 onBlur={() => handleFieldBlur('position')}
-                placeholder={isId ? 'Contoh: Supervisor Gerai' : 'e.g. Outlet Supervisor'}
+                placeholder={isId ? 'Contoh: Supervisor Toko' : 'e.g. Store Supervisor'}
                 className={inputCls}
               />
               {errors.position && (

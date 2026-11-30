@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../../context/authStore';
+import { useNotifications } from '../../context/notificationStore';
 import { canAccessMenu } from '../../constants/permissions';
 import { DATA_SYNC_EVENT } from '../../lib/workspaceSync';
 import { resolveActiveUserIdentity } from '../../utils/userIdentity';
@@ -36,9 +37,6 @@ export default function Topbar({
   transactions,
   menus,
   staff,
-  notifications,
-  onMarkAllNotificationsRead,
-  onMarkNotificationRead,
   onOpenMobileSidebar,
   onSelectMenu,
   onInspectTransaction,
@@ -52,7 +50,7 @@ export default function Topbar({
     user,
     profile,
     staffMember,
-    activeOutlet,
+    storeSettings: authStoreSettings,
     roleInfo,
     userIdentity,
     permissions,
@@ -63,12 +61,12 @@ export default function Topbar({
   const [searchOpen, setSearchOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [outletSettings, setOutletSettings] = useState(() => getOutletSettings());
+  const [storeSettings, setStoreSettings] = useState(() => getOutletSettings());
   const [catalogProducts, setCatalogProducts] = useState(() => getProducts());
 
   useEffect(() => {
     const syncSettings = (event) => {
-      setOutletSettings(event?.detail || getOutletSettings());
+      setStoreSettings(event?.detail || getOutletSettings());
     };
     const syncProducts = (event) => {
       setCatalogProducts(
@@ -76,7 +74,7 @@ export default function Topbar({
       );
     };
     const syncAll = () => {
-      setOutletSettings(getOutletSettings());
+      setStoreSettings(getOutletSettings());
       setCatalogProducts(getProducts());
     };
     window.addEventListener(OUTLET_SETTINGS_UPDATED_EVENT, syncSettings);
@@ -90,14 +88,14 @@ export default function Topbar({
   }, []);
 
   const profileMeta = useMemo(() => {
+    const activeSettings = storeSettings || authStoreSettings;
     const resolved =
       userIdentity ||
       resolveActiveUserIdentity({
         user,
         profile,
         staffMember,
-        activeOutlet,
-        outletSettings,
+        storeSettings: activeSettings,
         roleInfo,
       });
 
@@ -107,23 +105,21 @@ export default function Topbar({
       roleEn: resolved.roleLabelEn,
       initials: resolved.initials,
       email: resolved.email || '-',
-      outletName:
-        outletSettings?.profile?.displayName ||
-        activeOutlet?.displayName ||
-        activeOutlet?.name ||
-        resolved.outletName,
-      outletAddress:
-        outletSettings?.profile?.address ||
-        activeOutlet?.address ||
-        resolved.outletAddress,
+      storeName:
+        activeSettings?.profile?.displayName ||
+        activeSettings?.profile?.name ||
+        resolved.storeName,
+      storeAddress:
+        activeSettings?.profile?.address ||
+        resolved.storeAddress,
     };
   }, [
     userIdentity,
     user,
     profile,
     staffMember,
-    activeOutlet,
-    outletSettings,
+    authStoreSettings,
+    storeSettings,
     roleInfo,
   ]);
 
@@ -131,10 +127,13 @@ export default function Topbar({
   const notifWrapRef = useRef(null);
   const profileWrapRef = useRef(null);
 
-  const safeNotifications = useMemo(
-    () => (Array.isArray(notifications) ? notifications : []),
-    [notifications],
-  );
+  const {
+    notifications: safeNotifications,
+    unreadCount,
+    isBellPulsing,
+    markAllAsRead,
+    openNotification,
+  } = useNotifications();
   const safeMenus = useMemo(() => (Array.isArray(menus) ? menus : []), [menus]);
   const safeTransactions = useMemo(
     () => (Array.isArray(transactions) ? transactions : []),
@@ -143,11 +142,6 @@ export default function Topbar({
   const safeStaff = useMemo(
     () => (Array.isArray(staff) ? staff : staff ? [staff] : []),
     [staff],
-  );
-
-  const unreadCount = useMemo(
-    () => safeNotifications.filter((item) => item.unread).length,
-    [safeNotifications],
   );
 
   const enrichedMenus = useMemo(() => {
@@ -492,7 +486,7 @@ export default function Topbar({
               }
               className={`app-notif-btn focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
                 unreadCount > 0 ? 'has-unread' : ''
-              }`}
+              } ${isBellPulsing ? 'is-pulsing' : ''}`}
             >
               <Bell
                 className="app-notif-bell-icon h-[18px] w-[18px]"
@@ -501,10 +495,14 @@ export default function Topbar({
               {unreadCount > 0 && (
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute right-2 top-2 flex h-2 w-2"
+                  className="pointer-events-none absolute -right-1 -top-1 flex items-center justify-center"
                 >
-                  <span className="app-notif-ping" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-[var(--app-primary)] ring-2 ring-[var(--app-card-bg)]" />
+                  {isBellPulsing && (
+                    <span className="absolute inset-0 animate-ping rounded-full bg-[var(--app-primary)] opacity-75" />
+                  )}
+                  <span className="relative inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--app-primary)] px-1 text-[10px] font-extrabold leading-none text-white ring-2 ring-[var(--app-card-bg)] tabular-nums">
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
                 </span>
               )}
             </button>
@@ -529,7 +527,7 @@ export default function Topbar({
                   {unreadCount > 0 && (
                     <button
                       type="button"
-                      onClick={onMarkAllNotificationsRead}
+                      onClick={() => void markAllAsRead()}
                       className="btn-press inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-xs font-semibold text-[var(--app-primary-accent)] hover:underline"
                     >
                       <Check className="h-3.5 w-3.5" aria-hidden="true" />
@@ -538,13 +536,13 @@ export default function Topbar({
                   )}
                 </div>
 
-                {notifications.length === 0 ? (
+                {safeNotifications.length === 0 ? (
                   <p className="py-6 text-center text-xs text-[var(--app-text-secondary)]">
                     {copy.noNotifications}
                   </p>
                 ) : (
                   <ul className="space-y-1.5 max-h-[300px] overflow-y-auto">
-                    {notifications.map((notif, index) => (
+                    {safeNotifications.map((notif, index) => (
                       <li
                         key={notif.id}
                         style={{ '--notif-i': Math.min(index, 6) }}
@@ -552,7 +550,10 @@ export default function Topbar({
                       >
                         <button
                           type="button"
-                          onClick={() => onMarkNotificationRead(notif.id)}
+                          onClick={() => {
+                            setNotifOpen(false);
+                            void openNotification(notif);
+                          }}
                           className={`w-full rounded-xl p-2.5 text-left transition-colors ${
                             notif.unread
                               ? 'bg-[var(--app-primary-light)]/75 hover:bg-[var(--app-primary-light)]'
@@ -635,10 +636,10 @@ export default function Topbar({
                     {profileMeta.email}
                   </p>
                   <p className="mt-1 text-[10px] font-semibold text-[var(--app-primary-accent)]">
-                    {profileMeta.outletName}
+                    {profileMeta.storeName}
                   </p>
                   <p className="mt-0.5 text-[10px] leading-snug text-[var(--app-text-muted)]">
-                    {profileMeta.outletAddress}
+                    {profileMeta.storeAddress}
                   </p>
                 </div>
 

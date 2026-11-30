@@ -34,7 +34,6 @@ import {
   getDashboardSnapshot,
 } from '../services/dashboardService';
 import {
-  addSharedNotification,
   createTransaction,
   getRecentTransactions,
   getSharedNotifications,
@@ -42,8 +41,6 @@ import {
   markSharedNotificationRead,
   voidTransaction,
 } from '../services/transactionService';
-import { getTaxSummary } from '../services/taxService';
-import { getTodayWibKey } from '../utils/dateFormatter';
 import { useAuth } from '../context/authStore';
 import { getActiveActorName } from '../utils/userIdentity';
 import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
@@ -187,10 +184,11 @@ export default function DashboardPage({
 }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { userIdentity, session, activeOutlet } = useAuth();
+  const { userIdentity, session, permissions: authPermissions } = useAuth();
+  const canCreateTx = authPermissions ? Boolean(authPermissions.create) : true;
+  const canExportReport = authPermissions ? Boolean(authPermissions.export) : true;
   const baseCopy = DASHBOARD_COPY[lang] || DASHBOARD_COPY.ID;
   const [liveSettings, setLiveSettings] = useState(() => getOutletSettings());
-  const activeOutletId = activeOutlet?.id || session?.outletId || 'OUTLET-001';
 
   const copy = useMemo(() => {
     const activeName =
@@ -271,67 +269,11 @@ export default function DashboardPage({
     window.addEventListener(DATA_SYNC_EVENT, syncWorkspace);
 
     let active = true;
-    void fetchOutletSettings(activeOutletId)
+    void fetchOutletSettings()
       .then((fresh) => {
-        if (!active || !fresh) return;
-        setLiveSettings(fresh);
-
-        const taxEnabled =
-          fresh.taxEnabled !== undefined
-            ? Boolean(fresh.taxEnabled)
-            : fresh.taxScheme !== 'NON_PAJAK';
-        if (!taxEnabled || fresh.notifications?.taxDueReminder === false) {
-          return;
+        if (active && fresh) {
+          setLiveSettings(fresh);
         }
-
-        const todayKey = getTodayWibKey();
-        const todayDay = Number.parseInt(todayKey.slice(8, 10), 10) || 1;
-        const monthKey = todayKey.slice(0, 7);
-        const dueDay = Math.max(
-          1,
-          Math.min(
-            28,
-            Number.parseInt(
-              fresh.taxDueDay ?? fresh.taxExtras?.taxDueDay ?? 15,
-              10,
-            ) || 15,
-          ),
-        );
-        const reminderWindow = Math.max(
-          5,
-          Number.parseInt(fresh.notifications?.taxReminderDaysBefore ?? 5, 10) || 5,
-        );
-        const daysRemaining = dueDay - todayDay;
-        if (daysRemaining < 0 || daysRemaining > reminderWindow) return;
-
-        const notifId = `notif-tax-due-${activeOutletId}-${monthKey}`;
-        if (getSharedNotifications().some((n) => n.id === notifId)) return;
-
-        const summary = getTaxSummary({
-          periodKey: monthKey,
-          outletId: activeOutletId,
-        });
-        if (summary?.complianceStatus === 'compliant') return;
-
-        const taxCode = fresh.taxLabel || fresh.taxExtras?.taxLabel || 'PB1';
-        const nextList = addSharedNotification({
-          id: notifId,
-          titleId: `Pengingat Jatuh Tempo Pajak (${taxCode})`,
-          titleEn: `Tax Due Date Reminder (${taxCode})`,
-          descId:
-            daysRemaining === 0
-              ? `Hari ini jatuh tempo setor/lapor ${taxCode} (tgl ${dueDay}).`
-              : `Jatuh tempo ${taxCode} H-${daysRemaining} (tgl ${dueDay} bulan ini).`,
-          descEn:
-            daysRemaining === 0
-              ? `${taxCode} tax payment is due today (day ${dueDay}).`
-              : `${taxCode} tax payment due in ${daysRemaining} day(s) (day ${dueDay}).`,
-          timeId: `Jatuh tempo tgl ${dueDay}`,
-          timeEn: `Due day ${dueDay}`,
-          unread: true,
-          type: 'warning',
-        });
-        setNotifications(nextList);
       })
       .catch(() => {});
 
@@ -343,7 +285,7 @@ export default function DashboardPage({
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       if (loadTimerRef.current) clearTimeout(loadTimerRef.current);
     };
-  }, [activeOutletId]);
+  }, []);
 
   const snapshot = useMemo(() => {
     void syncRevision;
@@ -680,7 +622,7 @@ export default function DashboardPage({
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-            {activeMenu === 'transactions' && (
+            {activeMenu === 'transactions' && canCreateTx && (
               <button
                 type="button"
                 onClick={() => navigate('/catat-transaksi?type=expense')}
@@ -698,7 +640,7 @@ export default function DashboardPage({
                 {isId ? 'Buka Pusat Bantuan' : 'Open Help Center'}
               </button>
             )}
-            {activeMenu === 'reports' && (
+            {activeMenu === 'reports' && canExportReport && (
               <button
                 type="button"
                 onClick={handleDownloadReport}
@@ -727,6 +669,8 @@ export default function DashboardPage({
         onChangePeriod={handleChangePeriod}
         onOpenRecordSale={() => navigate('/catat-transaksi')}
         onDownloadReport={handleDownloadReport}
+        canCreateTransaction={canCreateTx}
+        canExportReport={canExportReport}
       />
 
       {/* Explicit Loading / Error / Empty States */}

@@ -59,6 +59,7 @@ export default function LoginForm({
   setDarkMode,
   onAuthenticate,
   onAuthSuccess,
+  externalAuthError = '',
 }) {
   const t = COPY[lang === 'EN' ? 'EN' : 'ID'];
   const isEn = lang === 'EN';
@@ -70,6 +71,7 @@ export default function LoginForm({
   const [emailError, setEmailError] = useState('');
   const [passwordError, setPasswordError] = useState('');
   const [authError, setAuthError] = useState('');
+  const [dismissedExternalError, setDismissedExternalError] = useState('');
   const [submitState, setSubmitState] = useState('idle'); // 'idle' | 'loading' | 'done'
 
   const emailWrapRef = useRef(null);
@@ -77,6 +79,12 @@ export default function LoginForm({
   const emailInputRef = useRef(null);
   const passwordInputRef = useRef(null);
   const doneTimerRef = useRef(null);
+
+  const displayedAuthError =
+    authError ||
+    (externalAuthError && externalAuthError !== dismissedExternalError
+      ? externalAuthError
+      : '');
 
   useEffect(() => {
     return () => {
@@ -90,12 +98,14 @@ export default function LoginForm({
     setEmail(event.target.value);
     if (emailError) setEmailError('');
     if (authError) setAuthError('');
+    if (externalAuthError) setDismissedExternalError(externalAuthError);
   };
 
   const handlePasswordChange = (event) => {
     setPassword(event.target.value);
     if (passwordError) setPasswordError('');
     if (authError) setAuthError('');
+    if (externalAuthError) setDismissedExternalError(externalAuthError);
   };
 
   const handleSubmit = async (event) => {
@@ -152,7 +162,7 @@ export default function LoginForm({
       setSubmitState('done');
       const delayMs = prefersReducedMotion() ? 60 : 550;
       doneTimerRef.current = window.setTimeout(() => {
-        onAuthSuccess(result.user);
+        onAuthSuccess(result);
       }, delayMs);
     } catch {
       setSubmitState('idle');
@@ -181,9 +191,9 @@ export default function LoginForm({
         <h1 className="login-title login-stagger login-stagger-1">{t.title}</h1>
         <p className="login-sub login-stagger login-stagger-2">{t.subtitle}</p>
 
-        {authError && (
+        {displayedAuthError && (
           <div className="login-alert" role="alert">
-            {authError}
+            {displayedAuthError}
           </div>
         )}
 

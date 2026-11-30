@@ -144,7 +144,6 @@ export async function createManualReview(
 
   const draft = {
     id: generateNextReviewId(current),
-    outletId: payload.outletId || dbState.activeOutletId || 'OUTLET-001',
     platform,
     externalReviewId,
     reviewerName,
@@ -155,7 +154,7 @@ export async function createManualReview(
     originalRating,
     originalScale,
     productId: payload.productId || null,
-    productName: sanitizeReviewText(payload.productName) || 'Menu Gerai Khas Cepu',
+    productName: sanitizeReviewText(payload.productName) || 'Menu Toko Khas Cepu',
     transactionId: payload.transactionId || null,
     receiptNumber: payload.receiptNumber || null,
     reviewText,
@@ -288,7 +287,6 @@ export async function importReviewsFromCsv(
   let duplicateCount = 0;
   const errors = [];
   const nowIso = getCurrentIsoNowWib();
-  const outletId = dbState.activeOutletId || 'OUTLET-001';
 
   for (let rowIdx = 1; rowIdx < lines.length; rowIdx += 1) {
     const cols = parseCsvLine(lines[rowIdx]);
@@ -324,7 +322,6 @@ export async function importReviewsFromCsv(
 
     const newItem = {
       id: generateNextReviewId(workingList),
-      outletId,
       platform,
       externalReviewId: extId,
       reviewerName,

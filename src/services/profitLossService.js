@@ -22,7 +22,6 @@ export function getProfitLossReport({
   period = 'month',
   customStartDate = '',
   customEndDate = '',
-  outletId = 'OUTLET-001',
   referenceDate = new Date(),
   isEmptySimulation = false,
 } = {}) {
@@ -44,7 +43,6 @@ export function getProfitLossReport({
     customStartDate,
     customEndDate,
     referenceDate,
-    outletId,
     isEmptySimulation,
   });
 

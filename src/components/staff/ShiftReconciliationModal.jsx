@@ -18,7 +18,7 @@ export default function ShiftReconciliationModal({
   initialMode = 'close', // 'open' | 'reconcile' | 'handover' | 'close'
   cashierShift,
   staffList,
-  outlets,
+  storeProfile = null,
   shiftTemplates,
   onOpenShift,
   onReconcileOrClose,
@@ -41,7 +41,6 @@ export default function ShiftReconciliationModal({
   // Open shift form
   const [openForm, setOpenForm] = useState(() => ({
     cashierId: cashierCandidates[1]?.id || cashierCandidates[0]?.id || 'STF-014',
-    outletId: outlets[0]?.id || 'OUTLET-001',
     drawerCode: 'Laci #01',
     openingCashBalance: 500000,
     shiftScheduleLabel: 'Pagi (08:00 - 16:00)',
@@ -95,11 +94,9 @@ export default function ShiftReconciliationModal({
     setIsSaving(true);
     try {
       const chosenCashier = staffList.find((s) => s.id === openForm.cashierId);
-      const chosenOutlet = outlets.find((o) => o.id === openForm.outletId);
       await onOpenShift({
         ...openForm,
         cashierName: chosenCashier?.name || 'Siti Aminah',
-        outletName: chosenOutlet?.shortName || 'Khas Cepu',
       });
       onClose();
     } catch (err) {
@@ -151,8 +148,14 @@ export default function ShiftReconciliationModal({
     }
   };
 
-  const selectedOutletObj =
-    outlets.find((o) => o.id === openForm.outletId) || outlets[0];
+  const activeStoreName =
+    storeProfile?.displayName ||
+    storeProfile?.name ||
+    'PumpkinutFood Khas Cepu';
+  const storeDrawers =
+    Array.isArray(storeProfile?.drawers) && storeProfile.drawers.length > 0
+      ? storeProfile.drawers
+      : ['Laci #01', 'Laci #02'];
 
   return (
     <InventoryModalShell
@@ -173,8 +176,8 @@ export default function ShiftReconciliationModal({
       subtitle={
         mode === 'open'
           ? isId
-            ? 'Tetapkan kasir bertugas, gerai, nomor laci, dan modal awal uang tunai.'
-            : 'Assign active cashier, outlet, drawer station, and opening cash float.'
+            ? 'Tetapkan kasir bertugas, nomor laci, dan modal awal uang tunai.'
+            : 'Assign active cashier, drawer station, and opening cash float.'
           : isId
             ? 'Hanya transaksi tunai yang memengaruhi kas laci. Saldo sistem tidak diubah otomatis jika ada selisih.'
             : 'Only physical cash alters drawer balance. System totals remain unchanged on variance.'
@@ -206,12 +209,10 @@ export default function ShiftReconciliationModal({
 
             <div>
               <span className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]">
-                {isId ? 'Lokasi Produksi' : 'Production Outlet'}
+                {isId ? 'Toko Operasional' : 'Operating Store'}
               </span>
               <div className="flex h-10 items-center rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 text-xs font-semibold text-[var(--app-text-primary)]">
-                <span className="truncate">
-                  {selectedOutletObj?.name || 'Gerai Produksi Khas Cepu'}
-                </span>
+                <span className="truncate">{activeStoreName}</span>
               </div>
             </div>
 
@@ -226,7 +227,7 @@ export default function ShiftReconciliationModal({
                 }
                 className="h-10 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-semibold text-[var(--app-text-primary)]"
               >
-                {(selectedOutletObj?.drawers || ['Laci #01', 'Laci #02']).map((d) => (
+                {storeDrawers.map((d) => (
                   <option key={d} value={d}>
                     {d}
                   </option>

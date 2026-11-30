@@ -39,9 +39,8 @@ export function getTaxPayments() {
 
 export async function fetchTaxData() {
   const client = requireSupabaseClient();
-  const outletId = dbState.activeOutletId || 'OUTLET-001';
   const [cfgRes, payRes] = await Promise.all([
-    client.from('tax_configs').select('*').eq('outlet_id', outletId).maybeSingle(),
+    client.from('tax_configs').select('*').limit(1).maybeSingle(),
     client.from('tax_payments').select('*').order('payment_date', { ascending: false }),
   ]);
 
@@ -50,8 +49,8 @@ export async function fetchTaxData() {
     throw new Error(
       formatSupabaseError(
         err,
-        'Gagal memuat data pajak gerai dari database.',
-        'Failed to load outlet tax data from database.',
+        'Gagal memuat data pajak toko dari database.',
+        'Failed to load store tax data from database.',
       ),
     );
   }
@@ -68,10 +67,9 @@ export function getTaxSummary({
   plSummary,
   periodKey = getCurrentMonthPeriodKey(),
   period = 'month',
-  outletId = null,
   isEmptySimulation = false,
 } = {}) {
-  const settings = dbState.outletSettings || {};
+  const settings = dbState.storeSettings || {};
   const rawCfg = getTaxConfig();
   const config = {
     ...rawCfg,
@@ -105,13 +103,9 @@ export function getTaxSummary({
     };
   }
 
-  const targetOutletId = outletId || dbState.activeOutletId || 'OUTLET-001';
   const bounds = getFinancialPeriodBounds(period);
   const periodTransactions = getRecentTransactions().filter((trx) => {
     if (trx.status !== 'completed' || trx.type !== 'income') return false;
-    if (targetOutletId && targetOutletId !== 'all' && trx.outletId && trx.outletId !== targetOutletId) {
-      return false;
-    }
     const ts = getTransactionTimestampMs(trx);
     return ts >= bounds.startMs && ts <= bounds.endMs;
   });
@@ -210,11 +204,10 @@ export async function updateTaxConfig(
   }
 
   const current = getTaxConfig();
-  const outletId = current.outletId || dbState.activeOutletId || 'OUTLET-001';
   const schemeMeta = TAX_SCHEME_OPTIONS.find((s) => s.id === payload.schemeId);
   const draft = {
     ...current,
-    outletId,
+    id: 1,
     schemeId: payload.schemeId || current.schemeId,
     taxNameId: String(payload.taxNameId || schemeMeta?.labelId || current.taxNameId).trim(),
     taxNameEn: String(payload.taxNameEn || schemeMeta?.labelEn || current.taxNameEn).trim(),
@@ -236,7 +229,7 @@ export async function updateTaxConfig(
 
   const { data, error } = await client
     .from('tax_configs')
-    .upsert(mapTaxConfigToDb(draft), { onConflict: 'outlet_id' })
+    .upsert(mapTaxConfigToDb(draft), { onConflict: 'id' })
     .select('*')
     .single();
 
@@ -274,7 +267,6 @@ export async function recordTaxPayment(
 
   const draft = {
     id: `TAX-${period.replace('-', '')}-${Date.now().toString().slice(-3)}`,
-    outletId: config.outletId || dbState.activeOutletId || 'OUTLET-001',
     period,
     schemeId: config.schemeId,
     taxTypeId: `${config.shortCode} (${config.taxNameId} ${config.ratePct}%)`,

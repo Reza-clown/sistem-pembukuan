@@ -7,9 +7,8 @@ import { validateProductImageUrl } from './productImageValidation';
 
 const SKU_PATTERN = /^[A-Za-z0-9\-_]{3,24}$/;
 
-export function isSkuUniqueInOutlet(
+export function isSkuUniqueInStore(
   sku,
-  outletId,
   existingProducts = [],
   existingInventory = [],
   excludeId = null,
@@ -20,7 +19,6 @@ export function isSkuUniqueInOutlet(
   const usedInProducts = existingProducts.some(
     (item) =>
       item.id !== excludeId &&
-      (item.outletId || 'OUTLET-001') === outletId &&
       String(item.sku ?? '').trim().toLowerCase() === normalized,
   );
   if (usedInProducts) return false;
@@ -28,7 +26,6 @@ export function isSkuUniqueInOutlet(
   const usedInInventory = existingInventory.some(
     (item) =>
       item.id !== excludeId &&
-      (item.outletId || 'OUTLET-001') === outletId &&
       String(item.sku ?? '').trim().toLowerCase() === normalized,
   );
   return !usedInInventory;
@@ -38,7 +35,6 @@ export function validateProductForm(
   formData,
   existingProducts = [],
   existingInventory = [],
-  outletId = 'OUTLET-001',
   lang = 'ID',
 ) {
   const errors = {};
@@ -61,17 +57,16 @@ export function validateProductForm(
       ? 'SKU hanya boleh huruf, angka, tanda hubung (-), atau garis bawah (3-24 karakter).'
       : 'SKU may only contain letters, numbers, hyphens, or underscores (3-24 chars).';
   } else if (
-    !isSkuUniqueInOutlet(
+    !isSkuUniqueInStore(
       sku,
-      outletId,
       existingProducts,
       existingInventory,
       formData.id,
     )
   ) {
     errors.sku = isId
-      ? `Kode SKU "${sku}" sudah digunakan di gerai ini.`
-      : `SKU "${sku}" is already used in this outlet.`;
+      ? `Kode SKU "${sku}" sudah digunakan di toko ini.`
+      : `SKU "${sku}" is already used in this store.`;
   }
 
   if (!formData.categoryId) {
@@ -132,7 +127,6 @@ export function validateMaterialForm(
   formData,
   existingProducts = [],
   existingInventory = [],
-  outletId = 'OUTLET-001',
   lang = 'ID',
 ) {
   const errors = {};
@@ -157,17 +151,16 @@ export function validateMaterialForm(
       ? 'SKU hanya boleh huruf, angka, tanda hubung (-), atau garis bawah (3-24 karakter).'
       : 'SKU may only contain letters, numbers, hyphens, or underscores (3-24 chars).';
   } else if (
-    !isSkuUniqueInOutlet(
+    !isSkuUniqueInStore(
       sku,
-      outletId,
       existingProducts,
       existingInventory,
       formData.id,
     )
   ) {
     errors.sku = isId
-      ? `Kode SKU "${sku}" sudah digunakan di gerai ini.`
-      : `SKU "${sku}" is already used in this outlet.`;
+      ? `Kode SKU "${sku}" sudah digunakan di toko ini.`
+      : `SKU "${sku}" is already used in this store.`;
   }
 
   if (!formData.categoryId) {

@@ -28,7 +28,7 @@ import ReviewExportModal from '../components/reviews/ReviewExportModal';
 import { DASHBOARD_COPY } from '../constants/dashboardData';
 import { REVIEW_COPY } from '../constants/reviewData';
 import { getProducts, PRODUCTS_UPDATED_EVENT } from '../services/productService';
-import { getStaffMembers, getOutlets } from '../services/staffService';
+import { getStaffMembers, getStoreProfile } from '../services/staffService';
 import { getStaffEffectivePermissions } from '../services/permissionService';
 import {
   getRecentTransactions,
@@ -185,8 +185,7 @@ export default function UlasanKepuasanPage({
 
   const { session, userIdentity, permissions: authPermissions } = useAuth();
   // Core data & context
-  const [outlets] = useState(() => getOutlets());
-  const activeOutletId = session?.outletId || outlets[0]?.id || 'OUTLET-001';
+  const [storeProfile] = useState(() => getStoreProfile());
   const [staffList] = useState(() => getStaffMembers());
   const [products, setProducts] = useState(() => getProducts());
   const [transactions] = useState(() => getRecentTransactions());
@@ -290,12 +289,6 @@ export default function UlasanKepuasanPage({
     actorPermissions.create || actorPermissions.staff_management,
   );
 
-  const outletsMap = useMemo(
-    () => Object.fromEntries(outlets.map((o) => [o.id, o])),
-    [outlets],
-  );
-  const activeOutlet = outletsMap[activeOutletId] || outlets[0];
-
   const isEmptySimulation = uiState === 'empty';
   const effectiveReviews = useMemo(
     () => (isEmptySimulation ? [] : reviews),
@@ -350,7 +343,6 @@ export default function UlasanKepuasanPage({
     const scoped = effectiveReviews.filter(
       (r) =>
         !r.isArchived &&
-        r.outletId === activeOutletId &&
         isReviewInDateBounds(r, startKey, endKey),
     );
     return {
@@ -367,13 +359,12 @@ export default function UlasanKepuasanPage({
     customStartDate,
     customEndDate,
     referenceDate,
-    activeOutletId,
   ]);
 
   const filteredReviews = useMemo(
     () =>
       filterReviews(
-        effectiveReviews.filter((r) => r.outletId === activeOutletId),
+        effectiveReviews,
         {
           activeTab,
           channelFilter,
@@ -385,12 +376,11 @@ export default function UlasanKepuasanPage({
           customEndDate,
           searchQuery: debouncedSearch,
         },
-        outletsMap,
+        {},
         referenceDate,
       ),
     [
       effectiveReviews,
-      activeOutletId,
       activeTab,
       channelFilter,
       ratingFilter,
@@ -400,7 +390,6 @@ export default function UlasanKepuasanPage({
       customStartDate,
       customEndDate,
       debouncedSearch,
-      outletsMap,
       referenceDate,
     ],
   );
@@ -469,7 +458,7 @@ export default function UlasanKepuasanPage({
   const reloadReviewsData = useCallback(async () => {
     setUiState('loading');
     try {
-      const res = await fetchReviews({ period, outletId: activeOutletId });
+      const res = await fetchReviews({ period });
       setReviews(res.reviews);
       setIntegrations(getReviewIntegrations());
       setWebhookLogs(getWebhookLogs());
@@ -479,7 +468,7 @@ export default function UlasanKepuasanPage({
     } catch {
       setUiState('error');
     }
-  }, [period, activeOutletId]);
+  }, [period]);
 
   const handleBatchAnalyze = async () => {
     if (isAnalyzingBatch) return;
@@ -697,7 +686,7 @@ export default function UlasanKepuasanPage({
   const handleRunExport = async (exportArgs) => {
     const res = await exportReviewsReport({
       ...exportArgs,
-      outletName: activeOutlet?.name || 'Gerai Produksi Khas Cepu',
+      outletName: storeProfile?.displayName || storeProfile?.name || 'PumpkinutFood Khas Cepu',
       permissions: actorPermissions,
       lang,
     });
@@ -880,7 +869,7 @@ export default function UlasanKepuasanPage({
             <h1 className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] sm:text-[28px]">
               {copy.pageTitle}
             </h1>
-            <SingleOutletBadge outlet={activeOutlet} lang={lang} />
+            <SingleOutletBadge lang={lang} />
           </div>
 
           <p className="mt-1 text-sm text-[var(--app-text-secondary)]">
@@ -1177,7 +1166,7 @@ export default function UlasanKepuasanPage({
         <ReviewDetailDrawer
           key={detailReview.id}
           review={detailReview}
-          outletName={activeOutlet?.name || 'Gerai Produksi Khas Cepu'}
+          outletName={storeProfile?.displayName || storeProfile?.name || 'PumpkinutFood Khas Cepu'}
           transactions={transactions}
           complaints={complaints}
           onClose={() => setDetailReviewId(null)}
@@ -1212,7 +1201,7 @@ export default function UlasanKepuasanPage({
         <IntegrationModal
           initialTab={integrationModalTab}
           products={products}
-          outlets={outlets}
+          storeName={storeProfile?.displayName || storeProfile?.name || 'PumpkinutFood Khas Cepu'}
           onCreateIntegration={handleCreateIntegration}
           onCreateManualReview={handleCreateManualReview}
           onImportCsv={handleImportCsv}
@@ -1254,7 +1243,6 @@ export default function UlasanKepuasanPage({
           allReviews={reviews}
           filteredReviews={sortedReviews}
           activeFiltersLabel={activePeriodMeta.label}
-          outletsMap={outletsMap}
           kpis={kpis}
           productHighlights={productHighlights}
           canExport={canExport}

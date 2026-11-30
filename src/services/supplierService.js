@@ -43,7 +43,6 @@ export function normalizeSupplier(raw) {
     ...raw,
     id: String(raw.id || code),
     code,
-    outletId: raw.outletId || dbState.activeOutletId || INVENTORY_OUTLET_CONTEXT.outletId,
     name: String(raw.name ?? '').trim(),
     category,
     specialtyId: String(raw.specialtyId ?? '').trim(),
@@ -150,7 +149,6 @@ export async function createSupplier(
   const draft = normalizeSupplier({
     id: generatedId,
     code: cleanCode,
-    outletId: payload.outletId || dbState.activeOutletId || INVENTORY_OUTLET_CONTEXT.outletId,
     name: String(normalizedInput.name).trim(),
     category: normalizedInput.category || 'raw_material',
     specialtyId:

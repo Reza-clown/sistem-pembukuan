@@ -110,14 +110,13 @@ export const TAX_SCHEME_OPTIONS = [
   },
 ];
 
-// 18 reconciled financial accounts for OUTLET-001 (Bulan Ini / 2026-11 baseline).
+// 18 reconciled financial accounts for single store (Bulan Ini / 2026-11 baseline).
 // Revenue = Rp245.450.000 | COGS = Rp126.380.000 | OPEX = Rp38.930.000
 // Operating Profit = Rp80.140.000 | Tax PB1 (10%) = Rp24.545.000 | Net Profit After Tax = Rp55.595.000
 // SHU Allocation (Separate post-tax appropriation) = Rp55.595.000
 export const INITIAL_FINANCIAL_ACCOUNTS = [
   {
     id: 'ACC-001',
-    outletId: 'OUTLET-001',
     code: '4101',
     displayCode: 'ACC-001',
     initials: 'PK',
@@ -156,7 +155,6 @@ export const INITIAL_FINANCIAL_ACCOUNTS = [
   },
   {
     id: 'ACC-002',
-    outletId: 'OUTLET-001',
     code: '4102',
     displayCode: 'ACC-002',
     initials: 'PO',
@@ -195,7 +193,6 @@ export const INITIAL_FINANCIAL_ACCOUNTS = [
   },
   {
     id: 'ACC-003',
-    outletId: 'OUTLET-001',
     code: '5101',
     displayCode: 'ACC-003',
     initials: 'PL',
@@ -235,7 +232,6 @@ export const INITIAL_FINANCIAL_ACCOUNTS = [
   },
   {
     id: 'ACC-004',
-    outletId: 'OUTLET-001',
     code: '5102',
     displayCode: 'ACC-004',
     initials: 'BP',
@@ -275,7 +271,6 @@ export const INITIAL_FINANCIAL_ACCOUNTS = [
   },
   {
     id: 'ACC-005',
-    outletId: 'OUTLET-001',
     code: '5103',
     displayCode: 'ACC-005',
     initials: 'KB',
@@ -315,13 +310,12 @@ export const INITIAL_FINANCIAL_ACCOUNTS = [
   },
   {
     id: 'ACC-006',
-    outletId: 'OUTLET-001',
     code: '6101',
     displayCode: 'ACC-006',
     initials: 'GT',
     avatarTone: 'indigo',
-    nameId: 'Gaji & Insentif Tim Gerai',
-    nameEn: 'Outlet Payroll & Incentives',
+    nameId: 'Gaji & Insentif Tim Toko',
+    nameEn: 'Store Payroll & Incentives',
     tagId: '14 Personel',
     tagEn: '14 Staff',
     sourceChannelId: 'Kasir, Chef, Barista & Kurir',
@@ -354,7 +348,6 @@ export const INITIAL_FINANCIAL_ACCOUNTS = [
   },
   {
     id: 'ACC-007',
-    outletId: 'OUTLET-001',
     code: '6102',
     displayCode: 'ACC-007',
     initials: 'UT',
@@ -393,13 +386,12 @@ export const INITIAL_FINANCIAL_ACCOUNTS = [
   },
   {
     id: 'ACC-008',
-    outletId: 'OUTLET-001',
     code: '6103',
     displayCode: 'ACC-008',
     initials: 'SR',
     avatarTone: 'amber',
-    nameId: 'Sewa & Pemeliharaan Ruko Gerai',
-    nameEn: 'Outlet Rent & Facility Lease',
+    nameId: 'Sewa & Perawatan Toko',
+    nameEn: 'Store Rent & Maintenance',
     tagId: 'Kontrak',
     tagEn: 'Lease',
     sourceChannelId: 'Gerai Jl. Giyanti 40, Cepu',
@@ -432,7 +424,6 @@ export const INITIAL_FINANCIAL_ACCOUNTS = [
   },
   {
     id: 'ACC-009',
-    outletId: 'OUTLET-001',
     code: '6104',
     displayCode: 'ACC-009',
     initials: 'TL',
@@ -471,7 +462,6 @@ export const INITIAL_FINANCIAL_ACCOUNTS = [
   },
   {
     id: 'ACC-010',
-    outletId: 'OUTLET-001',
     code: '6105',
     displayCode: 'ACC-010',
     initials: 'SP',
@@ -510,7 +500,6 @@ export const INITIAL_FINANCIAL_ACCOUNTS = [
   },
   {
     id: 'ACC-011',
-    outletId: 'OUTLET-001',
     code: '6106',
     displayCode: 'ACC-011',
     initials: 'PD',
@@ -549,7 +538,6 @@ export const INITIAL_FINANCIAL_ACCOUNTS = [
   },
   {
     id: 'ACC-012',
-    outletId: 'OUTLET-001',
     code: '6107',
     displayCode: 'ACC-012',
     initials: 'BA',
@@ -588,7 +576,6 @@ export const INITIAL_FINANCIAL_ACCOUNTS = [
   },
   {
     id: 'ACC-013',
-    outletId: 'OUTLET-001',
     code: '6108',
     displayCode: 'ACC-013',
     initials: 'PS',
@@ -627,7 +614,6 @@ export const INITIAL_FINANCIAL_ACCOUNTS = [
   },
   {
     id: 'ACC-014',
-    outletId: 'OUTLET-001',
     code: '6109',
     displayCode: 'ACC-014',
     initials: 'KO',
@@ -666,7 +652,6 @@ export const INITIAL_FINANCIAL_ACCOUNTS = [
   },
   {
     id: 'ACC-015',
-    outletId: 'OUTLET-001',
     code: '7101',
     displayCode: 'ACC-015',
     initials: 'PB',
@@ -705,7 +690,6 @@ export const INITIAL_FINANCIAL_ACCOUNTS = [
   },
   {
     id: 'ACC-016',
-    outletId: 'OUTLET-001',
     code: '7102',
     displayCode: 'ACC-016',
     initials: 'PP',
@@ -744,13 +728,12 @@ export const INITIAL_FINANCIAL_ACCOUNTS = [
   },
   {
     id: 'ACC-017',
-    outletId: 'OUTLET-001',
     code: '8101',
     displayCode: 'ACC-017',
     initials: 'CK',
     avatarTone: 'emerald',
-    nameId: 'Cadangan Kas & Reinvestasi Gerai (SHU Ditahan)',
-    nameEn: 'Retained Earnings & Expansion Reserve (SHU)',
+    nameId: 'Cadangan Kas Toko (SHU Ditahan)',
+    nameEn: 'Store Cash Reserve (Retained SHU)',
     tagId: 'Alokasi SHU',
     tagEn: 'SHU Reserve',
     sourceChannelId: 'Dana Cadangan Ekspansi Gerai',
@@ -783,7 +766,6 @@ export const INITIAL_FINANCIAL_ACCOUNTS = [
   },
   {
     id: 'ACC-018',
-    outletId: 'OUTLET-001',
     code: '8102',
     displayCode: 'ACC-018',
     initials: 'SH',
@@ -884,7 +866,6 @@ export const PERIOD_HISTORICAL_BENCHMARKS = {
 };
 
 export const INITIAL_TAX_CONFIG = {
-  outletId: 'OUTLET-001',
   schemeId: 'pbjt_restaurant',
   taxNameId: 'Pajak Restoran Daerah (PB1)',
   taxNameEn: 'Local Restaurant Tax (PB1)',
@@ -896,15 +877,14 @@ export const INITIAL_TAX_CONFIG = {
   dueDayOfMonth: 15,
   npwpd: 'P.2.0041928.11.04',
   disclaimerId:
-    'Kalkulasi pajak bersifat estimasi pembukuan gerai. Validasi akhir pelaporan SPTPD tetap mengacu pada akuntan atau konsultan pajak resmi.',
+    'Kalkulasi pajak bersifat estimasi pembukuan toko. Validasi akhir pelaporan SPTPD tetap mengacu pada akuntan atau konsultan pajak resmi.',
   disclaimerEn:
-    'Tax figures represent outlet bookkeeping estimates. Final SPTPD filing validation should be confirmed by a certified accountant or tax advisor.',
+    'Tax figures represent store bookkeeping estimates. Final SPTPD filing validation should be confirmed by a certified accountant or tax advisor.',
 };
 
 export const INITIAL_TAX_PAYMENTS = [
   {
     id: 'TAX-202611-01',
-    outletId: 'OUTLET-001',
     period: '2026-11',
     schemeId: 'pbjt_restaurant',
     taxTypeId: 'PB1 (Pajak Restoran 10%)',
@@ -913,8 +893,8 @@ export const INITIAL_TAX_PAYMENTS = [
     ratePct: 10,
     amountPaid: 24545000,
     paymentDate: '2026-11-18T14:20:00+07:00',
-    paymentMethodId: 'Transfer Bank BCA (•••• 8821)',
-    paymentMethodEn: 'BCA Bank Transfer (•••• 8821)',
+    paymentMethodId: 'Transfer Bank BCA (â€¢â€¢â€¢â€¢ 8821)',
+    paymentMethodEn: 'BCA Bank Transfer (â€¢â€¢â€¢â€¢ 8821)',
     referenceNumber: 'SSPD-202611-0092',
     reportingRef: 'e-SPTPD-BLA-2026-1104',
     status: 'verified',
@@ -924,7 +904,6 @@ export const INITIAL_TAX_PAYMENTS = [
   },
   {
     id: 'TAX-202610-01',
-    outletId: 'OUTLET-001',
     period: '2026-10',
     schemeId: 'pbjt_restaurant',
     taxTypeId: 'PB1 (Pajak Restoran 10%)',
@@ -933,8 +912,8 @@ export const INITIAL_TAX_PAYMENTS = [
     ratePct: 10,
     amountPaid: 21362000,
     paymentDate: '2026-11-12T10:15:00+07:00',
-    paymentMethodId: 'Transfer Bank Mandiri (•••• 4410)',
-    paymentMethodEn: 'Mandiri Bank Transfer (•••• 4410)',
+    paymentMethodId: 'Transfer Bank Mandiri (â€¢â€¢â€¢â€¢ 4410)',
+    paymentMethodEn: 'Mandiri Bank Transfer (â€¢â€¢â€¢â€¢ 4410)',
     referenceNumber: 'SSPD-202610-0841',
     reportingRef: 'e-SPTPD-BLA-2026-1009',
     status: 'verified',
@@ -973,7 +952,7 @@ export const FINANCIAL_COPY = {
     breadcrumbParent: 'MENU UTAMA',
     breadcrumbCurrent: 'LAPORAN KEUANGAN',
     pageTitle: 'Laporan Keuangan',
-    pageSubtitle: 'Ringkasan pemasukan, beban, laba bersih, dan arus kas gerai.',
+    pageSubtitle: 'Ringkasan pemasukan, beban, laba bersih, dan arus kas toko.',
     exportExcelBtn: 'Ekspor Excel',
     exportFullBtn: 'Ekspor Laporan',
     kpiRevenueTitle: 'Total Pendapatan',
@@ -992,7 +971,7 @@ export const FINANCIAL_COPY = {
     performanceTitle: 'Margin & Performa',
     taxCardTitle: 'Pajak Restoran',
     footerBrand: 'Pumpkinutfood Finance',
-    footerCopyright: '© 2026. Khusus Mitra UMKM Kuliner Indonesia.',
+    footerCopyright: 'Â© 2026. Khusus Mitra UMKM Kuliner Indonesia.',
     footerGuide: 'Panduan Kasir',
     footerTax: 'Bantuan Pajak UMKM',
     footerPrivacy: 'Privasi Data',
@@ -1021,7 +1000,7 @@ export const FINANCIAL_COPY = {
     performanceTitle: 'Margin & Performance',
     taxCardTitle: 'Restaurant Tax',
     footerBrand: 'Pumpkinutfood Finance',
-    footerCopyright: '© 2026. Built for Indonesian Culinary SMEs.',
+    footerCopyright: 'Â© 2026. Built for Indonesian Culinary SMEs.',
     footerGuide: 'Cashier Guide',
     footerTax: 'SME Tax Support',
     footerPrivacy: 'Data Privacy',

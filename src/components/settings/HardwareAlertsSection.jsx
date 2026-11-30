@@ -209,6 +209,12 @@ export default function HardwareAlertsSection({
               checked={notifications.taxDueReminder}
               onChange={(val) => onChangeNotifications({ taxDueReminder: val })}
             />
+            <SettingsToggleSwitch
+              id="settings-notif-sound"
+              label={isId ? 'Suara notifikasi masuk (Web Audio)' : 'Notification sound chime (Web Audio)'}
+              checked={notifications.soundEnabled !== false}
+              onChange={(val) => onChangeNotifications({ soundEnabled: val })}
+            />
           </div>
 
           {notifications.taxDueReminder && (

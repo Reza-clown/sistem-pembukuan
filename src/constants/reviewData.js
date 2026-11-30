@@ -1,4 +1,4 @@
-export const REVIEW_API_ENDPOINTS = {
+﻿export const REVIEW_API_ENDPOINTS = {
   LIST: '/api/v1/reviews',
   IMPORT: '/api/v1/reviews/import',
   DETAIL: '/api/v1/reviews/:id',
@@ -220,7 +220,7 @@ export const COMPLAINT_SOP_CONTENT = {
     'Cocokkan nomor nota kasir, waktu pesanan, dan jam shift petugas bila referensi transaksi tersedia.',
     'Tawarkan solusi sesuai kebijakan gerai setelah disetujui supervisor (tanpa menjanjikan kompensasi atau voucher otomatis).',
     'Catat detail keluhan pada tiket komplain untuk evaluasi dapur, kasir, atau pengemasan.',
-    'Eskalasikan komplain prioritas Tinggi/Kritis kepada Supervisor atau Owner Gerai.',
+    'Eskalasikan komplain prioritas Tinggi/Kritis kepada Supervisor atau Owner Toko.',
     'Pastikan tindak lanjut dan verifikasi penyelesaian tercatat sebelum menutup tiket.',
   ],
   quickStepsEn: [
@@ -272,7 +272,6 @@ export const INITIAL_REVIEWS = [
   // Flagship page 1 rows (Nov 2026) aligned with Section 8.B and real catalog/transaction IDs
   {
     id: 'REV-001',
-    outletId: 'OUTLET-001',
     platform: 'google_maps',
     externalReviewId: 'GMAPS-20261119-001',
     reviewerName: 'Nadia Larasati',
@@ -327,7 +326,6 @@ export const INITIAL_REVIEWS = [
   },
   {
     id: 'REV-014',
-    outletId: 'OUTLET-001',
     platform: 'gofood',
     externalReviewId: 'GOFOOD-20261119-014',
     reviewerName: 'Siti Aminah',
@@ -383,7 +381,6 @@ export const INITIAL_REVIEWS = [
   },
   {
     id: 'REV-019',
-    outletId: 'OUTLET-001',
     platform: 'google_maps',
     externalReviewId: 'GMAPS-20261119-019',
     reviewerName: 'Hendra Wijaya',
@@ -431,7 +428,6 @@ export const INITIAL_REVIEWS = [
   },
   {
     id: 'REV-022',
-    outletId: 'OUTLET-001',
     platform: 'grabfood',
     externalReviewId: 'GRAB-20261118-022',
     reviewerName: 'Amanda Putri',
@@ -486,7 +482,6 @@ export const INITIAL_REVIEWS = [
   },
   {
     id: 'REV-031',
-    outletId: 'OUTLET-001',
     platform: 'shopeefood',
     externalReviewId: 'SPF-20261118-031',
     reviewerName: 'Budi Santoso',
@@ -534,7 +529,6 @@ export const INITIAL_REVIEWS = [
   },
   {
     id: 'REV-035',
-    outletId: 'OUTLET-001',
     platform: 'google_maps',
     externalReviewId: 'GMAPS-20261117-035',
     reviewerName: 'Rian Pratama',
@@ -581,7 +575,6 @@ export const INITIAL_REVIEWS = [
   },
   {
     id: 'REV-028',
-    outletId: 'OUTLET-001',
     platform: 'gofood',
     externalReviewId: 'GOFOOD-20261116-028',
     reviewerName: 'Dewi Sartika',
@@ -631,7 +624,6 @@ export const INITIAL_REVIEWS = [
   // Additional November 2026 reviews (page 2+ & KPI calculations)
   {
     id: 'REV-041',
-    outletId: 'OUTLET-001',
     platform: 'grabfood',
     externalReviewId: 'GRAB-20261115-041',
     reviewerName: 'Teguh Prasetyo',
@@ -680,7 +672,6 @@ export const INITIAL_REVIEWS = [
   },
   {
     id: 'REV-042',
-    outletId: 'OUTLET-001',
     platform: 'google_maps',
     externalReviewId: 'GMAPS-20261114-042',
     reviewerName: 'Yuni Kartika',
@@ -727,7 +718,6 @@ export const INITIAL_REVIEWS = [
   },
   {
     id: 'REV-043',
-    outletId: 'OUTLET-001',
     platform: 'gofood',
     externalReviewId: 'GOFOOD-20261113-043',
     reviewerName: 'Fajar Nugroho',
@@ -774,7 +764,6 @@ export const INITIAL_REVIEWS = [
   },
   {
     id: 'REV-044',
-    outletId: 'OUTLET-001',
     platform: 'google_maps',
     externalReviewId: 'GMAPS-20261112-044',
     reviewerName: 'Ratna Permata',
@@ -821,7 +810,6 @@ export const INITIAL_REVIEWS = [
   },
   {
     id: 'REV-045',
-    outletId: 'OUTLET-001',
     platform: 'shopeefood',
     externalReviewId: 'SPF-20261111-045',
     reviewerName: 'Dian Kusuma',
@@ -868,7 +856,6 @@ export const INITIAL_REVIEWS = [
   },
   {
     id: 'REV-046',
-    outletId: 'OUTLET-001',
     platform: 'grabfood',
     externalReviewId: 'GRAB-20261110-046',
     reviewerName: 'Andi Setiawan',
@@ -914,7 +901,6 @@ export const INITIAL_REVIEWS = [
   },
   {
     id: 'REV-047',
-    outletId: 'OUTLET-001',
     platform: 'google_maps',
     externalReviewId: 'GMAPS-20261109-047',
     reviewerName: 'Maya Lestari',
@@ -961,7 +947,6 @@ export const INITIAL_REVIEWS = [
   },
   {
     id: 'REV-048',
-    outletId: 'OUTLET-001',
     platform: 'gofood',
     externalReviewId: 'GOFOOD-20261107-048',
     reviewerName: 'Bagus Prakoso',
@@ -1005,7 +990,6 @@ export const INITIAL_REVIEWS = [
   },
   {
     id: 'REV-049',
-    outletId: 'OUTLET-001',
     platform: 'google_maps',
     externalReviewId: 'GMAPS-20261105-049',
     reviewerName: 'Ningsih Rahayu',
@@ -1052,7 +1036,6 @@ export const INITIAL_REVIEWS = [
   },
   {
     id: 'REV-050',
-    outletId: 'OUTLET-001',
     platform: 'shopeefood',
     externalReviewId: 'SPF-20261103-050',
     reviewerName: 'Eko Wahyudi',
@@ -1099,7 +1082,6 @@ export const INITIAL_REVIEWS = [
   },
   {
     id: 'REV-051',
-    outletId: 'OUTLET-001',
     platform: 'grabfood',
     externalReviewId: 'GRAB-20261102-051',
     reviewerName: 'Akun Promosi Otomatis',
@@ -1153,7 +1135,6 @@ export const INITIAL_REVIEWS = [
   // Prior month (October 2026) baseline for month-over-month KPI comparisons
   {
     id: 'REV-061',
-    outletId: 'OUTLET-001',
     platform: 'google_maps',
     externalReviewId: 'GMAPS-20261028-061',
     reviewerName: 'Kartika Sari',
@@ -1197,7 +1178,6 @@ export const INITIAL_REVIEWS = [
   },
   {
     id: 'REV-062',
-    outletId: 'OUTLET-001',
     platform: 'gofood',
     externalReviewId: 'GOFOOD-20261025-062',
     reviewerName: 'Dimas Saputra',
@@ -1241,7 +1221,6 @@ export const INITIAL_REVIEWS = [
   },
   {
     id: 'REV-063',
-    outletId: 'OUTLET-001',
     platform: 'grabfood',
     externalReviewId: 'GRAB-20261022-063',
     reviewerName: 'Lestari Putri',
@@ -1285,7 +1264,6 @@ export const INITIAL_REVIEWS = [
   },
   {
     id: 'REV-064',
-    outletId: 'OUTLET-001',
     platform: 'google_maps',
     externalReviewId: 'GMAPS-20261019-064',
     reviewerName: 'Haryanto',
@@ -1329,7 +1307,6 @@ export const INITIAL_REVIEWS = [
   },
   {
     id: 'REV-065',
-    outletId: 'OUTLET-001',
     platform: 'shopeefood',
     externalReviewId: 'SPF-20261016-065',
     reviewerName: 'Wulan Dari',
@@ -1373,7 +1350,6 @@ export const INITIAL_REVIEWS = [
   },
   {
     id: 'REV-066',
-    outletId: 'OUTLET-001',
     platform: 'gofood',
     externalReviewId: 'GOFOOD-20261014-066',
     reviewerName: 'Reza Mahendra',
@@ -1420,7 +1396,6 @@ export const INITIAL_REVIEWS = [
   },
   {
     id: 'REV-067',
-    outletId: 'OUTLET-001',
     platform: 'google_maps',
     externalReviewId: 'GMAPS-20261010-067',
     reviewerName: 'Sari Indah',
@@ -1464,7 +1439,6 @@ export const INITIAL_REVIEWS = [
   },
   {
     id: 'REV-068',
-    outletId: 'OUTLET-001',
     platform: 'grabfood',
     externalReviewId: 'GRAB-20261006-068',
     reviewerName: 'Nugroho Adi',
@@ -1518,7 +1492,6 @@ export const INITIAL_INTEGRATIONS = [
     status: 'simulated',
     authStatus: 'simulasi_lokal',
     isActive: true,
-    outletId: 'OUTLET-001',
     hasSecretConfigured: true,
     secretLast4: '9a2f',
     lastSyncedAt: '2026-11-19T18:10:00+07:00',
@@ -1536,7 +1509,6 @@ export const INITIAL_INTEGRATIONS = [
     status: 'simulated',
     authStatus: 'simulasi_lokal',
     isActive: true,
-    outletId: 'OUTLET-001',
     hasSecretConfigured: true,
     secretLast4: '4c81',
     lastSyncedAt: '2026-11-19T18:05:00+07:00',
@@ -1554,7 +1526,6 @@ export const INITIAL_INTEGRATIONS = [
     status: 'simulated',
     authStatus: 'simulasi_lokal',
     isActive: true,
-    outletId: 'OUTLET-001',
     hasSecretConfigured: true,
     secretLast4: '7d13',
     lastSyncedAt: '2026-11-19T17:58:00+07:00',
@@ -1572,7 +1543,6 @@ export const INITIAL_INTEGRATIONS = [
     status: 'manual_import',
     authStatus: 'manual_csv',
     isActive: true,
-    outletId: 'OUTLET-001',
     hasSecretConfigured: false,
     secretLast4: null,
     lastSyncedAt: '2026-11-18T16:12:00+07:00',
@@ -1650,7 +1620,6 @@ export const INITIAL_COMPLAINTS = [
   {
     id: 'CMP-001',
     reviewId: 'REV-022',
-    outletId: 'OUTLET-001',
     category: 'kemasan',
     priority: 'medium',
     assignedStaffId: 'STF-014',
@@ -1672,7 +1641,6 @@ export const INITIAL_COMPLAINTS = [
   {
     id: 'CMP-002',
     reviewId: 'REV-041',
-    outletId: 'OUTLET-001',
     category: 'kemasan',
     priority: 'high',
     assignedStaffId: 'STF-022',
@@ -1718,7 +1686,7 @@ export const REVIEW_COPY = {
     sopDesc: 'Tindak lanjuti ulasan di bawah bintang 4.',
     sopButton: 'Kelola Komplain & SOP',
     footerBrand: 'Pumpkinutfood Finance',
-    footerCopyright: '© 2026. Khusus Mitra UMKM Kuliner Indonesia.',
+    footerCopyright: 'Â© 2026. Khusus Mitra UMKM Kuliner Indonesia.',
     footerGuide: 'Panduan Kasir',
     footerTax: 'Bantuan Pajak UMKM',
     footerPrivacy: 'Privasi Data',
@@ -1748,7 +1716,7 @@ export const REVIEW_COPY = {
     sopDesc: 'Follow up on ratings below 4 stars.',
     sopButton: 'Manage Complaints & SOP',
     footerBrand: 'Pumpkinutfood Finance',
-    footerCopyright: '© 2026. Built for Indonesian Culinary SMEs.',
+    footerCopyright: 'Â© 2026. Built for Indonesian Culinary SMEs.',
     footerGuide: 'Cashier Guide',
     footerTax: 'SME Tax Support',
     footerPrivacy: 'Data Privacy',

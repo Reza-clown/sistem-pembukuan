@@ -82,7 +82,7 @@ Deno.serve(async (req: Request) => {
 
   const { data: callerProfile, error: profileErr } = await supabaseAdmin
     .from('profiles')
-    .select('id, full_name, email, role_id, status, is_active, outlet_id')
+    .select('id, full_name, email, role_id, status, is_active')
     .eq('id', callerUser.id)
     .maybeSingle();
 
@@ -114,7 +114,6 @@ Deno.serve(async (req: Request) => {
     const password = String(body.password ?? '');
     const fullName = String(body.fullName ?? '').trim();
     const roleId = normalizeRoleId(body.roleId ?? 'cashier');
-    const outletId = String(body.outletId ?? callerProfile.outlet_id ?? 'OUTLET-001').trim() || 'OUTLET-001';
     const status = body.status === 'inactive' ? 'inactive' : 'active';
     const position = String(body.position ?? '').trim();
     const phone = String(body.phone ?? '').trim();
@@ -141,7 +140,6 @@ Deno.serve(async (req: Request) => {
         user_metadata: {
           full_name: fullName,
           role_id: roleId,
-          outlet_id: outletId,
         },
       });
 
@@ -177,7 +175,6 @@ Deno.serve(async (req: Request) => {
         {
           id: authUid,
           staff_id: staffId,
-          outlet_id: outletId,
           full_name: fullName,
           email,
           role_id: roleId,
@@ -207,7 +204,6 @@ Deno.serve(async (req: Request) => {
       const staffPatch: Record<string, unknown> = {
         profile_id: authUid,
         auth_user_id: authUid,
-        outlet_id: outletId,
         name: fullName,
         initials: deriveInitials(fullName),
         email,
@@ -236,7 +232,6 @@ Deno.serve(async (req: Request) => {
 
     await supabaseAdmin.from('access_audit_logs').insert({
       id: `ACC-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
-      outlet_id: outletId,
       actor_user_id: callerUser.id,
       actor_name: actorName,
       target_user_id: authUid,
@@ -267,7 +262,7 @@ Deno.serve(async (req: Request) => {
     if (!targetUserId && targetEmail) {
       const { data: profByEmail } = await supabaseAdmin
         .from('profiles')
-        .select('id, outlet_id, full_name, email')
+        .select('id, full_name, email')
         .ilike('email', targetEmail)
         .maybeSingle();
       if (profByEmail?.id) {
@@ -302,7 +297,6 @@ Deno.serve(async (req: Request) => {
 
     await supabaseAdmin.from('access_audit_logs').insert({
       id: `ACC-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
-      outlet_id: callerProfile.outlet_id || 'OUTLET-001',
       actor_user_id: callerUser.id,
       actor_name: actorName,
       target_user_id: targetUserId,

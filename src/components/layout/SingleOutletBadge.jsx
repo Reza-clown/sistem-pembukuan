@@ -1,21 +1,16 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
-import { ChevronDown, MapPin } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { MapPin } from 'lucide-react';
 import {
   getOutletSettings,
   OUTLET_SETTINGS_UPDATED_EVENT,
 } from '../../services/outletSettingsService';
-import { computeTodayScheduleSummary } from '../../utils/outletSettingsValidation';
 
 /**
- * Displays the single active production outlet as an accessible disclosure chip
- * so keyboard, pointer, and touch users can inspect the full Cepu address.
+ * Displays the single store name and code as a static informational badge.
  */
-export default function SingleOutletBadge({ outlet, lang = 'ID' }) {
+export default function SingleOutletBadge({ lang = 'ID' }) {
   const isId = lang === 'ID';
-  const [open, setOpen] = useState(false);
   const [liveSettings, setLiveSettings] = useState(() => getOutletSettings());
-  const containerRef = useRef(null);
-  const popoverId = useId();
 
   useEffect(() => {
     const handleSettingsUpdate = (event) => {
@@ -27,102 +22,29 @@ export default function SingleOutletBadge({ outlet, lang = 'ID' }) {
     };
   }, []);
 
-  const outletName =
-    liveSettings?.profile?.name || outlet?.name || 'Gerai Produksi Khas Cepu';
-  const outletAddress =
+  const storeName =
+    liveSettings?.profile?.displayName ||
+    liveSettings?.profile?.name ||
+    'PumpkinutFood Khas Cepu';
+  const storeAddress =
     liveSettings?.profile?.address ||
-    outlet?.address ||
     'Jl. Giyanti 40, Kali Gagakan, Ngroto, Kec. Cepu, Kabupaten Blora, Jawa Tengah';
-  const outletCode = liveSettings?.profile?.code || outlet?.code || 'CPU-01';
-  const outletPhone = liveSettings?.profile?.phone || '';
-  const schedule = computeTodayScheduleSummary(
-    liveSettings?.profile?.operationalStatus || 'open',
-    liveSettings?.operatingHours || {},
-    lang,
-  );
-  const statusToneClass =
-    schedule.tone === 'rose'
-      ? 'text-[var(--app-danger-text)]'
-      : schedule.tone === 'amber'
-        ? 'text-[var(--app-warning-text)]'
-        : 'text-[var(--app-success-text)]';
-
-  useEffect(() => {
-    if (!open) return undefined;
-
-    const handleClickOutside = (event) => {
-      if (containerRef.current && !containerRef.current.contains(event.target)) {
-        setOpen(false);
-      }
-    };
-    const handleEscape = (event) => {
-      if (event.key === 'Escape') {
-        setOpen(false);
-      }
-    };
-
-    document.addEventListener('mousedown', handleClickOutside);
-    window.addEventListener('keydown', handleEscape);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      window.removeEventListener('keydown', handleEscape);
-    };
-  }, [open]);
+  const storeCode = liveSettings?.profile?.code || 'CPU-01';
 
   return (
-    <div ref={containerRef} className="relative inline-flex max-w-full">
-      <button
-        type="button"
-        onClick={() => setOpen((prev) => !prev)}
-        aria-expanded={open}
-        aria-controls={popoverId}
-        aria-label={
-          isId
-            ? `Lokasi produksi aktif: ${outletName}. Tekan untuk melihat alamat lengkap.`
-            : `Active production outlet: ${outletName}. Press to view full address.`
-        }
-        className="inline-flex min-h-[44px] max-w-full items-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 py-1.5 text-xs font-bold text-[var(--app-text-primary)] shadow-2xs transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] sm:min-h-[38px]"
-      >
-        <MapPin
-          className="h-3.5 w-3.5 shrink-0 text-[var(--app-primary-accent)]"
-          aria-hidden="true"
-        />
-        <span className="truncate whitespace-nowrap">{outletName}</span>
-        <ChevronDown
-          className={`h-3.5 w-3.5 shrink-0 text-[var(--app-text-muted)] transition-transform ${
-            open ? 'rotate-180' : ''
-          }`}
-          aria-hidden="true"
-        />
-      </button>
-
-      {open && (
-        <div
-          id={popoverId}
-          role="region"
-          aria-label={isId ? 'Detail lokasi gerai produksi' : 'Production outlet details'}
-          className="absolute left-0 top-[calc(100%+6px)] z-30 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-elevated)] p-3.5 text-left shadow-xl"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className={`text-[11px] font-bold uppercase tracking-wider ${statusToneClass}`}>
-              {schedule.statusBadge}
-            </span>
-            <span className="rounded-md bg-[var(--app-surface-secondary)] px-2 py-0.5 text-[10px] font-bold text-[var(--app-text-secondary)] tabular-nums">
-              {outletCode}
-            </span>
-          </div>
-          <p className="mt-1.5 text-xs font-extrabold text-[var(--app-text-primary)]">
-            {outletName}
-          </p>
-          <p className="mt-1 text-xs leading-relaxed text-[var(--app-text-secondary)]">
-            {outletAddress}
-          </p>
-          <p className="mt-1.5 text-[11px] font-medium text-[var(--app-text-muted)]">
-            {schedule.detailText}
-            {outletPhone ? ` • ${outletPhone}` : ''}
-          </p>
-        </div>
-      )}
+    <div
+      title={storeAddress}
+      aria-label={isId ? `Toko aktif: ${storeName}` : `Active store: ${storeName}`}
+      className="inline-flex min-h-[38px] max-w-full items-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 py-1.5 text-xs font-bold text-[var(--app-text-primary)] shadow-2xs"
+    >
+      <MapPin
+        className="h-3.5 w-3.5 shrink-0 text-[var(--app-primary-accent)]"
+        aria-hidden="true"
+      />
+      <span className="truncate whitespace-nowrap">{storeName}</span>
+      <span className="hidden rounded-md bg-[var(--app-surface-secondary)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--app-text-secondary)] tabular-nums sm:inline">
+        {storeCode}
+      </span>
     </div>
   );
 }

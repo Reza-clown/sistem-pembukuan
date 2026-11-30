@@ -1,10 +1,9 @@
-export const INVENTORY_OUTLET_CONTEXT = {
-  outletId: 'OUTLET-001',
+﻿export const INVENTORY_OUTLET_CONTEXT = {
   outletName: 'PumpkinutFood Khas Cepu',
   outletAddress: 'Jl. Giyanti 40, Kali Gagakan, Ngroto, Kec. Cepu, Kabupaten Blora, Jawa Tengah',
   actorId: 'USER-001',
-  actorName: 'Arif Yuridul Firdaus',
-  actorRole: 'Owner Gerai',
+  actorName: 'Owner Toko',
+  actorRole: 'Owner Toko',
   permissions: {
     canCreateCatalog: true,
     canEditCatalog: true,
@@ -112,7 +111,6 @@ export const INVENTORY_CATEGORIES = [
 export const INITIAL_PRODUCTS = [
   {
     id: 'PRD-001',
-    outletId: 'OUTLET-001',
     sku: 'MN-84415',
     name: 'Pie Labu Madu (Special)',
     type: 'menu',
@@ -133,7 +131,6 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'PRD-002',
-    outletId: 'OUTLET-001',
     sku: 'MN-24410',
     name: 'Pumpkin Spice Latte (Ice)',
     type: 'menu',
@@ -154,7 +151,6 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'PRD-003',
-    outletId: 'OUTLET-001',
     sku: 'MN-12413',
     name: 'Rotiboy Labu Madu Oven',
     type: 'menu',
@@ -175,7 +171,6 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'PRD-004',
-    outletId: 'OUTLET-001',
     sku: 'MN-33109',
     name: 'Keripik Labu Kuning Crispy',
     type: 'menu',
@@ -196,7 +191,6 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'PRD-005',
-    outletId: 'OUTLET-001',
     sku: 'MN-77180',
     name: 'Donat Labu Susu Lumer',
     type: 'menu',
@@ -217,7 +211,6 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'PRD-006',
-    outletId: 'OUTLET-001',
     sku: 'MN-41201',
     name: 'Croissant Labu Almond',
     type: 'menu',
@@ -237,7 +230,6 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'PRD-007',
-    outletId: 'OUTLET-001',
     sku: 'MN-24510',
     name: 'Cold Brew Pumpkin Cream',
     type: 'menu',
@@ -257,7 +249,6 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'PRD-008',
-    outletId: 'OUTLET-001',
     sku: 'MN-55210',
     name: 'Bolu Kukus Labu Pandan',
     type: 'menu',
@@ -277,7 +268,6 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'PRD-009',
-    outletId: 'OUTLET-001',
     sku: 'MN-61802',
     name: 'Basque Burnt Cheesecake Labu',
     type: 'menu',
@@ -297,7 +287,6 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'PRD-010',
-    outletId: 'OUTLET-001',
     sku: 'MN-91004',
     name: 'Nastar Labu Wisman Toples',
     type: 'menu',
@@ -317,7 +306,6 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'PRD-011',
-    outletId: 'OUTLET-001',
     sku: 'MN-91008',
     name: 'Lapis Legit Labu Spesial',
     type: 'menu',
@@ -337,7 +325,6 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'PRD-012',
-    outletId: 'OUTLET-001',
     sku: 'MN-91015',
     name: 'Hamper Labu Royal Gold',
     type: 'menu',
@@ -357,7 +344,6 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'PRD-013',
-    outletId: 'OUTLET-001',
     sku: 'MN-41219',
     name: 'Tartlet Labu Karamel',
     type: 'menu',
@@ -377,7 +363,6 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'PRD-014',
-    outletId: 'OUTLET-001',
     sku: 'MN-61824',
     name: 'Puding Labu Santan Gula Aren',
     type: 'menu',
@@ -397,7 +382,6 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'PRD-015',
-    outletId: 'OUTLET-001',
     sku: 'MN-33128',
     name: 'Cookies Labu Chocochip',
     type: 'menu',
@@ -417,7 +401,6 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'PRD-016',
-    outletId: 'OUTLET-001',
     sku: 'MN-33140',
     name: 'Bakpia Pathok Labu Keju (Isi 10)',
     type: 'menu',
@@ -437,7 +420,6 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'PRD-017',
-    outletId: 'OUTLET-001',
     sku: 'MN-12430',
     name: 'Muffin Labu Kayu Manis',
     type: 'menu',
@@ -457,7 +439,6 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'PRD-018',
-    outletId: 'OUTLET-001',
     sku: 'MN-61840',
     name: 'Gelato Labu Madu Cup',
     type: 'menu',
@@ -477,7 +458,6 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'PRD-019',
-    outletId: 'OUTLET-001',
     sku: 'MN-41250',
     name: 'Brownies Panggang Labu Cokelat',
     type: 'menu',
@@ -497,7 +477,6 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'PRD-020',
-    outletId: 'OUTLET-001',
     sku: 'MN-41261',
     name: 'Strudel Labu Apel Malang',
     type: 'menu',
@@ -517,7 +496,6 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'PRD-021',
-    outletId: 'OUTLET-001',
     sku: 'MN-55233',
     name: 'Klepon Labu Kuning Lumer',
     type: 'menu',
@@ -537,7 +515,6 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'PRD-022',
-    outletId: 'OUTLET-001',
     sku: 'MN-41275',
     name: 'Chiffon Cake Labu Keju',
     type: 'menu',
@@ -557,7 +534,6 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'PRD-023',
-    outletId: 'OUTLET-001',
     sku: 'MN-55249',
     name: 'Bomboloni Custard Labu',
     type: 'menu',
@@ -577,7 +553,6 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'PRD-024',
-    outletId: 'OUTLET-001',
     sku: 'MN-24540',
     name: 'Teh Rempah Labu Hangat',
     type: 'menu',
@@ -597,7 +572,6 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'PRD-025',
-    outletId: 'OUTLET-001',
     sku: 'MN-24555',
     name: 'Frappe Labu Biskuit Caramel',
     type: 'menu',
@@ -617,7 +591,6 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'PRD-026',
-    outletId: 'OUTLET-001',
     sku: 'MN-12462',
     name: 'Roti Tawar Labu Gandum',
     type: 'menu',
@@ -637,7 +610,6 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'PRD-027',
-    outletId: 'OUTLET-001',
     sku: 'MN-33165',
     name: 'Bagelen Labu Butter Crisp',
     type: 'menu',
@@ -657,7 +629,6 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'PRD-028',
-    outletId: 'OUTLET-001',
     sku: 'MN-41290',
     name: 'Egg Tart Labu Portugis',
     type: 'menu',
@@ -677,7 +648,6 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'PRD-029',
-    outletId: 'OUTLET-001',
     sku: 'MN-91022',
     name: 'Roll Cake Labu Nougat (Whole)',
     type: 'menu',
@@ -697,7 +667,6 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'PRD-030',
-    outletId: 'OUTLET-001',
     sku: 'MN-91035',
     name: 'Quiche Labu Smoked Beef (Whole)',
     type: 'menu',
@@ -717,7 +686,6 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'PRD-031',
-    outletId: 'OUTLET-001',
     sku: 'MN-91048',
     name: 'Paket Oleh-oleh Labu 4 Rasa',
     type: 'menu',
@@ -737,7 +705,6 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'PRD-032',
-    outletId: 'OUTLET-001',
     sku: 'MN-91060',
     name: 'Tumpeng Mini Kue Labu (Pre-order)',
     type: 'menu',
@@ -760,7 +727,6 @@ export const INITIAL_PRODUCTS = [
 export const INITIAL_INVENTORY_ITEMS = [
   {
     id: 'INV-001',
-    outletId: 'OUTLET-001',
     sku: 'BB-00214',
     name: 'Puree Labu Kuning Organik',
     type: 'raw_material',
@@ -784,7 +750,6 @@ export const INITIAL_INVENTORY_ITEMS = [
   },
   {
     id: 'INV-002',
-    outletId: 'OUTLET-001',
     sku: 'BB-00218',
     name: 'Mentega Wisman 2kg',
     type: 'raw_material',
@@ -809,7 +774,6 @@ export const INITIAL_INVENTORY_ITEMS = [
   },
   {
     id: 'INV-003',
-    outletId: 'OUTLET-001',
     sku: 'BB-00221',
     name: 'Tepung Terigu Protein Tinggi',
     type: 'raw_material',
@@ -833,7 +797,6 @@ export const INITIAL_INVENTORY_ITEMS = [
   },
   {
     id: 'INV-004',
-    outletId: 'OUTLET-001',
     sku: 'BB-00225',
     name: 'Gula Pasir Kristal Putih',
     type: 'raw_material',
@@ -857,7 +820,6 @@ export const INITIAL_INVENTORY_ITEMS = [
   },
   {
     id: 'INV-005',
-    outletId: 'OUTLET-001',
     sku: 'BB-00230',
     name: 'Keju Edam Apel Merah',
     type: 'raw_material',
@@ -881,7 +843,6 @@ export const INITIAL_INVENTORY_ITEMS = [
   },
   {
     id: 'INV-006',
-    outletId: 'OUTLET-001',
     sku: 'BB-00234',
     name: 'Madu Randu Hutan Murni',
     type: 'raw_material',
@@ -905,7 +866,6 @@ export const INITIAL_INVENTORY_ITEMS = [
   },
   {
     id: 'INV-007',
-    outletId: 'OUTLET-001',
     sku: 'BB-00241',
     name: 'Biji Kopi Arabika Gayo Espresso',
     type: 'raw_material',
@@ -929,7 +889,6 @@ export const INITIAL_INVENTORY_ITEMS = [
   },
   {
     id: 'INV-008',
-    outletId: 'OUTLET-001',
     sku: 'BB-00245',
     name: 'Susu Segar Pasteurisasi Barista',
     type: 'raw_material',
@@ -953,7 +912,6 @@ export const INITIAL_INVENTORY_ITEMS = [
   },
   {
     id: 'INV-009',
-    outletId: 'OUTLET-001',
     sku: 'BB-00249',
     name: 'Cream Cheese Anchor Block',
     type: 'raw_material',
@@ -977,7 +935,6 @@ export const INITIAL_INVENTORY_ITEMS = [
   },
   {
     id: 'INV-010',
-    outletId: 'OUTLET-001',
     sku: 'BB-00253',
     name: 'Cokelat Couverture Dark 70%',
     type: 'raw_material',
@@ -1001,7 +958,6 @@ export const INITIAL_INVENTORY_ITEMS = [
   },
   {
     id: 'INV-011',
-    outletId: 'OUTLET-001',
     sku: 'BB-00257',
     name: 'Kayu Manis & Rempah Spekkoek',
     type: 'raw_material',
@@ -1025,7 +981,6 @@ export const INITIAL_INVENTORY_ITEMS = [
   },
   {
     id: 'INV-012',
-    outletId: 'OUTLET-001',
     sku: 'BB-00262',
     name: 'Kacang Almond Slice Panggang',
     type: 'raw_material',
@@ -1049,7 +1004,6 @@ export const INITIAL_INVENTORY_ITEMS = [
   },
   {
     id: 'INV-013',
-    outletId: 'OUTLET-001',
     sku: 'KM-55102',
     name: 'Box Hamper Labu Special Gold',
     type: 'packaging',
@@ -1073,7 +1027,6 @@ export const INITIAL_INVENTORY_ITEMS = [
   },
   {
     id: 'INV-014',
-    outletId: 'OUTLET-001',
     sku: 'KM-55108',
     name: 'Plastik Box Hamper',
     type: 'packaging',
@@ -1097,7 +1050,6 @@ export const INITIAL_INVENTORY_ITEMS = [
   },
   {
     id: 'INV-015',
-    outletId: 'OUTLET-001',
     sku: 'KM-55112',
     name: 'Paper Cup Hot/Ice 16oz + Lid',
     type: 'packaging',
@@ -1121,7 +1073,6 @@ export const INITIAL_INVENTORY_ITEMS = [
   },
   {
     id: 'INV-016',
-    outletId: 'OUTLET-001',
     sku: 'KM-55119',
     name: 'Pastry Box Kraft Window & Seal Tag',
     type: 'packaging',
@@ -1631,7 +1582,6 @@ export const INITIAL_PURCHASE_ORDERS = [
   {
     id: 'PO-20261119-001',
     poNumber: 'PO-20261119-001',
-    outletId: 'OUTLET-001',
     supplierId: 'SUP-004',
     supplierName: 'PT Lumbung Pangan Nusantara',
     supplierSnapshot: {
@@ -1670,7 +1620,6 @@ export const INITIAL_PURCHASE_ORDERS = [
   {
     id: 'PO-20261118-002',
     poNumber: 'PO-20261118-002',
-    outletId: 'OUTLET-001',
     supplierId: 'SUP-003',
     supplierName: 'Kemasan Pack Sentosa',
     supplierSnapshot: {
@@ -1731,7 +1680,6 @@ export const INITIAL_PURCHASE_ORDERS = [
   {
     id: 'PO-20261115-001',
     poNumber: 'PO-20261115-001',
-    outletId: 'OUTLET-001',
     supplierId: 'SUP-001',
     supplierName: 'Tani Jaya Mandiri',
     supplierSnapshot: {
@@ -1849,7 +1797,7 @@ export const INVENTORY_COPY = {
     simManageBtn: 'Kelola Resep',
 
     footerBrand: 'PumpkinutFood Finance',
-    footerCopyright: '© 2026. Khusus Mitra UMKM Kuliner Indonesia.',
+    footerCopyright: 'Â© 2026. Khusus Mitra UMKM Kuliner Indonesia.',
     footerGuide: 'Panduan Kasir',
     footerTax: 'Bantuan Pajak UMKM',
     footerPrivacy: 'Privasi Data',
@@ -1912,7 +1860,7 @@ export const INVENTORY_COPY = {
     simManageBtn: 'Manage Recipe',
 
     footerBrand: 'PumpkinutFood Finance',
-    footerCopyright: '© 2026. Built for Indonesian Culinary SMEs.',
+    footerCopyright: 'Â© 2026. Built for Indonesian Culinary SMEs.',
     footerGuide: 'Cashier Guide',
     footerTax: 'SME Tax Support',
     footerPrivacy: 'Data Privacy',

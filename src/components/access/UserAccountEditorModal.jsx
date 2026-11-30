@@ -46,7 +46,7 @@ export default function UserAccountEditorModal({
   allUsers,
   initialTab = 'basic',
   roleMatrix,
-  primaryOutlet,
+  storeName = 'PumpkinutFood Khas Cepu',
   onSaveBasicInfo,
   onSavePermissions,
   onResetPermissionsToDefault,
@@ -205,7 +205,6 @@ export default function UserAccountEditorModal({
         staffName: basicForm.name.trim() || user.name,
         permissionRole: selectedRole,
         capabilities,
-        authorizedOutlets: [primaryOutlet.id],
       });
       setPolicyVersion((v) => v + 1);
       setFeedback({
@@ -699,10 +698,10 @@ export default function UserAccountEditorModal({
               </div>
               <div>
                 <dt className="text-[11px] font-medium text-[var(--app-text-muted)]">
-                  {isId ? 'Gerai Penempatan' : 'Assigned Outlet'}
+                  {isId ? 'Toko Operasional' : 'Operating Store'}
                 </dt>
                 <dd className="mt-0.5 font-bold text-[var(--app-text-primary)]">
-                  {primaryOutlet.name}
+                  {storeName}
                 </dd>
               </div>
               <div>
@@ -810,10 +809,10 @@ export default function UserAccountEditorModal({
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3.5 py-2.5 text-xs">
               <span>
                 <span className="font-bold text-[var(--app-text-secondary)]">
-                  {isId ? 'Cakupan Gerai:' : 'Outlet Scope:'}{' '}
+                  {isId ? 'Cakupan Toko:' : 'Store Scope:'}{' '}
                 </span>
                 <span className="font-bold text-[var(--app-primary-accent)]">
-                  {primaryOutlet.name}
+                  {storeName}
                 </span>
               </span>
 

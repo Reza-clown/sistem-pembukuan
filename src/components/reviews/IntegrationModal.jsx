@@ -18,7 +18,7 @@ Bagas Pratama,grabfood,4,Pumpkin Spice Latte,Kopi labu dinginnya segar hanya es 
 export default function IntegrationModal({
   initialTab = 'integration', // 'integration' | 'manual'
   products = [],
-  outlets = [],
+  storeName = 'PumpkinutFood Khas Cepu',
   onCreateIntegration,
   onCreateManualReview,
   onImportCsv,
@@ -35,7 +35,6 @@ export default function IntegrationModal({
     connectionMode: 'webhook',
     webhookUrl: '',
     secretKey: '',
-    outletId: outlets[0]?.id || 'OUTLET-001',
     isActive: true,
   });
   const [connTestMsg, setConnTestMsg] = useState(null);
@@ -109,10 +108,7 @@ export default function IntegrationModal({
     setManualError('');
     setIsSavingManual(true);
     try {
-      await onCreateManualReview({
-        ...manualForm,
-        outletId: outlets[0]?.id || 'OUTLET-001',
-      });
+      await onCreateManualReview(manualForm);
       onClose();
     } catch (err) {
       setManualError(err?.message || 'Gagal menyimpan ulasan manual.');
@@ -279,24 +275,12 @@ export default function IntegrationModal({
               </div>
 
               <div>
-                <label
-                  htmlFor="int-outlet"
-                  className="mb-1 block text-xs font-bold text-[var(--app-text-secondary)]"
-                >
-                  {isId ? 'Outlet Terkait' : 'Linked Outlet'}
-                </label>
-                <select
-                  id="int-outlet"
-                  value={intForm.outletId}
-                  onChange={(e) => setIntForm((p) => ({ ...p, outletId: e.target.value }))}
-                  className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
-                >
-                  {outlets.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.name} ({o.code})
-                    </option>
-                  ))}
-                </select>
+                <span className="mb-1 block text-xs font-bold text-[var(--app-text-secondary)]">
+                  {isId ? 'Toko Terkait' : 'Linked Store'}
+                </span>
+                <div className="flex h-11 items-center rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 text-xs font-semibold text-[var(--app-text-primary)]">
+                  <span className="truncate">{storeName}</span>
+                </div>
               </div>
             </div>
 

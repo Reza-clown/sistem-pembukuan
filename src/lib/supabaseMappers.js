@@ -13,62 +13,42 @@ const nullableNum = (value) => {
 };
 
 export const TAX_DISCLAIMER_ID =
-  'Kalkulasi pajak bersifat estimasi pembukuan gerai. Validasi akhir pelaporan SPTPD tetap mengacu pada akuntan atau konsultan pajak resmi.';
+  'Kalkulasi pajak bersifat estimasi pembukuan toko. Validasi akhir pelaporan SPTPD tetap mengacu pada akuntan atau konsultan pajak resmi.';
 export const TAX_DISCLAIMER_EN =
-  'Tax figures represent outlet bookkeeping estimates. Final SPTPD filing validation should be confirmed by a certified accountant or tax advisor.';
+  'Tax figures represent store bookkeeping estimates. Final SPTPD filing validation should be confirmed by a certified accountant or tax advisor.';
 
-// ─── Outlets & Settings ──────────────────────────────────────────────────────
-export function mapOutletFromDb(row) {
-  if (!row) return null;
-  return {
-    id: row.id,
-    code: row.code,
-    name: row.name,
-    displayName: row.display_name || row.name,
-    shortName: row.short_name || row.name,
-    address: row.address || '',
-    city: row.city || '',
-    postalCode: row.postal_code || '',
-    phone: row.phone || '',
-    email: row.email || '',
-    instagram: row.instagram || '',
-    category: row.category || 'bakery_coffee',
-    operationalStatus: row.operational_status || 'open',
-    timezone: row.timezone || 'Asia/Jakarta',
-    status: row.status || 'active',
-    drawers: Array.isArray(row.drawers) ? row.drawers : ['Laci #01', 'Laci #02'],
-    isDemoPrepared: false,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  };
-}
-
-export function mapOutletToDb(item) {
-  return {
-    id: item.id,
-    code: item.code || item.id,
-    name: item.name,
-    display_name: item.displayName || item.name || null,
-    short_name: item.shortName || item.name || null,
-    address: item.address || null,
-    city: item.city || null,
-    postal_code: item.postalCode || null,
-    phone: item.phone || null,
-    email: item.email || null,
-    instagram: item.instagram || null,
-    category: item.category || 'bakery_coffee',
-    operational_status: item.operationalStatus || 'open',
-    timezone: item.timezone || 'Asia/Jakarta',
-    status: item.status || 'active',
-    drawers: Array.isArray(item.drawers) ? item.drawers : ['Laci #01', 'Laci #02'],
-  };
-}
-
-export function mapOutletSettingsFromDb(row) {
+// ─── Store Profile & Single-Store Settings ───────────────────────────────────
+export function mapStoreSettingsFromDb(row) {
   if (!row) return null;
   const rawTaxExtras = row.tax_extras && typeof row.tax_extras === 'object' ? row.tax_extras : {};
   const rawBookkeeping = row.bookkeeping && typeof row.bookkeeping === 'object' ? row.bookkeeping : {};
   const rawShu = row.shu_config && typeof row.shu_config === 'object' ? row.shu_config : {};
+  const rawProfile = row.profile && typeof row.profile === 'object' ? row.profile : {};
+  const rawPos = row.pos && typeof row.pos === 'object' ? row.pos : {};
+
+  const mergedProfile = {
+    ...rawProfile,
+    code: rawProfile.code || row.store_code || 'CPU-01',
+    name: rawProfile.name || row.store_name || row.display_name || 'PumpkinutFood Khas Cepu',
+    displayName: rawProfile.displayName || row.display_name || row.store_name || 'PumpkinutFood Khas Cepu',
+    shortName: rawProfile.shortName || row.short_name || 'Khas Cepu',
+    address: rawProfile.address || row.address || '',
+    city: rawProfile.city || row.city || '',
+    postalCode: rawProfile.postalCode || row.postal_code || '',
+    phone: rawProfile.phone ?? row.phone ?? '',
+    email: rawProfile.email ?? row.email ?? '',
+    instagram: rawProfile.instagram ?? row.instagram ?? '',
+    category: rawProfile.category || row.category || 'bakery_coffee',
+    operationalStatus: rawProfile.operationalStatus || row.operational_status || 'open',
+    timezone: rawProfile.timezone || row.timezone || 'Asia/Jakarta',
+  };
+
+  const drawers =
+    Array.isArray(rawPos.drawers) && rawPos.drawers.length > 0
+      ? rawPos.drawers
+      : Array.isArray(row.drawers) && row.drawers.length > 0
+        ? row.drawers
+        : ['Laci #01', 'Laci #02'];
 
   const taxEnabled =
     row.tax_enabled !== undefined
@@ -116,7 +96,7 @@ export function mapOutletSettingsFromDb(row) {
   );
 
   return {
-    outletId: row.outlet_id,
+    id: row.id ?? 1,
     taxEnabled,
     taxScheme,
     taxLabel,
@@ -133,9 +113,12 @@ export function mapOutletSettingsFromDb(row) {
       reservePct: shuReservePct,
       distributionPct: shuDistributionPct,
     },
-    profile: row.profile || {},
+    profile: mergedProfile,
     operatingHours: row.operating_hours || {},
-    pos: row.pos || {},
+    pos: {
+      ...rawPos,
+      drawers,
+    },
     receipt: row.receipt || {},
     taxExtras: {
       ...rawTaxExtras,
@@ -166,9 +149,11 @@ export function mapOutletSettingsFromDb(row) {
   };
 }
 
-export function mapOutletSettingsToDb(settings, outletId = 'OUTLET-001') {
+export function mapStoreSettingsToDb(settings) {
   const taxExtras = settings.taxExtras || {};
   const bookkeeping = settings.bookkeeping || {};
+  const profile = settings.profile || {};
+  const pos = settings.pos || {};
   const shuReserve = Math.max(
     0,
     Math.min(100, Math.round(num(bookkeeping.shuReservePct ?? settings.shuConfig?.reservePct, 30))),
@@ -213,8 +198,27 @@ export function mapOutletSettingsToDb(settings, outletId = 'OUTLET-001') {
     Math.min(100, Math.round(num(bookkeeping.lowStockThresholdPct ?? settings.lowStockThreshold, 10))),
   );
 
+  const drawers =
+    Array.isArray(pos.drawers) && pos.drawers.length > 0
+      ? pos.drawers
+      : ['Laci #01', 'Laci #02'];
+
   return {
-    outlet_id: settings.outletId || outletId,
+    id: 1,
+    store_code: String(profile.code || 'CPU-01').trim().toUpperCase(),
+    store_name: String(profile.name || profile.displayName || 'PumpkinutFood Khas Cepu').trim(),
+    display_name: String(profile.displayName || profile.name || 'PumpkinutFood Khas Cepu').trim(),
+    short_name: String(profile.shortName || profile.name || 'Khas Cepu').trim(),
+    address: String(profile.address || '').trim(),
+    city: String(profile.city || '').trim(),
+    postal_code: String(profile.postalCode || '').trim(),
+    phone: String(profile.phone || '').trim() || null,
+    email: String(profile.email || '').trim() || null,
+    instagram: String(profile.instagram || '').trim() || null,
+    category: profile.category || 'bakery_coffee',
+    operational_status: profile.operationalStatus || 'open',
+    timezone: profile.timezone || 'Asia/Jakarta',
+    drawers,
     tax_enabled: taxEnabled,
     tax_scheme: taxScheme,
     tax_label: taxLabel,
@@ -231,9 +235,12 @@ export function mapOutletSettingsToDb(settings, outletId = 'OUTLET-001') {
       reservePct: shuReserve,
       distributionPct: shuDistribution,
     },
-    profile: settings.profile || {},
+    profile,
     operating_hours: settings.operatingHours || {},
-    pos: settings.pos || {},
+    pos: {
+      ...pos,
+      drawers,
+    },
     receipt: settings.receipt || {},
     tax_extras: {
       ...taxExtras,
@@ -285,10 +292,6 @@ export function mapStaffFromDb(row) {
     profileId: row.profile_id || row.auth_user_id || null,
     authUserId: row.auth_user_id || row.profile_id || null,
     userId: row.user_code || row.id,
-    outletId: row.outlet_id,
-    assignedOutletIds: Array.isArray(row.assigned_outlet_ids)
-      ? row.assigned_outlet_ids
-      : [row.outlet_id],
     name: row.name,
     initials: row.initials || row.name?.slice(0, 1)?.toUpperCase() || 'S',
     avatarTone: row.avatar_tone || 'amber',
@@ -337,10 +340,6 @@ export function mapStaffToDb(staff) {
     id: staff.id,
     auth_user_id: staff.authUserId || null,
     user_code: staff.userId || null,
-    outlet_id: staff.outletId || 'OUTLET-001',
-    assigned_outlet_ids: Array.isArray(staff.assignedOutletIds)
-      ? staff.assignedOutletIds
-      : [staff.outletId || 'OUTLET-001'],
     name: staff.name,
     initials: staff.initials || staff.name?.slice(0, 1)?.toUpperCase() || 'S',
     avatar_tone: staff.avatarTone || 'amber',
@@ -380,7 +379,6 @@ export function mapSupplierFromDb(row) {
   return {
     id: row.id,
     code: row.code,
-    outletId: row.outlet_id,
     name: row.name,
     category: row.category || 'raw_material',
     specialtyId: row.specialty_id || '',
@@ -409,7 +407,6 @@ export function mapSupplierToDb(sup) {
   return {
     id: sup.id,
     code: sup.code || sup.id,
-    outlet_id: sup.outletId || 'OUTLET-001',
     name: sup.name,
     category: sup.category || 'raw_material',
     specialty_id: sup.specialtyId || null,
@@ -436,7 +433,6 @@ export function mapProductFromDb(row) {
   if (!row) return null;
   return {
     id: row.id,
-    outletId: row.outlet_id,
     sku: row.sku,
     name: row.name,
     type: row.type || 'menu',
@@ -468,7 +464,6 @@ export function mapProductFromDb(row) {
 export function mapProductToDb(prd) {
   return {
     id: prd.id,
-    outlet_id: prd.outletId || 'OUTLET-001',
     sku: prd.sku,
     name: prd.name,
     type: prd.type || 'menu',
@@ -499,7 +494,6 @@ export function mapInventoryItemFromDb(row) {
   if (!row) return null;
   return {
     id: row.id,
-    outletId: row.outlet_id,
     sku: row.sku,
     name: row.name,
     type: row.type || 'raw_material',
@@ -528,7 +522,6 @@ export function mapInventoryItemFromDb(row) {
 export function mapInventoryItemToDb(item) {
   return {
     id: item.id,
-    outlet_id: item.outletId || 'OUTLET-001',
     sku: item.sku,
     name: item.name,
     type: item.type === 'packaging' ? 'packaging' : 'raw_material',
@@ -556,7 +549,6 @@ export function mapRecipeFromDb(row) {
   if (!row) return null;
   return {
     id: row.id,
-    outletId: row.outlet_id || 'OUTLET-001',
     productId: row.product_id,
     name: row.name,
     yieldQuantity: num(row.yield_quantity, 1),
@@ -572,7 +564,6 @@ export function mapRecipeFromDb(row) {
 export function mapRecipeToDb(recipe) {
   return {
     id: recipe.id,
-    outlet_id: recipe.outletId || 'OUTLET-001',
     product_id: recipe.productId,
     name: recipe.name,
     yield_quantity: num(recipe.yieldQuantity, 1),
@@ -587,7 +578,6 @@ export function mapStockMovementFromDb(row) {
   if (!row) return null;
   return {
     id: row.id,
-    outletId: row.outlet_id || 'OUTLET-001',
     inventoryItemId: row.inventory_item_id,
     itemName: row.item_name,
     itemSku: row.item_sku || '',
@@ -611,7 +601,6 @@ export function mapStockMovementFromDb(row) {
 export function mapStockMovementToDb(mov) {
   return {
     id: mov.id,
-    outlet_id: mov.outletId || 'OUTLET-001',
     inventory_item_id: mov.inventoryItemId,
     item_name: mov.itemName,
     item_sku: mov.itemSku || null,
@@ -637,7 +626,6 @@ export function mapPurchaseOrderFromDb(row) {
   return {
     id: row.id,
     poNumber: row.po_number,
-    outletId: row.outlet_id,
     supplierId: row.supplier_id,
     supplierName: row.supplier_name,
     supplierSnapshot: row.supplier_snapshot || {},
@@ -659,7 +647,6 @@ export function mapPurchaseOrderToDb(po) {
   return {
     id: po.id,
     po_number: po.poNumber || po.id,
-    outlet_id: po.outletId || 'OUTLET-001',
     supplier_id: po.supplierId || null,
     supplier_name: po.supplierName,
     supplier_snapshot: po.supplierSnapshot || {},
@@ -683,7 +670,6 @@ export function mapGoodsReceiptFromDb(row) {
     idempotencyKey: row.idempotency_key || null,
     purchaseOrderId: row.purchase_order_id,
     poNumber: row.po_number,
-    outletId: row.outlet_id,
     supplierId: row.supplier_id,
     supplierName: row.supplier_name,
     supplierSnapshot: row.supplier_snapshot || {},
@@ -706,7 +692,6 @@ export function mapGoodsReceiptToDb(gr) {
     idempotency_key: gr.idempotencyKey || null,
     purchase_order_id: gr.purchaseOrderId,
     po_number: gr.poNumber,
-    outlet_id: gr.outletId || 'OUTLET-001',
     supplier_id: gr.supplierId || null,
     supplier_name: gr.supplierName,
     supplier_snapshot: gr.supplierSnapshot || {},
@@ -726,8 +711,6 @@ export function mapTransactionFromDb(row) {
   if (!row) return null;
   return {
     id: row.id,
-    outletId: row.outlet_id,
-    outletName: row.outlet_name || '',
     userId: row.user_id || null,
     cashierId: row.cashier_id || '',
     cashierName: row.cashier_name || '',
@@ -777,8 +760,6 @@ export function mapTransactionToDb(trx) {
   const subtotalAmount = Math.max(0, Math.round(num(trx.subtotalAmount, finalAmount)));
   return {
     id: trx.id,
-    outlet_id: trx.outletId || 'OUTLET-001',
-    outlet_name: trx.outletName || null,
     user_id: trx.userId || null,
     cashier_id: trx.cashierId || null,
     cashier_name: trx.cashierName || null,
@@ -824,7 +805,7 @@ export function mapTransactionToDb(trx) {
 export function mapTaxConfigFromDb(row) {
   if (!row) return null;
   return {
-    outletId: row.outlet_id,
+    id: row.id ?? 1,
     schemeId: row.scheme_id,
     taxNameId: row.tax_name_id,
     taxNameEn: row.tax_name_en,
@@ -847,7 +828,7 @@ export function mapTaxConfigFromDb(row) {
 
 export function mapTaxConfigToDb(cfg) {
   return {
-    outlet_id: cfg.outletId || 'OUTLET-001',
+    id: 1,
     scheme_id: cfg.schemeId,
     tax_name_id: cfg.taxNameId,
     tax_name_en: cfg.taxNameEn,
@@ -869,7 +850,6 @@ export function mapTaxPaymentFromDb(row) {
   if (!row) return null;
   return {
     id: row.id,
-    outletId: row.outlet_id,
     period: row.period,
     schemeId: row.scheme_id,
     taxTypeId: row.tax_type_id || '',
@@ -893,7 +873,6 @@ export function mapTaxPaymentFromDb(row) {
 export function mapTaxPaymentToDb(p) {
   return {
     id: p.id,
-    outlet_id: p.outletId || 'OUTLET-001',
     period: p.period,
     scheme_id: p.schemeId,
     tax_type_id: p.taxTypeId || null,
@@ -918,7 +897,6 @@ export function mapShiftTemplateFromDb(row) {
   if (!row) return null;
   return {
     id: row.id,
-    outletId: row.outlet_id,
     nameId: row.name_id,
     nameEn: row.name_en,
     shiftType: row.shift_type,
@@ -935,7 +913,6 @@ export function mapShiftTemplateFromDb(row) {
 export function mapShiftTemplateToDb(tpl) {
   return {
     id: tpl.id,
-    outlet_id: tpl.outletId || 'OUTLET-001',
     name_id: tpl.nameId,
     name_en: tpl.nameEn,
     shift_type: tpl.shiftType,
@@ -953,7 +930,6 @@ export function mapShiftAssignmentFromDb(row) {
   if (!row) return null;
   return {
     id: row.id,
-    outletId: row.outlet_id,
     staffId: row.staff_id,
     templateId: row.template_id,
     shiftType: row.shift_type,
@@ -970,7 +946,6 @@ export function mapShiftAssignmentFromDb(row) {
 export function mapShiftAssignmentToDb(sa) {
   return {
     id: sa.id,
-    outlet_id: sa.outletId || 'OUTLET-001',
     staff_id: sa.staffId,
     template_id: sa.templateId || null,
     shift_type: sa.shiftType || null,
@@ -989,7 +964,6 @@ export function mapAttendanceLogFromDb(row) {
   return {
     id: row.id,
     staffId: row.staff_id,
-    outletId: row.outlet_id,
     shiftId: row.shift_id || null,
     workDate: row.work_date,
     checkInAt: row.check_in_at || null,
@@ -1007,7 +981,6 @@ export function mapAttendanceLogToDb(att) {
   return {
     id: att.id,
     staff_id: att.staffId,
-    outlet_id: att.outletId || 'OUTLET-001',
     shift_id: att.shiftId || null,
     work_date: att.workDate,
     check_in_at: att.checkInAt || null,
@@ -1025,7 +998,6 @@ export function mapIncentiveSchemeFromDb(row) {
   if (!row) return null;
   return {
     id: row.id,
-    outletId: row.outlet_id || 'OUTLET-001',
     type: row.type,
     nameId: row.name_id,
     nameEn: row.name_en,
@@ -1042,7 +1014,6 @@ export function mapIncentiveSchemeFromDb(row) {
 export function mapIncentiveSchemeToDb(sch) {
   return {
     id: sch.id,
-    outlet_id: sch.outletId || 'OUTLET-001',
     type: sch.type,
     name_id: sch.nameId,
     name_en: sch.nameEn,
@@ -1061,7 +1032,6 @@ export function mapIncentiveRecordFromDb(row) {
   return {
     id: row.id,
     staffId: row.staff_id,
-    outletId: row.outlet_id,
     incentiveType: row.incentive_type,
     titleId: row.title_id,
     titleEn: row.title_en,
@@ -1090,7 +1060,6 @@ export function mapIncentiveRecordToDb(rec) {
   return {
     id: rec.id,
     staff_id: rec.staffId,
-    outlet_id: rec.outletId || 'OUTLET-001',
     incentive_type: rec.incentiveType,
     title_id: rec.titleId,
     title_en: rec.titleEn,
@@ -1119,7 +1088,6 @@ export function mapReviewFromDb(row) {
   if (!row) return null;
   return {
     id: row.id,
-    outletId: row.outlet_id,
     platform: row.platform,
     externalReviewId: row.external_review_id || null,
     reviewerName: row.reviewer_name,
@@ -1150,7 +1118,6 @@ export function mapReviewFromDb(row) {
 export function mapReviewToDb(rev) {
   return {
     id: rev.id,
-    outlet_id: rev.outletId || 'OUTLET-001',
     platform: rev.platform,
     external_review_id: rev.externalReviewId || null,
     reviewer_name: rev.reviewerName,
@@ -1180,7 +1147,6 @@ export function mapReviewIntegrationFromDb(row) {
   if (!row) return null;
   return {
     id: row.id,
-    outletId: row.outlet_id,
     name: row.name,
     platform: row.platform,
     connectionMode: row.connection_mode,
@@ -1201,7 +1167,6 @@ export function mapReviewIntegrationFromDb(row) {
 export function mapReviewIntegrationToDb(intg) {
   return {
     id: intg.id,
-    outlet_id: intg.outletId || 'OUTLET-001',
     name: intg.name,
     platform: intg.platform,
     connection_mode: intg.connectionMode || 'official_api',
@@ -1223,7 +1188,6 @@ export function mapWebhookLogFromDb(row) {
   if (!row) return null;
   return {
     id: row.id,
-    outletId: row.outlet_id || 'OUTLET-001',
     integrationId: row.integration_id || null,
     platform: row.platform,
     eventType: row.event_type,
@@ -1242,7 +1206,6 @@ export function mapWebhookLogFromDb(row) {
 export function mapWebhookLogToDb(log) {
   return {
     id: log.id,
-    outlet_id: log.outletId || 'OUTLET-001',
     integration_id: log.integrationId || null,
     platform: log.platform,
     event_type: log.eventType,
@@ -1263,7 +1226,6 @@ export function mapComplaintFromDb(row) {
   return {
     id: row.id,
     reviewId: row.review_id || null,
-    outletId: row.outlet_id,
     category: row.category,
     priority: row.priority || 'medium',
     assignedStaffId: row.assigned_staff_id || null,
@@ -1281,7 +1243,6 @@ export function mapComplaintToDb(cmp) {
   return {
     id: cmp.id,
     review_id: cmp.reviewId || null,
-    outlet_id: cmp.outletId || 'OUTLET-001',
     category: cmp.category,
     priority: cmp.priority || 'medium',
     assigned_staff_id: cmp.assignedStaffId || null,
@@ -1298,8 +1259,6 @@ export function mapSupportTicketFromDb(row) {
   if (!row) return null;
   return {
     id: row.id,
-    outletId: row.outlet_id,
-    outletName: row.outlet_name || '',
     userId: row.user_id || null,
     category: row.category,
     priority: row.priority || 'normal',
@@ -1321,8 +1280,6 @@ export function mapSupportTicketFromDb(row) {
 export function mapSupportTicketToDb(tkt) {
   return {
     id: tkt.id,
-    outlet_id: tkt.outletId || 'OUTLET-001',
-    outlet_name: tkt.outletName || null,
     user_id: tkt.userId || null,
     category: tkt.category,
     priority: tkt.priority || 'normal',
@@ -1341,17 +1298,25 @@ export function mapSupportTicketToDb(tkt) {
 
 export function mapNotificationFromDb(row) {
   if (!row) return null;
+  const title = row.title || row.title_id || 'Notifikasi Toko';
+  const message = row.message || row.desc_id || '';
+  const isRead = Boolean(row.is_read ?? (row.unread === false));
   return {
     id: row.id,
-    outletId: row.outlet_id || 'OUTLET-001',
-    titleId: row.title_id,
-    titleEn: row.title_en || row.title_id,
-    descId: row.desc_id || '',
-    descEn: row.desc_en || row.desc_id || '',
-    timeId: row.time_id || 'Baru saja',
-    timeEn: row.time_en || 'Just now',
-    unread: Boolean(row.unread),
-    type: row.type || 'info',
+    title,
+    titleId: title,
+    titleEn: row.title_en || title,
+    message,
+    descId: message,
+    descEn: row.desc_en || message,
+    type: row.type || 'system',
+    referenceId: row.reference_id || null,
+    targetRoute: row.target_route || null,
+    targetRoles: Array.isArray(row.target_roles) ? row.target_roles : null,
+    dedupKey: row.dedup_key || null,
+    isRead,
+    unread: !isRead,
+    readAt: row.read_at || null,
     createdAt: row.created_at,
   };
 }
@@ -1360,7 +1325,6 @@ export function mapAuditLogFromDb(row) {
   if (!row) return null;
   return {
     id: row.id,
-    outletId: row.outlet_id || 'OUTLET-001',
     module: row.module,
     entityId: row.entity_id || null,
     category: row.category || '',

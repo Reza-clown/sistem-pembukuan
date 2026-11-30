@@ -68,6 +68,8 @@ export default function ManajemenSupplierPage({
   const navigate = useNavigate();
   const { permissions: authPermissions } = useAuth();
   const canCreateSupplier = authPermissions ? Boolean(authPermissions.create) : true;
+  const canUpdateSupplier = authPermissions ? Boolean(authPermissions.update) : true;
+  const canArchiveSupplier = authPermissions ? Boolean(authPermissions.archive) : true;
   const canExportSupplier = authPermissions ? Boolean(authPermissions.export) : true;
   const isId = lang === 'ID';
   const copy = SUPPLIER_COPY[lang] || SUPPLIER_COPY.ID;
@@ -750,6 +752,9 @@ export default function ManajemenSupplierPage({
             onOpenAddSupplier={() =>
               setFormModalState({ mode: 'create', supplier: null })
             }
+            canCreate={canCreateSupplier}
+            canUpdate={canUpdateSupplier}
+            canArchive={canArchiveSupplier}
             lang={lang}
             copy={copy}
           />
@@ -823,6 +828,9 @@ export default function ManajemenSupplierPage({
               focusedPo: po,
             })
           }
+          canCreatePo={canCreateSupplier}
+          canUpdate={canUpdateSupplier}
+          canArchive={canArchiveSupplier}
           onClose={() => setDetailSupplierId(null)}
           lang={lang}
         />

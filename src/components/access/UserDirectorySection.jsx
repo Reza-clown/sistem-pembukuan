@@ -67,9 +67,6 @@ export default function UserDirectorySection({
   onChangeRoleFilter,
   statusFilter,
   onChangeStatusFilter,
-  outlets = [],
-  outletFilter = 'all',
-  onChangeOutletFilter = null,
   hasActiveFilters,
   onResetFilters,
   onOpenEditor,
@@ -153,29 +150,6 @@ export default function UserDirectorySection({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {outlets.length > 0 && onChangeOutletFilter && (
-              <div>
-                <label htmlFor="access-outlet-filter" className="sr-only">
-                  {isId ? 'Filter gerai pengguna' : 'Filter by outlet'}
-                </label>
-                <select
-                  id="access-outlet-filter"
-                  value={outletFilter}
-                  onChange={(e) => onChangeOutletFilter(e.target.value)}
-                  className="h-10 rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary)] focus:outline-none"
-                >
-                  <option value="all">
-                    {isId ? 'Semua Gerai' : 'All Outlets'}
-                  </option>
-                  {outlets.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
             <div>
               <label htmlFor="access-role-filter" className="sr-only">
                 {isId ? 'Filter role pengguna' : 'Filter by role'}

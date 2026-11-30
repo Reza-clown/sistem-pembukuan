@@ -751,6 +751,14 @@ input[type='month']::-webkit-calendar-picker-indicator:hover {
   animation: app-bell-ring 0.75s 0.4s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.app-notif-btn.is-pulsing .app-notif-bell-icon {
+  animation: app-bell-ring 0.75s cubic-bezier(0.22, 1, 0.36, 1) 2;
+}
+
+.app-toast-enter {
+  animation: app-toast-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 @keyframes app-notif-ping {
   0% {
     transform: scale(1);
