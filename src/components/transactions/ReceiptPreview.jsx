@@ -1,9 +1,8 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect } from 'react';
 import { Printer, Receipt, X } from 'lucide-react';
 import { BrandLogoMark } from '../BrandLogo';
 import { OUTLET_CASHIER_SESSION } from '../../constants/transactionData';
-import { getOutletSettings } from '../../services/outletSettingsService';
-import { getTaxConfig } from '../../services/taxService';
+import { useOutletSettings } from '../../hooks/useOutletSettings';
 import { formatRupiah, formatSignedRupiah } from '../../utils/currency';
 import { formatWibDateTimeDisplay } from '../../utils/transactionValidation';
 
@@ -28,8 +27,7 @@ export default function ReceiptPreview({
     };
   }, [onClose]);
 
-  const outletSettings = useMemo(() => getOutletSettings(), []);
-  const taxConfig = useMemo(() => getTaxConfig(), []);
+  const { settings: outletSettings, taxConfig } = useOutletSettings();
 
   if (!receiptData) return null;
 
@@ -206,14 +204,25 @@ export default function ReceiptPreview({
               </div>
             )}
             {receiptCfg.showTaxLine !== false && (
-              <div className="flex justify-between gap-3">
-                <dt className="text-[var(--app-text-secondary)]">
-                  {lang === 'ID' ? 'Skema Pajak Gerai' : 'Outlet Tax'}
-                </dt>
-                <dd className="text-right font-semibold">
-                  {taxConfig?.shortCode || 'PB1'} ({taxConfig?.ratePct ?? 10}%)
-                </dd>
-              </div>
+              <>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-[var(--app-text-secondary)]">
+                    {lang === 'ID' ? 'Skema Pajak Gerai' : 'Outlet Tax'}
+                  </dt>
+                  <dd className="text-right font-semibold">
+                    {receiptData.taxSchemeApplied || taxConfig?.shortCode || 'PB1'} (
+                    {receiptData.taxRateApplied ?? taxConfig?.ratePct ?? 10}%)
+                  </dd>
+                </div>
+                {(taxConfig?.npwpd || outletSettings?.npwpd) && (
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-[var(--app-text-secondary)]">NPWPD</dt>
+                    <dd className="text-right font-semibold tabular-nums">
+                      {taxConfig?.npwpd || outletSettings?.npwpd}
+                    </dd>
+                  </div>
+                )}
+              </>
             )}
             {receiptData.receiptNumber && (
               <div className="flex justify-between gap-3">
@@ -252,13 +261,44 @@ export default function ReceiptPreview({
             )}
           </div>
 
+          {!isExpense && (receiptData.subtotalAmount > 0 || receiptData.taxAmount > 0 || receiptData.serviceChargeAmount > 0) && (
+            <dl className="mt-3 space-y-1 border-b border-dashed border-[var(--app-border)] pb-2.5 text-[11px]">
+              <div className="flex justify-between gap-2">
+                <dt className="text-[var(--app-text-secondary)]">Subtotal</dt>
+                <dd className="font-semibold tabular-nums">
+                  {formatRupiah(receiptData.subtotalAmount ?? receiptData.amount, false)}
+                </dd>
+              </div>
+              {Number(receiptData.serviceChargeAmount) > 0 && (
+                <div className="flex justify-between gap-2">
+                  <dt className="text-[var(--app-text-secondary)]">Service Charge</dt>
+                  <dd className="font-semibold tabular-nums">
+                    {formatRupiah(receiptData.serviceChargeAmount, false)}
+                  </dd>
+                </div>
+              )}
+              <div className="flex justify-between gap-2">
+                <dt className="text-[var(--app-text-secondary)]">
+                  {lang === 'ID' ? 'Pajak' : 'Tax'} ({receiptData.taxRateApplied ?? taxConfig?.ratePct ?? 0}%)
+                </dt>
+                <dd className="font-semibold tabular-nums">
+                  {formatRupiah(receiptData.taxAmount || 0, false)}
+                </dd>
+              </div>
+            </dl>
+          )}
+
           <div className="mt-3.5 flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
               {lang === 'ID' ? 'Total Nominal' : 'Total Amount'}
             </span>
             <span className="text-xl font-extrabold tabular-nums">
-              {receiptData.amount > 0
-                ? formatSignedRupiah(receiptData.amount, receiptData.type, false)
+              {(receiptData.totalAmount ?? receiptData.amount) > 0
+                ? formatSignedRupiah(
+                    receiptData.totalAmount ?? receiptData.amount,
+                    receiptData.type,
+                    false,
+                  )
                 : formatRupiah(0, false)}
             </span>
           </div>

@@ -18,6 +18,7 @@ export default function TaxBookkeepingSection({
   taxExtras,
   bookkeeping,
   plSummary,
+  monthlyTaxableIncome = null,
   errors = {},
   onChangeTaxConfig,
   onChangeTaxExtras,
@@ -31,21 +32,31 @@ export default function TaxBookkeepingSection({
   const handleSelectScheme = (schemeId) => {
     const found = TAX_SCHEME_OPTIONS.find((opt) => opt.id === schemeId);
     if (!found) return;
+    const nextShortCode =
+      found.shortCode ||
+      (schemeId === 'pph_final_umkm'
+        ? 'PPh 0.5%'
+        : schemeId === 'pbjt_restaurant'
+          ? 'PB1'
+          : taxConfig.shortCode || 'PB1');
     onChangeTaxConfig({
       schemeId,
       taxNameId: found.labelId,
       taxNameEn: found.labelEn,
-      shortCode:
-        schemeId === 'pph_final_umkm'
-          ? 'PPh 0.5%'
-          : schemeId === 'pbjt_restaurant'
-            ? 'PB1'
-            : taxConfig.shortCode || 'PB1',
+      shortCode: nextShortCode,
       ratePct: String(found.defaultRatePct),
       taxBaseMode: found.taxBaseMode,
       authorityId: found.authorityId,
       authorityEn: found.authorityEn,
     });
+    if (onChangeTaxExtras) {
+      onChangeTaxExtras({
+        taxEnabled: schemeId !== 'non_taxable',
+        taxScheme: found.dbScheme || 'PBJT',
+        taxLabel: nextShortCode,
+        taxRate: found.defaultRatePct,
+      });
+    }
   };
 
   const handleChangeShuReserve = (rawVal) => {
@@ -56,12 +67,24 @@ export default function TaxBookkeepingSection({
     });
   };
 
+  const actualMonthlyIncome =
+    monthlyTaxableIncome !== null && monthlyTaxableIncome !== undefined
+      ? Math.max(0, Number(monthlyTaxableIncome) || 0)
+      : Math.max(0, Number(plSummary?.netRevenue) || 0);
+
   const baseDpp =
     taxConfig.taxBaseMode === 'operating_profit'
-      ? Math.max(0, Number(plSummary?.operatingProfitBeforeTax || 80140000))
-      : Math.max(0, Number(plSummary?.netRevenue || 245450000));
-  const liveRate = Math.max(0, Number(taxConfig.ratePct) || 0);
-  const simulatedTaxLiability = Math.round((baseDpp * liveRate) / 100);
+      ? Math.max(0, Number(plSummary?.operatingProfitBeforeTax) || 0)
+      : actualMonthlyIncome;
+  const isNonTaxable = taxConfig.schemeId === 'non_taxable';
+  const liveRate = isNonTaxable ? 0 : Math.max(0, Number(taxConfig.ratePct) || 0);
+  const isInclusiveMode = taxExtras?.taxMode === 'inclusive';
+  const simulatedTaxLiability =
+    liveRate <= 0
+      ? 0
+      : isInclusiveMode
+        ? Math.round((baseDpp * liveRate) / (100 + liveRate))
+        : Math.round((baseDpp * liveRate) / 100);
 
   const inputClass = (hasError) =>
     `h-11 w-full rounded-xl border bg-[var(--app-input-bg)] px-3.5 text-sm font-semibold text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] transition-colors focus:outline-none focus:ring-2 ${
@@ -97,6 +120,11 @@ export default function TaxBookkeepingSection({
               </p>
               <p className="mt-0.5 text-xs text-[var(--app-text-secondary)] tabular-nums">
                 {formatRupiah(baseDpp, true)} × {liveRate}% ({taxConfig.shortCode || 'PB1'})
+                {isInclusiveMode && liveRate > 0 && (
+                  <span className="ml-1.5 text-[11px] font-medium text-[var(--app-primary-accent)]">
+                    • {isId ? 'Mode Harga Inklusif (pajak termasuk harga jual)' : 'Inclusive price mode'}
+                  </span>
+                )}
               </p>
             </div>
             <p className="text-lg font-extrabold text-[var(--app-text-primary)] tabular-nums">
@@ -440,13 +468,13 @@ export default function TaxBookkeepingSection({
                     htmlFor="settings-book-low-stock"
                     className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
                   >
-                    {isId ? 'Batas Stok Menipis (%)' : 'Low Stock Threshold (%)'}
+                    {isId ? 'Ambang Stok Menipis' : 'Low Stock Threshold'}
                   </label>
                   <input
                     id="settings-book-low-stock"
                     type="number"
-                    min="5"
-                    max="80"
+                    min="1"
+                    max="100"
                     value={bookkeeping.lowStockThresholdPct}
                     onChange={(e) =>
                       onChangeBookkeeping({ lowStockThresholdPct: e.target.value })

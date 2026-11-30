@@ -66,14 +66,97 @@ export function mapOutletToDb(item) {
 
 export function mapOutletSettingsFromDb(row) {
   if (!row) return null;
+  const rawTaxExtras = row.tax_extras && typeof row.tax_extras === 'object' ? row.tax_extras : {};
+  const rawBookkeeping = row.bookkeeping && typeof row.bookkeeping === 'object' ? row.bookkeeping : {};
+  const rawShu = row.shu_config && typeof row.shu_config === 'object' ? row.shu_config : {};
+
+  const taxEnabled =
+    row.tax_enabled !== undefined
+      ? Boolean(row.tax_enabled)
+      : rawTaxExtras.taxEnabled !== undefined
+        ? Boolean(rawTaxExtras.taxEnabled)
+        : row.tax_scheme !== 'NON_PAJAK';
+  const taxScheme = row.tax_scheme || rawTaxExtras.taxScheme || 'PBJT';
+  const taxLabel = row.tax_label || rawTaxExtras.taxLabel || 'PB1';
+  const taxRate =
+    row.tax_rate !== undefined && row.tax_rate !== null
+      ? num(row.tax_rate, 10)
+      : num(rawTaxExtras.taxRate, 10);
+  const taxDueDay =
+    row.tax_due_day !== undefined && row.tax_due_day !== null
+      ? num(row.tax_due_day, 15)
+      : num(rawTaxExtras.taxDueDay, 15);
+  const npwpd = row.npwpd ?? rawTaxExtras.npwpd ?? '';
+  const taxPriceMode = row.tax_price_mode || rawTaxExtras.taxMode || 'exclusive';
+  const serviceChargeRate =
+    row.service_charge_rate !== undefined && row.service_charge_rate !== null
+      ? num(row.service_charge_rate, 0)
+      : num(rawTaxExtras.serviceChargePct, 0);
+
+  const dailyRevenueTarget =
+    row.daily_revenue_target !== undefined && row.daily_revenue_target !== null
+      ? num(row.daily_revenue_target, 8000000)
+      : num(rawBookkeeping.dailyRevenueTarget, 8000000);
+  const netMarginTarget =
+    row.net_margin_target !== undefined && row.net_margin_target !== null
+      ? num(row.net_margin_target, 32)
+      : num(rawBookkeeping.netMarginTargetPct, 32);
+  const bookClosingDay =
+    row.book_closing_day !== undefined && row.book_closing_day !== null
+      ? num(row.book_closing_day, 28)
+      : num(rawBookkeeping.closingDayOfMonth, 28);
+  const lowStockThreshold =
+    row.low_stock_threshold !== undefined && row.low_stock_threshold !== null
+      ? num(row.low_stock_threshold, 10)
+      : num(rawBookkeeping.lowStockThresholdPct, 10);
+  const shuReservePct = num(rawShu.reservePct ?? rawBookkeeping.shuReservePct, 30);
+  const shuDistributionPct = num(
+    rawShu.distributionPct ?? rawBookkeeping.shuDistributionPct,
+    100 - shuReservePct,
+  );
+
   return {
     outletId: row.outlet_id,
+    taxEnabled,
+    taxScheme,
+    taxLabel,
+    taxRate,
+    taxDueDay,
+    npwpd,
+    taxPriceMode,
+    serviceChargeRate,
+    dailyRevenueTarget,
+    netMarginTarget,
+    bookClosingDay,
+    lowStockThreshold,
+    shuConfig: {
+      reservePct: shuReservePct,
+      distributionPct: shuDistributionPct,
+    },
     profile: row.profile || {},
     operatingHours: row.operating_hours || {},
     pos: row.pos || {},
     receipt: row.receipt || {},
-    taxExtras: row.tax_extras || {},
-    bookkeeping: row.bookkeeping || {},
+    taxExtras: {
+      ...rawTaxExtras,
+      taxEnabled,
+      taxScheme,
+      taxLabel,
+      taxRate,
+      taxDueDay,
+      npwpd,
+      taxMode: taxPriceMode,
+      serviceChargePct: serviceChargeRate,
+    },
+    bookkeeping: {
+      ...rawBookkeeping,
+      dailyRevenueTarget,
+      netMarginTargetPct: netMarginTarget,
+      lowStockThresholdPct: lowStockThreshold,
+      closingDayOfMonth: bookClosingDay,
+      shuReservePct,
+      shuDistributionPct,
+    },
     hardware: row.hardware || {},
     notifications: row.notifications || {},
     owner: row.owner || {},
@@ -84,14 +167,94 @@ export function mapOutletSettingsFromDb(row) {
 }
 
 export function mapOutletSettingsToDb(settings, outletId = 'OUTLET-001') {
+  const taxExtras = settings.taxExtras || {};
+  const bookkeeping = settings.bookkeeping || {};
+  const shuReserve = Math.max(
+    0,
+    Math.min(100, Math.round(num(bookkeeping.shuReservePct ?? settings.shuConfig?.reservePct, 30))),
+  );
+  const shuDistribution = Math.max(0, 100 - shuReserve);
+  const taxEnabled =
+    settings.taxEnabled !== undefined
+      ? Boolean(settings.taxEnabled)
+      : taxExtras.taxEnabled !== undefined
+        ? Boolean(taxExtras.taxEnabled)
+        : true;
+  const taxScheme = settings.taxScheme || taxExtras.taxScheme || 'PBJT';
+  const taxLabel = settings.taxLabel || taxExtras.taxLabel || 'PB1';
+  const taxRate = num(settings.taxRate ?? taxExtras.taxRate, 10);
+  const taxDueDay = Math.max(
+    1,
+    Math.min(28, Math.round(num(settings.taxDueDay ?? taxExtras.taxDueDay, 15))),
+  );
+  const npwpd = String(settings.npwpd ?? taxExtras.npwpd ?? '').trim() || null;
+  const taxPriceMode =
+    (settings.taxPriceMode || taxExtras.taxMode) === 'inclusive'
+      ? 'inclusive'
+      : 'exclusive';
+  const serviceChargeRate = Math.max(
+    0,
+    num(settings.serviceChargeRate ?? taxExtras.serviceChargePct, 0),
+  );
+  const dailyRevenueTarget = Math.max(
+    0,
+    Math.round(num(bookkeeping.dailyRevenueTarget ?? settings.dailyRevenueTarget, 8000000)),
+  );
+  const netMarginTarget = Math.max(
+    0,
+    Math.min(100, num(bookkeeping.netMarginTargetPct ?? settings.netMarginTarget, 32)),
+  );
+  const bookClosingDay = Math.max(
+    1,
+    Math.min(28, Math.round(num(bookkeeping.closingDayOfMonth ?? settings.bookClosingDay, 28))),
+  );
+  const lowStockThreshold = Math.max(
+    1,
+    Math.min(100, Math.round(num(bookkeeping.lowStockThresholdPct ?? settings.lowStockThreshold, 10))),
+  );
+
   return {
     outlet_id: settings.outletId || outletId,
+    tax_enabled: taxEnabled,
+    tax_scheme: taxScheme,
+    tax_label: taxLabel,
+    tax_rate: taxRate,
+    tax_due_day: taxDueDay,
+    npwpd,
+    tax_price_mode: taxPriceMode,
+    service_charge_rate: serviceChargeRate,
+    daily_revenue_target: dailyRevenueTarget,
+    net_margin_target: netMarginTarget,
+    book_closing_day: bookClosingDay,
+    low_stock_threshold: lowStockThreshold,
+    shu_config: {
+      reservePct: shuReserve,
+      distributionPct: shuDistribution,
+    },
     profile: settings.profile || {},
     operating_hours: settings.operatingHours || {},
     pos: settings.pos || {},
     receipt: settings.receipt || {},
-    tax_extras: settings.taxExtras || {},
-    bookkeeping: settings.bookkeeping || {},
+    tax_extras: {
+      ...taxExtras,
+      taxEnabled,
+      taxScheme,
+      taxLabel,
+      taxRate,
+      taxDueDay,
+      npwpd: npwpd || '',
+      taxMode: taxPriceMode,
+      serviceChargePct: serviceChargeRate,
+    },
+    bookkeeping: {
+      ...bookkeeping,
+      dailyRevenueTarget,
+      netMarginTargetPct: netMarginTarget,
+      lowStockThresholdPct: lowStockThreshold,
+      closingDayOfMonth: bookClosingDay,
+      shuReservePct: shuReserve,
+      shuDistributionPct: shuDistribution,
+    },
     hardware: settings.hardware || {},
     notifications: settings.notifications || {},
     owner: settings.owner || {},
@@ -595,6 +758,14 @@ export function mapTransactionFromDb(row) {
     inventoryConsumed: row.inventory_consumed || null,
     isDemoSeed: Boolean(row.is_demo_seed),
     excludeFromShiftDrawer: Boolean(row.exclude_from_shift_drawer),
+    isTaxable: row.is_taxable !== false,
+    subtotalAmount: num(row.subtotal_amount, num(row.amount, 0)),
+    taxSchemeApplied: row.tax_scheme_applied || null,
+    taxRateApplied: num(row.tax_rate_applied, 0),
+    taxPriceMode: row.tax_price_mode || 'exclusive',
+    taxAmount: num(row.tax_amount, 0),
+    serviceChargeAmount: num(row.service_charge_amount, 0),
+    totalAmount: num(row.total_amount, num(row.amount, 0)),
     updatedBy: row.updated_by || null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -602,6 +773,8 @@ export function mapTransactionFromDb(row) {
 }
 
 export function mapTransactionToDb(trx) {
+  const finalAmount = Math.max(0, Math.round(num(trx.totalAmount ?? trx.amount, 0)));
+  const subtotalAmount = Math.max(0, Math.round(num(trx.subtotalAmount, finalAmount)));
   return {
     id: trx.id,
     outlet_id: trx.outletId || 'OUTLET-001',
@@ -613,7 +786,7 @@ export function mapTransactionToDb(trx) {
     category: trx.category,
     category_badge_id: trx.categoryBadgeId || null,
     category_badge_en: trx.categoryBadgeEn || null,
-    amount: Math.max(0, Math.round(num(trx.amount, 0))),
+    amount: finalAmount,
     payment_method: trx.paymentMethod === 'non_cash' ? 'non_cash' : 'cash',
     payment_account_id: trx.paymentAccountId || null,
     payment_channel_id: trx.paymentChannelId || null,
@@ -636,6 +809,14 @@ export function mapTransactionToDb(trx) {
     inventory_consumed: trx.inventoryConsumed || null,
     is_demo_seed: Boolean(trx.isDemoSeed),
     exclude_from_shift_drawer: Boolean(trx.excludeFromShiftDrawer),
+    is_taxable: trx.isTaxable !== false,
+    subtotal_amount: subtotalAmount,
+    tax_scheme_applied: trx.taxSchemeApplied || null,
+    tax_rate_applied: num(trx.taxRateApplied, 0),
+    tax_price_mode: trx.taxPriceMode || 'exclusive',
+    tax_amount: Math.max(0, Math.round(num(trx.taxAmount, 0))),
+    service_charge_amount: Math.max(0, Math.round(num(trx.serviceChargeAmount, 0))),
+    total_amount: finalAmount,
     updated_by: trx.updatedBy || null,
   };
 }

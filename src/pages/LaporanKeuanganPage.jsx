@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   AlertTriangle,
@@ -38,8 +38,9 @@ import { getCashFlowReport } from '../services/cashFlowService';
 import {
   getTaxSummary,
   recordTaxPayment,
-  updateTaxConfig,
 } from '../services/taxService';
+import { saveTaxAndBookkeepingSettings } from '../services/outletSettingsService';
+import { useOutletSettings } from '../hooks/useOutletSettings';
 import {
   exportAccountDetailCsv,
   exportFinancialReport,
@@ -155,6 +156,7 @@ export default function LaporanKeuanganPage({
   setDarkMode,
 }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const isId = lang === 'ID';
   const shellCopy = DASHBOARD_COPY[lang] || DASHBOARD_COPY.ID;
   const copy = FINANCIAL_COPY[lang] || FINANCIAL_COPY.ID;
@@ -166,15 +168,28 @@ export default function LaporanKeuanganPage({
   );
   const [referenceDate] = useState(() => new Date());
 
-  const { session, userIdentity, permissions: authPermissions } = useAuth();
+  const {
+    session,
+    userIdentity,
+    permissions: authPermissions,
+    activeOutlet: authActiveOutlet,
+  } = useAuth();
+  const { settings: outletSettings } = useOutletSettings({ autoFetch: true });
   // Single active production outlet & Staff RBAC context
   const [outlets] = useState(() => getOutlets());
-  const activeOutletId = session?.outletId || outlets[0]?.id || 'OUTLET-001';
+  const activeOutletId =
+    location.state?.outletId ||
+    authActiveOutlet?.id ||
+    session?.outletId ||
+    outlets[0]?.id ||
+    'OUTLET-001';
   const [staffList] = useState(() => getStaffMembers());
   const [dataRevision, setDataRevision] = useState(0);
 
   // Filters, Tabs, View Mode & Pagination
-  const [activeTab, setActiveTab] = useState('all');
+  const [activeTab, setActiveTab] = useState(() =>
+    location.state?.openTaxTab ? 'tax_shu' : 'all',
+  );
   const [activeViewMode, setActiveViewMode] = useState('ledger'); // 'ledger' | 'pnl_statement' | 'cash_flow'
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -293,9 +308,10 @@ export default function LaporanKeuanganPage({
       plSummary: plReport.summary,
       periodKey: currentMonthKey,
       period,
+      outletId: activeOutletId,
       isEmptySimulation,
     });
-  }, [dataRevision, plReport.summary, currentMonthKey, period, isEmptySimulation]);
+  }, [dataRevision, plReport.summary, currentMonthKey, period, activeOutletId, isEmptySimulation]);
 
   const cashFlowReport = useMemo(() => {
     void dataRevision;
@@ -551,7 +567,15 @@ export default function LaporanKeuanganPage({
   };
 
   const handleSaveTaxConfig = async (payload) => {
-    await updateTaxConfig(payload, actorName);
+    await saveTaxAndBookkeepingSettings(
+      {
+        taxConfig: payload,
+        taxExtras: outletSettings?.taxExtras || {},
+        bookkeeping: outletSettings?.bookkeeping || {},
+      },
+      actorName,
+      lang,
+    );
     setDataRevision((v) => v + 1);
     showToast(
       isId
@@ -949,6 +973,11 @@ export default function LaporanKeuanganPage({
               <PerformanceMarginCard
                 summary={plReport.summary}
                 periodShortLabel={activePeriodMeta.shortLabel}
+                netMarginTargetPct={
+                  outletSettings?.bookkeeping?.netMarginTargetPct ??
+                  outletSettings?.netMarginTarget ??
+                  32
+                }
                 onInspectProfitLoss={() => setActiveViewMode('pnl_statement')}
                 lang={lang}
                 copy={copy}

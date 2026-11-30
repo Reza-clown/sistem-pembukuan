@@ -5,6 +5,7 @@ import { formatRupiah } from '../../utils/currency';
 export default function PerformanceMarginCard({
   summary,
   periodShortLabel,
+  netMarginTargetPct = 32,
   onInspectProfitLoss,
   lang,
   copy,
@@ -91,7 +92,16 @@ export default function PerformanceMarginCard({
                   {isId ? 'Laba Bersih' : 'Net Profit'}
                 </p>
                 <p className="truncate text-[11px] text-[var(--app-text-secondary)] tabular-nums">
-                  Margin {fmtPct(netMargin, 2)}%
+                  Margin {fmtPct(netMargin, 2)}% • {isId ? 'Target' : 'Target'} {fmtPct(netMarginTargetPct, 1)}%{' '}
+                  <span
+                    className={
+                      Number(netMargin) >= Number(netMarginTargetPct)
+                        ? 'font-bold text-[var(--app-success-text)]'
+                        : 'font-bold text-[var(--app-warning-text)]'
+                    }
+                  >
+                    ({Number(netMargin) >= Number(netMarginTargetPct) ? (isId ? 'Tercapai' : 'Met') : (isId ? 'Di Bawah' : 'Below')})
+                  </span>
                 </p>
               </div>
             </div>

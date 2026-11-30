@@ -51,7 +51,10 @@ import { getTaxConfig, fetchTaxData } from '../services/taxService';
 import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
 import { useAuth } from '../context/authStore';
 import { getActiveActorName } from '../utils/userIdentity';
+import { getCurrentMonthPeriodKey } from '../utils/dateFormatter';
+import { getWibDateKey } from '../utils/transactionValidation';
 import {
+  fetchTransactionLedger,
   getRecentTransactions,
   getSharedNotifications,
   markAllSharedNotificationsRead,
@@ -157,7 +160,11 @@ export default function PengaturanGeraiPage({
 }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { session, userIdentity } = useAuth();
+  const {
+    session,
+    userIdentity,
+    activeOutlet: authActiveOutlet,
+  } = useAuth();
   const isId = lang === 'ID';
   const shellCopy = DASHBOARD_COPY[lang] || DASHBOARD_COPY.ID;
   const copy = OUTLET_SETTINGS_COPY[lang] || OUTLET_SETTINGS_COPY.ID;
@@ -178,14 +185,35 @@ export default function PengaturanGeraiPage({
   const [auditLogs, setAuditLogs] = useState(() => getOutletSettingsAuditLogs());
   const [outlets, setOutlets] = useState(() => getOutlets());
 
-  const activeOutletId = session?.outletId || outlets[0]?.id || 'OUTLET-001';
+  const activeOutletId =
+    authActiveOutlet?.id || session?.outletId || outlets[0]?.id || 'OUTLET-001';
   const activeActorName = userIdentity?.name || getActiveActorName();
   const [staffList] = useState(() => getStaffMembers());
-  const [posTransactions] = useState(() => getRecentTransactions());
-  const plSummary = useMemo(
-    () => getProfitLossReport({ period: 'month', outletId: activeOutletId }).summary,
-    [activeOutletId],
+  const [posTransactions, setPosTransactions] = useState(() =>
+    getRecentTransactions(),
   );
+  const plSummary = useMemo(() => {
+    void posTransactions;
+    return getProfitLossReport({ period: 'month', outletId: activeOutletId }).summary;
+  }, [activeOutletId, posTransactions]);
+
+  const monthlyTaxableIncome = useMemo(() => {
+    const currentMonthKey = getCurrentMonthPeriodKey();
+    return (posTransactions || [])
+      .filter((trx) => {
+        if (trx.status !== 'completed' || trx.type !== 'income') return false;
+        if (trx.isTaxable === false) return false;
+        if (activeOutletId && activeOutletId !== 'all' && trx.outletId && trx.outletId !== activeOutletId) {
+          return false;
+        }
+        return getWibDateKey(trx.transactionDate).slice(0, 7) === currentMonthKey;
+      })
+      .reduce(
+        (sum, trx) =>
+          sum + Math.max(0, Math.round(Number(trx.totalAmount ?? trx.amount) || 0)),
+        0,
+      );
+  }, [posTransactions, activeOutletId]);
 
   const [fieldErrors, setFieldErrors] = useState({});
   const [isSaving, setIsSaving] = useState(false);
@@ -210,12 +238,17 @@ export default function PengaturanGeraiPage({
       setSavedTax(nextTax);
       setAuditLogs(getOutletSettingsAuditLogs());
       setOutlets(getOutlets());
+      setPosTransactions(getRecentTransactions());
       setNotifications(getSharedNotifications());
     };
     window.addEventListener(DATA_SYNC_EVENT, syncFromDb);
 
     let active = true;
-    Promise.all([fetchOutletSettings(), fetchTaxData()])
+    Promise.all([
+      fetchOutletSettings(activeOutletId),
+      fetchTaxData(),
+      fetchTransactionLedger().catch(() => null),
+    ])
       .then(() => {
         if (!active) return;
         const freshSettings = getOutletSettings();
@@ -226,6 +259,7 @@ export default function PengaturanGeraiPage({
         setDraftTax(freshTax);
         setAuditLogs(getOutletSettingsAuditLogs());
         setOutlets(getOutlets());
+        setPosTransactions(getRecentTransactions());
         setNotifications(getSharedNotifications());
       })
       .catch((err) => {
@@ -245,7 +279,7 @@ export default function PengaturanGeraiPage({
       window.removeEventListener(DATA_SYNC_EVENT, syncFromDb);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
-  }, [lang, showToast]);
+  }, [activeOutletId, lang, showToast]);
 
   const dirtyTabsMap = useMemo(() => {
     const map = {};
@@ -993,6 +1027,7 @@ export default function PengaturanGeraiPage({
                   taxExtras={draftSettings.taxExtras}
                   bookkeeping={draftSettings.bookkeeping}
                   plSummary={plSummary}
+                  monthlyTaxableIncome={monthlyTaxableIncome}
                   errors={fieldErrors}
                   onChangeTaxConfig={(patch) =>
                     setDraftTax((prev) => ({ ...prev, ...patch }))
@@ -1010,7 +1045,11 @@ export default function PengaturanGeraiPage({
                     }))
                   }
                   onBlurValidate={handleBlurValidate}
-                  onNavigateReports={() => navigate('/laporan-keuangan')}
+                  onNavigateReports={() =>
+                    navigate('/laporan-keuangan', {
+                      state: { openTaxTab: true, outletId: activeOutletId },
+                    })
+                  }
                   lang={lang}
                 />
               )}

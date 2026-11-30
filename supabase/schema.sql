@@ -52,6 +52,19 @@ create trigger trg_outlets_updated_at
 
 create table if not exists public.outlet_settings (
   outlet_id text primary key references public.outlets(id) on delete cascade,
+  tax_enabled boolean not null default true,
+  tax_scheme text not null default 'PBJT',
+  tax_label text not null default 'PB1',
+  tax_rate numeric(5,2) not null default 10.00,
+  tax_due_day integer not null default 15 check (tax_due_day between 1 and 28),
+  npwpd text,
+  tax_price_mode text not null default 'exclusive' check (tax_price_mode in ('exclusive', 'inclusive')),
+  service_charge_rate numeric(5,2) not null default 0.00,
+  daily_revenue_target bigint not null default 8000000,
+  net_margin_target numeric(5,2) not null default 32.00,
+  book_closing_day integer not null default 28 check (book_closing_day between 1 and 28),
+  low_stock_threshold integer not null default 10,
+  shu_config jsonb not null default '{"reservePct":30,"distributionPct":70}'::jsonb,
   profile jsonb not null default '{}'::jsonb,
   operating_hours jsonb not null default '{}'::jsonb,
   pos jsonb not null default '{}'::jsonb,
@@ -66,6 +79,21 @@ create table if not exists public.outlet_settings (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.outlet_settings
+  add column if not exists tax_enabled boolean not null default true,
+  add column if not exists tax_scheme text not null default 'PBJT',
+  add column if not exists tax_label text not null default 'PB1',
+  add column if not exists tax_rate numeric(5,2) not null default 10.00,
+  add column if not exists tax_due_day integer not null default 15 check (tax_due_day between 1 and 28),
+  add column if not exists npwpd text,
+  add column if not exists tax_price_mode text not null default 'exclusive' check (tax_price_mode in ('exclusive', 'inclusive')),
+  add column if not exists service_charge_rate numeric(5,2) not null default 0.00,
+  add column if not exists daily_revenue_target bigint not null default 8000000,
+  add column if not exists net_margin_target numeric(5,2) not null default 32.00,
+  add column if not exists book_closing_day integer not null default 28 check (book_closing_day between 1 and 28),
+  add column if not exists low_stock_threshold integer not null default 10,
+  add column if not exists shu_config jsonb not null default '{"reservePct":30,"distributionPct":70}'::jsonb;
 
 drop trigger if exists trg_outlet_settings_updated_at on public.outlet_settings;
 create trigger trg_outlet_settings_updated_at
@@ -1036,9 +1064,27 @@ create table if not exists public.transactions (
   is_demo_seed boolean not null default false,
   exclude_from_shift_drawer boolean not null default false,
   updated_by text,
+  is_taxable boolean not null default true,
+  subtotal_amount numeric not null default 0,
+  tax_scheme_applied text,
+  tax_rate_applied numeric(5,2) not null default 0,
+  tax_price_mode text not null default 'exclusive',
+  tax_amount numeric not null default 0,
+  service_charge_amount numeric not null default 0,
+  total_amount numeric not null default 0,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.transactions
+  add column if not exists is_taxable boolean not null default true,
+  add column if not exists subtotal_amount numeric not null default 0,
+  add column if not exists tax_scheme_applied text,
+  add column if not exists tax_rate_applied numeric(5,2) not null default 0,
+  add column if not exists tax_price_mode text not null default 'exclusive',
+  add column if not exists tax_amount numeric not null default 0,
+  add column if not exists service_charge_amount numeric not null default 0,
+  add column if not exists total_amount numeric not null default 0;
 
 create index if not exists idx_transactions_outlet_date on public.transactions(outlet_id, transaction_date desc);
 create index if not exists idx_transactions_user_id on public.transactions(user_id);
@@ -1779,12 +1825,36 @@ create policy "roles_delete_auth" on public.roles
   for delete to authenticated
   using ((select public.is_admin_or_owner()));
 
+-- Policies: outlet_settings (seluruh anggota gerai aktif bisa SELECT tarif pajak; hanya Owner/Admin/Manager bisa INSERT/UPDATE/DELETE)
+drop policy if exists "outlet_settings_select_auth" on public.outlet_settings;
+create policy "outlet_settings_select_auth" on public.outlet_settings
+  for select to authenticated
+  using ((select private.is_active_outlet_member(outlet_id)));
+
+drop policy if exists "outlet_settings_insert_auth" on public.outlet_settings;
+drop policy if exists "outlet_settings_insert_admin" on public.outlet_settings;
+create policy "outlet_settings_insert_admin" on public.outlet_settings
+  for insert to authenticated
+  with check ((select public.is_admin_or_owner()));
+
+drop policy if exists "outlet_settings_update_auth" on public.outlet_settings;
+drop policy if exists "outlet_settings_update_admin" on public.outlet_settings;
+create policy "outlet_settings_update_admin" on public.outlet_settings
+  for update to authenticated
+  using ((select public.is_admin_or_owner()))
+  with check ((select public.is_admin_or_owner()));
+
+drop policy if exists "outlet_settings_delete_auth" on public.outlet_settings;
+drop policy if exists "outlet_settings_delete_admin" on public.outlet_settings;
+create policy "outlet_settings_delete_admin" on public.outlet_settings
+  for delete to authenticated
+  using ((select public.is_admin_or_owner()));
+
 -- Macro-style policies untuk tabel operasional terlingkup outlet_id
 do $$
 declare
   tbl text;
   outlet_tables text[] := array[
-    'outlet_settings',
     'staff_members',
     'staff_permissions',
     'suppliers',
@@ -1875,6 +1945,18 @@ begin
     ('kitchen', 'Kitchen / Production', 'Kitchen / Production', 'Melihat menu, stok bahan dapur, jadwal staf, dan mencatat produksi.', 'Views menu, kitchen stock, staff shifts, and updates production stock.', '{"view":true,"create":false,"update":true,"archive":false,"approve":false,"export":false,"financial_access":false,"shift_management":false,"staff_management":false}'::jsonb),
     ('logistics', 'Inventory / Logistics', 'Inventory / Logistics', 'Mengelola stok gudang, supplier, dan penerimaan barang.', 'Manages inventory stock, suppliers, and goods receipts.', '{"view":true,"create":true,"update":true,"archive":false,"approve":false,"export":false,"financial_access":false,"shift_management":false,"staff_management":false}'::jsonb)
   on conflict (id) do nothing;
+
+  -- Pastikan setiap gerai memiliki baris pengaturan default di public.outlet_settings
+  insert into public.outlet_settings (outlet_id)
+  select id from public.outlets
+  on conflict (outlet_id) do nothing;
+
+  -- Backfill snapshot nominal historis transaksi lama agar tidak terpengaruh perubahan tarif pajak baru
+  update public.transactions
+  set subtotal_amount = amount,
+      total_amount = amount
+  where coalesce(total_amount, 0) = 0
+    and amount > 0;
 
   select id into v_default_outlet from public.outlets order by created_at asc limit 1;
   select exists (select 1 from public.profiles where role_id = 'owner') into v_has_owner;

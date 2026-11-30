@@ -589,7 +589,29 @@ export default function TaxSummaryCard({
       <dl className="space-y-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3 text-xs">
         <div className="flex items-center justify-between gap-2">
           <dt className="text-[var(--app-text-secondary)]">
-            {isId ? 'Estimasi Pajak' : 'Estimated Tax'}
+            {isId ? 'Skema Pajak' : 'Tax Scheme'}
+          </dt>
+          <dd className="font-semibold text-[var(--app-text-primary)]">
+            {cfg.shortCode || 'PB1'} ({taxSummary.ratePct}%)
+          </dd>
+        </div>
+        {cfg.npwpd && (
+          <div className="flex items-center justify-between gap-2">
+            <dt className="text-[var(--app-text-secondary)]">NPWPD</dt>
+            <dd className="font-semibold text-[var(--app-text-primary)] tabular-nums">
+              {cfg.npwpd}
+            </dd>
+          </div>
+        )}
+        <div className="flex items-center justify-between gap-2">
+          <dt className="text-[var(--app-text-secondary)]">
+            {taxSummary.collectedTaxAmount > 0
+              ? isId
+                ? 'Akumulasi Pajak Transaksi'
+                : 'Collected Tax (Snapshot)'
+              : isId
+                ? 'Estimasi Pajak'
+                : 'Estimated Tax'}
           </dt>
           <dd className="font-extrabold text-[var(--app-text-primary)] tabular-nums">
             {formatRupiah(taxSummary.estimatedTax, true)}

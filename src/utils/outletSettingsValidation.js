@@ -170,10 +170,10 @@ export function validateTaxAndBookkeeping(
   }
 
   const stockPct = Number(bookkeeping.lowStockThresholdPct);
-  if (!Number.isFinite(stockPct) || stockPct < 5 || stockPct > 80) {
+  if (!Number.isFinite(stockPct) || stockPct < 1 || stockPct > 100) {
     errors.lowStockThresholdPct = isId
-      ? 'Ambang peringatan stok menipis harus antara 5% hingga 80%.'
-      : 'Low stock alert threshold must be between 5% and 80%.';
+      ? 'Ambang peringatan stok menipis harus antara 1 hingga 100.'
+      : 'Low stock alert threshold must be between 1 and 100.';
   }
 
   const closingDay = Number.parseInt(bookkeeping.closingDayOfMonth, 10);

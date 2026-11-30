@@ -28,6 +28,10 @@ import {
   consumeInventoryForTransaction,
   reverseInventoryForVoidedTransaction,
 } from './recipeService';
+import {
+  calculateTransactionTaxBreakdown,
+  resolveOutletTaxSettings,
+} from '../utils/taxCalculations';
 
 export const TRANSACTION_API_ENDPOINTS = {
   LIST_TRANSACTIONS: '/api/v1/transactions',
@@ -242,6 +246,26 @@ export async function createTransaction(payload) {
   const liveCashierId =
     dbState.profile?.staff_id || OUTLET_CASHIER_SESSION.cashierId;
 
+  const baseNumericAmount = Math.max(0, Math.round(Number(payload.amount) || 0));
+  const resolvedTaxCfg = resolveOutletTaxSettings(liveSettings, dbState.taxConfig);
+  const taxSnapshot =
+    payload.type === 'income'
+      ? calculateTransactionTaxBreakdown({
+          baseAmount: baseNumericAmount,
+          isTaxable: payload.isTaxable !== false,
+          ...resolvedTaxCfg,
+        })
+      : {
+          isTaxable: false,
+          subtotalAmount: baseNumericAmount,
+          serviceChargeAmount: 0,
+          taxAmount: 0,
+          totalAmount: baseNumericAmount,
+          taxRateApplied: 0,
+          taxSchemeApplied: 'NON_PAJAK',
+          taxPriceMode: resolvedTaxCfg.taxPriceMode || 'exclusive',
+        };
+
   const draft = {
     id: txId,
     outletId: activeOutletId,
@@ -253,7 +277,15 @@ export async function createTransaction(payload) {
     category: payload.category,
     categoryBadgeId: selectedCat?.badgeId || payload.category,
     categoryBadgeEn: selectedCat?.badgeEn || payload.category,
-    amount: Math.round(Number(payload.amount)),
+    amount: taxSnapshot.totalAmount,
+    isTaxable: taxSnapshot.isTaxable,
+    subtotalAmount: taxSnapshot.subtotalAmount,
+    taxSchemeApplied: taxSnapshot.taxSchemeApplied,
+    taxRateApplied: taxSnapshot.taxRateApplied,
+    taxPriceMode: taxSnapshot.taxPriceMode,
+    taxAmount: taxSnapshot.taxAmount,
+    serviceChargeAmount: taxSnapshot.serviceChargeAmount,
+    totalAmount: taxSnapshot.totalAmount,
     paymentMethod: payload.paymentMethod,
     paymentAccountId: isNonCash ? payload.paymentAccountId : null,
     paymentChannelId: nonCashMeta?.paymentChannelId || null,

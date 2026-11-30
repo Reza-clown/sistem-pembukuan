@@ -45,6 +45,7 @@ import {
   PRODUCTS_UPDATED_EVENT,
 } from '../../services/productService';
 import { formatRupiah } from '../../utils/currency';
+import { calculateTransactionTaxBreakdown } from '../../utils/taxCalculations';
 
 const CATEGORY_ICON_MAP = {
   UtensilsCrossed,
@@ -83,6 +84,7 @@ export default function TransactionForm({
   isSubmitting,
   submitError,
   onClearSubmitError,
+  taxSettings = null,
   lang,
   copy,
 }) {
@@ -748,6 +750,75 @@ export default function TransactionForm({
             )}
           </div>
         </div>
+
+        {formData.type === 'income' && taxSettings && (
+          <div className="rounded-2xl border border-[var(--tx-border)] bg-[var(--tx-surface-secondary)] p-3.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-[var(--tx-text-primary)]">
+                  {isId ? 'Kalkulasi Pajak & Layanan Gerai' : 'Outlet Tax & Charge Breakdown'}
+                </span>
+                <span className="rounded-md bg-[var(--tx-primary-light)] px-2 py-0.5 text-[10px] font-bold text-[var(--tx-primary-accent)]">
+                  {taxSettings.taxLabel || 'PB1'} {taxSettings.taxEnabled ? `${taxSettings.taxRate}%` : '0%'} ({taxSettings.taxPriceMode === 'inclusive' ? (isId ? 'Inklusif' : 'Inclusive') : (isId ? 'Eksklusif' : 'Exclusive')})
+                </span>
+              </div>
+
+              {taxSettings.taxEnabled && (
+                <label className="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-[var(--tx-text-primary)]">
+                  <input
+                    type="checkbox"
+                    checked={formData.isTaxable !== false}
+                    onChange={(e) => onChangeFormData({ isTaxable: e.target.checked })}
+                    className="h-4 w-4 rounded accent-[var(--tx-primary)]"
+                  />
+                  <span>{isId ? 'Kena Pajak' : 'Taxable'}</span>
+                </label>
+              )}
+            </div>
+
+            {(() => {
+              const breakdown = calculateTransactionTaxBreakdown({
+                baseAmount: formData.amount,
+                isTaxable: formData.isTaxable !== false,
+                ...taxSettings,
+              });
+              return (
+                <dl className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-1.5 border-t border-[var(--tx-divider)] pt-2.5 sm:grid-cols-4">
+                  <div>
+                    <dt className="text-[11px] text-[var(--tx-text-secondary)]">Subtotal</dt>
+                    <dd className="font-bold text-[var(--tx-text-primary)] tabular-nums">
+                      {formatRupiah(breakdown.subtotalAmount, true)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] text-[var(--tx-text-secondary)]">
+                      Service ({taxSettings.serviceChargeRate || 0}%)
+                    </dt>
+                    <dd className="font-bold text-[var(--tx-text-primary)] tabular-nums">
+                      {formatRupiah(breakdown.serviceChargeAmount, true)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] text-[var(--tx-text-secondary)]">
+                      {isId ? 'Pajak' : 'Tax'} ({breakdown.taxRateApplied}%)
+                    </dt>
+                    <dd className="font-bold text-[var(--tx-text-primary)] tabular-nums">
+                      {formatRupiah(breakdown.taxAmount, true)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] font-bold text-[var(--tx-primary-accent)]">
+                      {isId ? 'Total Akhir' : 'Grand Total'}
+                    </dt>
+                    <dd className="font-extrabold text-[var(--tx-text-primary)] tabular-nums">
+                      {formatRupiah(breakdown.totalAmount, true)}
+                    </dd>
+                  </div>
+                </dl>
+              );
+            })()}
+          </div>
+        )}
 
         {/* Collapsible Optional Section: Nota, Pelanggan, Catatan, Preset */}
         {optionalDetailsOpen && (

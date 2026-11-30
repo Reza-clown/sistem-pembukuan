@@ -223,6 +223,12 @@ export const INITIAL_OUTLET_SETTINGS = {
       'Terima kasih telah berkunjung ke Pumpkinut Khas Cepu. Simpan struk ini sebagai bukti transaksi.',
   },
   taxExtras: {
+    taxEnabled: true,
+    taxScheme: 'PBJT',
+    taxLabel: 'PB1',
+    taxRate: 10,
+    taxDueDay: 15,
+    npwpd: '',
     taxMode: 'exclusive',
     serviceChargePct: 0,
     roundingMode: 'none',
@@ -230,7 +236,7 @@ export const INITIAL_OUTLET_SETTINGS = {
   bookkeeping: {
     dailyRevenueTarget: 8000000,
     netMarginTargetPct: 32,
-    lowStockThresholdPct: 20,
+    lowStockThresholdPct: 10,
     closingDayOfMonth: 28,
     shuReservePct: 30,
     shuDistributionPct: 70,

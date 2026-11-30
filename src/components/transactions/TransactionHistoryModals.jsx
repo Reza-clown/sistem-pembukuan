@@ -22,6 +22,7 @@ import {
   TRANSACTION_CATEGORIES,
 } from '../../constants/transactionData';
 import { getCategoriesForType } from '../../services/transactionService';
+import { getOutletSettings } from '../../services/outletSettingsService';
 import {
   formatRupiah,
   formatSignedRupiah,
@@ -299,6 +300,44 @@ export function TransactionDetailModal({
                 {transaction.description}
               </dd>
             </div>
+            {transaction.type === 'income' && (
+              <div className="sm:col-span-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 text-[11px] font-bold text-[var(--app-text-secondary)]">
+                  <span>
+                    {isId ? 'Rincian Pajak Tersimpan (Snapshot)' : 'Tax Snapshot'}
+                  </span>
+                  <span>
+                    {transaction.taxSchemeApplied || 'PB1'} • {transaction.taxRateApplied ?? 0}% ({transaction.taxPriceMode === 'inclusive' ? (isId ? 'Inklusif' : 'Inclusive') : (isId ? 'Eksklusif' : 'Exclusive')})
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+                  <div>
+                    <span className="text-[11px] text-[var(--app-text-muted)]">Subtotal</span>
+                    <p className="font-bold text-[var(--app-text-primary)] tabular-nums">
+                      {formatRupiah(transaction.subtotalAmount ?? transaction.amount, true)}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-[11px] text-[var(--app-text-muted)]">Service</span>
+                    <p className="font-bold text-[var(--app-text-primary)] tabular-nums">
+                      {formatRupiah(transaction.serviceChargeAmount || 0, true)}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-[11px] text-[var(--app-text-muted)]">{isId ? 'Pajak' : 'Tax'}</span>
+                    <p className="font-bold text-[var(--app-text-primary)] tabular-nums">
+                      {formatRupiah(transaction.taxAmount || 0, true)}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-[11px] text-[var(--app-text-muted)]">{isId ? 'Total' : 'Total'}</span>
+                    <p className="font-extrabold text-[var(--app-text-primary)] tabular-nums">
+                      {formatRupiah(transaction.totalAmount ?? transaction.amount, true)}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
             <div>
               <dt className="text-[var(--app-text-secondary)]">
                 {isId ? 'Pelanggan / Rekanan' : 'Customer / Vendor'}
@@ -425,6 +464,14 @@ export function TransactionDetailModal({
                   {transaction.outletName || OUTLET_CASHIER_SESSION.outletName}
                 </dd>
               </div>
+              {getOutletSettings()?.npwpd && (
+                <div>
+                  <dt className="text-[var(--app-text-secondary)]">NPWPD Gerai</dt>
+                  <dd className="mt-0.5 font-semibold text-[var(--app-text-primary)] tabular-nums">
+                    {getOutletSettings().npwpd}
+                  </dd>
+                </div>
+              )}
               <div className="grid grid-cols-1 gap-1 pt-1 text-[11px] text-[var(--app-text-muted)] tabular-nums">
                 <span>
                   {isId ? 'Dibuat:' : 'Created:'}{' '}

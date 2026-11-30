@@ -34,6 +34,7 @@ import {
   getDashboardSnapshot,
 } from '../services/dashboardService';
 import {
+  addSharedNotification,
   createTransaction,
   getRecentTransactions,
   getSharedNotifications,
@@ -41,10 +42,13 @@ import {
   markSharedNotificationRead,
   voidTransaction,
 } from '../services/transactionService';
+import { getTaxSummary } from '../services/taxService';
+import { getTodayWibKey } from '../utils/dateFormatter';
 import { useAuth } from '../context/authStore';
 import { getActiveActorName } from '../utils/userIdentity';
 import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
 import {
+  fetchOutletSettings,
   getOutletSettings,
   OUTLET_SETTINGS_UPDATED_EVENT,
 } from '../services/outletSettingsService';
@@ -183,9 +187,10 @@ export default function DashboardPage({
 }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { userIdentity, session } = useAuth();
+  const { userIdentity, session, activeOutlet } = useAuth();
   const baseCopy = DASHBOARD_COPY[lang] || DASHBOARD_COPY.ID;
-  const [, setLiveSettings] = useState(() => getOutletSettings());
+  const [liveSettings, setLiveSettings] = useState(() => getOutletSettings());
+  const activeOutletId = activeOutlet?.id || session?.outletId || 'OUTLET-001';
 
   const copy = useMemo(() => {
     const activeName =
@@ -264,14 +269,81 @@ export default function DashboardPage({
     window.addEventListener(PRODUCTS_UPDATED_EVENT, syncCatalogMedia);
     window.addEventListener(OUTLET_SETTINGS_UPDATED_EVENT, syncSettings);
     window.addEventListener(DATA_SYNC_EVENT, syncWorkspace);
+
+    let active = true;
+    void fetchOutletSettings(activeOutletId)
+      .then((fresh) => {
+        if (!active || !fresh) return;
+        setLiveSettings(fresh);
+
+        const taxEnabled =
+          fresh.taxEnabled !== undefined
+            ? Boolean(fresh.taxEnabled)
+            : fresh.taxScheme !== 'NON_PAJAK';
+        if (!taxEnabled || fresh.notifications?.taxDueReminder === false) {
+          return;
+        }
+
+        const todayKey = getTodayWibKey();
+        const todayDay = Number.parseInt(todayKey.slice(8, 10), 10) || 1;
+        const monthKey = todayKey.slice(0, 7);
+        const dueDay = Math.max(
+          1,
+          Math.min(
+            28,
+            Number.parseInt(
+              fresh.taxDueDay ?? fresh.taxExtras?.taxDueDay ?? 15,
+              10,
+            ) || 15,
+          ),
+        );
+        const reminderWindow = Math.max(
+          5,
+          Number.parseInt(fresh.notifications?.taxReminderDaysBefore ?? 5, 10) || 5,
+        );
+        const daysRemaining = dueDay - todayDay;
+        if (daysRemaining < 0 || daysRemaining > reminderWindow) return;
+
+        const notifId = `notif-tax-due-${activeOutletId}-${monthKey}`;
+        if (getSharedNotifications().some((n) => n.id === notifId)) return;
+
+        const summary = getTaxSummary({
+          periodKey: monthKey,
+          outletId: activeOutletId,
+        });
+        if (summary?.complianceStatus === 'compliant') return;
+
+        const taxCode = fresh.taxLabel || fresh.taxExtras?.taxLabel || 'PB1';
+        const nextList = addSharedNotification({
+          id: notifId,
+          titleId: `Pengingat Jatuh Tempo Pajak (${taxCode})`,
+          titleEn: `Tax Due Date Reminder (${taxCode})`,
+          descId:
+            daysRemaining === 0
+              ? `Hari ini jatuh tempo setor/lapor ${taxCode} (tgl ${dueDay}).`
+              : `Jatuh tempo ${taxCode} H-${daysRemaining} (tgl ${dueDay} bulan ini).`,
+          descEn:
+            daysRemaining === 0
+              ? `${taxCode} tax payment is due today (day ${dueDay}).`
+              : `${taxCode} tax payment due in ${daysRemaining} day(s) (day ${dueDay}).`,
+          timeId: `Jatuh tempo tgl ${dueDay}`,
+          timeEn: `Due day ${dueDay}`,
+          unread: true,
+          type: 'warning',
+        });
+        setNotifications(nextList);
+      })
+      .catch(() => {});
+
     return () => {
+      active = false;
       window.removeEventListener(PRODUCTS_UPDATED_EVENT, syncCatalogMedia);
       window.removeEventListener(OUTLET_SETTINGS_UPDATED_EVENT, syncSettings);
       window.removeEventListener(DATA_SYNC_EVENT, syncWorkspace);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       if (loadTimerRef.current) clearTimeout(loadTimerRef.current);
     };
-  }, []);
+  }, [activeOutletId]);
 
   const snapshot = useMemo(() => {
     void syncRevision;
@@ -304,6 +376,26 @@ export default function DashboardPage({
     const totalTransactionsCount =
       baseOrdersCount + (snapshot.expenseSummary?.expenseCount || 0);
 
+    const dailyRevenueTarget = Math.max(
+      0,
+      Number(
+        liveSettings?.dailyRevenueTarget ??
+          liveSettings?.bookkeeping?.dailyRevenueTarget ??
+          8000000,
+      ) || 0,
+    );
+    const netMarginTargetPct = Math.max(
+      0,
+      Math.min(
+        100,
+        Number(
+          liveSettings?.netMarginTarget ??
+            liveSettings?.bookkeeping?.netMarginTargetPct ??
+            32,
+        ) || 32,
+      ),
+    );
+
     return {
       revenue,
       netMargin,
@@ -314,8 +406,10 @@ export default function DashboardPage({
         lang === 'ID' ? expenseRatioPct.replace('.', ',') : expenseRatioPct,
       marginPercentText,
       totalTransactionsCount,
+      dailyRevenueTarget,
+      netMarginTargetPct,
     };
-  }, [snapshot.kpis, snapshot.expenseSummary, transactions.length, lang]);
+  }, [snapshot.kpis, snapshot.expenseSummary, transactions.length, lang, liveSettings]);
 
   const filteredTransactions = useMemo(() => {
     const combinedQuery = searchQuery.trim().toLowerCase();
@@ -726,12 +820,18 @@ export default function DashboardPage({
                 formatNumericValue={(val) => formatRupiah(val)}
                 overrideTitle={isId ? 'Total Omzet' : 'Total Revenue'}
                 overrideSecondary={
-                  isId ? 'vs periode lalu' : 'vs previous period'
+                  ownerKpiSummary.dailyRevenueTarget > 0
+                    ? isId
+                      ? `Target ${formatRupiah(ownerKpiSummary.dailyRevenueTarget)}/hr`
+                      : `Target ${formatRupiah(ownerKpiSummary.dailyRevenueTarget)}/day`
+                    : isId
+                      ? 'vs periode lalu'
+                      : 'vs previous period'
                 }
                 overrideTooltip={
                   isId
-                    ? 'Total uang masuk dari seluruh penjualan gerai pada periode yang dipilih.'
-                    : 'Total sales revenue collected across all outlet channels in this period.'
+                    ? `Total uang masuk gerai pada periode terpilih (Target Harian Gerai: ${formatRupiah(ownerKpiSummary.dailyRevenueTarget)}).`
+                    : `Total outlet sales revenue (Daily Target: ${formatRupiah(ownerKpiSummary.dailyRevenueTarget)}).`
                 }
               />
             )}
@@ -752,8 +852,14 @@ export default function DashboardPage({
                     ? `Margin ${ownerKpiSummary.marginPercentText}`
                     : `${ownerKpiSummary.marginPercentText} margin`
                 }
-                overrideBadgePositive={ownerKpiSummary.netMargin.value >= 20}
-                overrideSecondary=""
+                overrideBadgePositive={
+                  ownerKpiSummary.netMargin.value >= ownerKpiSummary.netMarginTargetPct
+                }
+                overrideSecondary={
+                  isId
+                    ? `Target ${ownerKpiSummary.netMarginTargetPct}%`
+                    : `Target ${ownerKpiSummary.netMarginTargetPct}%`
+                }
                 overrideTooltip={
                   isId
                     ? 'Perkiraan keuntungan bersih setelah dikurangi modal bahan baku dan biaya operasional toko.'

@@ -56,6 +56,20 @@ export function getCompatibleRecipeUnits(baseUnit) {
   return [String(baseUnit || 'Unit').trim()];
 }
 
+export function resolveEffectiveMinStock(item, lowStockThreshold = null) {
+  const baseMin = Math.max(0, Number(item?.minStock) || 0);
+  if (lowStockThreshold === null || lowStockThreshold === undefined) {
+    return baseMin;
+  }
+  const thresholdNum = Math.max(0, Number(lowStockThreshold) || 0);
+  const maxStock = Math.max(0, Number(item?.maxStock) || 0);
+  if (maxStock > 0) {
+    const scaledThreshold = Math.round((maxStock * thresholdNum) / 100);
+    return Math.max(baseMin, scaledThreshold);
+  }
+  return baseMin > 0 ? baseMin : thresholdNum;
+}
+
 export function resolveStockStatus(quantity, minStock) {
   const qty = Number(quantity) || 0;
   const min = Number(minStock) || 0;
@@ -147,6 +161,7 @@ export function calculateInventoryKpis({
   products = [],
   inventoryItems = [],
   recipes = [],
+  lowStockThreshold = null,
 }) {
   const inventoryMap = {};
   for (const item of inventoryItems) {
@@ -175,7 +190,8 @@ export function calculateInventoryKpis({
 
   const activeInventory = inventoryItems.filter((item) => item.isActive !== false);
   const lowStockItems = activeInventory.filter((item) => {
-    const status = resolveStockStatus(item.quantity, item.minStock);
+    const effMin = resolveEffectiveMinStock(item, lowStockThreshold);
+    const status = resolveStockStatus(item.quantity, effMin);
     return status === 'low' || status === 'empty';
   });
 

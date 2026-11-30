@@ -1,3 +1,4 @@
+import { TAX_SCHEME_OPTIONS } from '../constants/financialData';
 import {
   INITIAL_OUTLET_SETTINGS,
   OUTLET_SETTINGS_API_ENDPOINTS,
@@ -10,6 +11,7 @@ import {
 import {
   mapOutletSettingsFromDb,
   mapOutletSettingsToDb,
+  mapTaxConfigFromDb,
 } from '../lib/supabaseMappers';
 import {
   appendAuditLog,
@@ -31,6 +33,7 @@ import {
   validateTaxAndBookkeeping,
 } from '../utils/outletSettingsValidation';
 import { getShiftConfig, updateShiftDefaults } from './cashRegisterService';
+import { recordAccessAuditLog } from './permissionService';
 import { getOutlets, syncPrimaryOutletFromSettings } from './staffService';
 import { getTaxConfig, updateTaxConfig } from './taxService';
 import { addSharedNotification } from './transactionService';
@@ -115,6 +118,62 @@ export function getOutletSettings() {
   }
 
   try {
+    const liveTax = getTaxConfig();
+    if (liveTax && typeof liveTax === 'object') {
+      const schemeOpt = TAX_SCHEME_OPTIONS.find((opt) => opt.id === liveTax.schemeId);
+      const rateNum = Number(liveTax.ratePct);
+      const resolvedRate = Number.isFinite(rateNum)
+        ? rateNum
+        : Number(merged.taxExtras?.taxRate ?? 10);
+      const resolvedScheme =
+        merged.taxExtras?.taxScheme || schemeOpt?.dbScheme || 'PBJT';
+      const resolvedLabel =
+        liveTax.shortCode || merged.taxExtras?.taxLabel || 'PB1';
+      const resolvedDueDay = Number.parseInt(
+        liveTax.dueDayOfMonth ?? merged.taxExtras?.taxDueDay ?? 15,
+        10,
+      ) || 15;
+      const resolvedNpwpd = String(
+        liveTax.npwpd ?? merged.taxExtras?.npwpd ?? '',
+      ).trim();
+
+      merged.taxExtras.taxScheme = resolvedScheme;
+      merged.taxExtras.taxLabel = resolvedLabel;
+      merged.taxExtras.taxRate = resolvedRate;
+      merged.taxExtras.taxDueDay = resolvedDueDay;
+      merged.taxExtras.npwpd = resolvedNpwpd;
+      if (merged.taxExtras.taxEnabled === undefined) {
+        merged.taxExtras.taxEnabled = resolvedScheme !== 'NON_PAJAK';
+      }
+      if (liveTax.taxMode) {
+        merged.taxExtras.taxMode = liveTax.taxMode;
+      }
+      if (liveTax.serviceChargePct !== undefined) {
+        merged.taxExtras.serviceChargePct = Number(liveTax.serviceChargePct) || 0;
+      }
+      if (liveTax.roundingMode) {
+        merged.taxExtras.roundingMode = liveTax.roundingMode;
+      }
+
+      merged.taxEnabled = Boolean(merged.taxExtras.taxEnabled);
+      merged.taxScheme = resolvedScheme;
+      merged.taxLabel = resolvedLabel;
+      merged.taxRate = resolvedRate;
+      merged.taxDueDay = resolvedDueDay;
+      merged.npwpd = resolvedNpwpd;
+      merged.taxPriceMode = merged.taxExtras.taxMode || 'exclusive';
+      merged.serviceChargeRate = Number(merged.taxExtras.serviceChargePct) || 0;
+    }
+
+    merged.dailyRevenueTarget = Number(merged.bookkeeping?.dailyRevenueTarget ?? 8000000);
+    merged.netMarginTarget = Number(merged.bookkeeping?.netMarginTargetPct ?? 32);
+    merged.bookClosingDay = Number(merged.bookkeeping?.closingDayOfMonth ?? 28);
+    merged.lowStockThreshold = Number(merged.bookkeeping?.lowStockThresholdPct ?? 10);
+    merged.shuConfig = {
+      reservePct: Number(merged.bookkeeping?.shuReservePct ?? 30),
+      distributionPct: Number(merged.bookkeeping?.shuDistributionPct ?? 70),
+    };
+
     const shiftConfig = getShiftConfig();
     if (shiftConfig && typeof shiftConfig === 'object') {
       if (
@@ -143,28 +202,34 @@ export function getOutletSettings() {
   return merged;
 }
 
-export async function fetchOutletSettings() {
+export async function fetchOutletSettings(targetOutletId = null) {
   const client = requireSupabaseClient();
-  const outletId = dbState.activeOutletId || 'OUTLET-001';
-  const { data, error } = await client
-    .from('outlet_settings')
-    .select('*')
-    .eq('outlet_id', outletId)
-    .maybeSingle();
+  const outletId = targetOutletId || dbState.activeOutletId || 'OUTLET-001';
+  const [settingsRes, taxCfgRes] = await Promise.all([
+    client.from('outlet_settings').select('*').eq('outlet_id', outletId).maybeSingle(),
+    client.from('tax_configs').select('*').eq('outlet_id', outletId).maybeSingle(),
+  ]);
 
-  if (error) {
+  if (settingsRes.error) {
     throw new Error(
       formatSupabaseError(
-        error,
+        settingsRes.error,
         'Gagal memuat pengaturan gerai dari database.',
         'Failed to load outlet settings from database.',
       ),
     );
   }
 
-  if (data) {
-    dbState.outletSettings = mapOutletSettingsFromDb(data);
-    emitDataSync('outletSettings');
+  if (taxCfgRes.data) {
+    dbState.taxConfig = mapTaxConfigFromDb(taxCfgRes.data);
+  }
+
+  if (settingsRes.data) {
+    const mapped = mergeWithDefaults(mapOutletSettingsFromDb(settingsRes.data));
+    dbState.outletSettings = mapped;
+    dispatchSettingsUpdated(mapped);
+  } else {
+    emitDataSync('tax');
   }
   return getOutletSettings();
 }
@@ -377,12 +442,62 @@ export async function saveTaxAndBookkeepingSettings(
   const current = getOutletSettings();
   const actor = actorName || getActiveActorName();
 
+  const schemeOpt =
+    TAX_SCHEME_OPTIONS.find((opt) => opt.id === taxConfig?.schemeId) ||
+    TAX_SCHEME_OPTIONS[0];
+  const resolvedTaxScheme = schemeOpt?.dbScheme || 'PBJT';
+  const resolvedTaxLabel =
+    String(taxConfig?.shortCode || schemeOpt?.shortCode || 'PB1')
+      .trim()
+      .toUpperCase();
+  const resolvedRate = Math.max(0, Number(taxConfig?.ratePct ?? 0) || 0);
+  const resolvedTaxEnabled =
+    taxConfig?.schemeId !== 'non_taxable' &&
+    resolvedTaxScheme !== 'NON_PAJAK' &&
+    resolvedRate >= 0;
+  const resolvedDueDay = Math.max(
+    1,
+    Math.min(28, Number.parseInt(taxConfig?.dueDayOfMonth, 10) || 15),
+  );
+  const resolvedNpwpd = String(taxConfig?.npwpd ?? '').trim();
+  const resolvedTaxMode =
+    taxExtras?.taxMode === 'inclusive' ? 'inclusive' : 'exclusive';
+  const resolvedServiceCharge = Math.max(
+    0,
+    Number(taxExtras?.serviceChargePct) || 0,
+  );
+  const resolvedDailyTarget = Math.max(
+    0,
+    Math.round(Number(bookkeeping?.dailyRevenueTarget) || 0),
+  );
+  const resolvedMarginTarget = Math.max(
+    0,
+    Math.min(100, Number(bookkeeping?.netMarginTargetPct) || 0),
+  );
+  const resolvedLowStock = Math.max(
+    1,
+    Math.min(100, Math.round(Number(bookkeeping?.lowStockThresholdPct) || 10)),
+  );
+  const resolvedClosingDay = Math.max(
+    1,
+    Math.min(28, Number.parseInt(bookkeeping?.closingDayOfMonth, 10) || 28),
+  );
+  const resolvedShuReserve = Math.max(
+    0,
+    Math.min(100, Math.round(Number(bookkeeping?.shuReservePct) || 30)),
+  );
+  const resolvedShuDistribution = 100 - resolvedShuReserve;
+
   const taxResult = await updateTaxConfig(
     {
       ...taxConfig,
-      taxMode: taxExtras.taxMode,
-      serviceChargePct: Number(taxExtras.serviceChargePct) || 0,
-      roundingMode: taxExtras.roundingMode,
+      shortCode: resolvedTaxLabel,
+      ratePct: taxConfig?.schemeId === 'non_taxable' ? 0 : resolvedRate,
+      dueDayOfMonth: resolvedDueDay,
+      npwpd: resolvedNpwpd,
+      taxMode: resolvedTaxMode,
+      serviceChargePct: resolvedServiceCharge,
+      roundingMode: taxExtras?.roundingMode || 'none',
       lang,
     },
     actor,
@@ -390,20 +505,42 @@ export async function saveTaxAndBookkeepingSettings(
 
   const draft = {
     ...current,
+    taxEnabled: resolvedTaxEnabled,
+    taxScheme: resolvedTaxScheme,
+    taxLabel: resolvedTaxLabel,
+    taxRate: taxResult.config.ratePct,
+    taxDueDay: resolvedDueDay,
+    npwpd: resolvedNpwpd,
+    taxPriceMode: resolvedTaxMode,
+    serviceChargeRate: resolvedServiceCharge,
+    dailyRevenueTarget: resolvedDailyTarget,
+    netMarginTarget: resolvedMarginTarget,
+    bookClosingDay: resolvedClosingDay,
+    lowStockThreshold: resolvedLowStock,
+    shuConfig: {
+      reservePct: resolvedShuReserve,
+      distributionPct: resolvedShuDistribution,
+    },
     taxExtras: {
       ...current.taxExtras,
-      taxMode: taxExtras.taxMode || 'exclusive',
-      serviceChargePct: Math.max(0, Number(taxExtras.serviceChargePct) || 0),
-      roundingMode: taxExtras.roundingMode || 'none',
+      taxEnabled: resolvedTaxEnabled,
+      taxScheme: resolvedTaxScheme,
+      taxLabel: resolvedTaxLabel,
+      taxRate: taxResult.config.ratePct,
+      taxDueDay: resolvedDueDay,
+      npwpd: resolvedNpwpd,
+      taxMode: resolvedTaxMode,
+      serviceChargePct: resolvedServiceCharge,
+      roundingMode: taxExtras?.roundingMode || 'none',
     },
     bookkeeping: {
       ...current.bookkeeping,
-      dailyRevenueTarget: Math.max(0, Math.round(Number(bookkeeping.dailyRevenueTarget) || 0)),
-      netMarginTargetPct: Math.max(0, Math.min(100, Number(bookkeeping.netMarginTargetPct) || 0)),
-      lowStockThresholdPct: Math.max(5, Math.min(80, Number(bookkeeping.lowStockThresholdPct) || 20)),
-      closingDayOfMonth: Number.parseInt(bookkeeping.closingDayOfMonth, 10) || 28,
-      shuReservePct: Math.round(Number(bookkeeping.shuReservePct) || 30),
-      shuDistributionPct: Math.round(Number(bookkeeping.shuDistributionPct) || 70),
+      dailyRevenueTarget: resolvedDailyTarget,
+      netMarginTargetPct: resolvedMarginTarget,
+      lowStockThresholdPct: resolvedLowStock,
+      closingDayOfMonth: resolvedClosingDay,
+      shuReservePct: resolvedShuReserve,
+      shuDistributionPct: resolvedShuDistribution,
     },
     updatedAt: getCurrentIsoNowWib(),
     updatedBy: actor,
@@ -411,14 +548,29 @@ export async function saveTaxAndBookkeepingSettings(
 
   const nextSettings = await persistSettingsToDb(draft);
 
+  const summaryId = `Pajak ${taxResult.config.shortCode} (${taxResult.config.ratePct}%, ${resolvedTaxMode}) • Target Rp ${resolvedDailyTarget.toLocaleString('id-ID')}/hr & Margin ${resolvedMarginTarget}% disimpan.`;
+  const summaryEn = `Tax ${taxResult.config.shortCode} (${taxResult.config.ratePct}%, ${resolvedTaxMode}) • Daily target & ${resolvedMarginTarget}% margin saved.`;
+
   const auditLogs = await appendSettingsAudit({
     section: 'tax_finance',
     actor,
-    summaryId: `Pajak ${taxResult.config.shortCode} (${taxResult.config.ratePct}%) & rasio SHU ${nextSettings.bookkeeping.shuReservePct}/${nextSettings.bookkeeping.shuDistributionPct} disimpan.`,
-    summaryEn: `Tax ${taxResult.config.shortCode} (${taxResult.config.ratePct}%) & SHU ${nextSettings.bookkeeping.shuReservePct}/${nextSettings.bookkeeping.shuDistributionPct} split saved.`,
+    summaryId,
+    summaryEn,
   });
 
+  await recordAccessAuditLog({
+    actorName: actor,
+    targetUserId: dbState.activeUserId || null,
+    targetLabel: current?.profile?.name || dbState.activeOutletId || 'OUTLET-001',
+    entityId: dbState.activeOutletId || 'OUTLET-001',
+    category: 'settings',
+    action: 'tax_targets_updated',
+    summaryId,
+    summaryEn,
+  }).catch(() => {});
+
   dispatchSettingsUpdated(nextSettings);
+  emitDataSync('tax');
   return {
     settings: nextSettings,
     taxConfig: taxResult.config,

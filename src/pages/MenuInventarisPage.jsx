@@ -29,6 +29,7 @@ import InventoryItemModal from '../components/inventory/InventoryItemModal';
 import { BEST_STAFF, DASHBOARD_COPY } from '../constants/dashboardData';
 import { useAuth } from '../context/authStore';
 import { normalizeRoleKey } from '../constants/permissions';
+import { useOutletSettings } from '../hooks/useOutletSettings';
 import {
   INVENTORY_COPY,
   INVENTORY_OUTLET_CONTEXT,
@@ -79,6 +80,7 @@ import {
   calculateGrossMargin,
   calculateInventoryKpis,
   calculateItemAssetValue,
+  resolveEffectiveMinStock,
   resolveProductHpp,
   resolveStockStatus,
 } from '../utils/inventoryCalculations';
@@ -348,14 +350,26 @@ export default function MenuInventarisPage({
     [purchaseOrders],
   );
 
+  const { settings: outletSettings } = useOutletSettings({ autoFetch: true });
+  const lowStockThreshold = useMemo(
+    () =>
+      Number(
+        outletSettings?.lowStockThreshold ??
+          outletSettings?.bookkeeping?.lowStockThresholdPct ??
+          10,
+      ) || 10,
+    [outletSettings],
+  );
+
   const kpis = useMemo(
     () =>
       calculateInventoryKpis({
         products: effectiveProducts,
         inventoryItems: effectiveInventory,
         recipes: effectiveRecipes,
+        lowStockThreshold,
       }),
-    [effectiveProducts, effectiveInventory, effectiveRecipes],
+    [effectiveProducts, effectiveInventory, effectiveRecipes, lowStockThreshold],
   );
 
   const tabCounts = useMemo(
@@ -416,7 +430,8 @@ export default function MenuInventarisPage({
 
     const materialRows = effectiveInventory.map((item) => {
       const cat = categoryMap[item.categoryId];
-      const stockStatus = resolveStockStatus(item.quantity, item.minStock);
+      const effMin = resolveEffectiveMinStock(item, lowStockThreshold);
+      const stockStatus = resolveStockStatus(item.quantity, effMin);
       const assetVal = calculateItemAssetValue(item);
       const isPkg = item.type === 'packaging';
       return {
@@ -441,7 +456,7 @@ export default function MenuInventarisPage({
         stockDisplayValue: item.quantity,
         unitDisplay: item.unit,
         assetValue: assetVal,
-        minStockValue: item.minStock,
+        minStockValue: effMin,
         stockStatus,
         statusLabel:
           item.isActive === false
@@ -478,6 +493,7 @@ export default function MenuInventarisPage({
     recipesByProductId,
     inventoryMap,
     supplierMap,
+    lowStockThreshold,
     isId,
   ]);
 

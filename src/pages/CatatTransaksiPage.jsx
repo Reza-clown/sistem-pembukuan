@@ -49,7 +49,11 @@ import {
   updateOpeningCashBalance,
 } from '../services/cashRegisterService';
 import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
-import { getOutletSettings } from '../services/outletSettingsService';
+import { useOutletSettings } from '../hooks/useOutletSettings';
+import {
+  calculateTransactionTaxBreakdown,
+  resolveOutletTaxSettings,
+} from '../utils/taxCalculations';
 import { formatRupiah } from '../utils/currency';
 import { getCurrentWibDateTimeLocal } from '../utils/transactionValidation';
 
@@ -69,6 +73,7 @@ function createInitialFormState(initialType = 'income') {
     customerName: '',
     notes: '',
     menuItems: [],
+    isTaxable: true,
   };
 }
 
@@ -88,6 +93,7 @@ function createClearedFormState(flowType = 'income') {
     customerName: '',
     notes: '',
     menuItems: [],
+    isTaxable: true,
   };
 }
 
@@ -161,7 +167,13 @@ export default function CatatTransaksiPage({
   const location = useLocation();
   const shellCopy = DASHBOARD_COPY[lang] || DASHBOARD_COPY.ID;
   const copy = TRANSACTION_COPY[lang] || TRANSACTION_COPY.ID;
-  const liveSettings = useMemo(() => getOutletSettings(), []);
+  const { settings: liveSettings, taxConfig } = useOutletSettings({
+    autoFetch: true,
+  });
+  const activeTaxSettings = useMemo(
+    () => resolveOutletTaxSettings(liveSettings, taxConfig),
+    [liveSettings, taxConfig],
+  );
 
   const [uiState, setUiState] = useState('ready');
   const [searchQuery, setSearchQuery] = useState('');
@@ -489,6 +501,24 @@ export default function CatatTransaksiPage({
           : 'Transfer Bank';
 
     const catObj = allCategoriesMap[formData.category];
+    const draftBreakdown =
+      formData.type === 'income'
+        ? calculateTransactionTaxBreakdown({
+            baseAmount: formData.amount,
+            isTaxable: formData.isTaxable !== false,
+            ...activeTaxSettings,
+          })
+        : {
+            isTaxable: false,
+            subtotalAmount: Number(formData.amount) || 0,
+            serviceChargeAmount: 0,
+            taxAmount: 0,
+            totalAmount: Number(formData.amount) || 0,
+            taxRateApplied: 0,
+            taxSchemeApplied: 'NON_PAJAK',
+            taxPriceMode: activeTaxSettings.taxPriceMode,
+          };
+
     setReceiptModalState({
       isDraft: true,
       categoryLabel: catObj
@@ -498,6 +528,8 @@ export default function CatatTransaksiPage({
         : '-',
       data: {
         ...formData,
+        ...draftBreakdown,
+        amount: draftBreakdown.totalAmount,
         transactionDate: getCurrentWibDateTimeLocal(),
         paymentLabel,
         cashierName: liveSettings?.owner?.name || OUTLET_CASHIER_SESSION.cashierName,
@@ -756,6 +788,7 @@ export default function CatatTransaksiPage({
                 isSubmitting={isSubmitting}
                 submitError={submitError}
                 onClearSubmitError={() => setSubmitError('')}
+                taxSettings={activeTaxSettings}
                 lang={lang}
                 copy={copy}
               />

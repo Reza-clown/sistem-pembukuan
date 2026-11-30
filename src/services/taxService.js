@@ -14,7 +14,7 @@ import {
   mapTaxPaymentToDb,
 } from '../lib/supabaseMappers';
 import { dbState, emitDataSync } from '../lib/workspaceSync';
-import { addSharedNotification } from './transactionService';
+import { addSharedNotification, getRecentTransactions } from './transactionService';
 import { formatRupiah } from '../utils/currency';
 import { getActiveActorName } from '../utils/userIdentity';
 import {
@@ -22,6 +22,8 @@ import {
   getCurrentIsoNowWib,
   getCurrentMonthPeriodKey,
 } from '../utils/dateFormatter';
+import { getFinancialPeriodBounds } from '../utils/profitLossCalculator';
+import { getTransactionTimestampMs } from '../utils/transactionFilters';
 import {
   validateTaxConfigForm,
   validateTaxPaymentForm,
@@ -66,9 +68,21 @@ export function getTaxSummary({
   plSummary,
   periodKey = getCurrentMonthPeriodKey(),
   period = 'month',
+  outletId = null,
   isEmptySimulation = false,
 } = {}) {
-  const config = getTaxConfig();
+  const settings = dbState.outletSettings || {};
+  const rawCfg = getTaxConfig();
+  const config = {
+    ...rawCfg,
+    npwpd: rawCfg.npwpd || settings.npwpd || settings.taxExtras?.npwpd || '',
+    dueDayOfMonth:
+      rawCfg.dueDayOfMonth || settings.taxDueDay || settings.taxExtras?.taxDueDay || 15,
+    taxEnabled:
+      settings.taxEnabled !== undefined
+        ? Boolean(settings.taxEnabled)
+        : settings.taxScheme !== 'NON_PAJAK',
+  };
   const payments = isEmptySimulation ? [] : getTaxPayments();
 
   if (isEmptySimulation) {
@@ -78,6 +92,7 @@ export function getTaxSummary({
       payments: [],
       periodKey,
       taxableBase: 0,
+      collectedTaxAmount: 0,
       estimatedTax: 0,
       assessedObligation: 0,
       paidAmount: 0,
@@ -90,9 +105,39 @@ export function getTaxSummary({
     };
   }
 
-  const taxableBase = Math.max(0, Number(plSummary?.taxBaseAmount ?? plSummary?.netRevenue ?? 0));
-  const ratePct = Math.max(0, Number(config.ratePct ?? 10));
-  const estimatedTax = Math.round((taxableBase * ratePct) / 100);
+  const targetOutletId = outletId || dbState.activeOutletId || 'OUTLET-001';
+  const bounds = getFinancialPeriodBounds(period);
+  const periodTransactions = getRecentTransactions().filter((trx) => {
+    if (trx.status !== 'completed' || trx.type !== 'income') return false;
+    if (targetOutletId && targetOutletId !== 'all' && trx.outletId && trx.outletId !== targetOutletId) {
+      return false;
+    }
+    const ts = getTransactionTimestampMs(trx);
+    return ts >= bounds.startMs && ts <= bounds.endMs;
+  });
+
+  const collectedTaxAmount = periodTransactions.reduce(
+    (sum, trx) => sum + Math.max(0, Math.round(Number(trx.taxAmount) || 0)),
+    0,
+  );
+  const actualTaxableSales = periodTransactions
+    .filter((trx) => trx.isTaxable !== false)
+    .reduce(
+      (sum, trx) =>
+        sum + Math.max(0, Math.round(Number(trx.subtotalAmount ?? trx.amount) || 0)),
+      0,
+    );
+
+  const taxableBase =
+    actualTaxableSales > 0
+      ? actualTaxableSales
+      : Math.max(0, Number(plSummary?.taxBaseAmount ?? plSummary?.netRevenue ?? 0));
+  const ratePct =
+    config.taxEnabled === false ? 0 : Math.max(0, Number(config.ratePct ?? 10));
+  const estimatedTax =
+    collectedTaxAmount > 0
+      ? collectedTaxAmount
+      : Math.round((taxableBase * ratePct) / 100);
 
   const periodPayments = payments.filter((p) => {
     if (period === 'last_month') {
@@ -138,6 +183,7 @@ export function getTaxSummary({
     periodPayments,
     periodKey,
     taxableBase,
+    collectedTaxAmount,
     ratePct,
     estimatedTax,
     assessedObligation: estimatedTax,
