@@ -383,6 +383,11 @@ export default function CatatTransaksiPage({
       }
 
       const saved = result.transaction;
+      const officialDocNo =
+        saved.invoiceNumber ||
+        saved.transactionCode ||
+        saved.receiptNumber ||
+        saved.id;
       const amountText = formatRupiah(saved.amount, true);
       const deductedCount = result.inventoryDeduction?.consumedRecords?.length || 0;
       const stockSuffix =
@@ -393,8 +398,8 @@ export default function CatatTransaksiPage({
           : '';
       showToast(
         (lang === 'ID'
-          ? `Transaksi ${saved.id} (${amountText} via ${saved.paymentLabel}) berhasil dicatat.`
-          : `Transaction ${saved.id} (${amountText} via ${saved.paymentLabel}) saved.`) +
+          ? `Transaksi ${officialDocNo} (${amountText} via ${saved.paymentLabel}) berhasil dicatat.`
+          : `Transaction ${officialDocNo} (${amountText} via ${saved.paymentLabel}) saved.`) +
           stockSuffix,
         saved,
       );

@@ -151,11 +151,6 @@ export function getProductById(productId) {
   return getProducts().find((p) => p.id === productId) || null;
 }
 
-function generateProductId(existingProducts) {
-  const num = existingProducts.length + 1;
-  return `PRD-${String(num).padStart(3, '0')}-${String(Date.now()).slice(-3)}`;
-}
-
 function generateUniqueCopySku(baseSku, existingProducts, existingInventory) {
   const used = new Set(
     [...existingProducts, ...existingInventory].map((item) =>
@@ -230,12 +225,11 @@ export async function createProduct(
       )
     : Math.max(0, Math.round(Number(payload.hpp) || 0));
 
-  const newProductId = generateProductId(currentProducts);
-  const newRecipeId = hasIngredients ? `RCP-${newProductId.slice(4)}` : null;
+  const manualSku = String(payload.sku ?? '').trim().toUpperCase();
 
   const draft = {
-    id: newProductId,
-    sku: String(payload.sku).trim().toUpperCase(),
+    id: 'AUTO',
+    sku: manualSku || 'AUTO',
     name: String(payload.name).trim(),
     type: 'menu',
     categoryId: payload.categoryId,
@@ -249,7 +243,7 @@ export async function createProduct(
     isNewThisMonth: true,
     monthlySold: 0,
     catalogOrder: 1,
-    recipeId: newRecipeId,
+    recipeId: null,
     iconKey: payload.iconKey || 'pie',
     createdBy: actor,
     history: [
@@ -284,8 +278,9 @@ export async function createProduct(
     created = mapProductFromDb(data);
 
     if (hasIngredients) {
+      const assignedRecipeId = `RCP-${created.id.replace(/^MNU-/, '')}`;
       const recipeDraft = {
-        id: newRecipeId,
+        id: assignedRecipeId,
         productId: created.id,
         name: created.name,
         yieldQuantity: Math.max(1, Number(payload.yieldQuantity) || 1),
@@ -294,7 +289,7 @@ export async function createProduct(
         ingredients: payload.recipeIngredients.map((ing, idx) => {
           const invItem = invMap[ing.inventoryItemId];
           return {
-            id: `ING-${newProductId}-${idx + 1}`,
+            id: `ING-${created.id}-${idx + 1}`,
             inventoryItemId: ing.inventoryItemId,
             displayName: invItem?.name || ing.displayName || 'Bahan',
             groupKey: `g-${idx + 1}`,
@@ -332,6 +327,11 @@ export async function createProduct(
           ),
         );
       }
+      await client
+        .from('menu_items')
+        .update({ recipe_id: recipeRow.id })
+        .eq('id', created.id);
+      created = { ...created, recipeId: recipeRow.id };
       dbState.recipes = [mapRecipeFromDb(recipeRow), ...(dbState.recipes || [])];
       emitDataSync('recipes');
     }

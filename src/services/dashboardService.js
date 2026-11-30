@@ -1,13 +1,11 @@
 import {
-  BEST_STAFF,
   DASHBOARD_DATASETS,
-  INITIAL_TOP_MENUS,
-  INITIAL_TRANSACTIONS,
   SALES_CHART_SERIES,
 } from '../constants/dashboardData';
 import { dbState, hydrateWorkspaceData } from '../lib/workspaceSync';
-import { formatWibTimeOnly } from '../utils/transactionValidation';
-import { getRecentTransactions, getTransactionLedgerTotals } from './transactionService';
+import { getPeriodBounds, getTransactionTimestampMs } from '../utils/transactionFilters';
+import { formatWibTimeOnly, getWibDateKey } from '../utils/transactionValidation';
+import { getRecentTransactions } from './transactionService';
 
 export const API_ENDPOINTS = {
   SUMMARY: '/api/v1/dashboard/summary',
@@ -75,85 +73,180 @@ export function formatKpiValue(kpi, lang = 'ID') {
 export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
   const periodDataset = DASHBOARD_DATASETS[period] || DASHBOARD_DATASETS.year;
   const baseSeries = SALES_CHART_SERIES[chartRange] || SALES_CHART_SERIES['7d'];
-  const ledgerTotals = getTransactionLedgerTotals();
+  const allRecent = getRecentTransactions().filter(
+    (trx) => !trx.isDemoSeed && trx.status !== 'cancelled',
+  );
+
+  const bounds = getPeriodBounds(period, '', '', new Date());
+  const scopedTrx = allRecent.filter((trx) => {
+    const ts = getTransactionTimestampMs(trx);
+    return ts >= bounds.startMs && ts <= bounds.endMs;
+  });
+
+  let incomeTotal = 0;
+  let expenseTotal = 0;
+  let incomeCount = 0;
+  let expenseCount = 0;
+  const customerOrderCounts = new Map();
+
+  for (const trx of scopedTrx) {
+    const amt = Math.max(0, Math.round(Number(trx.amount) || 0));
+    if (trx.type === 'expense') {
+      expenseTotal += amt;
+      expenseCount += 1;
+    } else {
+      incomeTotal += amt;
+      incomeCount += 1;
+      const custKey = String(trx.customerName || '').trim().toLowerCase();
+      if (custKey) {
+        customerOrderCounts.set(custKey, (customerOrderCounts.get(custKey) || 0) + 1);
+      }
+    }
+  }
+
+  const netProfit = incomeTotal - expenseTotal;
+  const aov = incomeCount > 0 ? Math.round(incomeTotal / incomeCount) : 0;
+  const netMargin =
+    incomeTotal > 0 ? Number(((netProfit / incomeTotal) * 100).toFixed(2)) : 0;
+  const uniqueCustomers =
+    customerOrderCounts.size > 0 ? customerOrderCounts.size : incomeCount;
+  const repeatCustomers = Array.from(customerOrderCounts.values()).filter(
+    (c) => c >= 2,
+  ).length;
+  const repeatOrderRate =
+    uniqueCustomers > 0
+      ? Number(((repeatCustomers / uniqueCustomers) * 100).toFixed(2))
+      : 0;
 
   const kpis = periodDataset.kpis.map((kpi) => {
-    if (kpi.id === 'revenue' && ledgerTotals.incomeTotal > 0) {
+    if (kpi.id === 'revenue') {
       return {
         ...kpi,
-        value: kpi.value + ledgerTotals.incomeTotal,
+        value: incomeTotal,
+        change: incomeCount > 0 ? `${incomeCount} trx` : '0%',
+        changeEn: incomeCount > 0 ? `${incomeCount} trx` : '0%',
+        isPositive: incomeTotal >= 0,
+        secondaryId: expenseTotal > 0 ? `Beban ${formatCompactRupiah(expenseTotal)}` : '-',
+        secondaryEn: expenseTotal > 0 ? `Exp ${formatCompactRupiah(expenseTotal)}` : '-',
       };
     }
-    if (
-      kpi.id === 'aov' &&
-      (ledgerTotals.incomeCount > 0 || ledgerTotals.incomeTotal > 0)
-    ) {
-      const revenueKpi = periodDataset.kpis.find((k) => k.id === 'revenue');
-      const baseRevenue = revenueKpi ? revenueKpi.value : 0;
-      const estimatedBaseOrders =
-        kpi.value > 0 ? Math.max(1, Math.round(baseRevenue / kpi.value)) : 1;
-      const updatedAov = Math.round(
-        (baseRevenue + ledgerTotals.incomeTotal) /
-          (estimatedBaseOrders + ledgerTotals.incomeCount),
-      );
+    if (kpi.id === 'new_customers') {
       return {
         ...kpi,
-        value: updatedAov,
+        value: uniqueCustomers,
+        change: '0%',
+        changeEn: '0%',
+        isPositive: true,
+        secondaryId: `${incomeCount} nota`,
+        secondaryEn: `${incomeCount} orders`,
       };
     }
-    if (
-      kpi.id === 'net_margin' &&
-      (ledgerTotals.incomeTotal > 0 || ledgerTotals.expenseTotal > 0)
-    ) {
-      const revenueKpi = periodDataset.kpis.find((k) => k.id === 'revenue');
-      const baseRevenue = revenueKpi ? revenueKpi.value : 1;
-      const baseProfit = baseRevenue * (kpi.value / 100);
-      const updatedRevenue = baseRevenue + ledgerTotals.incomeTotal;
-      const updatedProfit = Math.max(
-        0,
-        baseProfit + ledgerTotals.incomeTotal - ledgerTotals.expenseTotal,
-      );
-      const updatedMargin = Number(
-        ((updatedProfit / Math.max(1, updatedRevenue)) * 100).toFixed(2),
-      );
+    if (kpi.id === 'repeat_order') {
       return {
         ...kpi,
-        value: updatedMargin,
+        value: repeatOrderRate,
+        change: '0%',
+        changeEn: '0%',
+        isPositive: true,
+        secondaryId: `${repeatCustomers} loyal`,
+        secondaryEn: `${repeatCustomers} repeat`,
       };
     }
-    return kpi;
+    if (kpi.id === 'aov') {
+      return {
+        ...kpi,
+        value: aov,
+        change: '0%',
+        changeEn: '0%',
+        isPositive: true,
+        secondaryId: '-',
+        secondaryEn: '-',
+      };
+    }
+    if (kpi.id === 'net_margin') {
+      return {
+        ...kpi,
+        value: netMargin,
+        change: '0%',
+        changeEn: '0%',
+        isPositive: netProfit >= 0,
+        secondaryId: netProfit >= 0 ? 'Laba +' : 'Defisit',
+        secondaryEn: netProfit >= 0 ? 'Profit +' : 'Deficit',
+      };
+    }
+    return { ...kpi, value: 0, change: '0%', changeEn: '0%', secondaryId: '-', secondaryEn: '-' };
   });
 
-  const points = baseSeries.points.map((pt, index) => {
-    if (index !== baseSeries.points.length - 1) return pt;
-    return {
-      ...pt,
-      sales: Math.max(0, pt.sales + ledgerTotals.incomeTotal),
-      profit: Math.max(
-        0,
-        pt.profit + ledgerTotals.incomeTotal - ledgerTotals.expenseTotal,
-      ),
-    };
-  });
+  // Build real time-series chart points from actual transactions (default 0 when empty)
+  const dailyIncomeMap = new Map();
+  const dailyExpenseMap = new Map();
+  const monthlyIncomeMap = new Map();
+  const monthlyExpenseMap = new Map();
+
+  for (const trx of allRecent) {
+    const dateKey = getWibDateKey(trx.transactionDate || trx.createdAt);
+    const monthKey = dateKey.slice(0, 7);
+    const amt = Math.max(0, Math.round(Number(trx.amount) || 0));
+    if (trx.type === 'expense') {
+      dailyExpenseMap.set(dateKey, (dailyExpenseMap.get(dateKey) || 0) + amt);
+      monthlyExpenseMap.set(monthKey, (monthlyExpenseMap.get(monthKey) || 0) + amt);
+    } else {
+      dailyIncomeMap.set(dateKey, (dailyIncomeMap.get(dateKey) || 0) + amt);
+      monthlyIncomeMap.set(monthKey, (monthlyIncomeMap.get(monthKey) || 0) + amt);
+    }
+  }
+
+  let points = [];
+  if (chartRange === '12m') {
+    const nowParts = getWibDateKey(new Date()).split('-');
+    const yearNum = Number.parseInt(nowParts[0], 10) || 2026;
+    const monthLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    points = monthLabels.map((lbl, idx) => {
+      const mKey = `${yearNum}-${String(idx + 1).padStart(2, '0')}`;
+      const inc = monthlyIncomeMap.get(mKey) || 0;
+      const exp = monthlyExpenseMap.get(mKey) || 0;
+      return { label: lbl, sales: inc, profit: Math.max(0, inc - exp) };
+    });
+  } else {
+    const dayCount = chartRange === '30d' ? 30 : 7;
+    const stepDays = chartRange === '30d' ? 4 : 1;
+    const nowDate = new Date();
+    const shortMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    for (let offset = dayCount - 1; offset >= 0; offset -= stepDays) {
+      const d = new Date(nowDate.getTime() - offset * 24 * 60 * 60 * 1000);
+      const key = getWibDateKey(d);
+      const [, mm, dd] = key.split('-');
+      let bucketInc = 0;
+      let bucketExp = 0;
+      for (let s = 0; s < stepDays; s += 1) {
+        const subD = new Date(d.getTime() - s * 24 * 60 * 60 * 1000);
+        const subKey = getWibDateKey(subD);
+        bucketInc += dailyIncomeMap.get(subKey) || 0;
+        bucketExp += dailyExpenseMap.get(subKey) || 0;
+      }
+      points.push({
+        label: `${dd} ${shortMonths[(Number(mm) || 1) - 1]}`,
+        sales: bucketInc,
+        profit: Math.max(0, bucketInc - bucketExp),
+      });
+    }
+  }
 
   const maxPointValue = points.reduce(
     (max, pt) => Math.max(max, pt.sales, pt.profit),
-    baseSeries.yMax,
+    1000000,
   );
-  const adjustedYMax =
-    maxPointValue > baseSeries.yMax
-      ? Math.ceil(maxPointValue / 1000000) * 1000000
-      : baseSeries.yMax;
-  const adjustedTicks =
-    adjustedYMax === baseSeries.yMax
-      ? baseSeries.yTicks
-      : [
-          0,
-          Math.round(adjustedYMax * 0.25),
-          Math.round(adjustedYMax * 0.5),
-          Math.round(adjustedYMax * 0.75),
-          adjustedYMax,
-        ];
+  const adjustedYMax = Math.max(
+    1000000,
+    Math.ceil(maxPointValue / 1000000) * 1000000,
+  );
+  const adjustedTicks = [
+    0,
+    Math.round(adjustedYMax * 0.25),
+    Math.round(adjustedYMax * 0.5),
+    Math.round(adjustedYMax * 0.75),
+    adjustedYMax,
+  ];
 
   const dbProducts = Array.isArray(dbState.products) ? dbState.products : [];
   const dbRecipes = Array.isArray(dbState.recipes) ? dbState.recipes : [];
@@ -165,7 +258,6 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
           .sort((a, b) => (Number(b.monthlySold) || 0) - (Number(a.monthlySold) || 0))
           .slice(0, 6)
           .map((p, idx) => {
-            const fallbackMenu = INITIAL_TOP_MENUS[idx % INITIAL_TOP_MENUS.length] || INITIAL_TOP_MENUS[0];
             const linkedRecipe = dbRecipes.find(
               (r) => r.id === p.recipeId || r.productId === p.id,
             );
@@ -177,7 +269,7 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
                     const qtyText = ing.quantity ? ` ${ing.quantity}${ing.unit || invMatch?.unit || ''}` : '';
                     return `${label}${qtyText}`;
                   })
-                : fallbackMenu?.ingredients || ['Bahan baku sesuai standar resep gerai'];
+                : ['Belum ada komposisi resep terhubung'];
 
             const hasLowIngredient =
               linkedRecipe && Array.isArray(linkedRecipe.ingredients)
@@ -191,8 +283,8 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
             return {
               id: p.id,
               rank: idx + 1,
-              name: p.name || fallbackMenu.name,
-              sku: p.sku || fallbackMenu.sku,
+              name: p.name,
+              sku: p.sku,
               soldDisplay: String(soldQty),
               soldCount: soldQty,
               unitId: 'Terjual',
@@ -203,98 +295,87 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
               stockStatusEn: hasLowIngredient ? 'Low Stock' : 'In Stock',
               isLowStock: hasLowIngredient,
               highlightOrange: idx === 0,
-              iconKey: p.iconKey || fallbackMenu?.iconKey || 'pie',
+              iconKey: p.iconKey || 'pie',
               ingredients: recipeIngredients,
               catalogProduct: p,
             };
           })
-      : INITIAL_TOP_MENUS;
+      : [];
 
-  const recentDbTrx = getRecentTransactions();
-  const dashboardTransactions =
-    recentDbTrx.length > 0
-      ? recentDbTrx.slice(0, 8).map((trx) => ({
-          id: trx.receiptNumber || `#${trx.id}`,
-          rawId: trx.id,
-          menu: trx.description || 'Transaksi Gerai',
-          customer: trx.customerName || trx.cashierName || 'Pelanggan Gerai',
-          time: `${formatWibTimeOnly(trx.transactionDate)} WIB`,
-          amount: Number(trx.amount) || 0,
-          type: trx.type,
-          status: trx.status === 'cancelled' ? 'cancelled' : trx.status || 'completed',
-          paymentMethod: trx.paymentLabel || trx.paymentMethod || 'Tunai Kasir',
-          cashier: trx.cashierName || 'Kasir Gerai',
-          channel:
-            trx.type === 'expense'
-              ? `Beban Toko (${trx.categoryBadgeId || 'Operasional'})`
-              : 'Kasir POS',
-          iconKey: 'box',
-        }))
-      : INITIAL_TRANSACTIONS;
+  const dashboardTransactions = allRecent.slice(0, 8).map((trx) => {
+    const docNumber =
+      trx.invoiceNumber || trx.transactionCode || trx.receiptNumber || trx.id;
+    return {
+      id: docNumber,
+      rawId: trx.id,
+      menu: trx.description || 'Transaksi Toko',
+      customer: trx.customerName || trx.cashierName || 'Pelanggan Toko',
+      time: `${formatWibTimeOnly(trx.transactionDate)} WIB`,
+      amount: Number(trx.amount) || 0,
+      type: trx.type,
+      status: trx.status === 'cancelled' ? 'cancelled' : trx.status || 'completed',
+      paymentMethod: trx.paymentLabel || trx.paymentMethod || 'Tunai Kasir',
+      cashier: trx.cashierName || 'Kasir Toko',
+      channel:
+        trx.type === 'expense'
+          ? `Beban Toko (${trx.categoryBadgeId || 'Operasional'})`
+          : 'Kasir POS',
+      iconKey: 'box',
+    };
+  });
 
   const activeStaffList = Array.isArray(dbState.staffMembers)
     ? dbState.staffMembers.filter((s) => s.status !== 'inactive')
     : [];
   const staffTones = ['sky', 'emerald', 'indigo'];
-  const formattedStaff =
-    activeStaffList.length > 0
-      ? [...activeStaffList]
-          .sort((a, b) => {
-            const scoreA =
-              Number(
-                a.metrics?.transactionsCount ||
-                  a.metrics?.weeklyTargetPct ||
-                  a.metrics?.cashAccuracyPct ||
-                  a.metrics?.attendanceRate ||
-                  0,
-              );
-            const scoreB =
-              Number(
-                b.metrics?.transactionsCount ||
-                  b.metrics?.weeklyTargetPct ||
-                  b.metrics?.cashAccuracyPct ||
-                  b.metrics?.attendanceRate ||
-                  0,
-              );
-            return scoreB - scoreA;
-          })
-          .slice(0, 6)
-          .map((member, idx) => {
-            const fallbackStaff = BEST_STAFF[idx % BEST_STAFF.length] || BEST_STAFF[0];
-            const accuracyNum = member.metrics?.cashAccuracyPct;
-            return {
-              id: member.id,
-              rank: idx + 1,
-              name: member.name || fallbackStaff.name,
-              initials:
-                member.initials ||
-                (member.name ? member.name.slice(0, 2).toUpperCase() : fallbackStaff.initials),
-              transactions: Number(
-                member.metrics?.transactionsCount ?? fallbackStaff?.transactions ?? 0,
-              ),
-              roleId:
-                member.roleId || member.position || member.role || fallbackStaff.roleId,
-              roleEn:
-                member.roleEn || member.position || member.role || fallbackStaff.roleEn,
-              shift:
-                member.shiftStartTime && member.shiftEndTime
-                  ? `${member.shiftStartTime} - ${member.shiftEndTime}`
-                  : fallbackStaff.shift,
-              salesHandled: Number(
-                member.metrics?.revenueHandled ?? fallbackStaff?.salesHandled ?? 0,
-              ),
-              rating: Number(member.metrics?.rating ?? fallbackStaff?.rating ?? 4.9),
-              tone: staffTones.includes(member.avatarTone)
-                ? member.avatarTone
-                : staffTones[idx % staffTones.length],
-              accuracy:
-                accuracyNum != null ? `${accuracyNum}%` : fallbackStaff.accuracy,
-            };
-          })
-      : BEST_STAFF;
+  const formattedStaff = [...activeStaffList]
+    .sort((a, b) => {
+      const scoreA =
+        Number(
+          a.metrics?.transactionsCount ||
+            a.metrics?.weeklyTargetPct ||
+            a.metrics?.cashAccuracyPct ||
+            a.metrics?.attendanceRate ||
+            0,
+        );
+      const scoreB =
+        Number(
+          b.metrics?.transactionsCount ||
+            b.metrics?.weeklyTargetPct ||
+            b.metrics?.cashAccuracyPct ||
+            b.metrics?.attendanceRate ||
+            0,
+        );
+      return scoreB - scoreA;
+    })
+    .slice(0, 6)
+    .map((member, idx) => {
+      const accuracyNum = member.metrics?.cashAccuracyPct;
+      return {
+        id: member.id,
+        rank: idx + 1,
+        name: member.name,
+        initials:
+          member.initials ||
+          (member.name ? member.name.slice(0, 2).toUpperCase() : 'ST'),
+        transactions: Number(member.metrics?.transactionsCount ?? 0),
+        roleId: member.roleId || member.position || member.role || 'Staf',
+        roleEn: member.roleEn || member.position || member.role || 'Staff',
+        shift:
+          member.shiftStartTime && member.shiftEndTime
+            ? `${member.shiftStartTime} - ${member.shiftEndTime}`
+            : '-',
+        salesHandled: Number(member.metrics?.revenueHandled ?? 0),
+        rating: Number(member.metrics?.rating ?? 5),
+        tone: staffTones.includes(member.avatarTone)
+          ? member.avatarTone
+          : staffTones[idx % staffTones.length],
+        accuracy: accuracyNum != null ? `${accuracyNum}%` : '100%',
+      };
+    });
 
   return {
-    sourceMode: dbState.hydrated ? 'supabase' : 'fallback',
+    sourceMode: dbState.hydrated ? 'supabase' : 'loading',
     endpoints: API_ENDPOINTS,
     kpis,
     incentive: periodDataset.incentive,
@@ -305,10 +386,10 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
       points,
     },
     expenseSummary: {
-      totalExpense: ledgerTotals.expenseTotal,
-      expenseCount: ledgerTotals.expenseCount,
-      totalIncome: ledgerTotals.incomeTotal,
-      incomeCount: ledgerTotals.incomeCount,
+      totalExpense: expenseTotal,
+      expenseCount,
+      totalIncome: incomeTotal,
+      incomeCount,
     },
     topMenus,
     transactions: dashboardTransactions,

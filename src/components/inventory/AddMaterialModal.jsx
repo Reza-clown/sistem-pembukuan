@@ -48,11 +48,7 @@ export default function AddMaterialModal({
   const [formData, setFormData] = useState(() => ({
     id: editingItem?.id || undefined,
     name: editingItem?.name || '',
-    sku:
-      editingItem?.sku ||
-      `${initialItemType === 'packaging' ? 'KM' : 'BB'}-${String(
-        Math.floor(10000 + Math.random() * 89999),
-      )}`,
+    sku: editingItem?.sku || '',
     categoryId:
       editingItem?.categoryId ||
       filteredCategories[0]?.id ||
@@ -88,10 +84,6 @@ export default function AddMaterialModal({
       ...prev,
       categoryId: nextCats[0]?.id || prev.categoryId,
       unit: nextType === 'packaging' ? 'pcs' : 'kg',
-      sku: prev.sku.replace(
-        /^(BB|KM)-/,
-        nextType === 'packaging' ? 'KM-' : 'BB-',
-      ),
     }));
   };
 
@@ -252,7 +244,7 @@ export default function AddMaterialModal({
               htmlFor="mat-sku-input"
               className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
-              SKU *
+              {isId ? 'Kode SKU (Opsional / Otomatis)' : 'SKU Code (Optional / Auto)'}
             </label>
             <input
               id="mat-sku-input"
@@ -261,7 +253,12 @@ export default function AddMaterialModal({
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, sku: e.target.value.toUpperCase() }))
               }
-              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3.5 text-sm font-bold uppercase tabular-nums text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
+              placeholder={
+                isId
+                  ? 'Otomatis dibuat saat disimpan (BHN-XXXX)'
+                  : 'Auto-generated on save (BHN-XXXX)'
+              }
+              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3.5 text-sm font-bold uppercase tabular-nums text-[var(--app-text-primary)] placeholder:font-medium placeholder:normal-case placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             />
             {errors.sku && (
               <p className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]">

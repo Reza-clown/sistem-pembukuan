@@ -1,10 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import { SUPPLIER_CATEGORIES } from '../../constants/supplierData';
-import {
-  generateNextSupplierCode,
-  validateSupplierForm,
-} from '../../utils/supplierValidation';
+import { validateSupplierForm } from '../../utils/supplierValidation';
 import InventoryModalShell from '../inventory/InventoryModalShell';
 
 const FIELD_ID_BY_ERROR_KEY = {
@@ -35,8 +32,7 @@ export default function SupplierFormModal({
 
   const [formData, setFormData] = useState(() => ({
     id: editingSupplier?.id || undefined,
-    code:
-      editingSupplier?.code || generateNextSupplierCode(existingSuppliers),
+    code: editingSupplier?.code || '',
     name: editingSupplier?.name || '',
     category: editingSupplier?.category || 'raw_material',
     contactPerson: editingSupplier?.contactPerson || '',
@@ -204,21 +200,27 @@ export default function SupplierFormModal({
                 htmlFor="sup-code-input"
                 className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
               >
-                {isId ? 'Kode Supplier (Otomatis)' : 'Supplier Code'} *
+                {isId ? 'Kode Supplier (Otomatis)' : 'Supplier Code (Auto)'}
               </label>
               <input
                 id="sup-code-input"
                 type="text"
                 value={formData.code}
+                disabled={isEdit}
                 onChange={(e) =>
                   setFormData((prev) => ({
                     ...prev,
                     code: e.target.value.toUpperCase(),
                   }))
                 }
+                placeholder={
+                  isId
+                    ? 'Otomatis dibuat saat disimpan (SUP-XXXX)'
+                    : 'Auto-generated on save (SUP-XXXX)'
+                }
                 aria-invalid={Boolean(errors.code)}
                 aria-describedby={errors.code ? 'sup-code-error' : undefined}
-                className={`${inputBaseClass} font-bold uppercase tabular-nums`}
+                className={`${inputBaseClass} font-bold uppercase tabular-nums placeholder:font-medium placeholder:normal-case`}
               />
               {errors.code && (
                 <p

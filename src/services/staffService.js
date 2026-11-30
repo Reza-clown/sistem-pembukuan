@@ -367,7 +367,7 @@ export function getStaffAuditLogs(staffId = null) {
 }
 
 export function generateNextStaffId(existingList = getStaffMembers()) {
-  let maxNum = 52;
+  let maxNum = 0;
   for (const member of existingList) {
     const match = /^STF-(\d+)$/i.exec(String(member.id || ''));
     if (match) {
@@ -375,7 +375,7 @@ export function generateNextStaffId(existingList = getStaffMembers()) {
       if (parsed > maxNum) maxNum = parsed;
     }
   }
-  return `STF-${String(maxNum + 1).padStart(3, '0')}`;
+  return `STF-${String(maxNum + 1).padStart(4, '0')}`;
 }
 
 export function validateStaffPayload(
@@ -397,19 +397,25 @@ export function validateStaffPayload(
       : 'Staff full name must be at least 2 characters.';
   }
 
-  if (!cleanId || !/^STF-\d{3,5}$/i.test(cleanId)) {
-    errors.id = isId
-      ? 'ID staf wajib berformat STF-XXX (contoh: STF-055).'
-      : 'Staff ID must follow STF-XXX format (e.g. STF-055).';
-  } else {
-    const dupId = existingList.some(
-      (item) => item.id.toUpperCase() === cleanId && item.id !== editingId,
-    );
-    if (dupId) {
+  if (cleanId && cleanId !== 'AUTO') {
+    if (!/^STF-\d{3,5}$/i.test(cleanId)) {
       errors.id = isId
-        ? `ID staf ${cleanId} sudah terdaftar.`
-        : `Staff ID ${cleanId} is already registered.`;
+        ? 'ID staf wajib berformat STF-XXXX (contoh: STF-0001).'
+        : 'Staff ID must follow STF-XXXX format (e.g. STF-0001).';
+    } else {
+      const dupId = existingList.some(
+        (item) => item.id.toUpperCase() === cleanId && item.id !== editingId,
+      );
+      if (dupId) {
+        errors.id = isId
+          ? `ID staf ${cleanId} sudah terdaftar.`
+          : `Staff ID ${cleanId} is already registered.`;
+      }
     }
+  } else if (editingId) {
+    errors.id = isId
+      ? 'ID staf wajib berformat STF-XXXX.'
+      : 'Staff ID must follow STF-XXXX format.';
   }
 
   if (!payload.role) {
@@ -605,7 +611,7 @@ export async function createStaffMember(
   }
 
   const roleMeta = buildRoleMetadata(payload.role, payload.department);
-  const cleanId = String(payload.id).trim().toUpperCase();
+  const cleanId = String(payload.id ?? '').trim().toUpperCase();
   const templates = Array.isArray(dbState.shiftTemplates) && dbState.shiftTemplates.length > 0
     ? dbState.shiftTemplates
     : SHIFT_TEMPLATES;
@@ -647,9 +653,11 @@ export async function createStaffMember(
   const nowIso = getCurrentIsoNowWib();
   const tone = AVATAR_TONES[currentList.length % AVATAR_TONES.length];
 
+  const resolvedStaffId = cleanId && cleanId !== 'AUTO' ? cleanId : 'AUTO';
+
   const draft = {
-    id: cleanId,
-    userId: `USER-${cleanId.replace(/\D/g, '') || Date.now()}`,
+    id: resolvedStaffId,
+    userId: resolvedStaffId,
     name: String(payload.name).trim(),
     initials: deriveInitials(payload.name),
     avatarTone: tone,
@@ -1317,7 +1325,7 @@ export async function createSystemUserAccount(
   const newId =
     payload.id && /^STF-\d{3,5}$/i.test(String(payload.id).trim())
       ? String(payload.id).trim().toUpperCase()
-      : generateNextStaffId(rawStaffList);
+      : null;
   const nowIso = getCurrentIsoNowWib();
   const cleanEmail = String(payload.email).trim().toLowerCase();
   const cleanName = String(payload.name).trim();
@@ -1420,9 +1428,10 @@ export async function createSystemUserAccount(
     ? 'Flexible Shift'
     : `Shift (${shiftStartTime} - ${shiftEndTime})`;
 
+  const assignedStaffId = fnData.staff?.id || fnData.profile?.staff_id || newId || 'AUTO';
   const draft = {
-    id: fnData.staff?.id || newId,
-    userId: `USER-${(fnData.staff?.id || newId).replace(/\D/g, '') || Date.now()}`,
+    id: assignedStaffId,
+    userId: fnData.staff?.user_code || assignedStaffId,
     authUserId: authUid,
     name: cleanName,
     initials: deriveInitials(cleanName),

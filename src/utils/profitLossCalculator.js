@@ -280,7 +280,7 @@ export function calculateProfitLossStatement({
     const computedAmount = Math.max(0, baseScaled + liveDelta);
     const baseFreq = isExactBaseMonth
       ? acc.frequencyCount
-      : Math.max(1, Math.round(acc.frequencyCount * scale));
+      : Math.round(acc.frequencyCount * scale);
     const computedFreq = baseFreq + (accountCountDeltas[acc.id] || 0);
 
     return {
@@ -429,8 +429,7 @@ export function calculateProfitLossStatement({
     }
     return sum + Math.max(0, Math.round(Number(grn.totalAmount) || 0));
   }, 0);
-  const inventoryPurchasesTotal =
-    Math.round(131200000 * scale) + liveReceiptPurchases;
+  const inventoryPurchasesTotal = liveReceiptPurchases;
   const unusedStockValue = Math.max(0, inventoryPurchasesTotal - totalCogs);
 
   const benchmark = PERIOD_HISTORICAL_BENCHMARKS[period] || PERIOD_HISTORICAL_BENCHMARKS.month;

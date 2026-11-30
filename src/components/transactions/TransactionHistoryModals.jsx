@@ -166,7 +166,12 @@ export function TransactionDetailModal({
     <HistoryModalShell
       titleId="trx-history-detail-title"
       title={copy.detailModalTitle}
-      subtitle={`${transaction.id} • ${formatWibDateTimeDisplay(
+      subtitle={`${
+        transaction.invoiceNumber ||
+        transaction.transactionCode ||
+        transaction.receiptNumber ||
+        transaction.id
+      } • ${formatWibDateTimeDisplay(
         transaction.transactionDate || transaction.createdAt,
         lang,
       )}`}
@@ -278,18 +283,21 @@ export function TransactionDetailModal({
           <dl className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
             <div>
               <dt className="text-[var(--app-text-secondary)]">
-                {isId ? 'Nomor Transaksi' : 'Transaction ID'}
+                {isId ? 'Nomor Transaksi' : 'Transaction No.'}
               </dt>
               <dd className="mt-0.5 font-bold text-[var(--app-text-primary)] tabular-nums">
-                {transaction.id}
+                {transaction.invoiceNumber ||
+                  transaction.transactionCode ||
+                  transaction.receiptNumber ||
+                  transaction.id}
               </dd>
             </div>
             <div>
               <dt className="text-[var(--app-text-secondary)]">
-                {isId ? 'Nomor Nota' : 'Receipt Number'}
+                {isId ? 'Status Pembukuan' : 'Ledger Status'}
               </dt>
-              <dd className="mt-0.5 font-bold text-[var(--app-text-primary)] tabular-nums">
-                {transaction.receiptNumber || '-'}
+              <dd className="mt-0.5 font-bold text-[var(--app-text-primary)]">
+                {statusLabel}
               </dd>
             </div>
             <div className="sm:col-span-2">
@@ -670,7 +678,12 @@ export function TransactionEditModal({
     <HistoryModalShell
       titleId="trx-edit-modal-title"
       title={copy.actionEdit}
-      subtitle={`${transaction.id} • ${
+      subtitle={`${
+        transaction.invoiceNumber ||
+        transaction.transactionCode ||
+        transaction.receiptNumber ||
+        transaction.id
+      } • ${
         isId ? 'Perubahan tercatat di audit trail' : 'Changes logged in audit trail'
       }`}
       onClose={isSaving ? () => {} : onClose}
@@ -1069,7 +1082,12 @@ export function TransactionVoidModal({
     <HistoryModalShell
       titleId="trx-void-modal-title"
       title={copy.actionVoid}
-      subtitle={`${transaction.id} • ${transaction.description}`}
+      subtitle={`${
+        transaction.invoiceNumber ||
+        transaction.transactionCode ||
+        transaction.receiptNumber ||
+        transaction.id
+      } • ${transaction.description}`}
       onClose={isSubmitting ? () => {} : onClose}
       maxWidthClass="max-w-lg"
     >

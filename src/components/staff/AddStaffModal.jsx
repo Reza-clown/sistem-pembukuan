@@ -5,10 +5,7 @@ import {
   PERMISSION_ROLES,
   STAFF_ROLES,
 } from '../../constants/staffData';
-import {
-  generateNextStaffId,
-  validateStaffPayload,
-} from '../../services/staffService';
+import { validateStaffPayload } from '../../services/staffService';
 import { getTodayWibKey } from '../../utils/dateFormatter';
 import { validatePasswordChange } from '../../utils/userAccessValidation';
 
@@ -60,7 +57,7 @@ export default function AddStaffModal({
     }
 
     return {
-      id: generateNextStaffId(existingStaff),
+      id: '',
       name: '',
       phone: '',
       email: '',
@@ -237,7 +234,7 @@ export default function AddStaffModal({
                 htmlFor="staff-form-id"
                 className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
               >
-                {isId ? 'ID Staf Otomatis' : 'Staff ID'} <span className="text-[var(--app-danger-text)]">*</span>
+                {isId ? 'ID Staf Otomatis' : 'Staff ID (Auto)'}
               </label>
               <input
                 id="staff-form-id"
@@ -247,7 +244,12 @@ export default function AddStaffModal({
                 onChange={(e) =>
                   setForm((p) => ({ ...p, id: e.target.value.toUpperCase() }))
                 }
-                className={`${inputCls} tabular-nums uppercase`}
+                placeholder={
+                  isId
+                    ? 'Otomatis dibuat saat disimpan (STF-XXXX)'
+                    : 'Auto-generated on save (STF-XXXX)'
+                }
+                className={`${inputCls} tabular-nums uppercase placeholder:normal-case placeholder:font-normal`}
               />
               {errors.id && (
                 <p className="mt-1 text-[11px] font-semibold text-[var(--app-danger-text)]">

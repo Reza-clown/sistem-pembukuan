@@ -50,23 +50,23 @@ export function validateProductForm(
   }
 
   const sku = String(formData.sku ?? '').trim();
-  if (!sku) {
-    errors.sku = isId ? 'Kode SKU menu wajib diisi.' : 'Menu SKU is required.';
-  } else if (!SKU_PATTERN.test(sku)) {
-    errors.sku = isId
-      ? 'SKU hanya boleh huruf, angka, tanda hubung (-), atau garis bawah (3-24 karakter).'
-      : 'SKU may only contain letters, numbers, hyphens, or underscores (3-24 chars).';
-  } else if (
-    !isSkuUniqueInStore(
-      sku,
-      existingProducts,
-      existingInventory,
-      formData.id,
-    )
-  ) {
-    errors.sku = isId
-      ? `Kode SKU "${sku}" sudah digunakan di toko ini.`
-      : `SKU "${sku}" is already used in this store.`;
+  if (sku && sku.toUpperCase() !== 'AUTO') {
+    if (!SKU_PATTERN.test(sku)) {
+      errors.sku = isId
+        ? 'SKU hanya boleh huruf, angka, tanda hubung (-), atau garis bawah (3-24 karakter).'
+        : 'SKU may only contain letters, numbers, hyphens, or underscores (3-24 chars).';
+    } else if (
+      !isSkuUniqueInStore(
+        sku,
+        existingProducts,
+        existingInventory,
+        formData.id,
+      )
+    ) {
+      errors.sku = isId
+        ? `Kode SKU "${sku}" sudah digunakan di toko ini.`
+        : `SKU "${sku}" is already used in this store.`;
+    }
   }
 
   if (!formData.categoryId) {
@@ -144,23 +144,23 @@ export function validateMaterialForm(
   }
 
   const sku = String(formData.sku ?? '').trim();
-  if (!sku) {
-    errors.sku = isId ? 'Kode SKU wajib diisi.' : 'SKU code is required.';
-  } else if (!SKU_PATTERN.test(sku)) {
-    errors.sku = isId
-      ? 'SKU hanya boleh huruf, angka, tanda hubung (-), atau garis bawah (3-24 karakter).'
-      : 'SKU may only contain letters, numbers, hyphens, or underscores (3-24 chars).';
-  } else if (
-    !isSkuUniqueInStore(
-      sku,
-      existingProducts,
-      existingInventory,
-      formData.id,
-    )
-  ) {
-    errors.sku = isId
-      ? `Kode SKU "${sku}" sudah digunakan di toko ini.`
-      : `SKU "${sku}" is already used in this store.`;
+  if (sku && sku.toUpperCase() !== 'AUTO') {
+    if (!SKU_PATTERN.test(sku)) {
+      errors.sku = isId
+        ? 'SKU hanya boleh huruf, angka, tanda hubung (-), atau garis bawah (3-24 karakter).'
+        : 'SKU may only contain letters, numbers, hyphens, or underscores (3-24 chars).';
+    } else if (
+      !isSkuUniqueInStore(
+        sku,
+        existingProducts,
+        existingInventory,
+        formData.id,
+      )
+    ) {
+      errors.sku = isId
+        ? `Kode SKU "${sku}" sudah digunakan di toko ini.`
+        : `SKU "${sku}" is already used in this store.`;
+    }
   }
 
   if (!formData.categoryId) {

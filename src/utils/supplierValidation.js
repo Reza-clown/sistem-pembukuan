@@ -51,20 +51,18 @@ export function validateSupplierForm(
   const isId = lang === 'ID';
 
   const code = String(formData.code ?? '').trim().toUpperCase();
-  if (!code) {
-    errors.code = isId
-      ? 'Kode supplier wajib diisi.'
-      : 'Supplier code is required.';
-  } else if (!CODE_PATTERN.test(code)) {
-    errors.code = isId
-      ? 'Kode supplier hanya boleh huruf, angka, tanda hubung (-), atau garis bawah (3-24 karakter).'
-      : 'Supplier code may only contain letters, numbers, hyphens, or underscores (3-24 chars).';
-  } else if (
-    !isSupplierCodeUnique(code, existingSuppliers, formData.id || null)
-  ) {
-    errors.code = isId
-      ? `Kode supplier "${code}" sudah terdaftar. Gunakan kode lain yang unik.`
-      : `Supplier code "${code}" is already in use.`;
+  if (code && code !== 'AUTO') {
+    if (!CODE_PATTERN.test(code)) {
+      errors.code = isId
+        ? 'Kode supplier hanya boleh huruf, angka, tanda hubung (-), atau garis bawah (3-24 karakter).'
+        : 'Supplier code may only contain letters, numbers, hyphens, or underscores (3-24 chars).';
+    } else if (
+      !isSupplierCodeUnique(code, existingSuppliers, formData.id || null)
+    ) {
+      errors.code = isId
+        ? `Kode supplier "${code}" sudah terdaftar. Gunakan kode lain yang unik.`
+        : `Supplier code "${code}" is already in use.`;
+    }
   }
 
   const name = String(formData.name ?? '').trim();

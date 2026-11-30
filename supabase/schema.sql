@@ -22,6 +22,172 @@ end;
 $$;
 
 -- ============================================================================
+-- 1A. GENERATOR NOMOR DOKUMEN UNIK ATOMIK (SINGLE-STORE, RACE-CONDITION SAFE)
+-- ============================================================================
+create table if not exists public.document_sequences (
+  prefix text not null,
+  period_key text not null,
+  last_number integer not null default 0,
+  updated_at timestamptz not null default now(),
+  primary key (prefix, period_key)
+);
+
+create or replace function public.is_placeholder_document_code(p_val text)
+returns boolean
+language sql
+immutable
+as $$
+  select p_val is null
+    or trim(p_val) = ''
+    or upper(trim(p_val)) = 'AUTO'
+    or upper(trim(p_val)) like 'AUTO-%'
+    or upper(trim(p_val)) like 'TMP-%';
+$$;
+
+create or replace function public.next_document_number(
+  p_prefix text,
+  p_period_key text default 'ALL',
+  p_pad integer default 4
+)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_prefix text := upper(nullif(trim(coalesce(p_prefix, '')), ''));
+  v_period text := upper(coalesce(nullif(trim(p_period_key), ''), 'ALL'));
+  v_pad integer := greatest(coalesce(p_pad, 4), 1);
+  v_next integer;
+begin
+  if v_prefix is null then
+    raise exception 'Prefix dokumen wajib diisi.';
+  end if;
+
+  insert into public.document_sequences (prefix, period_key, last_number, updated_at)
+  values (v_prefix, v_period, 1, now())
+  on conflict (prefix, period_key)
+  do update set
+    last_number = public.document_sequences.last_number + 1,
+    updated_at = now()
+  returning last_number into v_next;
+
+  if v_period = 'ALL' then
+    return v_prefix || '-' || lpad(v_next::text, v_pad, '0');
+  end if;
+
+  return v_prefix || '-' || v_period || '-' || lpad(v_next::text, v_pad, '0');
+end;
+$$;
+
+revoke execute on function public.next_document_number(text, text, integer) from PUBLIC;
+grant execute on function public.next_document_number(text, text, integer) to authenticated;
+
+create or replace function public.assign_master_document_number()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_prefix text := upper(coalesce(tg_argv[0], 'DOC'));
+  v_code text;
+begin
+  if tg_table_name = 'suppliers' then
+    if public.is_placeholder_document_code(new.id) or public.is_placeholder_document_code(new.code) then
+      v_code := public.next_document_number(v_prefix, 'ALL', 4);
+      if public.is_placeholder_document_code(new.id) then
+        new.id := v_code;
+      end if;
+      if public.is_placeholder_document_code(new.code) then
+        new.code := coalesce(v_code, new.id);
+      end if;
+    end if;
+  elsif tg_table_name in ('menu_items', 'inventory_items') then
+    if public.is_placeholder_document_code(new.id) or public.is_placeholder_document_code(new.sku) then
+      v_code := public.next_document_number(v_prefix, 'ALL', 4);
+      if public.is_placeholder_document_code(new.id) then
+        new.id := v_code;
+      end if;
+      if public.is_placeholder_document_code(new.sku) then
+        new.sku := coalesce(v_code, new.id);
+      end if;
+    end if;
+  elsif tg_table_name = 'staff_members' then
+    if public.is_placeholder_document_code(new.id) then
+      new.id := public.next_document_number(v_prefix, 'ALL', 4);
+    end if;
+    if public.is_placeholder_document_code(new.user_code)
+       or upper(trim(coalesce(new.user_code, ''))) like 'USER-%' then
+      new.user_code := new.id;
+    end if;
+  end if;
+
+  return new;
+end;
+$$;
+
+create or replace function public.assign_transaction_document_number()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_prefix text;
+  v_period text;
+  v_code text;
+begin
+  v_prefix := case
+    when lower(coalesce(new.type, 'income')) = 'expense' then 'EXP'
+    else 'INV'
+  end;
+  v_period := to_char((coalesce(new.transaction_date, now()) at time zone 'Asia/Jakarta')::date, 'YYYYMMDD');
+
+  if public.is_placeholder_document_code(new.id)
+     or upper(trim(coalesce(new.id, ''))) like 'TRX-%' then
+    v_code := public.next_document_number(v_prefix, v_period, 4);
+    new.id := v_code;
+  else
+    v_code := trim(new.id);
+  end if;
+
+  new.receipt_number := v_code;
+  new.transaction_code := v_code;
+  new.invoice_number := v_code;
+  return new;
+end;
+$$;
+
+create or replace function public.assign_adjustment_document_number()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_period text;
+  v_code text;
+begin
+  v_period := to_char((coalesce(new.created_at, now()) at time zone 'Asia/Jakarta')::date, 'YYYYMMDD');
+
+  if public.is_placeholder_document_code(new.id)
+     or upper(trim(coalesce(new.id, ''))) like 'JRN-%' then
+    v_code := public.next_document_number('ADJ', v_period, 4);
+    new.id := v_code;
+  else
+    v_code := trim(new.id);
+  end if;
+
+  if public.is_placeholder_document_code(new.reference_no) then
+    new.reference_no := new.id;
+  end if;
+
+  return new;
+end;
+$$;
+
+-- ============================================================================
 -- 2. PENGATURAN TOKO TUNGGAL (SINGLE-STORE SINGLETON)
 -- ============================================================================
 create table if not exists public.store_settings (
@@ -140,6 +306,11 @@ drop trigger if exists trg_staff_members_updated_at on public.staff_members;
 create trigger trg_staff_members_updated_at
   before update on public.staff_members
   for each row execute function public.set_updated_at();
+
+drop trigger if exists trg_staff_members_assign_number on public.staff_members;
+create trigger trg_staff_members_assign_number
+  before insert on public.staff_members
+  for each row execute function public.assign_master_document_number('STF');
 
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
@@ -550,12 +721,7 @@ begin
         last_login_at = coalesce(v_prof.last_login_at, last_login_at)
     where id = v_staff.id;
   else
-    perform pg_advisory_xact_lock(90421);
-    select coalesce(max((substring(id from '^STF-(\d+)$'))::int), 52) + 1
-    into v_next_num
-    from public.staff_members
-    where id ~ '^STF-\d+$';
-    v_staff_id := 'STF-' || lpad(v_next_num::text, 3, '0');
+    v_staff_id := public.next_document_number('STF', 'ALL', 4);
 
     insert into public.staff_members (
       id,
@@ -595,7 +761,7 @@ begin
       v_staff_id,
       v_prof.id,
       v_prof.id,
-      'USER-' || lpad(v_next_num::text, 3, '0'),
+      v_staff_id,
       v_clean_name,
       v_initials,
       case when v_prof.role_id = 'owner' then 'amber' else 'teal' end,
@@ -784,6 +950,11 @@ create trigger trg_suppliers_updated_at
   before update on public.suppliers
   for each row execute function public.set_updated_at();
 
+drop trigger if exists trg_suppliers_assign_number on public.suppliers;
+create trigger trg_suppliers_assign_number
+  before insert on public.suppliers
+  for each row execute function public.assign_master_document_number('SUP');
+
 create table if not exists public.menu_items (
   id text primary key,
   sku text not null,
@@ -821,6 +992,11 @@ create trigger trg_menu_items_updated_at
   before update on public.menu_items
   for each row execute function public.set_updated_at();
 
+drop trigger if exists trg_menu_items_assign_number on public.menu_items;
+create trigger trg_menu_items_assign_number
+  before insert on public.menu_items
+  for each row execute function public.assign_master_document_number('MNU');
+
 create table if not exists public.inventory_items (
   id text primary key,
   sku text not null,
@@ -854,6 +1030,11 @@ drop trigger if exists trg_inventory_items_updated_at on public.inventory_items;
 create trigger trg_inventory_items_updated_at
   before update on public.inventory_items
   for each row execute function public.set_updated_at();
+
+drop trigger if exists trg_inventory_items_assign_number on public.inventory_items;
+create trigger trg_inventory_items_assign_number
+  before insert on public.inventory_items
+  for each row execute function public.assign_master_document_number('BHN');
 
 create table if not exists public.inventory_custom_categories (
   id text primary key,
@@ -993,6 +1174,8 @@ create table if not exists public.transactions (
   transaction_date timestamptz not null default now(),
   description text not null,
   receipt_number text,
+  transaction_code text,
+  invoice_number text,
   customer_name text,
   notes text,
   menu_items jsonb not null default '[]'::jsonb,
@@ -1018,6 +1201,8 @@ create table if not exists public.transactions (
 );
 
 alter table public.transactions
+  add column if not exists transaction_code text,
+  add column if not exists invoice_number text,
   add column if not exists is_taxable boolean not null default true,
   add column if not exists subtotal_amount numeric not null default 0,
   add column if not exists tax_scheme_applied text,
@@ -1031,6 +1216,17 @@ create index if not exists idx_transactions_date on public.transactions(transact
 create index if not exists idx_transactions_user_id on public.transactions(user_id);
 create index if not exists idx_transactions_type_status on public.transactions(type, status);
 create index if not exists idx_transactions_receipt_number on public.transactions(receipt_number);
+create unique index if not exists idx_transactions_transaction_code_unique
+  on public.transactions(transaction_code)
+  where transaction_code is not null;
+create unique index if not exists idx_transactions_invoice_number_unique
+  on public.transactions(invoice_number)
+  where invoice_number is not null;
+
+drop trigger if exists trg_transactions_assign_number on public.transactions;
+create trigger trg_transactions_assign_number
+  before insert on public.transactions
+  for each row execute function public.assign_transaction_document_number();
 
 drop trigger if exists trg_transactions_updated_at on public.transactions;
 create trigger trg_transactions_updated_at
@@ -1090,6 +1286,11 @@ create table if not exists public.financial_adjustments (
 );
 
 create index if not exists idx_financial_adjustments_created on public.financial_adjustments(created_at desc);
+
+drop trigger if exists trg_financial_adjustments_assign_number on public.financial_adjustments;
+create trigger trg_financial_adjustments_assign_number
+  before insert on public.financial_adjustments
+  for each row execute function public.assign_adjustment_document_number();
 
 create table if not exists public.financial_account_overrides (
   id text primary key,
@@ -1564,7 +1765,12 @@ begin
   v_new_trx_enabled := coalesce((v_settings.notifications ->> 'newTransaction')::boolean, true);
   v_bank_enabled := coalesce((v_settings.notifications ->> 'bankSettlement')::boolean, true);
 
-  v_code := coalesce(nullif(trim(new.receipt_number), ''), new.id);
+  v_code := coalesce(
+    nullif(trim(new.invoice_number), ''),
+    nullif(trim(new.transaction_code), ''),
+    nullif(trim(new.receipt_number), ''),
+    new.id
+  );
   v_amount_fmt := replace(trim(to_char(coalesce(new.amount, 0), 'FM999,999,999,999')), ',', '.');
   v_pay_label := coalesce(
     nullif(trim(new.payment_label), ''),
@@ -1585,7 +1791,7 @@ begin
       dedup_key
     )
     values (
-      'Transaksi #' || v_code || ' Menunggu Verifikasi',
+      'Transaksi ' || v_code || ' Menunggu Verifikasi',
       'Pesanan ' || v_customer_or_desc || ' (Rp ' || v_amount_fmt || ' • ' || v_pay_label || ') belum dikonfirmasi lunas.',
       'verification',
       new.id,
@@ -1960,6 +2166,7 @@ revoke execute on function private.is_active_store_member() from PUBLIC;
 grant execute on function private.is_active_store_member() to authenticated;
 
 -- Aktifkan RLS di seluruh tabel
+alter table public.document_sequences enable row level security;
 alter table public.store_settings enable row level security;
 alter table public.roles enable row level security;
 alter table public.profiles enable row level security;
@@ -2099,6 +2306,12 @@ create policy "support_tickets_update_auth" on public.support_tickets
 drop policy if exists "support_tickets_delete_auth" on public.support_tickets;
 create policy "support_tickets_delete_auth" on public.support_tickets
   for delete to authenticated
+  using ((select private.is_active_store_member()));
+
+-- Policies: document_sequences (hanya SELECT oleh user aktif; perubahan otomatis melalui SECURITY DEFINER trigger/RPC)
+drop policy if exists "document_sequences_select_auth" on public.document_sequences;
+create policy "document_sequences_select_auth" on public.document_sequences
+  for select to authenticated
   using ((select private.is_active_store_member()));
 
 -- Policies: store_settings (pengaturan toko tunggal; seluruh user aktif bisa SELECT, hanya Owner/Admin bisa ubah)

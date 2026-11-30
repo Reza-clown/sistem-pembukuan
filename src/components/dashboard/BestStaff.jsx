@@ -43,7 +43,10 @@ export default function BestStaff({
       totalActive: activeMembers.length,
       onDutyCount: onDutyCount || safeStaff.length,
       drawerCode: shiftState?.drawerCode || 'Laci #01',
-      cashierName: shiftState?.cashierName || safeStaff[0]?.name || 'Siti Aminah',
+      cashierName:
+        shiftState?.cashierName ||
+        safeStaff[0]?.name ||
+        (isId ? 'Belum Ditentukan' : 'Unassigned'),
       isShiftOpened: shiftState?.isShiftOpened !== false,
       totalTransactions:
         (shiftState?.totalTransactionCount || 0) > 0
@@ -51,7 +54,7 @@ export default function BestStaff({
           : shiftTransactions,
       targetPercent: incentive?.targetPercent ?? 92,
     };
-  }, [safeStaff, incentive]);
+  }, [safeStaff, incentive, isId]);
 
   return (
     <section

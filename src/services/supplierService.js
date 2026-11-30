@@ -12,10 +12,7 @@ import {
   mapSupplierToDb,
 } from '../lib/supabaseMappers';
 import { dbState, emitDataSync } from '../lib/workspaceSync';
-import {
-  generateNextSupplierCode,
-  validateSupplierForm,
-} from '../utils/supplierValidation';
+import { validateSupplierForm } from '../utils/supplierValidation';
 import {
   formatWibTimeOnly,
   toWibIsoString,
@@ -115,13 +112,11 @@ export async function createSupplier(
 ) {
   const client = requireSupabaseClient();
   const currentSuppliers = getSuppliers();
-  const cleanCode =
-    String(payload.code ?? '').trim().toUpperCase() ||
-    generateNextSupplierCode(currentSuppliers);
+  const manualCode = String(payload.code ?? '').trim().toUpperCase();
 
   const normalizedInput = {
     ...payload,
-    code: cleanCode,
+    code: manualCode || 'AUTO',
     status: payload.status === 'inactive' ? 'inactive' : 'active',
   };
 
@@ -138,17 +133,13 @@ export async function createSupplier(
   }
 
   const nowIso = toWibIsoString();
-  const existingIds = new Set(currentSuppliers.map((s) => s.id));
-  const generatedId = existingIds.has(cleanCode)
-    ? `SUP-${String(Date.now()).slice(-6)}`
-    : cleanCode;
   const catMeta = SUPPLIER_CATEGORIES.find(
     (c) => c.id === normalizedInput.category,
   );
 
   const draft = normalizeSupplier({
-    id: generatedId,
-    code: cleanCode,
+    id: 'AUTO',
+    code: manualCode || 'AUTO',
     name: String(normalizedInput.name).trim(),
     category: normalizedInput.category || 'raw_material',
     specialtyId:

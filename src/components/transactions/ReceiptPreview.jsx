@@ -151,10 +151,16 @@ export default function ReceiptPreview({
           <dl className="my-3.5 space-y-2 border-b border-dashed border-[var(--app-border)] pb-3.5 text-xs">
             <div className="flex justify-between gap-3">
               <dt className="text-[var(--app-text-secondary)]">
-                {lang === 'ID' ? 'No. Transaksi' : 'Transaction ID'}
+                {lang === 'ID' ? 'No. Transaksi' : 'Transaction No.'}
               </dt>
               <dd className="font-bold tabular-nums">
-                {receiptData.id || 'DRAFT-PREVIEW'}
+                {receiptData.invoiceNumber ||
+                  receiptData.transactionCode ||
+                  receiptData.receiptNumber ||
+                  receiptData.id ||
+                  (lang === 'ID'
+                    ? 'Otomatis dibuat saat disimpan'
+                    : 'Auto-generated on save')}
               </dd>
             </div>
             <div className="flex justify-between gap-3">
@@ -223,16 +229,6 @@ export default function ReceiptPreview({
                   </div>
                 )}
               </>
-            )}
-            {receiptData.receiptNumber && (
-              <div className="flex justify-between gap-3">
-                <dt className="text-[var(--app-text-secondary)]">
-                  {lang === 'ID' ? 'No. Nota Fisik' : 'Physical Slip'}
-                </dt>
-                <dd className="font-semibold tabular-nums">
-                  {receiptData.receiptNumber}
-                </dd>
-              </div>
             )}
             {receiptData.customerName && (
               <div className="flex justify-between gap-3">

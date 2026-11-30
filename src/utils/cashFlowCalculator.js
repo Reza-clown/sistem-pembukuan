@@ -139,7 +139,7 @@ export function calculateCashFlowStatement({
     cashRegisterSummary?.isShiftOpened &&
     cashRegisterSummary?.physicalCashBalance !== null
       ? cashRegisterSummary.physicalCashBalance
-      : 4820000;
+      : 0;
 
   const remainingLiquid = Math.max(0, closingCashBalance - physicalDrawerCash);
   const baseChannelSum = Math.max(
@@ -181,7 +181,7 @@ export function calculateCashFlowStatement({
     },
   ];
 
-  const netProfitAfterTax = plSummary?.netProfitAfterTax ?? 55595000;
+  const netProfitAfterTax = plSummary?.netProfitAfterTax ?? 0;
 
   return {
     openingCashBalance,

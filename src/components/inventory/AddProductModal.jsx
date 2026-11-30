@@ -66,9 +66,7 @@ export default function AddProductModal({
   const [formData, setFormData] = useState(() => ({
     id: editingProduct?.id || undefined,
     name: editingProduct?.name || '',
-    sku:
-      editingProduct?.sku ||
-      `MN-${String(Math.floor(10000 + Math.random() * 89999))}`,
+    sku: editingProduct?.sku || '',
     categoryId: editingProduct?.categoryId || menuCategories[0]?.id || 'kue_pastry',
     description: editingProduct?.description || '',
     sellingPrice: editingProduct?.sellingPrice || 35000,
@@ -439,7 +437,7 @@ export default function AddProductModal({
               htmlFor="prd-sku-input"
               className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
-              SKU *
+              {isId ? 'Kode SKU (Opsional / Otomatis)' : 'SKU Code (Optional / Auto)'}
             </label>
             <input
               id="prd-sku-input"
@@ -448,7 +446,12 @@ export default function AddProductModal({
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, sku: e.target.value.toUpperCase() }))
               }
-              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3.5 text-sm font-bold uppercase tabular-nums text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
+              placeholder={
+                isId
+                  ? 'Otomatis dibuat saat disimpan (MNU-XXXX)'
+                  : 'Auto-generated on save (MNU-XXXX)'
+              }
+              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3.5 text-sm font-bold uppercase tabular-nums text-[var(--app-text-primary)] placeholder:font-medium placeholder:normal-case placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             />
             {errors.sku && (
               <p className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]">

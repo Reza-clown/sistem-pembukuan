@@ -79,21 +79,20 @@ export async function createAdjustingJournalEntry(
 
   const cleanAmount = Math.round(Number(payload.amount));
   const nowIso = getCurrentIsoNowWib();
-  const journalId = `JRN-${Date.now().toString().slice(-6)}`;
-  const refNo = String(payload.referenceNo || `ADJ-${Date.now().toString().slice(-4)}`).trim();
+  const manualRef = String(payload.referenceNo ?? '').trim();
   const cleanReason = String(payload.reason).trim();
 
   const { data, error } = await client
     .from('financial_adjustments')
     .insert({
-      id: journalId,
+      id: 'AUTO',
       account_id: targetAcc.id,
       account_code: targetAcc.code,
       account_name_id: targetAcc.nameId,
       account_name_en: targetAcc.nameEn,
       direction: payload.direction,
       amount: cleanAmount,
-      reference_no: refNo,
+      reference_no: manualRef || 'AUTO',
       reason: cleanReason,
       created_by: actorName,
       created_at: nowIso,

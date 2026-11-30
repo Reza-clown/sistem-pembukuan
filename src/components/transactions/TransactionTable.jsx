@@ -280,7 +280,7 @@ export default function TransactionTable({
                         <button
                           type="button"
                           onClick={() => onViewDetail(trx)}
-                          title={`${trx.description} (#${trx.receiptNumber || trx.id})`}
+                          title={`${trx.description} (${trx.invoiceNumber || trx.transactionCode || trx.receiptNumber || trx.id})`}
                           className="flex w-full items-center gap-1.5 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                         >
                           <span
@@ -442,7 +442,7 @@ export default function TransactionTable({
                         </p>
                       </button>
                       <p className="mt-0.5 text-xs text-[var(--app-text-muted)] tabular-nums">
-                        #{trx.receiptNumber || trx.id}
+                        {trx.invoiceNumber || trx.transactionCode || trx.receiptNumber || trx.id}
                       </p>
                     </div>
 

@@ -92,7 +92,7 @@ export function AdjustingJournalModal({
     accountId: initialAccountId || accounts[0]?.id || 'ACC-001',
     direction: 'increase',
     amount: 0,
-    referenceNo: `ADJ-${new Date().toISOString().slice(2, 10).replace(/-/g, '')}`,
+    referenceNo: '',
     reason: '',
   }));
   const [isSaving, setIsSaving] = useState(false);
@@ -262,7 +262,12 @@ export function AdjustingJournalModal({
             type="text"
             value={form.referenceNo}
             onChange={(e) => setForm((p) => ({ ...p, referenceNo: e.target.value }))}
-            className="h-10 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-semibold text-[var(--app-text-primary)]"
+            placeholder={
+              isId
+                ? 'Otomatis dibuat saat disimpan (ADJ-YYYYMMDD-XXXX)'
+                : 'Auto-generated on save (ADJ-YYYYMMDD-XXXX)'
+            }
+            className="h-10 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-semibold text-[var(--app-text-primary)] placeholder:font-normal placeholder:text-[var(--app-text-muted)]"
           />
         </div>
 

@@ -392,7 +392,10 @@ export default function ReviewDetailDrawer({
                   <Receipt className="mt-0.5 h-4 w-4 shrink-0 text-[var(--app-primary-accent)]" aria-hidden="true" />
                   <div className="min-w-0">
                     <p className="font-extrabold text-[var(--app-text-primary)]">
-                      {relatedTransaction.id} • #{relatedTransaction.receiptNumber || '-'}
+                      {relatedTransaction.invoiceNumber ||
+                        relatedTransaction.transactionCode ||
+                        relatedTransaction.receiptNumber ||
+                        relatedTransaction.id}
                     </p>
                     <p className="mt-0.5 truncate text-[var(--app-text-secondary)]">
                       {relatedTransaction.description}
@@ -432,11 +435,18 @@ export default function ReviewDetailDrawer({
                   <option value="">
                     {isId ? '-- Lepaskan Tautan Transaksi --' : '-- Unlink Transaction --'}
                   </option>
-                  {incomeTransactions.map((trx) => (
-                    <option key={trx.id} value={trx.id}>
-                      {trx.id} ({trx.receiptNumber || 'No Nota'}) - {trx.description} ({formatRupiah(trx.amount, true)})
-                    </option>
-                  ))}
+                  {incomeTransactions.map((trx) => {
+                    const trxCode =
+                      trx.invoiceNumber ||
+                      trx.transactionCode ||
+                      trx.receiptNumber ||
+                      trx.id;
+                    return (
+                      <option key={trx.id} value={trx.id}>
+                        {trxCode} - {trx.description} ({formatRupiah(trx.amount, true)})
+                      </option>
+                    );
+                  })}
                 </select>
                 <div className="flex justify-end gap-2">
                   <button

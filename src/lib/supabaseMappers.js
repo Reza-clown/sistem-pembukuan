@@ -337,7 +337,7 @@ export function mapStaffFromDb(row) {
 
 export function mapStaffToDb(staff) {
   return {
-    id: staff.id,
+    id: staff.id || 'AUTO',
     auth_user_id: staff.authUserId || null,
     user_code: staff.userId || null,
     name: staff.name,
@@ -405,8 +405,8 @@ export function mapSupplierFromDb(row) {
 
 export function mapSupplierToDb(sup) {
   return {
-    id: sup.id,
-    code: sup.code || sup.id,
+    id: sup.id || 'AUTO',
+    code: sup.code || 'AUTO',
     name: sup.name,
     category: sup.category || 'raw_material',
     specialty_id: sup.specialtyId || null,
@@ -463,8 +463,8 @@ export function mapProductFromDb(row) {
 
 export function mapProductToDb(prd) {
   return {
-    id: prd.id,
-    sku: prd.sku,
+    id: prd.id || 'AUTO',
+    sku: prd.sku || 'AUTO',
     name: prd.name,
     type: prd.type || 'menu',
     category_id: prd.categoryId || 'kue_pastry',
@@ -521,8 +521,8 @@ export function mapInventoryItemFromDb(row) {
 
 export function mapInventoryItemToDb(item) {
   return {
-    id: item.id,
-    sku: item.sku,
+    id: item.id || 'AUTO',
+    sku: item.sku || 'AUTO',
     name: item.name,
     type: item.type === 'packaging' ? 'packaging' : 'raw_material',
     category_id: item.categoryId || 'bahan_baku_inti',
@@ -729,7 +729,9 @@ export function mapTransactionFromDb(row) {
     paymentLabel: row.payment_label || '',
     transactionDate: row.transaction_date,
     description: row.description,
-    receiptNumber: row.receipt_number || '',
+    receiptNumber: row.receipt_number || row.invoice_number || row.transaction_code || row.id,
+    transactionCode: row.transaction_code || row.invoice_number || row.receipt_number || row.id,
+    invoiceNumber: row.invoice_number || row.transaction_code || row.receipt_number || row.id,
     customerName: row.customer_name || '',
     notes: row.notes || '',
     menuItems: Array.isArray(row.menu_items) ? row.menu_items : [],
@@ -759,7 +761,7 @@ export function mapTransactionToDb(trx) {
   const finalAmount = Math.max(0, Math.round(num(trx.totalAmount ?? trx.amount, 0)));
   const subtotalAmount = Math.max(0, Math.round(num(trx.subtotalAmount, finalAmount)));
   return {
-    id: trx.id,
+    id: trx.id || 'AUTO',
     user_id: trx.userId || null,
     cashier_id: trx.cashierId || null,
     cashier_name: trx.cashierName || null,
@@ -779,6 +781,8 @@ export function mapTransactionToDb(trx) {
     transaction_date: trx.transactionDate || new Date().toISOString(),
     description: trx.description || '',
     receipt_number: trx.receiptNumber || null,
+    transaction_code: trx.transactionCode || null,
+    invoice_number: trx.invoiceNumber || null,
     customer_name: trx.customerName || null,
     notes: trx.notes || null,
     menu_items: Array.isArray(trx.menuItems) ? trx.menuItems : [],

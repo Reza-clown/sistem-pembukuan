@@ -126,13 +126,6 @@ export function getRecentTransactions() {
   return sortByNewest(list);
 }
 
-function generateTransactionId(existingList, isoDate) {
-  const compactDate = isoDate.slice(0, 10).replace(/-/g, '');
-  const sequence = String(existingList.length + 29).padStart(4, '0');
-  const randomSuffix = String(Math.floor(10 + Math.random() * 89));
-  return `TRX-${compactDate}-${sequence}${randomSuffix}`.slice(0, 20);
-}
-
 function resolvePaymentLabel(paymentMethod, paymentAccountId) {
   if (paymentMethod === 'cash') return 'Tunai Laci Kasir';
   const account = NON_CASH_ACCOUNTS.find((acc) => acc.id === paymentAccountId);
@@ -228,7 +221,6 @@ export async function createTransaction(payload) {
   const digitalPaymentStatus = isNonCash
     ? payload.paymentStatus || 'confirmed'
     : 'confirmed';
-  const txId = generateTransactionId(currentList, isoTransactionDate);
 
   const liveSettings = dbState.storeSettings;
   const liveCashierName =
@@ -259,7 +251,7 @@ export async function createTransaction(payload) {
         };
 
   const draft = {
-    id: txId,
+    id: 'AUTO',
     userId: dbState.activeUserId || null,
     cashierId: liveCashierId,
     cashierName: liveCashierName,
@@ -280,7 +272,7 @@ export async function createTransaction(payload) {
     paymentAccountId: isNonCash ? payload.paymentAccountId : null,
     paymentChannelId: nonCashMeta?.paymentChannelId || null,
     paymentReference: isNonCash
-      ? String(payload.paymentReference || trimmedReceipt || txId).trim()
+      ? String(payload.paymentReference || trimmedReceipt || '').trim() || null
       : null,
     paymentStatus: isNonCash ? digitalPaymentStatus : 'paid',
     settlementStatus: isNonCash ? 'settled' : null,
@@ -291,7 +283,9 @@ export async function createTransaction(payload) {
     ),
     transactionDate: isoTransactionDate,
     description: String(payload.description ?? '').trim(),
-    receiptNumber: trimmedReceipt,
+    receiptNumber: trimmedReceipt || null,
+    transactionCode: null,
+    invoiceNumber: null,
     customerName: String(payload.customerName ?? '').trim(),
     notes: String(payload.notes ?? '').trim(),
     menuItems: Array.isArray(payload.menuItems) ? payload.menuItems : [],
@@ -661,15 +655,14 @@ export function exportTransactionsCsv({
   const isId = lang === 'ID';
   const headers = isId
     ? [
-        'ID Transaksi',
+        'No. Transaksi',
         'Tanggal Transaksi',
         'Waktu',
-        'Outlet',
+        'Toko',
         'Nama Kasir',
         'Jenis Transaksi',
         'Kategori',
         'Deskripsi',
-        'Nomor Nota',
         'Nama Pelanggan/Rekanan',
         'Metode Pembayaran',
         'Nominal',
@@ -677,15 +670,14 @@ export function exportTransactionsCsv({
         'Catatan',
       ]
     : [
-        'Transaction ID',
+        'Transaction No.',
         'Transaction Date',
         'Time',
-        'Outlet',
+        'Store',
         'Cashier Name',
         'Transaction Type',
         'Category',
         'Description',
-        'Receipt Number',
         'Customer / Vendor Name',
         'Payment Method',
         'Amount',
@@ -738,16 +730,18 @@ export function exportTransactionsCsv({
       .filter(Boolean)
       .join(' | ');
 
+    const docNumber =
+      trx.invoiceNumber || trx.transactionCode || trx.receiptNumber || trx.id;
+
     rows.push([
-      trx.id,
+      docNumber,
       formatWibDateOnly(trx.transactionDate || trx.createdAt, lang),
       formatWibTimeOnly(trx.transactionDate || trx.createdAt),
-      trx.outletName || OUTLET_CASHIER_SESSION.outletName,
+      dbState.storeSettings?.profile?.displayName || 'PumpkinutFood Khas Cepu',
       trx.cashierName || '-',
       typeLabel,
       categoryLabel,
       trx.description || '-',
-      trx.receiptNumber || '-',
       trx.customerName || '-',
       paymentLabel,
       signedAmount,

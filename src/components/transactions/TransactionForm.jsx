@@ -873,7 +873,11 @@ export default function TransactionForm({
                       onChangeFormData({ receiptNumber: e.target.value });
                       clearFieldError('receiptNumber');
                     }}
-                    placeholder={copy.receiptPlaceholder}
+                    placeholder={
+                      isId
+                        ? 'Otomatis dibuat saat disimpan'
+                        : 'Auto-generated on save'
+                    }
                     className="w-full min-w-0 bg-transparent text-xs text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] focus:outline-none tabular-nums"
                   />
                 </div>

@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/authStore';
+import { dbState } from '../../lib/workspaceSync';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
 
@@ -72,6 +73,21 @@ export default function DashboardLayout({
     });
   };
 
+  const resolvedMenus =
+    Array.isArray(menus) && menus.length > 0 ? menus : dbState.products || [];
+  const resolvedStaff =
+    Array.isArray(staff) && staff.length > 0 ? staff : dbState.staffMembers || [];
+  const resolvedTransactions =
+    Array.isArray(transactions) && transactions.length > 0
+      ? transactions
+      : (dbState.transactions || []).map((trx) => ({
+          id: trx.invoiceNumber || trx.transactionCode || trx.receiptNumber || trx.id,
+          rawId: trx.id,
+          menu: trx.description || 'Transaksi Toko',
+          customer: trx.customerName || trx.cashierName || '-',
+          amount: Number(trx.amount) || 0,
+        }));
+
   return (
     <div className="relative flex h-dvh w-full overflow-hidden bg-[var(--app-page-bg)] text-[var(--app-text-primary)]">
       <Sidebar
@@ -97,9 +113,9 @@ export default function DashboardLayout({
           copy={copy}
           searchQuery={searchQuery}
           setSearchQuery={setSearchQuery}
-          transactions={transactions}
-          menus={menus}
-          staff={staff}
+          transactions={resolvedTransactions}
+          menus={resolvedMenus}
+          staff={resolvedStaff}
           onOpenMobileSidebar={() => setMobileMenuOpen(true)}
           onSelectMenu={onSelectMenu}
           onInspectTransaction={onInspectTransaction}

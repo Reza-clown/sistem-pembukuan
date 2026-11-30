@@ -23,8 +23,6 @@ import {
 } from '../components/dashboard/DashboardModals';
 import {
   DASHBOARD_COPY,
-  INITIAL_TOP_MENUS,
-  INITIAL_TRANSACTIONS,
   MODULE_CONTEXT_INFO,
   PERIOD_OPTIONS,
 } from '../constants/dashboardData';
@@ -117,8 +115,31 @@ function findCatalogProductForItem(
   return null;
 }
 
-function buildSyncedTopMenus(baseMenus, catalogProducts = getProducts()) {
-  return baseMenus.map((item) => {
+function buildSyncedTopMenus(baseMenus = [], catalogProducts = getProducts()) {
+  const sourceList = Array.isArray(baseMenus) && baseMenus.length > 0 ? baseMenus : [];
+  if (sourceList.length === 0) {
+    return (Array.isArray(catalogProducts) ? catalogProducts : [])
+      .filter((p) => p.isActive !== false)
+      .slice(0, 6)
+      .map((matched, idx) => ({
+        id: matched.id,
+        rank: idx + 1,
+        name: matched.name,
+        sku: matched.sku,
+        soldDisplay: String(Number(matched.monthlySold) || 0),
+        soldCount: Number(matched.monthlySold) || 0,
+        price: Number(matched.sellingPrice) || 0,
+        hpp: Number(matched.hpp) || 0,
+        iconKey: matched.iconKey || 'pie',
+        photoUrl: matched.photoUrl || '',
+        imageId: matched.imageId || null,
+        imagePath: matched.imagePath || '',
+        imageMeta: matched.imageMeta || null,
+        imageSource: matched.imageSource,
+        catalogProduct: matched,
+      }));
+  }
+  return sourceList.map((item) => {
     const matched = findCatalogProductForItem(catalogProducts, {
       sku: item.sku,
       menuLabel: item.name,
@@ -138,18 +159,21 @@ function buildSyncedTopMenus(baseMenus, catalogProducts = getProducts()) {
 }
 
 function buildSyncedDashboardTransactions(catalogProducts = getProducts()) {
-  const posItems = getRecentTransactions()
+  return getRecentTransactions()
     .filter((trx) => !trx.isDemoSeed)
     .map((trx) => {
       const linkedProduct = findCatalogProductForItem(catalogProducts, {
         productId: trx.menuItems?.[0]?.productId,
         menuLabel: trx.description,
       });
+      const docNumber =
+        trx.invoiceNumber || trx.transactionCode || trx.receiptNumber || trx.id;
       return {
-        id: trx.receiptNumber || `#${trx.id}`,
+        id: docNumber,
+        rawId: trx.id,
         type: trx.type,
-        menu: trx.description || 'Transaksi Gerai',
-        customer: trx.customerName || trx.paymentLabel || 'Pelanggan Gerai',
+        menu: trx.description || 'Transaksi Toko',
+        customer: trx.customerName || trx.paymentLabel || 'Pelanggan Toko',
         time: formatWibTimeOnly(trx.transactionDate || trx.createdAt),
         status: trx.status || 'completed',
         amount: trx.amount,
@@ -163,17 +187,6 @@ function buildSyncedDashboardTransactions(catalogProducts = getProducts()) {
         product: linkedProduct,
       };
     });
-
-  const seenIds = new Set(posItems.map((item) => item.id));
-  const baseItems = INITIAL_TRANSACTIONS.filter(
-    (item) => !seenIds.has(item.id),
-  ).map((item) => ({
-    ...item,
-    product: findCatalogProductForItem(catalogProducts, {
-      menuLabel: item.menu,
-    }),
-  }));
-  return [...posItems, ...baseItems];
 }
 
 export default function DashboardPage({
@@ -210,7 +223,7 @@ export default function DashboardPage({
   const [uiState, setUiState] = useState('ready');
 
   const [menus, setMenus] = useState(() =>
-    buildSyncedTopMenus(INITIAL_TOP_MENUS, getProducts()),
+    buildSyncedTopMenus([], getProducts()),
   );
   const [transactions, setTransactions] = useState(() =>
     buildSyncedDashboardTransactions(getProducts()),
@@ -221,7 +234,7 @@ export default function DashboardPage({
 
   const [recipeModalMenuId, setRecipeModalMenuId] = useState(() =>
     location.state?.openSection === 'inventory'
-      ? INITIAL_TOP_MENUS[0]?.id || 'menu-1'
+      ? getProducts()[0]?.id || null
       : null,
   );
   const [activeTransaction, setActiveTransaction] = useState(null);
@@ -258,7 +271,7 @@ export default function DashboardPage({
     const syncWorkspace = () => {
       const nextCatalog = getProducts();
       const latestTopMenus = getDashboardSnapshot({ period: 'year', chartRange: '7d' }).topMenus;
-      setMenus(buildSyncedTopMenus(latestTopMenus || INITIAL_TOP_MENUS, nextCatalog));
+      setMenus(buildSyncedTopMenus(latestTopMenus || [], nextCatalog));
       setTransactions(buildSyncedDashboardTransactions(nextCatalog));
       setLiveSettings(getOutletSettings());
       setNotifications(getSharedNotifications());

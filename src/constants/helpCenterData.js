@@ -1,4 +1,4 @@
-﻿export const HELP_CENTER_API_ENDPOINTS = {
+export const HELP_CENTER_API_ENDPOINTS = {
   GUIDES: '/api/v1/help/guides',
   FAQS: '/api/v1/help/faqs',
   DIAGNOSTICS: '/api/v1/help/diagnostics',
@@ -383,76 +383,7 @@ export const TICKET_FIELD_ID_MAP = {
   reporterEmail: 'help-ticket-reporter-email',
 };
 
-export const INITIAL_SUPPORT_TICKETS = [
-  {
-    id: 'TKT-20261118-001',
-    outletName: 'Gerai Produksi Khas Cepu',
-    category: 'bank_transfer',
-    priority: 'high',
-    status: 'in_progress',
-    subject: 'Konfirmasi pencatatan transfer BCA malam pada tutup buku shift',
-    description:
-      'Ada dua transaksi transfer BCA sekitar pukul 20:30 WIB yang baru dicek mutasinya pagi ini. Mohon konfirmasi apakah statusnya sudah masuk ke ringkasan saldo bank.',
-    referenceLabel: 'Transfer Bank BCA Bisnis',
-    reporterName: 'Arif Yuridul Firdaus',
-    reporterEmail: 'arif.firdaus@pumpkinutfood.id',
-    source: 'help_center',
-    isDemoSeed: true,
-    diagnosticSummary: 'Laci Kasir Aktif, Transfer BCA/Mandiri Siap, PB1 10%.',
-    createdAt: '2026-11-18T19:15:00+07:00',
-    updatedAt: '2026-11-19T08:40:00+07:00',
-    messages: [
-      {
-        id: 'MSG-SEED-01',
-        senderRole: 'user',
-        senderName: 'Arif Yuridul Firdaus',
-        text: 'Ada dua transaksi transfer BCA sekitar pukul 20:30 WIB yang baru dicek mutasinya pagi ini. Mohon konfirmasi apakah statusnya sudah masuk ke ringkasan saldo bank.',
-        at: '2026-11-18T19:15:00+07:00',
-      },
-      {
-        id: 'MSG-SEED-02',
-        senderRole: 'admin',
-        senderName: 'Admin Support Pumpkinut',
-        text: 'Tim admin sudah memeriksa nomor referensinya. Pastikan status transaksi di Riwayat Transaksi sudah Lunas agar nominalnya ikut terhitung pada Laporan Keuangan.',
-        at: '2026-11-19T08:40:00+07:00',
-      },
-    ],
-  },
-  {
-    id: 'TKT-20261115-002',
-    outletName: 'Gerai Produksi Khas Cepu',
-    category: 'pos_cashier',
-    priority: 'normal',
-    status: 'resolved',
-    subject: 'Penambahan Laci #02 untuk kasir shift sore akhir pekan',
-    description:
-      'Butuh panduan agar kasir shift sore bisa memilih Laci #02 dengan modal awal tetap Rp 500.000 per laci.',
-    referenceLabel: 'Pengaturan Kasir & Struk Thermal',
-    reporterName: 'Marks Hoverson',
-    reporterEmail: 'arif.firdaus@pumpkinutfood.id',
-    source: 'help_center',
-    isDemoSeed: true,
-    diagnosticSummary: '2 Laci Aktif (Laci #01, Laci #02), Modal Awal Rp 500.000.',
-    createdAt: '2026-11-15T13:20:00+07:00',
-    updatedAt: '2026-11-15T15:05:00+07:00',
-    messages: [
-      {
-        id: 'MSG-SEED-03',
-        senderRole: 'user',
-        senderName: 'Marks Hoverson',
-        text: 'Butuh panduan agar kasir shift sore bisa memilih Laci #02 dengan modal awal tetap Rp 500.000 per laci.',
-        at: '2026-11-15T13:20:00+07:00',
-      },
-      {
-        id: 'MSG-SEED-04',
-        senderRole: 'admin',
-        senderName: 'Admin Support Pumpkinut',
-        text: 'Laci #02 sudah ditambahkan pada Pengaturan Toko -> Kasir & Struk Thermal dan langsung tersinkron ke form Catat Transaksi.',
-        at: '2026-11-15T15:05:00+07:00',
-      },
-    ],
-  },
-];
+export const INITIAL_SUPPORT_TICKETS = [];
 
 export const HELP_KEYBOARD_SHORTCUTS = [
   {

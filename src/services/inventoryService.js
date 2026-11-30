@@ -125,11 +125,6 @@ function getAllExistingProductsSnapshot() {
   return Array.isArray(dbState.products) ? dbState.products : [];
 }
 
-function generateInventoryId(existingItems) {
-  const num = existingItems.length + 1;
-  return `INV-${String(num).padStart(3, '0')}-${String(Date.now()).slice(-3)}`;
-}
-
 function generateMovementId(existingMovements, isoDate) {
   const compactDate = isoDate.slice(0, 10).replace(/-/g, '');
   const seq = String(existingMovements.length + 1).padStart(3, '0');
@@ -201,9 +196,10 @@ export async function createInventoryItem(
   const itemType =
     payload.type === 'packaging' ? 'packaging' : 'raw_material';
 
+  const manualSku = String(payload.sku ?? '').trim().toUpperCase();
   const draft = {
-    id: generateInventoryId(currentItems),
-    sku: String(payload.sku).trim().toUpperCase(),
+    id: 'AUTO',
+    sku: manualSku || 'AUTO',
     name: String(payload.name).trim(),
     type: itemType,
     categoryId: payload.categoryId,
