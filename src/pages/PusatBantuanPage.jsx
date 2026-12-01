@@ -1,114 +1,38 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
-  Activity,
-  AlertCircle,
   AlertTriangle,
-  BookOpen,
-  CheckCircle2,
+  BarChart3,
+  ChevronDown,
   Compass,
-  FolderOpen,
-  HelpCircle,
+  History,
+  LayoutGrid,
+  Package,
+  Plus,
+  Receipt,
   RefreshCw,
-  Ticket,
-  X,
+  Settings,
+  ShieldCheck,
 } from 'lucide-react';
-import HelpDiagnosticsSection from '../components/help/HelpDiagnosticsSection';
-import HelpFaqSection from '../components/help/HelpFaqSection';
-import HelpGuidesSection from '../components/help/HelpGuidesSection';
-import HelpSearchPanel from '../components/help/HelpSearchPanel';
-import HelpShortcutsSection from '../components/help/HelpShortcutsSection';
-import HelpTicketsSection from '../components/help/HelpTicketsSection';
-import InventoryModalShell from '../components/inventory/InventoryModalShell';
+import HelpAssistantAvatar from '../components/help/HelpAssistantAvatar';
+import HelpMessageList from '../components/help/HelpMessageList';
+import HelpPromptBox from '../components/help/HelpPromptBox';
+import HelpWelcomeScreen from '../components/help/HelpWelcomeScreen';
 import DashboardLayout from '../components/layout/DashboardLayout';
-import SingleOutletBadge from '../components/layout/SingleOutletBadge';
 import { DASHBOARD_COPY, INITIAL_TOP_MENUS } from '../constants/dashboardData';
-import {
-  HELP_CENTER_COPY,
-  HELP_CENTER_TABS,
-  HELP_FAQS,
-  HELP_GUIDES,
-} from '../constants/helpCenterData';
-import {
-  addTicketReply,
-  createSupportTicket,
-  fetchSupportTickets,
-  getDailyChecklistState,
-  getHelpPreferences,
-  getSupportTickets,
-  getTicketReferenceOptions,
-  recordHelpFeedback,
-  resetDailyChecklist,
-  runOutletDiagnostics,
-  toggleDailyChecklistStep,
-  toggleGuideBookmark,
-  updateTicketStatus,
-} from '../services/helpCenterService';
-import { useAuth } from '../context/authStore';
-import { getActiveActorName } from '../utils/userIdentity';
-import { DATA_SYNC_EVENT, dbState } from '../lib/workspaceSync';
-import {
-  exportLocalBackupSnapshot,
-  getOutletSettings,
-  OUTLET_SETTINGS_UPDATED_EVENT,
-} from '../services/outletSettingsService';
-import {
-  getRecentTransactions,
-  getSharedNotifications,
-  markAllSharedNotificationsRead,
-  markSharedNotificationRead,
-} from '../services/transactionService';
-import {
-  filterHelpFaqs,
-  filterHelpGuides,
-  filterSupportTickets,
-  formatDiagnosticPlainText,
-} from '../utils/helpCenterValidation';
+import { useHelpAssistant } from '../hooks/useHelpAssistant';
+import { getOutletSettings } from '../services/outletSettingsService';
+import { getRecentTransactions } from '../services/transactionService';
 
-const TAB_ICON_MAP = {
-  BookOpen,
-  HelpCircle,
-  Activity,
-  Ticket,
-  Compass,
+const SHORTCUT_ICON_MAP = {
+  LayoutGrid,
+  Receipt,
+  History,
+  BarChart3,
+  Package,
+  Settings,
+  ShieldCheck,
 };
-
-function HelpCenterSkeleton({ label }) {
-  return (
-    <div aria-busy="true" aria-label={label} className="space-y-6">
-      <div className="h-28 animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5" />
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="space-y-2 lg:col-span-3">
-          {Array.from({ length: 5 }).map((_, idx) => (
-            <div
-              key={idx}
-              className="h-16 animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-3.5"
-            />
-          ))}
-        </div>
-        <div className="space-y-6 lg:col-span-9">
-          <div className="h-[340px] animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-6" />
-          <div className="h-[240px] animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-6" />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function buildInitialTicketForm(userIdentity = null, settings = null) {
-  return {
-    category: 'pos_cashier',
-    priority: 'normal',
-    subject: '',
-    referenceLabel: '',
-    description: '',
-    reporterName:
-      userIdentity?.name || settings?.owner?.name || 'Pengguna Gerai',
-    reporterEmail:
-      userIdentity?.email || settings?.owner?.email || '',
-    attachDiagnostics: true,
-  };
-}
 
 export default function PusatBantuanPage({
   lang,
@@ -117,409 +41,92 @@ export default function PusatBantuanPage({
   setDarkMode,
 }) {
   const navigate = useNavigate();
-  const location = useLocation();
-  const { userIdentity } = useAuth();
-  const isId = lang === 'ID';
   const shellCopy = DASHBOARD_COPY[lang] || DASHBOARD_COPY.ID;
-  const copy = HELP_CENTER_COPY[lang] || HELP_CENTER_COPY.ID;
+
+  const {
+    userName,
+    rawRoleId,
+    userRole,
+    permissions,
+    messages,
+    inputValue,
+    setInputValue,
+    isGenerating,
+    sendPrompt,
+    stopStreaming,
+    resetChat,
+    quickPrompts,
+    quickTopics,
+    menuShortcuts,
+    promptPlaceholder,
+    registerMainInputRef,
+  } = useHelpAssistant();
 
   const [uiState, setUiState] = useState('ready');
-  const [activeTab, setActiveTab] = useState(() => {
-    const requested = location.state?.initialTab;
-    return HELP_CENTER_TABS.some((t) => t.id === requested) ? requested : 'guides';
-  });
-
   const [topbarSearch, setTopbarSearch] = useState('');
-  const [helpSearchQuery, setHelpSearchQuery] = useState('');
-  const [moduleFilter, setModuleFilter] = useState('all');
-  const [onlyBookmarked, setOnlyBookmarked] = useState(false);
-
-  const [outletSettings, setOutletSettings] = useState(() => getOutletSettings());
-  const [notifications, setNotifications] = useState(() => getSharedNotifications());
+  const [outletSettings] = useState(() => getOutletSettings());
   const [posTransactions] = useState(() => getRecentTransactions());
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
-  const [helpPrefs, setHelpPrefs] = useState(() => getHelpPreferences());
-  const [checklistState, setChecklistState] = useState(() => getDailyChecklistState());
-  const [diagRevision, setDiagRevision] = useState(0);
-  const [tickets, setTickets] = useState(() => getSupportTickets());
+  const promptInputRef = useRef(null);
+  const shortcutsWrapRef = useRef(null);
 
-  const diagnostics = useMemo(() => {
-    void diagRevision;
-    const report = runOutletDiagnostics(lang);
-    return {
-      ...report,
-      environment: {
-        ...report.environment,
-        darkMode: Boolean(darkMode),
-      },
-    };
-  }, [lang, darkMode, diagRevision]);
+  const hasActiveConversation = messages.length > 0;
 
-  const [selectedGuide, setSelectedGuide] = useState(null);
-  const [expandedFaqIds, setExpandedFaqIds] = useState(() => [HELP_FAQS[0].id]);
-  const [ticketStatusFilter, setTicketStatusFilter] = useState('all');
-  const [selectedTicket, setSelectedTicket] = useState(null);
-
-  const [ticketForm, setTicketForm] = useState(() =>
-    buildInitialTicketForm(userIdentity, getOutletSettings()),
-  );
-  const [ticketErrors, setTicketErrors] = useState({});
-  const [isSubmittingTicket, setIsSubmittingTicket] = useState(false);
-
-  const [footerInfoTopic, setFooterInfoTopic] = useState(null);
-  const [toastState, setToastState] = useState(null);
-
-  const toastTimerRef = useRef(null);
-  const searchInputRef = useRef(null);
-  const errorSummaryRef = useRef(null);
-  const subjectInputRef = useRef(null);
-  const tabButtonRefs = useRef({});
-
-  const showToast = useCallback((message, variant = 'success') => {
-    setToastState({ message, variant });
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = setTimeout(() => setToastState(null), 4600);
-  }, []);
-
+  // Register main prompt input ref so Topbar trigger can focus it when already on /pusat-bantuan.
   useEffect(() => {
-    return () => {
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    };
-  }, []);
+    registerMainInputRef(promptInputRef.current);
+    return () => registerMainInputRef(null);
+  }, [registerMainInputRef, hasActiveConversation, uiState]);
 
+  // Close "Pintasan Menu" dropdown on outside click or Escape key.
   useEffect(() => {
-    const syncHelpWorkspace = () => {
-      setOutletSettings(getOutletSettings());
-      setHelpPrefs(getHelpPreferences());
-      setChecklistState(getDailyChecklistState());
-      setTickets(getSupportTickets());
-      setNotifications(getSharedNotifications());
-      setDiagRevision((r) => r + 1);
-      const actorName = getActiveActorName();
-      const actorEmail =
-        dbState.profile?.email || dbState.activeUserEmail || '';
-      if (actorName || actorEmail) {
-        setTicketForm((prev) => ({
-          ...prev,
-          reporterName:
-            !prev.reporterName || prev.reporterName === 'Pengguna Gerai' || prev.reporterName === 'Pengguna Toko'
-              ? actorName || prev.reporterName
-              : prev.reporterName,
-          reporterEmail: prev.reporterEmail || actorEmail,
-        }));
-      }
-    };
-    window.addEventListener(OUTLET_SETTINGS_UPDATED_EVENT, syncHelpWorkspace);
-    window.addEventListener(DATA_SYNC_EVENT, syncHelpWorkspace);
+    if (!shortcutsOpen) return undefined;
 
-    let active = true;
-    fetchSupportTickets()
-      .then(() => {
-        if (active) syncHelpWorkspace();
-      })
-      .catch((err) => {
-        if (active) {
-          showToast(
-            err?.message ||
-              (isId
-                ? 'Gagal memuat tiket bantuan dari database Supabase.'
-                : 'Failed to load support tickets from Supabase database.'),
-            'error',
-          );
-        }
-      });
-
-    return () => {
-      active = false;
-      window.removeEventListener(OUTLET_SETTINGS_UPDATED_EVENT, syncHelpWorkspace);
-      window.removeEventListener(DATA_SYNC_EVENT, syncHelpWorkspace);
-    };
-  }, [isId, showToast]);
-
-  // Global "/" shortcut focuses the Help Center search input when not typing inside a form field.
-  useEffect(() => {
-    const handleSlashShortcut = (event) => {
-      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) {
-        return;
-      }
-      const target = event.target;
-      const tag = target?.tagName;
+    const handleClickOutside = (event) => {
       if (
-        tag === 'INPUT' ||
-        tag === 'TEXTAREA' ||
-        tag === 'SELECT' ||
-        target?.isContentEditable
+        shortcutsWrapRef.current &&
+        !shortcutsWrapRef.current.contains(event.target)
       ) {
-        return;
+        setShortcutsOpen(false);
       }
-      event.preventDefault();
-      searchInputRef.current?.focus();
     };
-    window.addEventListener('keydown', handleSlashShortcut);
-    return () => window.removeEventListener('keydown', handleSlashShortcut);
-  }, []);
 
-  const handleCopyText = useCallback(
-    async (text, successMsg) => {
-      try {
-        if (navigator?.clipboard?.writeText) {
-          await navigator.clipboard.writeText(text);
-        }
-        showToast(successMsg);
-      } catch {
-        showToast(
-          isId
-            ? 'Clipboard browser dibatasi; salin teks secara manual.'
-            : 'Browser clipboard restricted; copy text manually.',
-          'error',
-        );
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') {
+        setShortcutsOpen(false);
       }
-    },
-    [isId, showToast],
-  );
+    };
 
-  const handleRerunDiagnostics = useCallback(() => {
-    const fresh = runOutletDiagnostics(lang);
-    setDiagRevision((r) => r + 1);
-    showToast(
-      isId
-        ? `Diagnostik gerai selesai (${fresh.summary.okCount}/${fresh.summary.totalCount} normal).`
-        : `Outlet diagnostics complete (${fresh.summary.okCount}/${fresh.summary.totalCount} healthy).`,
-    );
-  }, [isId, lang, showToast]);
-
-  const handleRunBackup = () => {
-    const res = exportLocalBackupSnapshot(outletSettings.owner.name);
-    setDiagRevision((r) => r + 1);
-    showToast(
-      isId
-        ? `Backup lokal berhasil diunduh (${res.keyCount} modul -> ${res.filename}).`
-        : `Local backup downloaded (${res.keyCount} modules -> ${res.filename}).`,
-    );
-  };
-
-  const handleReloadAll = async () => {
-    setUiState('loading');
-    try {
-      await fetchSupportTickets();
-      setOutletSettings(getOutletSettings());
-      setHelpPrefs(getHelpPreferences());
-      setChecklistState(getDailyChecklistState());
-      setDiagRevision((r) => r + 1);
-      setTickets(getSupportTickets());
-      setNotifications(getSharedNotifications());
-      setTicketErrors({});
-      setUiState('ready');
-    } catch (err) {
-      setUiState('error');
-      showToast(
-        err?.message ||
-          (isId
-            ? 'Gagal menyegarkan data pusat bantuan dari Supabase.'
-            : 'Failed to refresh help center data from Supabase.'),
-        'error',
-      );
-    }
-  };
+    document.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleEscape);
+    };
+  }, [shortcutsOpen]);
 
   const handleSidebarNavigation = (menuId) => {
     if (menuId === 'help-center') {
       setUiState('ready');
       return;
     }
-    if (menuId === 'dashboard') {
-      navigate('/dashboard');
-      return;
-    }
-    if (menuId === 'pos-entry') {
-      navigate('/catat-transaksi');
-      return;
-    }
-    if (menuId === 'transactions') {
-      navigate('/riwayat-transaksi');
-      return;
-    }
-    if (menuId === 'inventory') {
-      navigate('/menu-inventaris');
-      return;
-    }
-    if (menuId === 'reports') {
-      navigate('/laporan-keuangan');
-      return;
-    }
-    if (menuId === 'outlet-settings') {
-      navigate('/pengaturan-gerai');
-      return;
-    }
-    if (menuId === 'access-control') {
-      navigate('/kelola-hak-akses');
+    const routeByMenu = {
+      dashboard: '/dashboard',
+      'pos-entry': '/catat-transaksi',
+      transactions: '/riwayat-transaksi',
+      inventory: '/menu-inventaris',
+      reports: '/laporan-keuangan',
+      'outlet-settings': '/pengaturan-gerai',
+      'access-control': '/kelola-hak-akses',
+    };
+    const targetRoute = routeByMenu[menuId];
+    if (targetRoute) {
+      navigate(targetRoute);
       return;
     }
     navigate('/dashboard', { state: { openSection: menuId } });
   };
-
-  const handleNavigateAction = (route, state) => {
-    if (!route) return;
-    navigate(route, state ? { state } : undefined);
-  };
-
-  const handleOpenCreateTicketWithTopic = ({
-    subject = '',
-    category = null,
-    attachDiagnostics = true,
-  } = {}) => {
-    setActiveTab('tickets');
-    setTicketForm((prev) => ({
-      ...prev,
-      ...(category ? { category } : {}),
-      ...(subject ? { subject } : {}),
-      attachDiagnostics,
-    }));
-    window.requestAnimationFrame(() => {
-      subjectInputRef.current?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'center',
-      });
-      subjectInputRef.current?.focus();
-    });
-  };
-
-  const handleSubmitTicket = async () => {
-    if (isSubmittingTicket) return;
-    setIsSubmittingTicket(true);
-    try {
-      const diagSummary = ticketForm.attachDiagnostics
-        ? formatDiagnosticPlainText(diagnostics, lang)
-        : null;
-      const res = await createSupportTicket(
-        {
-          ...ticketForm,
-          diagnosticSummary: diagSummary,
-        },
-        outletSettings.owner.name,
-        lang,
-      );
-      setTickets(res.tickets);
-      setNotifications(getSharedNotifications());
-      setTicketErrors({});
-      setTicketForm(buildInitialTicketForm(outletSettings));
-      setSelectedTicket(res.ticket);
-      showToast(
-        isId
-          ? `Tiket bantuan ${res.ticket.id} berhasil dikirim ke antrean admin.`
-          : `Support ticket ${res.ticket.id} submitted to admin queue.`,
-      );
-    } catch (err) {
-      if (err?.fieldErrors) {
-        setTicketErrors(err.fieldErrors);
-        window.requestAnimationFrame(() => {
-          errorSummaryRef.current?.focus();
-        });
-      } else {
-        showToast(err?.message || 'Gagal mengirim tiket bantuan.', 'error');
-      }
-    } finally {
-      setIsSubmittingTicket(false);
-    }
-  };
-
-  const handleAddTicketReply = async (ticketId, message) => {
-    const res = await addTicketReply(
-      ticketId,
-      message,
-      outletSettings.owner.name,
-      lang,
-    );
-    setTickets(res.tickets);
-    setSelectedTicket(res.ticket);
-    showToast(
-      isId
-        ? 'Balasan tiket berhasil ditambahkan.'
-        : 'Ticket follow-up reply saved.',
-    );
-  };
-
-  const handleUpdateTicketStatus = async (ticketId, nextStatus) => {
-    const res = await updateTicketStatus(
-      ticketId,
-      nextStatus,
-      outletSettings.owner.name,
-      lang,
-    );
-    setTickets(res.tickets);
-    setSelectedTicket(res.ticket);
-    setNotifications(getSharedNotifications());
-    showToast(
-      isId
-        ? `Status tiket ${ticketId} diperbarui.`
-        : `Ticket ${ticketId} status updated.`,
-    );
-  };
-
-  const handleTabKeyDown = (event, currentIndex) => {
-    const total = HELP_CENTER_TABS.length;
-    let nextIndex = null;
-    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
-      nextIndex = (currentIndex + 1) % total;
-    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
-      nextIndex = (currentIndex - 1 + total) % total;
-    } else if (event.key === 'Home') {
-      nextIndex = 0;
-    } else if (event.key === 'End') {
-      nextIndex = total - 1;
-    }
-    if (nextIndex === null) return;
-    event.preventDefault();
-    const targetTab = HELP_CENTER_TABS[nextIndex];
-    setActiveTab(targetTab.id);
-    tabButtonRefs.current[targetTab.id]?.focus();
-  };
-
-  const filteredGuides = useMemo(
-    () =>
-      filterHelpGuides(HELP_GUIDES, {
-        query: helpSearchQuery,
-        moduleFilter,
-        bookmarkedIds: helpPrefs.bookmarkedGuideIds,
-        onlyBookmarked,
-        lang,
-      }),
-    [helpSearchQuery, moduleFilter, helpPrefs.bookmarkedGuideIds, onlyBookmarked, lang],
-  );
-
-  const filteredFaqs = useMemo(
-    () =>
-      filterHelpFaqs(HELP_FAQS, {
-        query: helpSearchQuery,
-        moduleFilter,
-        lang,
-      }),
-    [helpSearchQuery, moduleFilter, lang],
-  );
-
-  const filteredTickets = useMemo(
-    () =>
-      filterSupportTickets(tickets, {
-        query: helpSearchQuery,
-        statusFilter: ticketStatusFilter,
-      }),
-    [tickets, helpSearchQuery, ticketStatusFilter],
-  );
-
-  const searchGuides = useMemo(
-    () => filterHelpGuides(HELP_GUIDES, { query: helpSearchQuery, lang }),
-    [helpSearchQuery, lang],
-  );
-  const searchFaqs = useMemo(
-    () => filterHelpFaqs(HELP_FAQS, { query: helpSearchQuery, lang }),
-    [helpSearchQuery, lang],
-  );
-  const searchTickets = useMemo(
-    () => filterSupportTickets(tickets, { query: helpSearchQuery }),
-    [tickets, helpSearchQuery],
-  );
-
-  const referenceOptions = useMemo(() => getTicketReferenceOptions(lang), [lang]);
 
   const topbarTransactions = useMemo(
     () =>
@@ -533,21 +140,6 @@ export default function PusatBantuanPage({
       })),
     [posTransactions, outletSettings.owner.name],
   );
-
-  const footerTopicContent = {
-    usage: {
-      title: copy.footerUsage,
-      body: isId
-        ? 'Pusat Bantuan memuat panduan operasional Pumpkinut Finance, checklist tutup harian, pemeriksaan diagnostik langsung, dan pelacakan tiket dukungan untuk Toko Khas Cepu.'
-        : 'This Help Center combines Pumpkinut Finance operational guides, daily closing checklists, live diagnostics, and support ticket tracking.',
-    },
-    privacy: {
-      title: copy.footerPrivacy,
-      body: isId
-        ? 'Lampiran diagnostik hanya menyertakan status modul, jumlah laci, dan ukuran penyimpanan lokal dalam KB. Password akun dan kredensial rahasia tidak pernah disertakan.'
-        : 'Diagnostic attachments include module readiness, drawer counts, and local storage footprint only. Account passwords and secret keys are never included.',
-    },
-  };
 
   return (
     <DashboardLayout
@@ -563,535 +155,191 @@ export default function PusatBantuanPage({
       setSearchQuery={setTopbarSearch}
       transactions={topbarTransactions}
       menus={INITIAL_TOP_MENUS}
-      notifications={notifications}
-      onMarkAllNotificationsRead={() =>
-        setNotifications(markAllSharedNotificationsRead())
-      }
-      onMarkNotificationRead={(id) =>
-        setNotifications(markSharedNotificationRead(id))
-      }
       onInspectTransaction={() => navigate('/riwayat-transaksi')}
       onOpenRecipeModal={() => navigate('/menu-inventaris')}
       uiState={uiState}
       onChangeUiState={setUiState}
+      scrollAreaClassName="overflow-y-hidden!"
+      disableAutoStagger
     >
-      {/* Toast Feedback */}
-      {toastState && (
-        <div
-          role={toastState.variant === 'error' ? 'alert' : 'status'}
-          aria-live="polite"
-          className={`mb-4 flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-semibold shadow-xs ${
-            toastState.variant === 'error'
-              ? 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
-              : 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            {toastState.variant === 'error' ? (
-              <AlertCircle
-                className="h-4 w-4 shrink-0 text-[var(--app-danger-text)]"
-                aria-hidden="true"
-              />
-            ) : (
-              <CheckCircle2
-                className="h-4 w-4 shrink-0 text-[var(--app-success-text)]"
-                aria-hidden="true"
-              />
-            )}
-            <span>{toastState.message}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setToastState(null)}
-            aria-label={isId ? 'Tutup notifikasi' : 'Dismiss notification'}
-            className="rounded-lg p-1 transition-colors hover:bg-[var(--app-surface-secondary)]"
-          >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        </div>
-      )}
-
-      {/* Page Header & Breadcrumb */}
-      <header className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="min-w-0">
-          <nav
-            aria-label="Breadcrumb"
-            className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold tracking-wider"
-          >
-            <button
-              type="button"
-              onClick={() => navigate('/dashboard')}
-              className="text-[var(--app-text-secondary)] transition-colors hover:text-[var(--app-primary-accent)]"
-            >
-              {copy.breadcrumbParent}
-            </button>
-            <span aria-hidden="true" className="text-[var(--app-text-muted)]">
-              &gt;
-            </span>
-            <span className="text-[var(--app-primary-accent)]">
-              {copy.breadcrumbCurrent}
-            </span>
-          </nav>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] sm:text-[28px]">
-              {copy.pageTitle}
+      <section
+        aria-label="Asisten Pusat Bantuan PumpkinutFood"
+        className="-my-6 flex h-[calc(100dvh-71px)] flex-col overflow-hidden sm:-my-7 lg:-my-8"
+      >
+        {/* Slim Chat Header */}
+        <header className="relative z-20 flex shrink-0 items-center justify-between gap-2 border-b border-[var(--app-border-soft)] py-3 sm:py-3.5">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+            <HelpAssistantAvatar size="sm" />
+            <h1 className="truncate text-sm font-bold tracking-tight text-[var(--app-text-primary)] sm:text-[15px]">
+              Asisten PumpkinutFood
             </h1>
-            <SingleOutletBadge lang={lang} />
+            <span className="hidden shrink-0 items-center rounded-full border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--app-primary-accent)] sm:inline-flex">
+              Panduan Toko
+            </span>
           </div>
 
-          <p className="mt-1.5 max-w-3xl text-sm text-[var(--app-text-secondary)]">
-            {copy.pageSubtitle}
-          </p>
-        </div>
-
-        <div className="flex shrink-0 flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('diagnostics');
-              handleRerunDiagnostics();
-            }}
-            className="btn-press inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
-          >
-            <Activity className="h-4 w-4 text-[var(--app-primary-accent)]" aria-hidden="true" />
-            <span>{isId ? 'Cek Diagnostik' : 'Diagnostics'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleOpenCreateTicketWithTopic({ attachDiagnostics: true })}
-            className="btn-press inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)]"
-          >
-            <Ticket className="h-4 w-4" aria-hidden="true" />
-            <span>{isId ? 'Buat Tiket' : 'New Ticket'}</span>
-          </button>
-        </div>
-      </header>
-
-      {/* Main Content States */}
-      {uiState === 'loading' && <HelpCenterSkeleton label={copy.loadingLabel} />}
-
-      {uiState === 'error' && (
-        <section
-          role="alert"
-          className="flex flex-col items-center justify-center rounded-2xl border border-[var(--app-danger-border)] bg-[var(--app-card-bg)] px-6 py-16 text-center shadow-xs"
-        >
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]">
-            <AlertTriangle className="h-6 w-6" aria-hidden="true" />
-          </div>
-          <h2 className="text-base font-bold text-[var(--app-text-primary)]">
-            {copy.errorTitle}
-          </h2>
-          <p className="mt-1 max-w-md text-xs text-[var(--app-text-muted)]">
-            {copy.errorDesc}
-          </p>
-          <button
-            type="button"
-            onClick={handleReloadAll}
-            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
-          >
-            <RefreshCw className="h-4 w-4" aria-hidden="true" />
-            <span>{copy.retryBtn}</span>
-          </button>
-        </section>
-      )}
-
-      {uiState === 'empty' && (
-        <section className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--app-border)] bg-[var(--app-card-bg)] px-6 py-16 text-center">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]">
-            <FolderOpen className="h-6 w-6" aria-hidden="true" />
-          </div>
-          <h2 className="text-base font-bold text-[var(--app-text-primary)]">
-            {copy.emptyTitle}
-          </h2>
-          <p className="mt-1 max-w-md text-xs text-[var(--app-text-muted)]">
-            {copy.emptyDesc}
-          </p>
-          <div className="mt-5 flex flex-wrap justify-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setUiState('ready')}
-              className="min-h-[44px] rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
-            >
-              {copy.restoreViewBtn}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setUiState('ready');
-                handleOpenCreateTicketWithTopic({ attachDiagnostics: true });
-              }}
-              className="min-h-[44px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-card-bg)]"
-            >
-              {copy.openTicketEmptyBtn}
-            </button>
-          </div>
-        </section>
-      )}
-
-      {uiState === 'ready' && (
-        <>
-          <HelpSearchPanel
-            lang={lang}
-            copy={copy}
-            searchQuery={helpSearchQuery}
-            setSearchQuery={setHelpSearchQuery}
-            searchInputRef={searchInputRef}
-            matchedGuides={searchGuides}
-            matchedFaqs={searchFaqs}
-            matchedTickets={searchTickets}
-            onOpenGuide={(guide) => {
-              setActiveTab('guides');
-              setSelectedGuide(guide);
-            }}
-            onOpenFaq={(faqId) => {
-              setActiveTab('faq');
-              setExpandedFaqIds((prev) =>
-                prev.includes(faqId) ? prev : [...prev, faqId],
-              );
-            }}
-            onOpenTicket={(ticket) => {
-              setActiveTab('tickets');
-              setSelectedTicket(ticket);
-            }}
-            onCreateTicketFromQuery={(queryText) =>
-              handleOpenCreateTicketWithTopic({
-                subject: isId
-                  ? `Pertanyaan terkait: ${queryText}`
-                  : `Question regarding: ${queryText}`,
-                attachDiagnostics: true,
-              })
-            }
-          />
-
-          {/* Simplified Horizontal Category Navigation (Visually Distinguishes Guides, Diagnostics & Tickets) */}
-          <div className="mb-5 rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-2 shadow-xs">
-            <div
-              aria-label={isId ? 'Kategori Pusat Bantuan' : 'Help Center Categories'}
-              role="tablist"
-              aria-orientation="horizontal"
-              className="flex gap-1.5 overflow-x-auto"
-            >
-              {HELP_CENTER_TABS.map((tab, index) => {
-                const IconComp = TAB_ICON_MAP[tab.icon] || BookOpen;
-                const isActive = activeTab === tab.id;
-                const openTicketsCount =
-                  tab.id === 'tickets'
-                    ? tickets.filter((t) => t.status !== 'resolved').length
-                    : 0;
-                const diagWarnCount =
-                  tab.id === 'diagnostics'
-                    ? (diagnostics?.summary?.warnCount || 0) +
-                      (diagnostics?.summary?.errorCount || 0)
-                    : 0;
-
-                const activeToneCls =
-                  tab.id === 'diagnostics'
-                    ? 'border-[var(--app-info-border)] bg-[var(--app-info-bg)] text-[var(--app-info-text)]'
-                    : tab.id === 'tickets'
-                      ? 'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]'
-                      : 'border-[var(--app-primary)] bg-[var(--app-primary)] text-white';
-
-                return (
-                  <button
-                    key={tab.id}
-                    ref={(el) => {
-                      tabButtonRefs.current[tab.id] = el;
-                    }}
-                    id={`help-tab-${tab.id}`}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    aria-controls={`help-panel-${tab.id}`}
-                    onClick={() => setActiveTab(tab.id)}
-                    onKeyDown={(e) => handleTabKeyDown(e, index)}
-                    className={`btn-press inline-flex min-h-[42px] shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] ${
-                      isActive
-                        ? `${activeToneCls} shadow-2xs`
-                        : 'border-transparent bg-transparent text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)]'
-                    }`}
-                  >
-                    <IconComp className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>{isId ? tab.labelId : tab.labelEn}</span>
-                    {openTicketsCount > 0 && (
-                      <span
-                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums ${
-                          isActive
-                            ? 'bg-[var(--app-card-bg)] text-[var(--app-warning-text)]'
-                            : 'bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]'
-                        }`}
-                      >
-                        {openTicketsCount}
-                      </span>
-                    )}
-                    {diagWarnCount > 0 && (
-                      <span
-                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums ${
-                          isActive
-                            ? 'bg-[var(--app-card-bg)] text-[var(--app-info-text)]'
-                            : 'bg-[var(--app-info-bg)] text-[var(--app-info-text)]'
-                        }`}
-                      >
-                        {diagWarnCount}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div
-            id={`help-panel-${activeTab}`}
-            role="tabpanel"
-            aria-labelledby={`help-tab-${activeTab}`}
-            className="min-w-0"
-          >
-              {activeTab === 'guides' && (
-                <HelpGuidesSection
-                  lang={lang}
-                  guides={filteredGuides}
-                  moduleFilter={moduleFilter}
-                  onChangeModuleFilter={setModuleFilter}
-                  onlyBookmarked={onlyBookmarked}
-                  onToggleOnlyBookmarked={() =>
-                    setOnlyBookmarked((prev) => !prev)
-                  }
-                  bookmarkedIds={helpPrefs.bookmarkedGuideIds}
-                  onToggleBookmark={(id) => {
-                    const updated = toggleGuideBookmark(id);
-                    setHelpPrefs(updated);
-                  }}
-                  checklistState={checklistState}
-                  onToggleChecklistStep={(stepId) => {
-                    const updated = toggleDailyChecklistStep(stepId);
-                    setChecklistState(updated);
-                  }}
-                  onResetChecklist={() => {
-                    const fresh = resetDailyChecklist();
-                    setChecklistState(fresh);
-                    showToast(
-                      isId
-                        ? 'Checklist tutup shift harian diulang.'
-                        : 'Daily shift checklist reset.',
-                    );
-                  }}
-                  selectedGuide={selectedGuide}
-                  onOpenGuide={setSelectedGuide}
-                  onCloseGuide={() => setSelectedGuide(null)}
-                  feedbackVotes={helpPrefs.feedbackVotes}
-                  onFeedbackVote={(type, id, vote) => {
-                    const updated = recordHelpFeedback(type, id, vote);
-                    setHelpPrefs(updated);
-                    showToast(
-                      isId
-                        ? 'Masukan Anda tersimpan.'
-                        : 'Your feedback has been recorded.',
-                    );
-                  }}
-                  onNavigateAction={handleNavigateAction}
-                  onRunBackup={handleRunBackup}
-                  onReportIssue={(topic) =>
-                    handleOpenCreateTicketWithTopic({
-                      subject: topic
-                        ? isId
-                          ? `Bantuan lanjutan: ${topic}`
-                          : `Further help: ${topic}`
-                        : '',
-                      attachDiagnostics: true,
-                    })
-                  }
-                  onResetGuideFilters={() => {
-                    setHelpSearchQuery('');
-                    setModuleFilter('all');
-                    setOnlyBookmarked(false);
-                  }}
-                />
-              )}
-
-              {activeTab === 'faq' && (
-                <HelpFaqSection
-                  lang={lang}
-                  faqs={filteredFaqs}
-                  moduleFilter={moduleFilter}
-                  onChangeModuleFilter={setModuleFilter}
-                  expandedFaqIds={expandedFaqIds}
-                  onToggleFaq={(faqId) =>
-                    setExpandedFaqIds((prev) =>
-                      prev.includes(faqId)
-                        ? prev.filter((id) => id !== faqId)
-                        : [...prev, faqId],
-                    )
-                  }
-                  onExpandAll={() =>
-                    setExpandedFaqIds(filteredFaqs.map((f) => f.id))
-                  }
-                  onCollapseAll={() => setExpandedFaqIds([])}
-                  feedbackVotes={helpPrefs.feedbackVotes}
-                  onFeedbackVote={(type, id, vote) => {
-                    const updated = recordHelpFeedback(type, id, vote);
-                    setHelpPrefs(updated);
-                    showToast(
-                      isId
-                        ? 'Terima kasih atas masukan Anda.'
-                        : 'Thank you for your feedback.',
-                    );
-                  }}
-                  onNavigateAction={handleNavigateAction}
-                  onRunBackup={handleRunBackup}
-                  onOpenDiagnostics={() => {
-                    setActiveTab('diagnostics');
-                    handleRerunDiagnostics();
-                  }}
-                  onReportIssue={(topic) =>
-                    handleOpenCreateTicketWithTopic({
-                      subject: topic
-                        ? isId
-                          ? `Kendala: ${topic}`
-                          : `Issue: ${topic}`
-                        : '',
-                      attachDiagnostics: true,
-                    })
-                  }
-                  onResetFilters={() => {
-                    setHelpSearchQuery('');
-                    setModuleFilter('all');
-                  }}
-                />
-              )}
-
-              {activeTab === 'diagnostics' && (
-                <HelpDiagnosticsSection
-                  lang={lang}
-                  diagnostics={diagnostics}
-                  onRerunDiagnostics={handleRerunDiagnostics}
-                  onCopyDiagnostics={() =>
-                    handleCopyText(
-                      formatDiagnosticPlainText(diagnostics, lang),
-                      isId
-                        ? 'Ringkasan diagnostik gerai disalin ke clipboard.'
-                        : 'Outlet diagnostic summary copied to clipboard.',
-                    )
-                  }
-                  onAttachDiagnosticsToTicket={() =>
-                    handleOpenCreateTicketWithTopic({
-                      subject: isId
-                        ? `Laporan Diagnostik Gerai (${outletSettings.profile.code})`
-                        : `Outlet Diagnostic Report (${outletSettings.profile.code})`,
-                      attachDiagnostics: true,
-                    })
-                  }
-                  onRunBackup={handleRunBackup}
-                  onNavigateAction={handleNavigateAction}
-                />
-              )}
-
-              {activeTab === 'tickets' && (
-                <HelpTicketsSection
-                  lang={lang}
-                  copy={copy}
-                  outletProfile={outletSettings.profile}
-                  ticketForm={ticketForm}
-                  ticketErrors={ticketErrors}
-                  isSubmittingTicket={isSubmittingTicket}
-                  errorSummaryRef={errorSummaryRef}
-                  subjectInputRef={subjectInputRef}
-                  referenceOptions={referenceOptions}
-                  onChangeTicketField={(field, val) => {
-                    setTicketForm((prev) => ({ ...prev, [field]: val }));
-                    if (ticketErrors[field]) {
-                      setTicketErrors((prev) => {
-                        const next = { ...prev };
-                        delete next[field];
-                        return next;
-                      });
-                    }
-                  }}
-                  onSubmitTicket={handleSubmitTicket}
-                  tickets={filteredTickets}
-                  statusFilter={ticketStatusFilter}
-                  onChangeStatusFilter={setTicketStatusFilter}
-                  selectedTicket={selectedTicket}
-                  onOpenTicket={setSelectedTicket}
-                  onCloseTicket={() => setSelectedTicket(null)}
-                  onAddReply={handleAddTicketReply}
-                  onUpdateTicketStatus={handleUpdateTicketStatus}
-                  onCopyText={handleCopyText}
-                  onNavigateContactAdmin={() => navigate('/contact-admin')}
-                />
-              )}
-
-              {activeTab === 'shortcuts' && (
-                <HelpShortcutsSection
-                  lang={lang}
-                  environment={diagnostics?.environment}
-                  onNavigateAction={handleNavigateAction}
-                  onRunBackup={handleRunBackup}
-                />
-              )}
-            </div>
-        </>
-      )}
-
-      {/* Page Footer */}
-      <footer className="mt-10 flex flex-col gap-3 border-t border-[var(--app-divider)] pt-5 text-xs text-[var(--app-text-muted)] sm:flex-row sm:items-center sm:justify-between">
-        <p>
-          <span className="font-bold text-[var(--app-text-secondary)]">
-            {copy.footerBrand}
-          </span>{' '}
-          {copy.footerCopyright}
-        </p>
-
-        <div className="flex flex-wrap items-center gap-4">
-          <button
-            type="button"
-            onClick={() => setFooterInfoTopic('usage')}
-            className="font-medium hover:text-[var(--app-primary-accent)] hover:underline"
-          >
-            {copy.footerUsage}
-          </button>
-          <button
-            type="button"
-            onClick={() => setFooterInfoTopic('privacy')}
-            className="font-medium hover:text-[var(--app-primary-accent)] hover:underline"
-          >
-            {copy.footerPrivacy}
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate('/contact-admin')}
-            className="font-medium hover:text-[var(--app-primary-accent)] hover:underline"
-          >
-            {copy.footerContact}
-          </button>
-        </div>
-      </footer>
-
-      {/* Footer Info Modal */}
-      {footerInfoTopic && footerTopicContent[footerInfoTopic] && (
-        <InventoryModalShell
-          titleId="help-footer-info-title"
-          title={footerTopicContent[footerInfoTopic].title}
-          maxWidthClass="max-w-md"
-          onClose={() => setFooterInfoTopic(null)}
-        >
-          <div className="space-y-4 text-xs text-[var(--app-text-secondary)]">
-            <p className="leading-relaxed">
-              {footerTopicContent[footerInfoTopic].body}
-            </p>
-            <div className="flex justify-end">
+          <div className="flex shrink-0 items-center gap-2">
+            {hasActiveConversation && (
               <button
                 type="button"
-                onClick={() => setFooterInfoTopic(null)}
-                className="min-h-[40px] rounded-xl bg-[var(--app-primary)] px-4 py-2 font-bold text-white hover:bg-[var(--app-primary-hover)]"
+                onClick={() => resetChat(promptInputRef)}
+                className="btn-press inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--app-text-secondary)] shadow-2xs transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-subtle)] hover:text-[var(--app-primary-accent)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
               >
-                {copy.closeBtn}
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Obrolan Baru</span>
+              </button>
+            )}
+
+            {/* "Pintasan Menu" RBAC Dropdown */}
+            {menuShortcuts.length > 0 && (
+              <div ref={shortcutsWrapRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setShortcutsOpen((prev) => !prev)}
+                  aria-expanded={shortcutsOpen}
+                  aria-haspopup="menu"
+                  className={`btn-press inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold shadow-2xs transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
+                    shortcutsOpen
+                      ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]'
+                      : 'border-[var(--app-border)] bg-[var(--app-card-bg)] text-[var(--app-text-secondary)] hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-subtle)] hover:text-[var(--app-primary-accent)]'
+                  }`}
+                >
+                  <Compass className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Pintasan Menu</span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${
+                      shortcutsOpen ? 'rotate-180' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+
+                {shortcutsOpen && (
+                  <div
+                    role="menu"
+                    aria-label="Pintasan Menu Aplikasi"
+                    className="ai-popover-in absolute right-0 top-[calc(100%+8px)] z-30 w-[264px] rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-elevated)] p-1.5 shadow-[var(--app-shadow-popover)]"
+                  >
+                    <p className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--app-text-muted)]">
+                      Lompat ke Halaman
+                    </p>
+                    <div className="space-y-0.5">
+                      {menuShortcuts.map((item) => {
+                        const IconComp =
+                          SHORTCUT_ICON_MAP[item.icon] || Compass;
+                        return (
+                          <button
+                            key={item.menuId}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setShortcutsOpen(false);
+                              navigate(item.route);
+                            }}
+                            className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-[var(--app-primary-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+                          >
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--app-surface-secondary)] text-[var(--app-primary-accent)]">
+                              <IconComp className="h-3.5 w-3.5" aria-hidden="true" />
+                            </span>
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-semibold text-[var(--app-text-primary)]">
+                                {item.label}
+                              </p>
+                              <p className="truncate text-[10px] text-[var(--app-text-muted)]">
+                                {item.desc}
+                              </p>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </header>
+
+        {/* Main Chat Body */}
+        {uiState === 'error' ? (
+          <div className="flex flex-1 min-h-0 items-center justify-center px-4">
+            <div className="max-w-sm rounded-3xl border border-[var(--app-danger-border)] bg-[var(--app-card-bg)] p-6 text-center shadow-xs">
+              <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]">
+                <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <h2 className="text-sm font-bold text-[var(--app-text-primary)]">
+                Gagal memuat ruang obrolan
+              </h2>
+              <p className="mt-1 text-xs text-[var(--app-text-muted)]">
+                Silakan muat ulang halaman Pusat Bantuan untuk melanjutkan percakapan.
+              </p>
+              <button
+                type="button"
+                onClick={() => setUiState('ready')}
+                className="btn-press mt-4 inline-flex items-center gap-1.5 rounded-full bg-[var(--app-primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--app-primary-hover)]"
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Coba Lagi</span>
               </button>
             </div>
           </div>
-        </InventoryModalShell>
-      )}
+        ) : uiState === 'loading' ? (
+          <div className="flex flex-1 min-h-0 items-center justify-center px-4">
+            <div className="w-full max-w-xl space-y-4">
+              <div className="mx-auto h-5 w-32 animate-pulse rounded-full bg-[var(--app-surface-secondary)]" />
+              <div className="mx-auto h-9 w-80 max-w-full animate-pulse rounded-2xl bg-[var(--app-surface-secondary)]" />
+              <div className="h-24 w-full animate-pulse rounded-3xl border border-[var(--app-border)] bg-[var(--app-card-bg)]" />
+            </div>
+          </div>
+        ) : !hasActiveConversation || uiState === 'empty' ? (
+          <HelpWelcomeScreen
+            userName={userName}
+            userRole={rawRoleId}
+            suggestions={quickPrompts}
+            topics={quickTopics}
+            inputValue={inputValue}
+            onChangeInput={setInputValue}
+            onSubmitPrompt={() => sendPrompt()}
+            onSelectSuggestion={(suggestion) => sendPrompt(suggestion)}
+            onSelectTopic={(topicPrompt) => sendPrompt(topicPrompt)}
+            placeholder={promptPlaceholder}
+            isGenerating={isGenerating}
+            onStop={stopStreaming}
+            inputRef={promptInputRef}
+          />
+        ) : (
+          <>
+            <HelpMessageList
+              messages={messages}
+              userRole={userRole}
+              permissions={permissions}
+              isGenerating={isGenerating}
+              onNavigateRoute={(routePath) => navigate(routePath)}
+              onSelectFollowUp={(followUp) => sendPrompt(followUp)}
+            />
+
+            {/* Sticky / Bottom Dock Prompt Input */}
+            <div className="shrink-0 pt-2 pb-3 sm:pb-4">
+              <div className="mx-auto w-full max-w-3xl">
+                <HelpPromptBox
+                  value={inputValue}
+                  onChange={setInputValue}
+                  onSubmit={() => sendPrompt()}
+                  onStop={stopStreaming}
+                  topics={quickTopics}
+                  onSelectTopic={(topicPrompt) => sendPrompt(topicPrompt)}
+                  isGenerating={isGenerating}
+                  placeholder={promptPlaceholder}
+                  inputRef={promptInputRef}
+                />
+                <p className="mt-2 text-center text-[11px] text-[var(--app-text-muted)]">
+                  Jawaban asisten disesuaikan dengan panduan operasional PumpkinutFood.
+                </p>
+              </div>
+            </div>
+          </>
+        )}
+      </section>
     </DashboardLayout>
   );
 }

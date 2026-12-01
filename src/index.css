@@ -437,6 +437,15 @@ input[type='month']::-webkit-calendar-picker-indicator:hover {
   }
 }
 
+@keyframes app-drawer-right-in {
+  from {
+    transform: translate3d(100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 @keyframes app-chart-enter {
   from {
     opacity: 0;
@@ -476,6 +485,204 @@ input[type='month']::-webkit-calendar-picker-indicator:hover {
 
 .anim-drawer-in {
   animation: app-drawer-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-drawer-right-in {
+  animation: app-drawer-right-in 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Help Assistant Micro-Animations (GPU-accelerated: transform, opacity & lightweight color transitions) */
+@keyframes aiSparkleTwinkle {
+  0% {
+    transform: scale(1) rotate(0deg);
+  }
+  6.5% {
+    transform: scale(1.07) rotate(6deg);
+  }
+  13.3%,
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.app-ai-btn {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid var(--app-border);
+  background-color: var(--app-card-bg);
+  color: var(--app-text-secondary);
+  display: grid;
+  place-items: center;
+  transition:
+    transform 100ms ease,
+    border-color 180ms ease-out,
+    background-color 180ms ease-out,
+    color 180ms ease-out;
+}
+
+.app-ai-sparkle-icon {
+  transform-origin: center;
+  transition: transform 180ms ease-out;
+  animation: aiSparkleTwinkle 6s ease-in-out infinite;
+}
+
+.app-ai-btn:hover {
+  border-color: #fed7aa;
+  background-color: rgba(255, 247, 237, 0.8);
+  color: #ea580c;
+}
+
+.dark .app-ai-btn:hover {
+  border-color: #6e381b;
+  background-color: rgba(58, 37, 24, 0.8);
+  color: #fb923c;
+}
+
+.app-ai-btn:hover .app-ai-sparkle-icon {
+  animation: none;
+  transform: rotate(12deg) scale(1.08);
+}
+
+.app-ai-btn:active {
+  transform: scale(0.95);
+}
+
+.app-ai-btn.is-active {
+  border-color: #fed7aa;
+  background-color: rgba(255, 247, 237, 0.9);
+  color: #ea580c;
+}
+
+.dark .app-ai-btn.is-active {
+  border-color: #6e381b;
+  background-color: rgba(58, 37, 24, 0.92);
+  color: #fb923c;
+}
+
+.app-ai-btn.is-active .app-ai-sparkle-icon {
+  animation: none;
+}
+
+.app-ai-btn.is-active:hover .app-ai-sparkle-icon {
+  transform: rotate(12deg) scale(1.08);
+}
+
+.ai-drawer-root {
+  visibility: hidden;
+  pointer-events: none;
+  transition: visibility 0s linear 220ms;
+}
+
+.ai-drawer-root.is-open {
+  visibility: visible;
+  pointer-events: auto;
+  transition: visibility 0s linear 0s;
+}
+
+.ai-drawer-backdrop {
+  opacity: 0;
+  transition: opacity 200ms ease-in;
+}
+
+.ai-drawer-root.is-open .ai-drawer-backdrop {
+  opacity: 1;
+  transition: opacity 200ms ease-out;
+}
+
+.ai-drawer-panel {
+  transform: translate3d(100%, 0, 0);
+  transition: transform 220ms ease-in;
+}
+
+.ai-drawer-root.is-open .ai-drawer-panel {
+  transform: translate3d(0, 0, 0);
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes aiPopoverIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.ai-popover-in {
+  animation: aiPopoverIn 150ms ease-out both;
+}
+
+@keyframes aiWelcomeFadeUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.ai-welcome-fade-up {
+  animation: aiWelcomeFadeUp 260ms ease-out both;
+}
+
+@keyframes chatMessageIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.ai-chat-msg-in {
+  animation: chatMessageIn 220ms ease-out both;
+}
+
+@keyframes aiThinkingPulse {
+  0%,
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+  50% {
+    transform: scale(1.08) rotate(10deg);
+  }
+}
+
+.ai-avatar-thinking {
+  animation: aiThinkingPulse 1.5s ease-in-out infinite;
+}
+
+@keyframes aiTypingWave {
+  0%,
+  60%,
+  100% {
+    opacity: 0.4;
+    transform: translate3d(0, 0, 0);
+  }
+  30% {
+    opacity: 1;
+    transform: translate3d(0, -4px, 0);
+  }
+}
+
+.ai-typing-dot {
+  animation: aiTypingWave 1.15s ease-in-out infinite;
+}
+
+.ai-typing-dot-2 {
+  animation-delay: 0.14s;
+}
+
+.ai-typing-dot-3 {
+  animation-delay: 0.28s;
 }
 
 .anim-chart-enter {
@@ -1003,6 +1210,29 @@ input[type='month']::-webkit-calendar-picker-indicator:hover {
 
   .app-notif-ping {
     display: none !important;
+  }
+
+  .app-ai-sparkle-icon,
+  .ai-popover-in,
+  .ai-welcome-fade-up,
+  .ai-chat-msg-in,
+  .ai-avatar-thinking,
+  .ai-typing-dot {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .app-ai-btn:hover,
+  .app-ai-btn:hover .app-ai-sparkle-icon,
+  .app-ai-btn:active {
+    transform: none !important;
+  }
+
+  .ai-drawer-root,
+  .ai-drawer-backdrop,
+  .ai-drawer-panel {
+    transition: none !important;
   }
 }
 

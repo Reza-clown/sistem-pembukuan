@@ -3,9 +3,11 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from
 import { ShieldCheck, X } from 'lucide-react';
 import { AuthProvider } from './context/AuthContext';
 import { useAuth } from './context/authStore';
+import { HelpAssistantProvider } from './context/HelpAssistantContext';
 import { NotificationProvider } from './context/NotificationContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { useTheme } from './context/themeStore';
+import HelpAssistantDrawer from './components/help/HelpAssistantDrawer';
 import {
   canAccessMenu,
   canAccessRoute,
@@ -210,8 +212,10 @@ function AppRoutes() {
   return (
     <BrowserRouter>
       <NotificationProvider>
-        <RbacRealtimeRouteGuard lang={lang} />
-        <Suspense fallback={<RouteLoadingFallback />}>
+        <HelpAssistantProvider>
+          <RbacRealtimeRouteGuard lang={lang} />
+          <HelpAssistantDrawer />
+          <Suspense fallback={<RouteLoadingFallback />}>
         <Routes>
           <Route path="/" element={<RootRedirect />} />
           <Route
@@ -312,7 +316,8 @@ function AppRoutes() {
           />
           <Route path="*" element={<RootRedirect />} />
         </Routes>
-        </Suspense>
+          </Suspense>
+        </HelpAssistantProvider>
       </NotificationProvider>
     </BrowserRouter>
   );
