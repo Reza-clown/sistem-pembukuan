@@ -69,29 +69,24 @@ export function getFinancialPeriodOptions(lang = 'ID', referenceDate = new Date(
 
   const curMonthLabel = `${monthNames[month - 1]} ${year}`;
   const prevMonthLabel = `${monthNames[prevMonth - 1]} ${prevYear}`;
+  const uniqueYears = Array.from(new Set([year, 2026, 2025])).sort((a, b) => b - a);
+  const yearOptions = uniqueYears.map((yr) => ({
+    id: `year_${yr}`,
+    label: isId ? `Tahun ${yr}` : `Year ${yr}`,
+    shortLabel: `${yr}`,
+    comparisonLabel: `vs ${yr - 1}`,
+    periodCode: `${yr}`,
+  }));
 
   return [
     {
       id: 'all',
-      label: isId ? 'Semua Periode (2025–2026)' : 'All Periods (2025–2026)',
-      shortLabel: isId ? '2025–2026' : 'All',
+      label: isId ? 'Semua Periode' : 'All Periods',
+      shortLabel: isId ? 'Semua' : 'All',
       comparisonLabel: isId ? 'seluruh histori' : 'full history',
       periodCode: '2025-2026',
     },
-    {
-      id: 'year_2026',
-      label: isId ? 'Tahun 2026' : 'Year 2026',
-      shortLabel: '2026',
-      comparisonLabel: 'vs 2025',
-      periodCode: '2026',
-    },
-    {
-      id: 'year_2025',
-      label: isId ? 'Tahun 2025' : 'Year 2025',
-      shortLabel: '2025',
-      comparisonLabel: isId ? 'data 2025' : '2025 data',
-      periodCode: '2025',
-    },
+    ...yearOptions,
     {
       id: 'today',
       label: isId ? 'Hari Ini' : 'Today',
@@ -115,7 +110,7 @@ export function getFinancialPeriodOptions(lang = 'ID', referenceDate = new Date(
     },
     {
       id: 'month',
-      label: isId ? `Periode: ${curMonthLabel}` : `Period: ${curMonthLabel}`,
+      label: isId ? `Bulan Ini (${curMonthLabel})` : `This Month (${curMonthLabel})`,
       shortLabel: isId ? 'Bulan Ini' : 'This Month',
       comparisonLabel: isId ? 'vs bln lalu' : 'vs last mo',
       periodCode: `${year}-${pad2(month)}`,
@@ -133,13 +128,6 @@ export function getFinancialPeriodOptions(lang = 'ID', referenceDate = new Date(
       shortLabel: `Q${quarterNum} ${year}`,
       comparisonLabel: isId ? 'vs kuartal lalu' : 'vs last qtr',
       periodCode: `${year}-Q${quarterNum}`,
-    },
-    {
-      id: 'year',
-      label: isId ? `Tahun Ini (${year})` : `This Year (${year})`,
-      shortLabel: `${year}`,
-      comparisonLabel: isId ? `vs ${year - 1}` : `vs ${year - 1}`,
-      periodCode: `${year}`,
     },
     {
       id: 'custom',

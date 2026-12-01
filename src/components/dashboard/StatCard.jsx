@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowDownRight, ArrowUpRight, Info } from 'lucide-react';
+import { useCountUp } from '../../hooks/useCountUp';
 import { formatKpiValue } from '../../services/dashboardService';
 
 export default function StatCard({
@@ -14,6 +15,7 @@ export default function StatCard({
   overrideBadgePositive,
   overrideSecondary,
   overrideTooltip,
+  countTriggerKey,
   isLoading = false,
   className = '',
 }) {
@@ -35,11 +37,16 @@ export default function StatCard({
 
   const rawTarget =
     typeof numericValue === 'number' ? numericValue : Number(kpi?.value ?? 0);
+  const animatedVal = useCountUp(rawTarget, {
+    duration: 1100,
+    triggerKey: countTriggerKey,
+    enabled: !isLoading,
+  });
 
   const formattedValue = formatNumericValue
-    ? formatNumericValue(rawTarget)
+    ? formatNumericValue(animatedVal)
     : overrideValue ||
-      (kpi ? formatKpiValue({ ...kpi, value: rawTarget }, lang) : '');
+      (kpi ? formatKpiValue({ ...kpi, value: animatedVal }, lang) : '');
 
   useEffect(() => {
     if (!tooltipOpen) return undefined;

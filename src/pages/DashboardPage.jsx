@@ -195,17 +195,17 @@ export default function DashboardPage({
   const [activeMenu, setActiveMenu] = useState(
     () => location.state?.openSection || 'dashboard',
   );
-  const [period, setPeriod] = useState('year');
+  const [period, setPeriod] = useState('year_2026');
   const [chartRange, setChartRange] = useState(() =>
-    getDefaultChartModeForPeriod('year'),
+    getDefaultChartModeForPeriod('year_2026'),
   );
   const [searchQuery, setSearchQuery] = useState('');
   const [uiState, setUiState] = useState('ready');
 
-  const initialChartRange = getDefaultChartModeForPeriod('year');
-  const initialCachedAnalytics = getCachedDashboardAnalytics('year', initialChartRange);
+  const initialChartRange = getDefaultChartModeForPeriod('year_2026');
+  const initialCachedAnalytics = getCachedDashboardAnalytics('year_2026', initialChartRange);
   const [analyticsState, setAnalyticsState] = useState(() => ({
-    key: `year::${initialChartRange}`,
+    key: `year_2026::${initialChartRange}`,
     data: initialCachedAnalytics?.data || null,
   }));
 
@@ -566,7 +566,7 @@ export default function DashboardPage({
   const handleDownloadReport = () => {
     const periodObj =
       PERIOD_OPTIONS.find((item) => item.id === period) ||
-      PERIOD_OPTIONS.find((item) => item.id === 'year') ||
+      PERIOD_OPTIONS.find((item) => item.id === 'year_2026') ||
       PERIOD_OPTIONS[0];
     const periodLabel = lang === 'ID' ? periodObj.labelId : periodObj.labelEn;
 
@@ -914,6 +914,7 @@ export default function DashboardPage({
               lang={lang}
               variant="hero"
               isLoading={isAnalyticsLoading && !analytics}
+              countTriggerKey={`${period}-${lang}`}
               numericValue={ownerKpiSummary.revenueVal}
               formatNumericValue={(val) => formatRpcRupiah(val, false)}
               overrideTitle={isId ? 'Total Omzet' : 'Total Revenue'}
@@ -938,6 +939,7 @@ export default function DashboardPage({
             <StatCard
               lang={lang}
               isLoading={isAnalyticsLoading && !analytics}
+              countTriggerKey={`${period}-${lang}`}
               numericValue={ownerKpiSummary.netProfit}
               formatNumericValue={(val) => formatRpcRupiah(val, false)}
               overrideTitle={isId ? 'Laba Bersih' : 'Net Profit'}
@@ -960,6 +962,7 @@ export default function DashboardPage({
             <StatCard
               lang={lang}
               isLoading={isAnalyticsLoading && !analytics}
+              countTriggerKey={`${period}-${lang}`}
               numericValue={ownerKpiSummary.totalExpenses}
               formatNumericValue={(val) => formatRpcRupiah(val, false)}
               overrideTitle={isId ? 'Total Pengeluaran' : 'Total Expenses'}
@@ -978,6 +981,7 @@ export default function DashboardPage({
             <StatCard
               lang={lang}
               isLoading={isAnalyticsLoading && !analytics}
+              countTriggerKey={`${period}-${lang}`}
               numericValue={ownerKpiSummary.totalTransactionsCount}
               formatNumericValue={(val) =>
                 `${val.toLocaleString(isId ? 'id-ID' : 'en-US')} ${
@@ -1009,6 +1013,7 @@ export default function DashboardPage({
             <SalesChart
               lang={lang}
               copy={copy}
+              period={period}
               chartRange={chartRange}
               onChangeChartRange={setChartRange}
               chartSeries={chartSeries}

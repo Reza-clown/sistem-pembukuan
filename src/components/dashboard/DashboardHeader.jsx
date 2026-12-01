@@ -15,9 +15,10 @@ export default function DashboardHeader({
   const [periodMenuOpen, setPeriodMenuOpen] = useState(false);
   const dropdownRef = useRef(null);
 
+  const normalizedPeriodId = period === 'year' ? 'year_2026' : period;
   const selectedPeriod =
-    PERIOD_OPTIONS.find((item) => item.id === period) ||
-    PERIOD_OPTIONS.find((item) => item.id === 'year') ||
+    PERIOD_OPTIONS.find((item) => item.id === normalizedPeriodId) ||
+    PERIOD_OPTIONS.find((item) => item.id === 'year_2026') ||
     PERIOD_OPTIONS[0];
   const selectedLabel =
     lang === 'ID' ? selectedPeriod.labelId : selectedPeriod.labelEn;
@@ -93,7 +94,7 @@ export default function DashboardHeader({
             >
               {PERIOD_OPTIONS.map((option) => {
                 const label = lang === 'ID' ? option.labelId : option.labelEn;
-                const isSelected = option.id === period;
+                const isSelected = option.id === normalizedPeriodId;
                 return (
                   <li key={option.id} role="option" aria-selected={isSelected}>
                     <button

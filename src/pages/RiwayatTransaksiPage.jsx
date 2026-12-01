@@ -268,7 +268,7 @@ export default function RiwayatTransaksiPage({
   );
 
   const activePeriodMeta = useMemo(
-    () => periodOptions.find((opt) => opt.id === period) || periodOptions[3],
+    () => periodOptions.find((opt) => opt.id === period) || periodOptions[0],
     [periodOptions, period],
   );
 

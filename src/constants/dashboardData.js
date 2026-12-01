@@ -2,6 +2,7 @@ import {
   SIDEBAR_CATEGORIES,
   SIDEBAR_FOOTER_ITEMS,
 } from './navigationData';
+import { getWibDateParts } from '../utils/transactionValidation';
 
 export const USER_PROFILE = {
   name: 'Pengguna Toko',
@@ -24,24 +25,77 @@ export const SIDEBAR_NAVIGATION = {
   ],
 };
 
-export const PERIOD_OPTIONS = [
-  { id: 'all', labelId: 'Semua Periode (2025–2026)', labelEn: 'All Periods (2025–2026)' },
-  { id: 'year_2026', labelId: 'Tahun 2026', labelEn: 'Year 2026' },
-  { id: 'year_2025', labelId: 'Tahun 2025', labelEn: 'Year 2025' },
-  { id: 'today', labelId: 'Hari Ini', labelEn: 'Today' },
-  { id: '7d', labelId: '7 Hari Terakhir', labelEn: 'Last 7 Days' },
-  { id: 'month', labelId: 'Bulan Ini', labelEn: 'This Month' },
-  { id: 'year', labelId: 'Tahun Ini (2026)', labelEn: 'This Year (2026)' },
-];
+export function buildDashboardPeriodOptions(extraYears = [2026, 2025]) {
+  const currentYear =
+    Number.parseInt(getWibDateParts(new Date()).year, 10) || 2026;
+  const uniqueYears = Array.from(
+    new Set(
+      [currentYear, ...extraYears]
+        .map((y) => Number(y))
+        .filter((y) => Number.isInteger(y) && y >= 2020),
+    ),
+  ).sort((a, b) => b - a);
 
-export const CHART_RANGE_OPTIONS = [
-  { id: 'all_months', labelId: 'Semua Bulan (2025–2026)', labelEn: 'All Months (2025–2026)' },
-  { id: '12m_2026', labelId: '12 Bulan (2026)', labelEn: '12 Months (2026)' },
-  { id: '12m_2025', labelId: '12 Bulan (2025)', labelEn: '12 Months (2025)' },
-  { id: 'daily_month', labelId: 'Harian (Bulan Ini)', labelEn: 'Daily (This Month)' },
-  { id: '30d', labelId: '30 Hari Terakhir', labelEn: 'Last 30 Days' },
-  { id: '7d', labelId: '7 Hari Terakhir', labelEn: 'Last 7 Days' },
-];
+  const rawOptions = [
+    { id: 'all', labelId: 'Semua Periode', labelEn: 'All Periods' },
+    ...uniqueYears.map((yr) => ({
+      id: `year_${yr}`,
+      year: yr,
+      labelId: `Tahun ${yr}`,
+      labelEn: `Year ${yr}`,
+    })),
+    { id: 'month', labelId: 'Bulan Ini', labelEn: 'This Month' },
+    { id: 'today', labelId: 'Hari Ini', labelEn: 'Today' },
+  ];
+
+  const seenIds = new Set();
+  const seenYears = new Set();
+  return rawOptions.filter((opt) => {
+    if (seenIds.has(opt.id)) return false;
+    if (opt.year && seenYears.has(opt.year)) return false;
+    seenIds.add(opt.id);
+    if (opt.year) seenYears.add(opt.year);
+    return true;
+  });
+}
+
+export const PERIOD_OPTIONS = buildDashboardPeriodOptions([2026, 2025]);
+
+export function buildDashboardChartOptions(extraYears = [2026, 2025]) {
+  const currentYear =
+    Number.parseInt(getWibDateParts(new Date()).year, 10) || 2026;
+  const uniqueYears = Array.from(
+    new Set(
+      [currentYear, ...extraYears]
+        .map((y) => Number(y))
+        .filter((y) => Number.isInteger(y) && y >= 2020),
+    ),
+  ).sort((a, b) => b - a);
+
+  const rawOptions = [
+    { id: 'all_months', labelId: 'Semua Bulan', labelEn: 'All Months' },
+    ...uniqueYears.map((yr) => ({
+      id: `12m_${yr}`,
+      year: yr,
+      labelId: `12 Bulan (${yr})`,
+      labelEn: `12 Months (${yr})`,
+    })),
+    { id: 'daily_month', labelId: 'Harian (Bulan Ini)', labelEn: 'Daily (This Month)' },
+    { id: '7d', labelId: 'Hari Ini (7 Hari)', labelEn: 'Today (7 Days)' },
+  ];
+
+  const seenIds = new Set();
+  const seenYears = new Set();
+  return rawOptions.filter((opt) => {
+    if (seenIds.has(opt.id)) return false;
+    if (opt.year && seenYears.has(opt.year)) return false;
+    seenIds.add(opt.id);
+    if (opt.year) seenYears.add(opt.year);
+    return true;
+  });
+}
+
+export const CHART_RANGE_OPTIONS = buildDashboardChartOptions([2026, 2025]);
 
 export function getDefaultChartModeForPeriod(period) {
   switch (period) {

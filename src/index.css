@@ -482,6 +482,47 @@ input[type='month']::-webkit-calendar-picker-indicator:hover {
   animation: app-chart-enter 160ms ease-out both;
 }
 
+@keyframes chart-line-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes chart-clip-reveal {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.chart-line-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation-name: chart-line-draw;
+  animation-duration: var(--chart-anim-duration, 1800ms);
+  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  animation-delay: 80ms;
+  animation-fill-mode: both;
+  will-change: stroke-dashoffset;
+}
+
+.chart-clip-reveal {
+  transform-box: fill-box;
+  transform-origin: left center;
+  transform: scaleX(0);
+  animation-name: chart-clip-reveal;
+  animation-duration: var(--chart-anim-duration, 1800ms);
+  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  animation-delay: 80ms;
+  animation-fill-mode: both;
+  will-change: transform;
+}
+
 .surface-card {
   background-color: var(--app-card-bg);
   border: 1px solid var(--app-border);
@@ -938,6 +979,16 @@ input[type='month']::-webkit-calendar-picker-indicator:hover {
 
   .chart-svg-dot {
     transform: scale(1) !important;
+  }
+
+  .chart-line-draw {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+
+  .chart-clip-reveal {
+    animation: none !important;
+    transform: scaleX(1) !important;
   }
 
   .interactive-lift:hover,

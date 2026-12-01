@@ -238,7 +238,7 @@ export function getPeriodBounds(
 
 export function getPeriodDropdownOptions(lang = 'ID', referenceDate = new Date()) {
   const parts = getWibDateParts(referenceDate);
-  const year = Number.parseInt(parts.year, 10);
+  const year = Number.parseInt(parts.year, 10) || 2026;
   const month = Number.parseInt(parts.month, 10);
   const prevMonth = shiftMonth(year, month, -1);
   const monthNames = lang === 'ID' ? MONTHS_SHORT_ID : MONTHS_SHORT_EN;
@@ -246,11 +246,22 @@ export function getPeriodDropdownOptions(lang = 'ID', referenceDate = new Date()
   const currentMonthLabel = `${monthNames[month - 1]} ${year}`;
   const lastMonthLabel = `${monthNames[prevMonth.month - 1]} ${prevMonth.year}`;
 
+  const uniqueYears = Array.from(new Set([year, 2026, 2025])).sort((a, b) => b - a);
+  const yearOptionsId = uniqueYears.map((yr) => ({
+    id: `year_${yr}`,
+    label: `Tahun ${yr}`,
+    comparisonLabel: `tahun ${yr - 1}`,
+  }));
+  const yearOptionsEn = uniqueYears.map((yr) => ({
+    id: `year_${yr}`,
+    label: `Year ${yr}`,
+    comparisonLabel: `year ${yr - 1}`,
+  }));
+
   if (lang === 'ID') {
     return [
-      { id: 'all', label: 'Semua Periode (2025–2026)', comparisonLabel: 'seluruh data' },
-      { id: 'year_2026', label: 'Tahun 2026', comparisonLabel: 'tahun 2025' },
-      { id: 'year_2025', label: 'Tahun 2025', comparisonLabel: 'data historis 2025' },
+      { id: 'all', label: 'Semua Periode', comparisonLabel: 'seluruh data' },
+      ...yearOptionsId,
       { id: 'today', label: 'Hari Ini', comparisonLabel: 'kemarin' },
       { id: '7d', label: '7 Hari Terakhir', comparisonLabel: '7 hari sebelumnya' },
       { id: '30d', label: '30 Hari Terakhir', comparisonLabel: '30 hari sebelumnya' },
@@ -265,11 +276,6 @@ export function getPeriodDropdownOptions(lang = 'ID', referenceDate = new Date()
         comparisonLabel: '2 bulan lalu',
       },
       {
-        id: 'year',
-        label: `Tahun Ini (${year})`,
-        comparisonLabel: `tahun ${year - 1}`,
-      },
-      {
         id: 'custom',
         label: 'Rentang Tanggal Kustom',
         comparisonLabel: 'periode sebelumnya',
@@ -278,9 +284,8 @@ export function getPeriodDropdownOptions(lang = 'ID', referenceDate = new Date()
   }
 
   return [
-    { id: 'all', label: 'All Periods (2025–2026)', comparisonLabel: 'all records' },
-    { id: 'year_2026', label: 'Year 2026', comparisonLabel: 'year 2025' },
-    { id: 'year_2025', label: 'Year 2025', comparisonLabel: '2025 historical' },
+    { id: 'all', label: 'All Periods', comparisonLabel: 'all records' },
+    ...yearOptionsEn,
     { id: 'today', label: 'Today', comparisonLabel: 'yesterday' },
     { id: '7d', label: 'Last 7 Days', comparisonLabel: 'prior 7 days' },
     { id: '30d', label: 'Last 30 Days', comparisonLabel: 'prior 30 days' },
@@ -293,11 +298,6 @@ export function getPeriodDropdownOptions(lang = 'ID', referenceDate = new Date()
       id: 'last_month',
       label: `Last Month (${lastMonthLabel})`,
       comparisonLabel: 'prior month',
-    },
-    {
-      id: 'year',
-      label: `This Year (${year})`,
-      comparisonLabel: `year ${year - 1}`,
     },
     {
       id: 'custom',

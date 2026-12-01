@@ -1,5 +1,6 @@
 import React, {
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -137,11 +138,14 @@ function ChartSkeleton() {
 export default function SalesChart({
   lang,
   copy,
+  period = 'year',
   chartRange,
   onChangeChartRange,
   chartSeries,
   isLoading = false,
 }) {
+  const rawUid = useId();
+  const clipId = `sales-chart-clip-${rawUid.replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const rawPoints = chartSeries?.points;
   const rawTotalIncome = chartSeries?.totalIncome;
   const rawTotalProfit = chartSeries?.totalProfit;
@@ -150,6 +154,11 @@ export default function SalesChart({
     () => (Array.isArray(rawPoints) ? rawPoints : []),
     [rawPoints],
   );
+  const animKey = `${period}-${chartRange}-${points.length}`;
+  const isLongChartRange =
+    chartRange === 'all_months' ||
+    (chartRange !== 'daily_month' && points.length >= 18);
+  const chartAnimDurationMs = isLongChartRange ? 2200 : 1800;
 
   const [showSales, setShowSales] = useState(true);
   const [showProfit, setShowProfit] = useState(true);
@@ -540,6 +549,7 @@ export default function SalesChart({
                   width="100%"
                   height="100%"
                   viewBox={`0 0 ${svgSize.width} ${svgSize.height}`}
+                  style={{ '--chart-anim-duration': `${chartAnimDurationMs}ms` }}
                   className="block h-full w-full overflow-visible"
                   aria-hidden="true"
                 >
@@ -568,98 +578,121 @@ export default function SalesChart({
                         stopOpacity="0"
                       />
                     </linearGradient>
+
+                    <clipPath id={clipId}>
+                      <rect
+                        key={`clip-${animKey}`}
+                        x="-8"
+                        y="-8"
+                        width={svgSize.width + 16}
+                        height={svgSize.height + 16}
+                        className="chart-clip-reveal"
+                      />
+                    </clipPath>
                   </defs>
 
-                  {/* Profit Series (Always drawn 100% from first to last point) */}
+                  {/* Profit Series (100% left-to-right CSS/GPU line draw + synchronized clipPath reveal for area & dots) */}
                   <g
                     style={{
                       opacity: showProfit ? 1 : 0,
                       transition: 'opacity 140ms ease',
                     }}
                   >
-                    {chartGeometry.profitArea && (
-                      <path
-                        d={chartGeometry.profitArea}
-                        fill="url(#profitAreaFill)"
-                      />
-                    )}
+                    <g clipPath={`url(#${clipId})`}>
+                      {chartGeometry.profitArea && (
+                        <path
+                          d={chartGeometry.profitArea}
+                          fill="url(#profitAreaFill)"
+                        />
+                      )}
+
+                      {showStaticDots &&
+                        chartGeometry.items.map((pt, index) => {
+                          const isFocused = index === safeIndex;
+                          return (
+                            <circle
+                              key={`pdot-${pt.periodKey}`}
+                              cx={pt.svgX}
+                              cy={pt.svgProfitY}
+                              r="4"
+                              fill="var(--chart-profit)"
+                              stroke="var(--app-card-bg)"
+                              strokeWidth="2"
+                              style={{
+                                opacity: isFocused ? 0 : 0.95,
+                                transition: 'opacity 120ms ease',
+                              }}
+                              className="pointer-events-none"
+                            />
+                          );
+                        })}
+                    </g>
+
                     {chartGeometry.profitPath && (
                       <path
+                        key={`pline-${animKey}`}
+                        pathLength="1"
                         d={chartGeometry.profitPath}
                         fill="none"
                         stroke="var(--chart-profit)"
                         strokeWidth="2.5"
                         strokeLinecap="round"
                         strokeLinejoin="round"
+                        className="chart-line-draw"
                       />
                     )}
-
-                    {showStaticDots &&
-                      chartGeometry.items.map((pt, index) => {
-                        const isFocused = index === safeIndex;
-                        return (
-                          <circle
-                            key={`pdot-${pt.periodKey}`}
-                            cx={pt.svgX}
-                            cy={pt.svgProfitY}
-                            r="4"
-                            fill="var(--chart-profit)"
-                            stroke="var(--app-card-bg)"
-                            strokeWidth="2"
-                            style={{
-                              opacity: isFocused ? 0 : 0.95,
-                              transition: 'opacity 120ms ease',
-                            }}
-                            className="pointer-events-none"
-                          />
-                        );
-                      })}
                   </g>
 
-                  {/* Sales Series (Always drawn 100% from first to last point) */}
+                  {/* Sales Series (100% left-to-right CSS/GPU line draw + synchronized clipPath reveal for area & dots) */}
                   <g
                     style={{
                       opacity: showSales ? 1 : 0,
                       transition: 'opacity 140ms ease',
                     }}
                   >
-                    {chartGeometry.salesArea && (
-                      <path
-                        d={chartGeometry.salesArea}
-                        fill="url(#salesAreaFill)"
-                      />
-                    )}
+                    <g clipPath={`url(#${clipId})`}>
+                      {chartGeometry.salesArea && (
+                        <path
+                          d={chartGeometry.salesArea}
+                          fill="url(#salesAreaFill)"
+                        />
+                      )}
+
+                      {showStaticDots &&
+                        chartGeometry.items.map((pt, index) => {
+                          const isFocused = index === safeIndex;
+                          return (
+                            <circle
+                              key={`sdot-${pt.periodKey}`}
+                              cx={pt.svgX}
+                              cy={pt.svgSalesY}
+                              r="4"
+                              fill="var(--chart-sales)"
+                              stroke="var(--app-card-bg)"
+                              strokeWidth="2"
+                              style={{
+                                opacity: isFocused ? 0 : 0.95,
+                                transition: 'opacity 120ms ease',
+                              }}
+                              className="pointer-events-none"
+                            />
+                          );
+                        })}
+                    </g>
+
                     {chartGeometry.salesPath && (
                       <path
+                        key={`sline-${animKey}`}
+                        pathLength="1"
                         d={chartGeometry.salesPath}
                         fill="none"
                         stroke="var(--chart-sales)"
                         strokeWidth="2.6"
                         strokeLinecap="round"
                         strokeLinejoin="round"
+                        className="chart-line-draw"
                       />
                     )}
-
-                    {showStaticDots &&
-                      chartGeometry.items.map((pt, index) => {
-                        const isFocused = index === safeIndex;
-                        return (
-                          <circle
-                            key={`sdot-${pt.periodKey}`}
-                            cx={pt.svgX}
-                            cy={pt.svgSalesY}
-                            r="4"
-                            fill="var(--chart-sales)"
-                            stroke="var(--app-card-bg)"
-                            strokeWidth="2"
-                            style={{
-                              opacity: isFocused ? 0 : 0.95,
-                              transition: 'opacity 120ms ease',
-                            }}
-                            className="pointer-events-none"
-                          />
-                        );
-                      })}
                   </g>
 
                   {/* Vertical Crosshair & Active Point Rings */}

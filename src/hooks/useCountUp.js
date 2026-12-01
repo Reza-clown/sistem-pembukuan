@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
-function easeOutExpo(t) {
-  return t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
+function easeOutQuart(t) {
+  return 1 - Math.pow(1 - t, 4);
 }
 
 function prefersReducedMotion() {
@@ -11,9 +11,13 @@ function prefersReducedMotion() {
   );
 }
 
-export function useCountUp(targetNumber, { duration = 1800, triggerKey } = {}) {
+export function useCountUp(
+  targetNumber,
+  { duration = 1100, triggerKey, enabled = true } = {},
+) {
   const numericTarget = Number.isFinite(targetNumber) ? targetNumber : 0;
   const shouldSkip =
+    !enabled ||
     !Number.isFinite(targetNumber) ||
     typeof window === 'undefined' ||
     prefersReducedMotion();
@@ -29,17 +33,19 @@ export function useCountUp(targetNumber, { duration = 1800, triggerKey } = {}) {
 
     let rafId = null;
     const startTime = performance.now();
+    const safeDuration = Math.max(1, duration);
 
     const step = (now) => {
-      const progress = Math.min(1, (now - startTime) / duration);
-      const eased = easeOutExpo(progress);
-      setDisplayValue(Math.round(numericTarget * eased));
-
-      if (progress < 1) {
-        rafId = window.requestAnimationFrame(step);
-      } else {
+      const progress = Math.min(1, Math.max(0, (now - startTime) / safeDuration));
+      if (progress >= 1) {
         setDisplayValue(numericTarget);
+        rafId = null;
+        return;
       }
+
+      const eased = easeOutQuart(progress);
+      setDisplayValue(Math.round(numericTarget * eased));
+      rafId = window.requestAnimationFrame(step);
     };
 
     rafId = window.requestAnimationFrame(step);
