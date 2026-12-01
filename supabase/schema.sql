@@ -1768,11 +1768,11 @@ $$;
 revoke execute on function public.can_manage_staff_access() from PUBLIC;
 grant execute on function public.can_manage_staff_access() to authenticated;
 
--- Aktifkan Supabase Realtime secara idempoten pada tabel RBAC (profiles, roles)
+-- Aktifkan Supabase Realtime secara idempoten pada tabel RBAC & pengaturan toko
 do $$
 declare
   rt_tbl text;
-  rbac_tables text[] := array['profiles', 'roles'];
+  rbac_tables text[] := array['profiles', 'roles', 'store_settings'];
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
     foreach rt_tbl in array rbac_tables loop
@@ -2223,3 +2223,6 @@ begin
         end;
 end;
 $$;
+
+-- Segarkan schema cache PostgREST setelah migrasi kolom
+notify pgrst, 'reload schema';

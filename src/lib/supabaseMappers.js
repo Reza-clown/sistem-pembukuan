@@ -12,12 +12,7 @@ const nullableNum = (value) => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
-const DEFAULT_DISCOUNT_PRESETS = [
-  { id: 'disc-5pct', label: 'Promo 5%', type: 'percent', value: 5 },
-  { id: 'disc-10pct', label: 'Diskon 10%', type: 'percent', value: 10 },
-  { id: 'disc-2k', label: 'Potongan Rp2.000', type: 'fixed', value: 2000 },
-  { id: 'disc-5k', label: 'Potongan Rp5.000', type: 'fixed', value: 5000 },
-];
+const DEFAULT_DISCOUNT_PRESETS = [];
 
 function normalizeDiscountPresets(rawPresets) {
   if (!Array.isArray(rawPresets)) return DEFAULT_DISCOUNT_PRESETS;
@@ -108,6 +103,26 @@ export function mapStoreSettingsFromDb(row) {
     100 - shuReservePct,
   );
 
+  const discountEnabled = row.discount_enabled !== false;
+  const discountDefaultType =
+    row.discount_default_type === 'fixed' ? 'fixed' : 'percent';
+  const rawDefaultPreset = Array.isArray(row.discount_presets)
+    ? row.discount_presets.find((p) => p && p.id === '__auto_default__')
+    : null;
+  const rawDefaultValue =
+    rawPos.discountDefaultValue !== undefined && rawPos.discountDefaultValue !== null
+      ? num(rawPos.discountDefaultValue, 0)
+      : num(rawDefaultPreset?.value, 0);
+  const discountDefaultValue =
+    discountDefaultType === 'percent'
+      ? Math.max(0, Math.min(100, rawDefaultValue))
+      : Math.max(0, Math.round(rawDefaultValue));
+  const allowCashierManualDiscount = row.allow_cashier_manual_discount !== false;
+  const cashierMaxDiscountPercent = Math.max(
+    0,
+    Math.min(100, num(row.cashier_max_discount_percent, 20)),
+  );
+
   return {
     id: row.id ?? 1,
     dailyRevenueTarget,
@@ -138,18 +153,19 @@ export function mapStoreSettingsFromDb(row) {
     notifications: row.notifications || {},
     owner: row.owner || {},
     system: row.system_prefs || {},
+    discountEnabled,
+    allowCashierManualDiscount,
+    cashierMaxDiscountPercent,
     discount: {
-      enabled: row.discount_enabled !== false,
-      defaultType: row.discount_default_type === 'percent' ? 'percent' : 'fixed',
-      allowCashierManual: row.allow_cashier_manual_discount !== false,
-      cashierMaxPercent: Math.max(
-        0,
-        Math.min(100, num(row.cashier_max_discount_percent, 20)),
-      ),
-      cashierMaxAmount: Math.max(
-        0,
-        Math.round(num(row.cashier_max_discount_amount, 50000)),
-      ),
+      enabled: discountEnabled,
+      discountEnabled,
+      defaultType: discountDefaultType,
+      defaultValue: discountDefaultValue,
+      allowCashierManual: allowCashierManualDiscount,
+      allowCashierManualDiscount,
+      cashierMaxPercent: cashierMaxDiscountPercent,
+      cashierMaxDiscountPercent,
+      cashierMaxAmount: 0,
       presets: normalizeDiscountPresets(row.discount_presets),
     },
     updatedBy: row.updated_by || 'System',
@@ -199,15 +215,52 @@ export function mapStoreSettingsToDb(settings) {
       ? pos.drawers
       : ['Laci #01', 'Laci #02'];
   const discount = settings.discount || {};
+  const discountEnabled =
+    discount.enabled !== undefined
+      ? discount.enabled !== false
+      : discount.discountEnabled !== undefined
+        ? discount.discountEnabled !== false
+        : settings.discountEnabled !== false;
+  const discountDefaultType =
+    discount.defaultType === 'fixed' ? 'fixed' : 'percent';
+  const rawDefaultValue = num(discount.defaultValue, 0);
+  const discountDefaultValue =
+    discountDefaultType === 'percent'
+      ? Math.max(0, Math.min(100, rawDefaultValue))
+      : Math.max(0, Math.round(rawDefaultValue));
+  const allowCashierManualDiscount =
+    discount.allowCashierManual !== undefined
+      ? discount.allowCashierManual !== false
+      : discount.allowCashierManualDiscount !== undefined
+        ? discount.allowCashierManualDiscount !== false
+        : settings.allowCashierManualDiscount !== false;
   const discountMaxPercent = Math.max(
     0,
-    Math.min(100, num(discount.cashierMaxPercent, 20)),
+    Math.min(
+      100,
+      num(
+        discount.cashierMaxPercent ??
+          discount.cashierMaxDiscountPercent ??
+          settings.cashierMaxDiscountPercent,
+        20,
+      ),
+    ),
   );
-  const discountMaxAmount = Math.max(
-    0,
-    Math.round(num(discount.cashierMaxAmount, 50000)),
-  );
-  const discountPresets = normalizeDiscountPresets(discount.presets);
+  const discountMaxAmount = 0;
+  const discountPresets =
+    discountDefaultValue > 0
+      ? [
+          {
+            id: '__auto_default__',
+            label:
+              discountDefaultType === 'percent'
+                ? `Diskon ${discountDefaultValue}%`
+                : `Potongan Rp${discountDefaultValue}`,
+            type: discountDefaultType,
+            value: discountDefaultValue,
+          },
+        ]
+      : normalizeDiscountPresets(discount.presets);
 
   return {
     id: 1,
@@ -242,6 +295,7 @@ export function mapStoreSettingsToDb(settings) {
     pos: {
       ...pos,
       drawers,
+      discountDefaultValue,
     },
     receipt: settings.receipt || {},
     bookkeeping: {
@@ -257,9 +311,9 @@ export function mapStoreSettingsToDb(settings) {
     notifications: settings.notifications || {},
     owner: settings.owner || {},
     system_prefs: settings.system || {},
-    discount_enabled: discount.enabled !== false,
-    discount_default_type: discount.defaultType === 'percent' ? 'percent' : 'fixed',
-    allow_cashier_manual_discount: discount.allowCashierManual !== false,
+    discount_enabled: discountEnabled,
+    discount_default_type: discountDefaultType,
+    allow_cashier_manual_discount: allowCashierManualDiscount,
     cashier_max_discount_percent: discountMaxPercent,
     cashier_max_discount_amount: discountMaxAmount,
     discount_presets: discountPresets,
@@ -470,9 +524,35 @@ function normalizeDbPaymentMethod(raw) {
 }
 
 // ─── Transactions ────────────────────────────────────────────────────────────
+export function normalizeTransactionDiscount(raw = {}) {
+  const rawAmount = Number(raw.amount ?? raw.totalAmount ?? raw.total_amount ?? 0);
+  const finalAmount = Number.isFinite(rawAmount)
+    ? Math.max(0, Math.round(rawAmount))
+    : 0;
+
+  const rawDiscount = Number(raw.discountAmount ?? raw.discount_amount ?? 0);
+  const discountAmount = Number.isFinite(rawDiscount)
+    ? Math.max(0, Math.round(rawDiscount))
+    : 0;
+
+  const rawLabel = String(raw.discountLabel ?? raw.discount_label ?? '').trim();
+  const discountLabel = discountAmount > 0 ? rawLabel || null : null;
+  const displayDiscountLabel = discountAmount > 0 ? rawLabel || 'Diskon' : '';
+  const subtotal = discountAmount > 0 ? finalAmount + discountAmount : finalAmount;
+
+  return {
+    discountAmount,
+    discountLabel,
+    displayDiscountLabel,
+    finalAmount,
+    subtotal,
+  };
+}
+
 export function mapTransactionFromDb(row) {
   if (!row) return null;
-  const finalAmount = num(row.total_amount, num(row.amount, 0));
+  const discountInfo = normalizeTransactionDiscount(row);
+  const finalAmount = discountInfo.finalAmount;
   const paymentMethod = normalizeDbPaymentMethod(row.payment_method);
   return {
     id: row.id,
@@ -488,8 +568,11 @@ export function mapTransactionFromDb(row) {
     productName: row.product_name || null,
     qty: nullableNum(row.qty),
     unitPrice: nullableNum(row.unit_price),
-    discountAmount: num(row.discount_amount, 0),
-    discountLabel: row.discount_label || '',
+    discountAmount: discountInfo.discountAmount,
+    discountLabel: discountInfo.discountLabel,
+    displayDiscountLabel: discountInfo.displayDiscountLabel,
+    subtotal: discountInfo.subtotal,
+    finalAmount,
     amount: finalAmount,
     channel: row.channel || null,
     paymentMethod,
@@ -527,7 +610,7 @@ export function mapTransactionFromDb(row) {
     inventoryConsumed: row.inventory_consumed || null,
     isDemoSeed: Boolean(row.is_demo_seed),
     isHistoricalImport: Boolean(row.is_historical_import),
-    subtotalAmount: num(row.subtotal_amount, finalAmount),
+    subtotalAmount: discountInfo.subtotal,
     totalAmount: finalAmount,
     tahun: nullableNum(row.tahun),
     bulan: nullableNum(row.bulan),

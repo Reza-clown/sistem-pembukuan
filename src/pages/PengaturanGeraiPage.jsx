@@ -174,6 +174,7 @@ export default function PengaturanGeraiPage({
 
   const toastTimerRef = useRef(null);
   const errorSummaryRef = useRef(null);
+  const dirtyTabsRef = useRef({});
 
   const showToast = useCallback((message, variant = 'success') => {
     setToastState({ message, variant });
@@ -182,9 +183,16 @@ export default function PengaturanGeraiPage({
   }, []);
 
   useEffect(() => {
-    const syncFromDb = () => {
+    const syncFromDb = (event) => {
+      const scope = event?.detail?.scope;
       const nextSettings = getOutletSettings();
       setSavedSettings(nextSettings);
+      if (
+        (!scope || scope === 'all' || scope === 'storeSettings' || scope === 'reset') &&
+        !dirtyTabsRef.current[activeTab]
+      ) {
+        setDraftSettings(nextSettings);
+      }
       setAuditLogs(getOutletSettingsAuditLogs());
       setPosTransactions(getRecentTransactions());
       setNotifications(getSharedNotifications());
@@ -222,7 +230,7 @@ export default function PengaturanGeraiPage({
       window.removeEventListener(DATA_SYNC_EVENT, syncFromDb);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
-  }, [lang, showToast]);
+  }, [activeTab, lang, showToast]);
 
   const dirtyTabsMap = useMemo(() => {
     const map = {};
@@ -231,6 +239,10 @@ export default function PengaturanGeraiPage({
     }
     return map;
   }, [draftSettings, savedSettings]);
+
+  useEffect(() => {
+    dirtyTabsRef.current = dirtyTabsMap;
+  }, [dirtyTabsMap]);
 
   const isActiveTabDirty = Boolean(dirtyTabsMap[activeTab]);
 
@@ -906,10 +918,17 @@ export default function PengaturanGeraiPage({
                     }))
                   }
                   onChangeDiscount={(patch) =>
-                    setDraftSettings((prev) => ({
-                      ...prev,
-                      discount: { ...prev.discount, ...patch },
-                    }))
+                    setDraftSettings((prev) => {
+                      const nextDiscount = { ...prev.discount, ...patch };
+                      return {
+                        ...prev,
+                        discountEnabled: nextDiscount.enabled !== false,
+                        allowCashierManualDiscount:
+                          nextDiscount.allowCashierManual !== false,
+                        cashierMaxDiscountPercent: nextDiscount.cashierMaxPercent,
+                        discount: nextDiscount,
+                      };
+                    })
                   }
                   onBlurValidate={handleBlurValidate}
                   lang={lang}

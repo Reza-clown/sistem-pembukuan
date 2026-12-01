@@ -30,72 +30,20 @@ export default function PosReceiptSection({
   const isId = lang === 'ID';
   const [newDrawerName, setNewDrawerName] = useState('');
   const [drawerNotice, setDrawerNotice] = useState('');
-  const [newPresetLabel, setNewPresetLabel] = useState('');
-  const [newPresetType, setNewPresetType] = useState('percent');
-  const [newPresetValue, setNewPresetValue] = useState('');
-  const [presetNotice, setPresetNotice] = useState('');
 
-  const discountEnabled = discount.enabled !== false;
-  const discountDefaultType = discount.defaultType === 'percent' ? 'percent' : 'fixed';
-  const allowCashierManual = discount.allowCashierManual !== false;
-  const cashierMaxPercent = discount.cashierMaxPercent ?? 20;
-  const cashierMaxAmount = discount.cashierMaxAmount ?? 50000;
-  const discountPresets = Array.isArray(discount.presets) ? discount.presets : [];
-
-  const handleAddDiscountPreset = () => {
-    const cleanLabel = newPresetLabel.trim();
-    const numericVal =
-      newPresetType === 'percent'
-        ? Number(String(newPresetValue).replace(',', '.'))
-        : parseRupiahInput(newPresetValue);
-
-    if (!cleanLabel) {
-      setPresetNotice(
-        isId ? 'Masukkan label preset diskon terlebih dahulu.' : 'Enter a discount preset label first.',
-      );
-      return;
-    }
-    if (!Number.isFinite(numericVal) || numericVal <= 0) {
-      setPresetNotice(
-        isId ? 'Nilai diskon harus lebih besar dari 0.' : 'Discount value must be greater than 0.',
-      );
-      return;
-    }
-    if (newPresetType === 'percent' && numericVal > 100) {
-      setPresetNotice(
-        isId ? 'Preset diskon persentase maksimal 100%.' : 'Percentage preset cannot exceed 100%.',
-      );
-      return;
-    }
-    if (
-      discountPresets.some(
-        (p) => String(p.label || '').toLowerCase() === cleanLabel.toLowerCase(),
-      )
-    ) {
-      setPresetNotice(
-        isId ? `Preset "${cleanLabel}" sudah terdaftar.` : `Preset "${cleanLabel}" already exists.`,
-      );
-      return;
-    }
-
-    const nextPreset = {
-      id: `disc-${Date.now().toString(36)}`,
-      label: cleanLabel,
-      type: newPresetType,
-      value: newPresetType === 'percent' ? Math.round(numericVal * 100) / 100 : Math.round(numericVal),
-    };
-    setPresetNotice('');
-    onChangeDiscount?.({ presets: [...discountPresets, nextPreset] });
-    setNewPresetLabel('');
-    setNewPresetValue('');
-  };
-
-  const handleRemoveDiscountPreset = (presetId) => {
-    setPresetNotice('');
-    onChangeDiscount?.({
-      presets: discountPresets.filter((p) => p.id !== presetId),
-    });
-  };
+  const discountEnabled =
+    discount.enabled !== undefined
+      ? discount.enabled !== false
+      : discount.discountEnabled !== false;
+  const discountDefaultType =
+    discount.defaultType === 'fixed' ? 'fixed' : 'percent';
+  const discountDefaultValue = discount.defaultValue ?? 0;
+  const allowCashierManual =
+    discount.allowCashierManual !== undefined
+      ? discount.allowCashierManual !== false
+      : discount.allowCashierManualDiscount !== false;
+  const cashierMaxPercent =
+    discount.cashierMaxPercent ?? discount.cashierMaxDiscountPercent ?? 20;
 
   useEffect(() => {
     const cleanupPrintClass = () => {
@@ -331,11 +279,11 @@ export default function PosReceiptSection({
           </div>
         </SettingsSectionCard>
 
-        {/* Card 2: Discount Rules & Quick Presets */}
+        {/* Card 2: Cashier Discount */}
         <SettingsSectionCard
           id="settings-card-discount"
           icon={Percent}
-          title={isId ? 'Aturan & Preset Diskon' : 'Discount Rules & Presets'}
+          title={isId ? 'Diskon Kasir' : 'Cashier Discount'}
         >
           <div className="space-y-4">
             <SettingsToggleSwitch
@@ -346,64 +294,208 @@ export default function PosReceiptSection({
                   : 'Enable discount feature in Record Transaction'
               }
               checked={discountEnabled}
-              onChange={(val) => onChangeDiscount?.({ enabled: val })}
+              onChange={(val) =>
+                onChangeDiscount?.({ enabled: val, discountEnabled: val })
+              }
             />
 
             {discountEnabled && (
               <div className="space-y-4 border-t border-[var(--app-divider)] pt-4">
                 <div>
-                  <p className="mb-2 text-xs font-bold text-[var(--app-text-secondary)]">
-                    {isId ? 'Mode Input Default' : 'Default Input Mode'}
+                  <p className="mb-1.5 text-xs font-bold text-[var(--app-text-secondary)]">
+                    {isId
+                      ? 'Diskon Otomatis Saat Pilih Produk'
+                      : 'Auto Discount on Product Selection'}
                   </p>
-                  <div className="grid grid-cols-2 gap-2.5">
-                    {[
-                      { id: 'fixed', label: isId ? 'Nominal (Rp)' : 'Fixed (Rp)' },
-                      { id: 'percent', label: isId ? 'Persentase (%)' : 'Percentage (%)' },
-                    ].map((modeOpt) => {
-                      const active = discountDefaultType === modeOpt.id;
-                      return (
-                        <button
-                          key={modeOpt.id}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => onChangeDiscount?.({ defaultType: modeOpt.id })}
-                          className={`btn-press min-h-[42px] rounded-xl border px-4 py-2 text-left text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
-                            active
-                              ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]'
-                              : 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)] hover:bg-[var(--app-card-bg)]'
-                          }`}
-                        >
-                          {modeOpt.label}
-                        </button>
-                      );
-                    })}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex h-11 shrink-0 items-center rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-1">
+                      {[
+                        { id: 'fixed', label: 'Rp' },
+                        { id: 'percent', label: '%' },
+                      ].map((modeOpt) => {
+                        const active = discountDefaultType === modeOpt.id;
+                        return (
+                          <button
+                            key={modeOpt.id}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => {
+                              const currentVal = Number(discountDefaultValue) || 0;
+                              const nextVal =
+                                modeOpt.id === 'percent' && currentVal > 100
+                                  ? 0
+                                  : currentVal;
+                              onChangeDiscount?.({
+                                defaultType: modeOpt.id,
+                                defaultValue: nextVal,
+                              });
+                            }}
+                            className={`h-full rounded-lg px-3 text-xs font-bold transition-colors ${
+                              active
+                                ? 'bg-[var(--app-card-bg)] text-[var(--app-primary-accent)] shadow-2xs'
+                                : 'text-[var(--app-text-muted)] hover:text-[var(--app-text-primary)]'
+                            }`}
+                          >
+                            {modeOpt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div
+                      className={`flex h-11 min-w-[160px] flex-1 items-center gap-2 rounded-xl border bg-[var(--app-input-bg)] px-3.5 ${
+                        errors.discountDefaultValue
+                          ? 'border-[var(--app-danger-border)]'
+                          : 'border-[var(--app-border)]'
+                      }`}
+                    >
+                      {discountDefaultType === 'fixed' && (
+                        <span className="text-xs font-bold text-[var(--app-text-muted)]">
+                          Rp
+                        </span>
+                      )}
+                      {discountDefaultType === 'percent' ? (
+                        <input
+                          id="settings-discount-default-value"
+                          type="number"
+                          min={0}
+                          max={100}
+                          step={1}
+                          value={
+                            discountDefaultValue === null ||
+                            discountDefaultValue === undefined
+                              ? ''
+                              : discountDefaultValue
+                          }
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            if (raw === '') {
+                              onChangeDiscount?.({ defaultValue: '' });
+                              return;
+                            }
+                            const parsed = Number(raw);
+                            if (!Number.isFinite(parsed)) return;
+                            onChangeDiscount?.({
+                              defaultValue: Math.max(0, Math.min(100, parsed)),
+                            });
+                          }}
+                          onBlur={onBlurValidate}
+                          placeholder="0 - 100"
+                          aria-invalid={Boolean(errors.discountDefaultValue)}
+                          aria-describedby={
+                            errors.discountDefaultValue
+                              ? 'err-discount-default-value'
+                              : undefined
+                          }
+                          className="w-full bg-transparent text-sm font-extrabold text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] tabular-nums focus:outline-none"
+                        />
+                      ) : (
+                        <input
+                          id="settings-discount-default-value"
+                          type="text"
+                          inputMode="numeric"
+                          value={
+                            discountDefaultValue === '' || discountDefaultValue === null
+                              ? ''
+                              : Number(discountDefaultValue) > 0
+                                ? formatThousandDots(discountDefaultValue)
+                                : '0'
+                          }
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            if (raw === '') {
+                              onChangeDiscount?.({ defaultValue: '' });
+                              return;
+                            }
+                            const parsed = parseRupiahInput(raw);
+                            onChangeDiscount?.({ defaultValue: parsed });
+                          }}
+                          onBlur={onBlurValidate}
+                          placeholder="0"
+                          aria-invalid={Boolean(errors.discountDefaultValue)}
+                          aria-describedby={
+                            errors.discountDefaultValue
+                              ? 'err-discount-default-value'
+                              : undefined
+                          }
+                          className="w-full bg-transparent text-sm font-extrabold text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] tabular-nums focus:outline-none"
+                        />
+                      )}
+                      {discountDefaultType === 'percent' && (
+                        <span className="text-xs font-bold text-[var(--app-text-muted)]">
+                          %
+                        </span>
+                      )}
+                    </div>
                   </div>
+                  <FieldError
+                    id="err-discount-default-value"
+                    message={errors.discountDefaultValue}
+                  />
+                  <p className="mt-1.5 text-[11px] text-[var(--app-text-muted)]">
+                    {Number(discountDefaultValue) > 0
+                      ? allowCashierManual
+                        ? isId
+                          ? `Diskon ${
+                              discountDefaultType === 'percent'
+                                ? `${discountDefaultValue}%`
+                                : formatRupiah(discountDefaultValue, false)
+                            } otomatis terpasang saat memilih produk, namun tetap bisa diubah manual.`
+                          : `${
+                              discountDefaultType === 'percent'
+                                ? `${discountDefaultValue}%`
+                                : formatRupiah(discountDefaultValue, false)
+                            } discount applies automatically on selection and can still be edited manually.`
+                        : isId
+                          ? `Diskon ${
+                              discountDefaultType === 'percent'
+                                ? `${discountDefaultValue}%`
+                                : formatRupiah(discountDefaultValue, false)
+                            } otomatis diterapkan saat memilih produk. Input manual kasir dinonaktifkan.`
+                          : `${
+                              discountDefaultType === 'percent'
+                                ? `${discountDefaultValue}%`
+                                : formatRupiah(discountDefaultValue, false)
+                            } discount is locked automatically for Cashier entries.`
+                      : isId
+                        ? 'Isi 0 jika diskon hanya dimasukkan manual saat transaksi.'
+                        : 'Set 0 to apply discounts manually per transaction.'}
+                  </p>
                 </div>
 
-                <SettingsToggleSwitch
-                  id="settings-discount-cashier-manual"
-                  label={
-                    isId
-                      ? 'Izinkan kasir input diskon manual'
-                      : 'Allow cashier manual discount input'
-                  }
-                  description={
-                    isId
-                      ? 'Jika dimatikan, kasir hanya dapat memilih preset diskon resmi dari Owner.'
-                      : 'When off, cashiers can only apply official presets configured by Owner.'
-                  }
-                  checked={allowCashierManual}
-                  onChange={(val) => onChangeDiscount?.({ allowCashierManual: val })}
-                />
+                <SettingsAccordion
+                  id="accordion-discount-advanced"
+                  title={isId ? 'Batasan Diskon Kasir' : 'Cashier Discount Limits'}
+                  hasError={Boolean(errors.discountMaxPercent)}
+                >
+                  <div className="space-y-3.5">
+                    <SettingsToggleSwitch
+                      id="settings-discount-cashier-manual"
+                      label={
+                        isId
+                          ? 'Izinkan kasir ketik diskon manual'
+                          : 'Allow cashier manual discount input'
+                      }
+                      description={
+                        isId
+                          ? 'Jika aktif, diskon tetap terisi sesuai pengaturan dan dapat diubah manual. Jika dimatikan, hanya Owner yang bisa mengubah manual.'
+                          : 'When on, defaults still prefill and Cashiers can edit manually. When off, only Owner can edit manually.'
+                      }
+                      checked={allowCashierManual}
+                      onChange={(val) =>
+                        onChangeDiscount?.({
+                          allowCashierManual: val,
+                          allowCashierManualDiscount: val,
+                        })
+                      }
+                    />
 
-                <div>
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                       <label
                         htmlFor="settings-discount-max-pct"
                         className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
                       >
-                        {isId ? 'Maks. Diskon Kasir (%)' : 'Max Cashier Discount (%)'}
+                        {isId ? 'Maksimal Diskon Kasir (%)' : 'Maximum Cashier Discount (%)'}
                       </label>
                       <div
                         className={`flex h-11 items-center gap-2 rounded-xl border bg-[var(--app-input-bg)] px-3.5 ${
@@ -418,187 +510,46 @@ export default function PosReceiptSection({
                           min={0}
                           max={100}
                           step={1}
-                          value={cashierMaxPercent}
+                          value={
+                            cashierMaxPercent === null || cashierMaxPercent === undefined
+                              ? ''
+                              : cashierMaxPercent
+                          }
                           onChange={(e) => {
                             const raw = e.target.value;
-                            const numVal = raw === '' ? 0 : Math.max(0, Math.min(100, Number(raw) || 0));
-                            onChangeDiscount?.({ cashierMaxPercent: numVal });
+                            if (raw === '') {
+                              onChangeDiscount?.({
+                                cashierMaxPercent: '',
+                                cashierMaxDiscountPercent: '',
+                              });
+                              return;
+                            }
+                            const parsed = Number(raw);
+                            if (!Number.isFinite(parsed)) return;
+                            const numVal = Math.max(0, Math.min(100, parsed));
+                            onChangeDiscount?.({
+                              cashierMaxPercent: numVal,
+                              cashierMaxDiscountPercent: numVal,
+                            });
                           }}
                           onBlur={onBlurValidate}
                           aria-invalid={Boolean(errors.discountMaxPercent)}
-                          aria-describedby={errors.discountMaxPercent ? 'err-discount-max-pct' : undefined}
+                          aria-describedby={
+                            errors.discountMaxPercent ? 'err-discount-max-pct' : undefined
+                          }
                           className="w-full bg-transparent text-sm font-extrabold text-[var(--app-text-primary)] tabular-nums focus:outline-none"
                         />
                         <span className="text-xs font-bold text-[var(--app-text-muted)]">%</span>
                       </div>
                       <FieldError id="err-discount-max-pct" message={errors.discountMaxPercent} />
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="settings-discount-max-amount"
-                        className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
-                      >
-                        {isId ? 'Maks. Diskon Kasir (Rp)' : 'Max Cashier Discount (Rp)'}
-                      </label>
-                      <div
-                        className={`flex h-11 items-center gap-2 rounded-xl border bg-[var(--app-input-bg)] px-3.5 ${
-                          errors.discountMaxAmount
-                            ? 'border-[var(--app-danger-border)]'
-                            : 'border-[var(--app-border)]'
-                        }`}
-                      >
-                        <span className="text-xs font-bold text-[var(--app-text-muted)]">Rp</span>
-                        <input
-                          id="settings-discount-max-amount"
-                          type="text"
-                          inputMode="numeric"
-                          value={formatThousandDots(cashierMaxAmount, true)}
-                          onChange={(e) =>
-                            onChangeDiscount?.({
-                              cashierMaxAmount: parseRupiahInput(e.target.value),
-                            })
-                          }
-                          onBlur={onBlurValidate}
-                          aria-invalid={Boolean(errors.discountMaxAmount)}
-                          aria-describedby={errors.discountMaxAmount ? 'err-discount-max-amt' : undefined}
-                          className="w-full bg-transparent text-sm font-extrabold text-[var(--app-text-primary)] tabular-nums focus:outline-none"
-                        />
-                      </div>
-                      <FieldError id="err-discount-max-amt" message={errors.discountMaxAmount} />
+                      <p className="mt-1.5 text-[11px] text-[var(--app-text-muted)]">
+                        {isId
+                          ? 'Hanya berlaku untuk akun Kasir. Akun Owner bebas mengatur diskon.'
+                          : 'Applies to Cashier accounts only. Owner accounts can set any discount.'}
+                      </p>
                     </div>
                   </div>
-                  <p className="mt-1.5 text-[11px] text-[var(--app-text-muted)]">
-                    {isId
-                      ? 'Ketik 0 pada batas Rp untuk tanpa batas nominal. Batas ini hanya berlaku untuk akun Kasir. Akun Owner tetap bebas mengatur diskon.'
-                      : 'Enter 0 in Rp limit for no nominal cap. Limits apply only to Cashier accounts; Owner accounts stay unrestricted.'}
-                  </p>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="settings-discount-preset-label"
-                    className="mb-2 block text-xs font-bold text-[var(--app-text-secondary)]"
-                  >
-                    {isId ? 'Preset Diskon Cepat' : 'Quick Discount Presets'}
-                  </label>
-
-                  {discountPresets.length > 0 ? (
-                    <div className="mb-2.5 flex flex-wrap gap-2">
-                      {discountPresets.map((preset) => (
-                        <span
-                          key={preset.id}
-                          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 py-1 text-xs font-bold text-[var(--app-text-primary)]"
-                        >
-                          <span>{preset.label}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveDiscountPreset(preset.id)}
-                            aria-label={isId ? `Hapus ${preset.label}` : `Remove ${preset.label}`}
-                            className="flex h-5 w-5 items-center justify-center rounded-md text-[var(--app-text-muted)] transition-colors hover:bg-[var(--app-danger-bg)] hover:text-[var(--app-danger-text)]"
-                          >
-                            <X className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="mb-2.5 text-xs text-[var(--app-text-muted)]">
-                      {isId
-                        ? 'Belum ada preset diskon cepat.'
-                        : 'No quick discount presets yet.'}
-                    </p>
-                  )}
-
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                    <input
-                      id="settings-discount-preset-label"
-                      type="text"
-                      maxLength={32}
-                      value={newPresetLabel}
-                      onChange={(e) => {
-                        setNewPresetLabel(e.target.value);
-                        if (presetNotice) setPresetNotice('');
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleAddDiscountPreset();
-                        }
-                      }}
-                      placeholder={isId ? 'Label (cth: Member 15%)' : 'Label (e.g. Member 15%)'}
-                      className={`${inputClass(Boolean(presetNotice))} sm:flex-1`}
-                    />
-
-                    <div className="flex items-center gap-2">
-                      <div className="flex h-11 shrink-0 items-center rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-1">
-                        {[
-                          { id: 'fixed', label: 'Rp' },
-                          { id: 'percent', label: '%' },
-                        ].map((typeOpt) => {
-                          const active = newPresetType === typeOpt.id;
-                          return (
-                            <button
-                              key={typeOpt.id}
-                              type="button"
-                              aria-pressed={active}
-                              onClick={() => {
-                                setNewPresetType(typeOpt.id);
-                                setNewPresetValue('');
-                                if (presetNotice) setPresetNotice('');
-                              }}
-                              className={`h-full rounded-lg px-2.5 text-xs font-bold transition-colors ${
-                                active
-                                  ? 'bg-[var(--app-card-bg)] text-[var(--app-primary-accent)] shadow-2xs'
-                                  : 'text-[var(--app-text-muted)] hover:text-[var(--app-text-primary)]'
-                              }`}
-                            >
-                              {typeOpt.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        value={
-                          newPresetType === 'fixed' && newPresetValue
-                            ? formatThousandDots(parseRupiahInput(newPresetValue), true)
-                            : newPresetValue
-                        }
-                        onChange={(e) => {
-                          const raw = e.target.value;
-                          if (newPresetType === 'percent') {
-                            setNewPresetValue(raw.replace(/[^0-9.,]/g, '').slice(0, 5));
-                          } else {
-                            setNewPresetValue(String(parseRupiahInput(raw) || ''));
-                          }
-                          if (presetNotice) setPresetNotice('');
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            handleAddDiscountPreset();
-                          }
-                        }}
-                        placeholder={newPresetType === 'percent' ? '15' : '10.000'}
-                        aria-label={isId ? 'Nilai preset diskon' : 'Preset discount value'}
-                        className="h-11 w-24 shrink-0 rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-sm font-bold text-[var(--app-text-primary)] tabular-nums placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary)] focus:outline-none"
-                      />
-
-                      <button
-                        type="button"
-                        onClick={handleAddDiscountPreset}
-                        className="btn-press inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-3.5 text-xs font-bold text-white transition-colors hover:bg-[var(--app-primary-hover)]"
-                      >
-                        <Plus className="h-4 w-4" aria-hidden="true" />
-                        <span>{isId ? 'Tambah' : 'Add'}</span>
-                      </button>
-                    </div>
-                  </div>
-                  <FieldError id="err-discount-presets" message={presetNotice} />
-                </div>
+                </SettingsAccordion>
               </div>
             )}
           </div>
@@ -816,6 +767,7 @@ export default function PosReceiptSection({
 
           <div className="flex justify-center rounded-2xl bg-[var(--app-surface-secondary)] p-4">
             <div
+              data-paper-width={isNarrowRoll ? '58mm' : '80mm'}
               className={`print-receipt-area w-full rounded-xl border border-dashed border-[var(--app-border)] bg-[var(--app-card-bg)] p-4 text-[var(--app-text-primary)] shadow-xs transition-[max-width] ${
                 isNarrowRoll ? 'max-w-[260px]' : 'max-w-[360px]'
               }`}

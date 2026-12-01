@@ -146,6 +146,13 @@ export function resetWorkspaceCache() {
     dbState[key] = fresh[key];
   });
   inFlightHydration = null;
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.removeItem('pumpkinut_outlet_settings_v1');
+    } catch {
+      // Ignore storage access errors.
+    }
+  }
   emitDataSync('reset');
 }
 
@@ -420,6 +427,16 @@ export async function hydrateWorkspaceData({
       dbState.storeSettings = storeSettingsRes.data
         ? mapStoreSettingsFromDb(storeSettingsRes.data)
         : null;
+      if (dbState.storeSettings && typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem(
+            'pumpkinut_outlet_settings_v1',
+            JSON.stringify(dbState.storeSettings),
+          );
+        } catch {
+          // Ignore storage quota errors.
+        }
+      }
       dbState.roles = (rolesRes.data || [])
         .map(mapRoleFromDb)
         .filter((r) => r.id === 'owner' || r.id === 'cashier');

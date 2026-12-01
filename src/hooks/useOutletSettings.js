@@ -13,6 +13,7 @@ import {
 export function useOutletSettings({ autoFetch = false } = {}) {
   const [settings, setSettings] = useState(() => getOutletSettings());
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const syncLocal = useCallback(() => {
     setSettings(getOutletSettings());
@@ -20,10 +21,14 @@ export function useOutletSettings({ autoFetch = false } = {}) {
 
   const refresh = useCallback(async () => {
     setIsLoading(true);
+    setError('');
     try {
       const fresh = await fetchOutletSettings();
       setSettings(fresh);
       return fresh;
+    } catch (err) {
+      setError(err?.message || 'Gagal memuat pengaturan toko dari database.');
+      throw err;
     } finally {
       setIsLoading(false);
     }
@@ -37,7 +42,12 @@ export function useOutletSettings({ autoFetch = false } = {}) {
         setSettings(getOutletSettings());
       }
     };
-    const handleDataSync = () => syncLocal();
+    const handleDataSync = (event) => {
+      const scope = event?.detail?.scope;
+      if (!scope || scope === 'all' || scope === 'storeSettings' || scope === 'reset') {
+        syncLocal();
+      }
+    };
 
     window.addEventListener(OUTLET_SETTINGS_UPDATED_EVENT, handleSettingsEvent);
     window.addEventListener(DATA_SYNC_EVENT, handleDataSync);
@@ -57,9 +67,13 @@ export function useOutletSettings({ autoFetch = false } = {}) {
     fetchOutletSettings()
       .then((fresh) => {
         if (!active) return;
+        setError('');
         setSettings(fresh);
       })
-      .catch(() => {});
+      .catch((err) => {
+        if (!active) return;
+        setError(err?.message || 'Gagal memuat pengaturan toko dari database.');
+      });
 
     return () => {
       active = false;
@@ -69,6 +83,7 @@ export function useOutletSettings({ autoFetch = false } = {}) {
   return {
     settings,
     isLoading,
+    error,
     refresh,
   };
 }

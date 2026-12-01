@@ -3,7 +3,8 @@ import { Printer, Receipt, X } from 'lucide-react';
 import { BrandLogoMark } from '../BrandLogo';
 import { OUTLET_CASHIER_SESSION } from '../../constants/transactionData';
 import { useOutletSettings } from '../../hooks/useOutletSettings';
-import { formatRupiah, formatSignedRupiah } from '../../utils/currency';
+import { normalizeTransactionDiscount } from '../../lib/supabaseMappers';
+import { formatRupiah } from '../../utils/currency';
 import { formatWibDateTimeDisplay } from '../../utils/transactionValidation';
 
 export default function ReceiptPreview({
@@ -81,8 +82,9 @@ export default function ReceiptPreview({
 
         {/* Printable Thermal Slip Container */}
         <div
+          data-paper-width={isNarrow58 ? '58mm' : '80mm'}
           className={`print-receipt-area mx-auto rounded-2xl border border-dashed border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-5 text-[var(--app-text-primary)] ${
-            isNarrow58 ? 'max-w-[270px]' : 'w-full'
+            isNarrow58 ? 'max-w-[260px]' : 'max-w-[360px] w-full'
           }`}
         >
           {/* Draft vs Official vs Voided Badge */}
@@ -237,57 +239,59 @@ export default function ReceiptPreview({
           </div>
 
           {(() => {
-            const discountAmt = Math.max(
-              0,
-              Math.round(Number(receiptData.discountAmount) || 0),
-            );
-            const finalAmt = Math.max(
-              0,
-              Math.round(Number(receiptData.totalAmount ?? receiptData.amount) || 0),
-            );
-            const subtotalAmt = Math.max(
-              finalAmt,
-              Math.round(Number(receiptData.subtotalAmount) || finalAmt + discountAmt),
-            );
-            if (discountAmt <= 0) return null;
+            const {
+              discountAmount: discountAmt,
+              discountLabel: rawDiscountLabel,
+              subtotal: subtotalAmt,
+              finalAmount: finalAmt,
+            } = normalizeTransactionDiscount(receiptData);
+            const hasDiscountBreakdown = !isExpense && discountAmt > 0;
+            const receiptDiscountLabel = rawDiscountLabel
+              ? /^(diskon|discount|potongan)/i.test(rawDiscountLabel)
+                ? rawDiscountLabel
+                : `${lang === 'ID' ? 'Diskon' : 'Discount'} (${rawDiscountLabel})`
+              : lang === 'ID'
+                ? 'Diskon'
+                : 'Discount';
+
             return (
-              <div className="mt-3 space-y-1 border-b border-dashed border-[var(--app-border)] pb-3 text-xs tabular-nums">
-                <div className="flex items-center justify-between gap-2 text-[var(--app-text-secondary)]">
-                  <span>{lang === 'ID' ? 'Subtotal' : 'Subtotal'}</span>
-                  <span className="font-semibold">
-                    {formatRupiah(subtotalAmt, false)}
+              <>
+                {hasDiscountBreakdown && (
+                  <div className="mt-3 space-y-1.5 border-b border-dashed border-[var(--app-border)] pb-3 font-mono text-xs tabular-nums">
+                    <div className="flex items-baseline justify-between gap-2 text-[var(--app-text-secondary)]">
+                      <span className="shrink-0">
+                        {lang === 'ID' ? 'Subtotal' : 'Subtotal'}
+                      </span>
+                      <span className="shrink-0 font-semibold text-[var(--app-text-primary)]">
+                        {formatRupiah(subtotalAmt, false)}
+                      </span>
+                    </div>
+                    <div className="flex items-baseline justify-between gap-2 text-[var(--app-primary-accent)]">
+                      <span className="min-w-0 truncate" title={receiptDiscountLabel}>
+                        {receiptDiscountLabel}
+                      </span>
+                      <span className="shrink-0 font-bold">
+                        -{formatRupiah(discountAmt, false)}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                <div className="mt-3.5 flex items-baseline justify-between gap-2 font-mono">
+                  <span className="shrink-0 text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]">
+                    TOTAL
+                  </span>
+                  <span className="shrink-0 text-lg font-extrabold tabular-nums">
+                    {finalAmt > 0 || discountAmt > 0
+                      ? isExpense
+                        ? `-${formatRupiah(finalAmt, false)}`
+                        : formatRupiah(finalAmt, false)
+                      : formatRupiah(0, false)}
                   </span>
                 </div>
-                <div className="flex items-center justify-between gap-2 text-[var(--app-primary-accent)]">
-                  <span>
-                    {lang === 'ID' ? 'Diskon' : 'Discount'}
-                    {receiptData.discountLabel
-                      ? ` (${receiptData.discountLabel})`
-                      : ''}
-                  </span>
-                  <span className="font-bold">
-                    -{formatRupiah(discountAmt, false)}
-                  </span>
-                </div>
-              </div>
+              </>
             );
           })()}
-
-          <div className="mt-3.5 flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
-              {lang === 'ID' ? 'Total Nominal' : 'Total Amount'}
-            </span>
-            <span className="text-xl font-extrabold tabular-nums">
-              {(receiptData.totalAmount ?? receiptData.amount) > 0 ||
-              Number(receiptData.discountAmount) > 0
-                ? formatSignedRupiah(
-                    receiptData.totalAmount ?? receiptData.amount,
-                    receiptData.type,
-                    false,
-                  )
-                : formatRupiah(0, false)}
-            </span>
-          </div>
 
           {isDraft ? (
             <>

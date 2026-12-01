@@ -113,18 +113,33 @@ export function validatePosAndReceipt(
   }
 
   if (discount && typeof discount === 'object' && Object.keys(discount).length > 0) {
-    const maxPct = Number(discount.cashierMaxPercent ?? 20);
-    if (!Number.isFinite(maxPct) || maxPct < 0 || maxPct > 100) {
-      errors.discountMaxPercent = isId
-        ? 'Maks. diskon kasir (%) harus di antara 0% hingga 100%.'
-        : 'Cashier max discount (%) must be between 0% and 100%.';
+    const defType = discount.defaultType === 'fixed' ? 'fixed' : 'percent';
+    const rawDefVal = discount.defaultValue ?? 0;
+    const isEmptyDef = rawDefVal === '' || rawDefVal === null || rawDefVal === undefined;
+    const defVal = Number(rawDefVal);
+    if (
+      isEmptyDef ||
+      !Number.isFinite(defVal) ||
+      defVal < 0 ||
+      (defType === 'percent' && defVal > 100) ||
+      (defType === 'fixed' && defVal > 100000000)
+    ) {
+      errors.discountDefaultValue = isId
+        ? defType === 'percent'
+          ? 'Diskon otomatis (%) harus di antara 0% hingga 100%.'
+          : 'Diskon otomatis (Rp) harus bernilai Rp0 hingga Rp100.000.000.'
+        : defType === 'percent'
+          ? 'Auto discount (%) must be between 0% and 100%.'
+          : 'Auto discount (Rp) must be between Rp0 and Rp100,000,000.';
     }
 
-    const maxAmt = Number(discount.cashierMaxAmount ?? 50000);
-    if (!Number.isFinite(maxAmt) || maxAmt < 0 || maxAmt > 500000000) {
-      errors.discountMaxAmount = isId
-        ? 'Maks. diskon kasir (Rp) harus bernilai Rp0 atau lebih.'
-        : 'Cashier max discount (Rp) must be Rp0 or higher.';
+    const rawMaxPct = discount.cashierMaxPercent ?? discount.cashierMaxDiscountPercent;
+    const isEmptyPct = rawMaxPct === '' || rawMaxPct === null || rawMaxPct === undefined;
+    const maxPct = Number(rawMaxPct);
+    if (isEmptyPct || !Number.isFinite(maxPct) || maxPct < 0 || maxPct > 100) {
+      errors.discountMaxPercent = isId
+        ? 'Maksimal diskon kasir (%) wajib diisi di antara 0% hingga 100%.'
+        : 'Cashier max discount (%) must be between 0% and 100%.';
     }
   }
 

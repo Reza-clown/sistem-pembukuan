@@ -22,6 +22,7 @@ import {
   TRANSACTION_CATEGORIES,
 } from '../../constants/transactionData';
 import { getCategoriesForType } from '../../services/transactionService';
+import { normalizeTransactionDiscount } from '../../lib/supabaseMappers';
 import {
   formatRupiah,
   formatSignedRupiah,
@@ -113,6 +114,19 @@ export function TransactionDetailModal({
   const isId = lang === 'ID';
   const isExpense = transaction.type === 'expense';
   const isCancelled = transaction.status === 'cancelled';
+  const {
+    discountAmount,
+    discountLabel,
+    subtotal,
+    finalAmount,
+  } = normalizeTransactionDiscount(transaction);
+  const detailDiscountLabel = discountLabel
+    ? /^(diskon|discount|potongan)/i.test(discountLabel)
+      ? discountLabel
+      : `${isId ? 'Diskon' : 'Discount'} (${discountLabel})`
+    : isId
+      ? 'Diskon'
+      : 'Discount';
 
   const catObj = categoriesMap[transaction.category];
   const categoryLabel = catObj
@@ -273,30 +287,23 @@ export function TransactionDetailModal({
             {isId ? 'Kategori:' : 'Category:'} {categoryLabel}
           </p>
 
-          {Number(transaction.discountAmount) > 0 && (
-            <div className="mt-3 space-y-1 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)]/80 px-3 py-2 text-xs tabular-nums">
+          {!isExpense && discountAmount > 0 && (
+            <div className="mt-3 space-y-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)]/90 px-3.5 py-2.5 text-xs tabular-nums">
               <div className="flex items-center justify-between gap-2 text-[var(--app-text-secondary)]">
                 <span>{isId ? 'Subtotal' : 'Subtotal'}</span>
-                <span className="font-semibold">
-                  {formatRupiah(
-                    Math.max(
-                      Number(transaction.amount) || 0,
-                      Number(transaction.subtotalAmount) ||
-                        (Number(transaction.amount) || 0) +
-                          Math.round(Number(transaction.discountAmount) || 0),
-                    ),
-                    true,
-                  )}
+                <span className="font-semibold text-[var(--app-text-primary)]">
+                  {formatRupiah(subtotal, true)}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2 text-[var(--app-primary-accent)]">
-                <span>
-                  {isId ? 'Diskon' : 'Discount'}
-                  {transaction.discountLabel ? ` (${transaction.discountLabel})` : ''}
+                <span className="min-w-0 truncate">{detailDiscountLabel}</span>
+                <span className="shrink-0 font-bold">
+                  -{formatRupiah(discountAmount, true)}
                 </span>
-                <span className="font-bold">
-                  -{formatRupiah(Math.round(Number(transaction.discountAmount) || 0), true)}
-                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 border-t border-[var(--app-divider)] pt-1.5 text-xs font-extrabold text-[var(--app-text-primary)]">
+                <span>{isId ? 'Total Bayar' : 'Total Paid'}</span>
+                <span className="shrink-0">{formatRupiah(finalAmount, true)}</span>
               </div>
             </div>
           )}

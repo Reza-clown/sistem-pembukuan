@@ -158,7 +158,7 @@ export default function CatatTransaksiPage({
   );
   const shellCopy = DASHBOARD_COPY[lang] || DASHBOARD_COPY.ID;
   const copy = TRANSACTION_COPY[lang] || TRANSACTION_COPY.ID;
-  const { settings: liveSettings } = useOutletSettings({
+  const { settings: liveSettings, error: settingsError } = useOutletSettings({
     autoFetch: true,
   });
 
@@ -401,17 +401,39 @@ export default function CatatTransaksiPage({
     setSubmitError('');
 
     try {
-      const discountEnabled = liveSettings?.discount?.enabled !== false;
+      const discountEnabled =
+        liveSettings?.discount?.enabled !== undefined
+          ? liveSettings.discount.enabled !== false
+          : liveSettings?.discountEnabled !== false;
+      const allowCashierManual =
+        liveSettings?.discount?.allowCashierManual !== undefined
+          ? liveSettings.discount.allowCashierManual !== false
+          : liveSettings?.allowCashierManualDiscount !== false;
+      const defaultDiscountValue = Number(liveSettings?.discount?.defaultValue ?? 0);
+      const hasAutoDiscount = discountEnabled && defaultDiscountValue > 0;
+      const canApplyDiscount =
+        formData.type === 'income' &&
+        discountEnabled &&
+        (activeUserRole === 'owner' || allowCashierManual || hasAutoDiscount);
+
+      const safeDiscountAmount = canApplyDiscount
+        ? Math.max(0, Math.round(Number(formData.discountAmount) || 0))
+        : 0;
+      const resolvedSubtotal =
+        Number(formData.subtotalAmount) > 0
+          ? Math.round(Number(formData.subtotalAmount))
+          : Math.round(Number(formData.amount) || 0) +
+            Math.max(0, Math.round(Number(formData.discountAmount) || 0));
+      const safeTotalAmount = canApplyDiscount
+        ? Math.max(0, Math.round(Number(formData.amount) || 0))
+        : resolvedSubtotal;
+
       const result = await createTransaction({
         ...formData,
-        discountAmount:
-          formData.type === 'income' && discountEnabled
-            ? formData.discountAmount
-            : 0,
-        discountLabel:
-          formData.type === 'income' && discountEnabled
-            ? formData.discountLabel
-            : '',
+        amount: safeTotalAmount,
+        subtotalAmount: resolvedSubtotal,
+        discountAmount: safeDiscountAmount,
+        discountLabel: canApplyDiscount ? formData.discountLabel : '',
         transactionDate: getCurrentWibDateTimeLocal(),
       });
       setTransactions(result.transactions);
@@ -539,15 +561,31 @@ export default function CatatTransaksiPage({
             : 'Transfer Bank';
 
     const catObj = allCategoriesMap[formData.category];
-    const numericAmount = Math.max(0, Math.round(Number(formData.amount) || 0));
-    const discountAmount = Math.max(
+    const discountEnabled =
+      liveSettings?.discount?.enabled !== undefined
+        ? liveSettings.discount.enabled !== false
+        : liveSettings?.discountEnabled !== false;
+    const allowCashierManual =
+      liveSettings?.discount?.allowCashierManual !== undefined
+        ? liveSettings.discount.allowCashierManual !== false
+        : liveSettings?.allowCashierManualDiscount !== false;
+    const defaultDiscountValue = Number(liveSettings?.discount?.defaultValue ?? 0);
+    const hasAutoDiscount = discountEnabled && defaultDiscountValue > 0;
+    const canApplyDiscount =
+      formData.type === 'income' &&
+      discountEnabled &&
+      (activeUserRole === 'owner' || allowCashierManual || hasAutoDiscount);
+
+    const rawDiscount = Math.max(0, Math.round(Number(formData.discountAmount) || 0));
+    const discountAmount = canApplyDiscount ? rawDiscount : 0;
+    const rawSubtotal = Math.max(
       0,
-      Math.round(Number(formData.discountAmount) || 0),
+      Math.round(Number(formData.subtotalAmount) || Number(formData.amount) + rawDiscount),
     );
-    const subtotalAmount = Math.max(
-      numericAmount,
-      Math.round(Number(formData.subtotalAmount) || numericAmount + discountAmount),
-    );
+    const numericAmount = canApplyDiscount
+      ? Math.max(0, Math.round(Number(formData.amount) || 0))
+      : rawSubtotal;
+    const subtotalAmount = Math.max(numericAmount, rawSubtotal);
 
     setReceiptModalState({
       isDraft: true,
@@ -559,6 +597,7 @@ export default function CatatTransaksiPage({
       data: {
         ...formData,
         discountAmount,
+        discountLabel: discountAmount > 0 ? formData.discountLabel : '',
         subtotalAmount,
         totalAmount: numericAmount,
         amount: numericAmount,
@@ -804,7 +843,7 @@ export default function CatatTransaksiPage({
                 onRequestReset={handleRequestReset}
                 onResetDirect={handleConfirmReset}
                 isSubmitting={isSubmitting}
-                submitError={submitError}
+                submitError={submitError || settingsError}
                 onClearSubmitError={() => setSubmitError('')}
                 discountSettings={liveSettings?.discount}
                 userRole={activeUserRole}

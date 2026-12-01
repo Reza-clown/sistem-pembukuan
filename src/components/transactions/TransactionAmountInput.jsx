@@ -6,6 +6,7 @@ import { formatThousandDots, parseRupiahInput } from '../../utils/currency';
 export default function TransactionAmountInput({
   amount,
   onChangeAmount,
+  onClearAmount,
   flowType,
   error,
   lang,
@@ -112,7 +113,7 @@ export default function TransactionAmountInput({
         {amount > 0 && (
           <button
             type="button"
-            onClick={() => onChangeAmount(0)}
+            onClick={() => (onClearAmount ? onClearAmount() : onChangeAmount(0))}
             aria-label={copy.clearAmountLabel}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--tx-border)] bg-[var(--tx-surface-secondary)] text-[var(--tx-text-secondary)] transition-colors hover:bg-[var(--tx-border)] hover:text-[var(--tx-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)]"
           >

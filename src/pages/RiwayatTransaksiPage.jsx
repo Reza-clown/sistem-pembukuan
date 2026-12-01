@@ -47,6 +47,8 @@ import {
   sortTransactions,
 } from '../utils/transactionFilters';
 import { getWibDateKey } from '../utils/transactionValidation';
+import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
+import { normalizeTransactionDiscount } from '../lib/supabaseMappers';
 
 function HistoryPageSkeleton({ label }) {
   return (
@@ -203,7 +205,24 @@ export default function RiwayatTransaksiPage({
   }, []);
 
   useEffect(() => {
+    const syncLedger = (event) => {
+      const scope = event?.detail?.scope;
+      if (!scope || scope === 'transactions' || scope === 'all' || scope === 'reset') {
+        setTransactions(getRecentTransactions());
+        setNotifications(getSharedNotifications());
+      }
+    };
+    window.addEventListener(DATA_SYNC_EVENT, syncLedger);
+    void fetchTransactionLedger()
+      .then((res) => {
+        if (res?.transactions) {
+          setTransactions(res.transactions);
+        }
+      })
+      .catch(() => {});
+
     return () => {
+      window.removeEventListener(DATA_SYNC_EVENT, syncLedger);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
   }, []);
@@ -435,8 +454,18 @@ export default function RiwayatTransaksiPage({
         ? trx.categoryBadgeId || trx.category
         : trx.categoryBadgeEn || trx.category;
 
+    const discountInfo = normalizeTransactionDiscount(trx);
+
     setReceiptModalState({
-      data: trx,
+      data: {
+        ...trx,
+        subtotalAmount: discountInfo.subtotal,
+        subtotal: discountInfo.subtotal,
+        discountAmount: discountInfo.discountAmount,
+        discountLabel: discountInfo.discountLabel || '',
+        totalAmount: discountInfo.finalAmount,
+        amount: discountInfo.finalAmount,
+      },
       categoryLabel,
     });
   };

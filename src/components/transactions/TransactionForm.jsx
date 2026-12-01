@@ -91,6 +91,19 @@ function formatShortRupiah(amount) {
   return `Rp${num}`;
 }
 
+function buildDiscountLabel(mode, { percentValue = 0, fixedAmount = 0, isId = true }) {
+  if (mode === 'percent') {
+    const cleanPct = Math.round(Math.max(0, Math.min(100, Number(percentValue) || 0)) * 100) / 100;
+    if (cleanPct <= 0) return '';
+    return isId ? `Diskon ${cleanPct}%` : `${cleanPct}% Discount`;
+  }
+  const cleanFixed = Math.max(0, Math.round(Number(fixedAmount) || 0));
+  if (cleanFixed <= 0) return '';
+  return isId
+    ? `Potongan ${formatRupiah(cleanFixed, false)}`
+    : `${formatRupiah(cleanFixed, false)} Off`;
+}
+
 export default function TransactionForm({
   formData,
   onChangeFormData,
@@ -122,26 +135,48 @@ export default function TransactionForm({
   const [manualReceiptOpen, setManualReceiptOpen] = useState(false);
   const [discountPanelOpen, setDiscountPanelOpen] = useState(false);
   const [discountModeOverride, setDiscountModeOverride] = useState(null);
-  const [activeDiscountPresetId, setActiveDiscountPresetId] = useState(null);
   const [discountPercentInput, setDiscountPercentInput] = useState('');
+  const [discountTouchedManually, setDiscountTouchedManually] = useState(false);
   const [resetArmed, setResetArmed] = useState(false);
   const [tabSlideDir, setTabSlideDir] = useState(null);
 
-  const effectiveDiscountSettings = useMemo(
-    () => ({
-      enabled: discountSettings?.enabled !== false,
-      defaultType:
-        discountSettings?.defaultType === 'percent' ? 'percent' : 'fixed',
-      allowCashierManual: discountSettings?.allowCashierManual !== false,
-      cashierMaxPercent: Number(discountSettings?.cashierMaxPercent ?? 20),
-      cashierMaxAmount: Number(discountSettings?.cashierMaxAmount ?? 50000),
-      presets: Array.isArray(discountSettings?.presets)
-        ? discountSettings.presets
-        : [],
-    }),
-    [discountSettings],
-  );
+  const effectiveDiscountSettings = useMemo(() => {
+    const rawEnabled =
+      discountSettings?.enabled !== undefined
+        ? discountSettings.enabled !== false
+        : discountSettings?.discountEnabled !== false;
+    const defaultType =
+      discountSettings?.defaultType === 'fixed' ? 'fixed' : 'percent';
+    const rawDefaultValue = Number(discountSettings?.defaultValue ?? 0);
+    const defaultValue = Number.isFinite(rawDefaultValue)
+      ? defaultType === 'percent'
+        ? Math.max(0, Math.min(100, rawDefaultValue))
+        : Math.max(0, Math.round(rawDefaultValue))
+      : 0;
+    const rawAllowCashier =
+      discountSettings?.allowCashierManual !== undefined
+        ? discountSettings.allowCashierManual !== false
+        : discountSettings?.allowCashierManualDiscount !== false;
+    const rawMaxPct =
+      discountSettings?.cashierMaxPercent ??
+      discountSettings?.cashierMaxDiscountPercent ??
+      20;
+    return {
+      enabled: rawEnabled,
+      defaultType,
+      defaultValue,
+      allowCashierManual: rawAllowCashier,
+      cashierMaxPercent: Math.max(0, Math.min(100, Number(rawMaxPct) || 0)),
+    };
+  }, [discountSettings]);
   const isCashierRole = userRole !== 'owner';
+  const hasAutoDiscount =
+    effectiveDiscountSettings.enabled && effectiveDiscountSettings.defaultValue > 0;
+  const canManualEditDiscount =
+    effectiveDiscountSettings.enabled &&
+    (!isCashierRole || effectiveDiscountSettings.allowCashierManual);
+  const canUseDiscount =
+    formData.type === 'income' && (canManualEditDiscount || hasAutoDiscount);
   const discountInputType =
     discountModeOverride || effectiveDiscountSettings.defaultType;
 
@@ -235,8 +270,8 @@ export default function TransactionForm({
     setTabSlideDir(null);
     setDiscountPanelOpen(false);
     setDiscountModeOverride(null);
-    setActiveDiscountPresetId(null);
     setDiscountPercentInput('');
+    setDiscountTouchedManually(false);
     onChangeFormData({ type: nextType });
     setErrors({});
     setCategoryMenuOpen(false);
@@ -272,6 +307,11 @@ export default function TransactionForm({
     const validation = validateTransactionForm(
       {
         ...formData,
+        amount: syncedFinalAmount,
+        subtotalAmount:
+          formData.type === 'income' ? grossSubtotal : syncedFinalAmount,
+        discountAmount: currentDiscount,
+        discountLabel: currentDiscount > 0 ? formData.discountLabel : '',
         transactionDate: currentWib,
       },
       categories,
@@ -305,6 +345,10 @@ export default function TransactionForm({
           onPreviewReceipt();
         }
       }
+      setDiscountPanelOpen(false);
+      setDiscountModeOverride(null);
+      setDiscountPercentInput('');
+      setDiscountTouchedManually(false);
     } finally {
       submitLockRef.current = false;
     }
@@ -366,72 +410,98 @@ export default function TransactionForm({
   }, [activeCatalogMenus, formData.menuItemId, formData.productName]);
 
   const currentQty = Math.max(1, Math.round(Number(formData.qty) || 1));
-  const currentDiscount = Math.max(
+  const currentDiscount = canUseDiscount
+    ? Math.max(0, Math.round(Number(formData.discountAmount) || 0))
+    : 0;
+
+  let grossSubtotal = Math.max(
     0,
-    Math.round(Number(formData.discountAmount) || 0),
+    Math.round(Number(formData.amount) || 0) +
+      Math.max(0, Math.round(Number(formData.discountAmount) || 0)),
   );
+  if (selectedCatalogProduct) {
+    grossSubtotal = Math.max(
+      0,
+      Math.round(Number(selectedCatalogProduct.sellingPrice) || 0) * currentQty,
+    );
+  } else if (Number(formData.unitPrice) > 0) {
+    grossSubtotal = Math.max(
+      0,
+      Math.round(Number(formData.unitPrice) * currentQty),
+    );
+  } else if (Number(formData.subtotalAmount) > 0) {
+    grossSubtotal = Math.max(0, Math.round(Number(formData.subtotalAmount)));
+  }
 
-  const grossSubtotal = useMemo(() => {
-    if (selectedCatalogProduct) {
-      return Math.max(
-        0,
-        Math.round(Number(selectedCatalogProduct.sellingPrice) || 0) * currentQty,
-      );
-    }
-    if (Number(formData.unitPrice) > 0) {
-      return Math.max(
-        0,
-        Math.round(Number(formData.unitPrice) * currentQty),
-      );
-    }
-    if (Number(formData.subtotalAmount) > 0) {
-      return Math.max(0, Math.round(Number(formData.subtotalAmount)));
-    }
-    return Math.max(0, Math.round(Number(formData.amount) || 0) + currentDiscount);
-  }, [
-    selectedCatalogProduct,
-    currentQty,
-    formData.unitPrice,
-    formData.subtotalAmount,
-    formData.amount,
-    currentDiscount,
-  ]);
+  const syncedFinalAmount =
+    formData.type === 'income'
+      ? Math.max(0, grossSubtotal - currentDiscount)
+      : Math.max(0, Math.round(Number(formData.amount) || 0));
 
-  const effectiveDiscountPercent = useMemo(() => {
-    if (currentDiscount <= 0 || grossSubtotal <= 0) return 0;
-    return Math.round(((currentDiscount / grossSubtotal) * 100) * 100) / 100;
-  }, [currentDiscount, grossSubtotal]);
+  const effectiveDiscountPercent =
+    currentDiscount > 0 && grossSubtotal > 0
+      ? Math.round(((currentDiscount / grossSubtotal) * 100) * 100) / 100
+      : 0;
 
-  const cashierExceedsPercent =
+  const parsedTypedPercent =
+    discountInputType === 'percent' && discountPercentInput !== ''
+      ? Number(String(discountPercentInput).replace(',', '.'))
+      : null;
+  const maxCashierPercent = effectiveDiscountSettings.cashierMaxPercent;
+
+  const hasDiscountLimitError =
+    canManualEditDiscount &&
     isCashierRole &&
-    effectiveDiscountSettings.enabled &&
-    formData.type === 'income' &&
-    currentDiscount > 0 &&
-    effectiveDiscountPercent > effectiveDiscountSettings.cashierMaxPercent + 0.01;
+    (currentDiscount > 0 ||
+      (parsedTypedPercent !== null &&
+        Number.isFinite(parsedTypedPercent) &&
+        parsedTypedPercent > 0)) &&
+    ((parsedTypedPercent !== null &&
+      Number.isFinite(parsedTypedPercent) &&
+      parsedTypedPercent > maxCashierPercent) ||
+      (grossSubtotal > 0
+        ? (currentDiscount / grossSubtotal) * 100 > maxCashierPercent + 0.05 &&
+          !(
+            parsedTypedPercent !== null &&
+            Number.isFinite(parsedTypedPercent) &&
+            parsedTypedPercent <= maxCashierPercent
+          )
+        : currentDiscount > 0));
 
-  const cashierExceedsAmount =
-    isCashierRole &&
-    effectiveDiscountSettings.enabled &&
-    formData.type === 'income' &&
-    currentDiscount > 0 &&
-    effectiveDiscountSettings.cashierMaxAmount > 0 &&
-    currentDiscount > effectiveDiscountSettings.cashierMaxAmount;
+  const discountLimitWarning = hasDiscountLimitError
+    ? isId
+      ? `Maksimal diskon untuk Kasir adalah ${maxCashierPercent}% dari subtotal.`
+      : `Maximum discount for Cashier is ${maxCashierPercent}% of subtotal.`
+    : '';
 
-  const hasDiscountLimitError = cashierExceedsPercent || cashierExceedsAmount;
-
-  const discountLimitWarning = useMemo(() => {
-    if (!hasDiscountLimitError) return '';
-    const maxPct = effectiveDiscountSettings.cashierMaxPercent;
-    const maxAmt = effectiveDiscountSettings.cashierMaxAmount;
-    if (isId) {
-      return maxAmt > 0
-        ? `Maksimal diskon Kasir adalah ${maxPct}% atau ${formatRupiah(maxAmt, true)}`
-        : `Maksimal diskon Kasir adalah ${maxPct}%`;
+  const computeAutoDefaultDiscount = (subtotalAmount) => {
+    if (!effectiveDiscountSettings.enabled || effectiveDiscountSettings.defaultValue <= 0) {
+      return { discountAmount: 0, discountLabel: '', percentText: '' };
     }
-    return maxAmt > 0
-      ? `Maximum Cashier discount is ${maxPct}% or ${formatRupiah(maxAmt, true)}`
-      : `Maximum Cashier discount is ${maxPct}%`;
-  }, [hasDiscountLimitError, effectiveDiscountSettings, isId]);
+    if (effectiveDiscountSettings.defaultType === 'percent') {
+      const pct = Math.max(0, Math.min(100, effectiveDiscountSettings.defaultValue));
+      const amt = Math.max(
+        0,
+        Math.min(subtotalAmount, Math.round((subtotalAmount * pct) / 100)),
+      );
+      return {
+        discountAmount: amt,
+        discountLabel:
+          amt > 0 ? buildDiscountLabel('percent', { percentValue: pct, isId }) : '',
+        percentText: String(pct),
+      };
+    }
+    const amt = Math.max(
+      0,
+      Math.min(subtotalAmount, Math.round(effectiveDiscountSettings.defaultValue)),
+    );
+    return {
+      discountAmount: amt,
+      discountLabel:
+        amt > 0 ? buildDiscountLabel('fixed', { fixedAmount: amt, isId }) : '',
+      percentText: '',
+    };
+  };
 
   const resolveCategoryForProduct = (product) => {
     if (!product) return formData.category;
@@ -457,36 +527,51 @@ export default function TransactionForm({
     const unitPrice = Math.max(0, Math.round(Number(product.sellingPrice) || 0));
     const subtotalAmount = unitPrice * qty;
 
-    let resolvedDiscount = Math.round(Number(discountInput) || 0);
-    if (
-      discountLabelOverride === undefined &&
-      discountInputType === 'percent' &&
-      discountPercentInput !== ''
-    ) {
-      const pct = Math.max(0, Math.min(100, Number(discountPercentInput) || 0));
-      resolvedDiscount = Math.round((subtotalAmount * pct) / 100);
-    } else if (discountLabelOverride === undefined && activeDiscountPresetId) {
-      const matchedPreset = effectiveDiscountSettings.presets.find(
-        (p) => p.id === activeDiscountPresetId,
-      );
-      if (matchedPreset?.type === 'percent') {
-        resolvedDiscount = Math.round(
-          (subtotalAmount * Number(matchedPreset.value || 0)) / 100,
+    let resolvedDiscount = 0;
+    let resolvedLabel = '';
+
+    if (canUseDiscount) {
+      const shouldUseAutoDefault =
+        hasAutoDiscount && (!canManualEditDiscount || !discountTouchedManually);
+      if (shouldUseAutoDefault) {
+        const autoDef = computeAutoDefaultDiscount(subtotalAmount);
+        resolvedDiscount = autoDef.discountAmount;
+        resolvedLabel = autoDef.discountLabel;
+        setDiscountModeOverride(null);
+        setDiscountPercentInput(autoDef.percentText);
+        if (autoDef.discountAmount > 0) {
+          setDiscountPanelOpen(true);
+        }
+      } else if (
+        discountLabelOverride === undefined &&
+        discountInputType === 'percent' &&
+        discountPercentInput !== ''
+      ) {
+        const parsedPct = Number(String(discountPercentInput).replace(',', '.'));
+        const pct = Number.isFinite(parsedPct)
+          ? Math.max(0, Math.min(100, parsedPct))
+          : 0;
+        resolvedDiscount = Math.round((subtotalAmount * pct) / 100);
+        resolvedLabel =
+          pct > 0 ? buildDiscountLabel('percent', { percentValue: pct, isId }) : '';
+      } else {
+        resolvedDiscount = Math.max(
+          0,
+          Math.min(subtotalAmount, Math.round(Number(discountInput) || 0)),
         );
+        if (resolvedDiscount > 0) {
+          resolvedLabel =
+            discountLabelOverride !== undefined
+              ? discountLabelOverride
+              : buildDiscountLabel('fixed', { fixedAmount: resolvedDiscount, isId });
+        }
       }
     }
 
-    const discountAmount = effectiveDiscountSettings.enabled
-      ? Math.max(0, Math.min(subtotalAmount, resolvedDiscount))
-      : 0;
+    const discountAmount = Math.max(0, Math.min(subtotalAmount, resolvedDiscount));
     const totalAmount = Math.max(0, subtotalAmount - discountAmount);
     const mappedCategory = resolveCategoryForProduct(product);
-    const nextLabel =
-      discountAmount > 0
-        ? discountLabelOverride !== undefined
-          ? discountLabelOverride
-          : formData.discountLabel || ''
-        : '';
+    const nextLabel = discountAmount > 0 ? resolvedLabel : '';
 
     onChangeFormData({
       category: mappedCategory,
@@ -541,6 +626,15 @@ export default function TransactionForm({
   };
 
   const applyManualDiscountAmount = (nextDiscountRaw, nextLabel = '') => {
+    if (!canUseDiscount) {
+      onChangeFormData({
+        subtotalAmount: grossSubtotal,
+        discountAmount: 0,
+        discountLabel: '',
+        amount: grossSubtotal,
+      });
+      return;
+    }
     const clamped = Math.max(
       0,
       Math.min(grossSubtotal, Math.round(Number(nextDiscountRaw) || 0)),
@@ -566,56 +660,41 @@ export default function TransactionForm({
     clearFieldError('amount');
   };
 
-  const handleToggleDiscountPreset = (preset) => {
-    if (!preset) return;
-    if (activeDiscountPresetId === preset.id && currentDiscount > 0) {
-      setActiveDiscountPresetId(null);
-      setDiscountPercentInput('');
-      applyManualDiscountAmount(0, '');
-      return;
-    }
-
-    setActiveDiscountPresetId(preset.id);
-    if (preset.type === 'percent') {
-      const pct = Math.max(0, Math.min(100, Number(preset.value) || 0));
-      setDiscountModeOverride('percent');
-      setDiscountPercentInput(String(pct));
-      const computed = Math.round((grossSubtotal * pct) / 100);
-      applyManualDiscountAmount(computed, preset.label);
-    } else {
-      setDiscountModeOverride('fixed');
-      setDiscountPercentInput('');
-      applyManualDiscountAmount(Math.round(Number(preset.value) || 0), preset.label);
-    }
-  };
-
   const handleManualDiscountFixedChange = (rawVal) => {
-    setActiveDiscountPresetId(null);
+    setDiscountTouchedManually(true);
     setDiscountPercentInput('');
     const parsed = parseRupiahInput(rawVal);
-    applyManualDiscountAmount(parsed, '');
+    const clamped = Math.max(0, Math.min(grossSubtotal, Math.round(parsed)));
+    applyManualDiscountAmount(
+      clamped,
+      buildDiscountLabel('fixed', { fixedAmount: clamped, isId }),
+    );
   };
 
   const handleManualDiscountPercentChange = (rawVal) => {
-    setActiveDiscountPresetId(null);
-    const cleaned = String(rawVal || '').replace(/[^0-9.,]/g, '').slice(0, 5);
-    setDiscountPercentInput(cleaned);
-    const parsedPct = Number(cleaned.replace(',', '.'));
-    if (!Number.isFinite(parsedPct) || parsedPct <= 0) {
+    setDiscountTouchedManually(true);
+    const cleaned = String(rawVal || '')
+      .replace(/[^0-9.,]/g, '')
+      .replace(/,/g, '.')
+      .replace(/(\..*)\./g, '$1')
+      .slice(0, 5);
+    const parsedPct = Number(cleaned);
+    if (!cleaned || !Number.isFinite(parsedPct) || parsedPct <= 0) {
+      setDiscountPercentInput(cleaned);
       applyManualDiscountAmount(0, '');
       return;
     }
     const clampedPct = Math.max(0, Math.min(100, parsedPct));
+    setDiscountPercentInput(parsedPct > 100 ? '100' : cleaned);
     const computed = Math.round((grossSubtotal * clampedPct) / 100);
-    const pctDisplay = `${clampedPct}%`;
     applyManualDiscountAmount(
       computed,
-      isId ? `Diskon ${pctDisplay}` : `${pctDisplay} Discount`,
+      buildDiscountLabel('percent', { percentValue: clampedPct, isId }),
     );
   };
 
   const handleClearDiscount = () => {
-    setActiveDiscountPresetId(null);
+    setDiscountTouchedManually(true);
     setDiscountPercentInput('');
     setDiscountModeOverride(null);
     setDiscountPanelOpen(false);
@@ -696,7 +775,7 @@ export default function TransactionForm({
     const matchedProd = preset.matchedProd || null;
     const qty = preset.qty;
     const unitPrice = preset.unitPrice;
-    const totalAmount = preset.computedAmount;
+    const subtotalAmount = preset.computedAmount;
     const resolvedCategory = matchedProd
       ? resolveCategoryForProduct(matchedProd)
       : preset.category;
@@ -706,11 +785,16 @@ export default function TransactionForm({
         ? preset.paymentAccountId || formData.paymentAccountId || 'ACC-BCA-8821'
         : null;
 
+    const autoDef = hasAutoDiscount
+      ? computeAutoDefaultDiscount(subtotalAmount)
+      : { discountAmount: 0, discountLabel: '', percentText: '' };
+    const finalTotalAmount = Math.max(0, subtotalAmount - autoDef.discountAmount);
+
     setResetArmed(false);
-    setDiscountPanelOpen(false);
+    setDiscountTouchedManually(false);
     setDiscountModeOverride(null);
-    setActiveDiscountPresetId(null);
-    setDiscountPercentInput('');
+    setDiscountPercentInput(autoDef.percentText);
+    setDiscountPanelOpen(autoDef.discountAmount > 0);
     if (resetArmTimerRef.current) {
       window.clearTimeout(resetArmTimerRef.current);
       resetArmTimerRef.current = null;
@@ -722,11 +806,11 @@ export default function TransactionForm({
       productName: preset.productName,
       qty,
       unitPrice,
-      subtotalAmount: totalAmount,
-      discountAmount: 0,
-      discountLabel: '',
+      subtotalAmount,
+      discountAmount: autoDef.discountAmount,
+      discountLabel: autoDef.discountLabel,
       channel: preset.channel || 'Toko Fisik',
-      amount: totalAmount,
+      amount: finalTotalAmount,
       description: `Penjualan ${qty} pcs ${preset.productName}`,
       paymentMethod,
       paymentAccountId,
@@ -737,7 +821,7 @@ export default function TransactionForm({
           productName: preset.productName,
           quantity: qty,
           unitPrice,
-          discountAmount: 0,
+          discountAmount: autoDef.discountAmount,
         },
       ],
     });
@@ -756,12 +840,12 @@ export default function TransactionForm({
   );
 
   const hasValidAmount =
-    Number.isInteger(Number(formData.amount)) &&
-    (Number(formData.amount) > 0 ||
+    Number.isInteger(Number(syncedFinalAmount)) &&
+    (Number(syncedFinalAmount) > 0 ||
       (formData.type === 'income' &&
         currentDiscount > 0 &&
         grossSubtotal > 0 &&
-        Number(formData.amount) === 0));
+        Number(syncedFinalAmount) === 0));
   const hasCategory = Boolean(formData.category);
   const hasDescription = String(formData.description || '').trim().length >= 3;
   const needsBankAccount =
@@ -788,8 +872,9 @@ export default function TransactionForm({
       setManualReceiptOpen(false);
       setDiscountPanelOpen(false);
       setDiscountModeOverride(null);
-      setActiveDiscountPresetId(null);
       setDiscountPercentInput('');
+      setDiscountTouchedManually(false);
+      setDiscountTouchedManually(false);
       setErrors({});
       return;
     }
@@ -814,8 +899,8 @@ export default function TransactionForm({
     setManualReceiptOpen(false);
     setDiscountPanelOpen(false);
     setDiscountModeOverride(null);
-    setActiveDiscountPresetId(null);
     setDiscountPercentInput('');
+    setDiscountTouchedManually(false);
     setErrors({});
     if (onResetDirect) {
       onResetDirect();
@@ -1092,12 +1177,25 @@ export default function TransactionForm({
                   </div>
                 </div>
 
-                {effectiveDiscountSettings.enabled &&
+                {canUseDiscount &&
+                  canManualEditDiscount &&
                   !discountPanelOpen &&
                   currentDiscount === 0 && (
                     <button
                       type="button"
-                      onClick={() => setDiscountPanelOpen(true)}
+                      onClick={() => {
+                        setDiscountPanelOpen(true);
+                        if (hasAutoDiscount && grossSubtotal > 0) {
+                          const autoDef = computeAutoDefaultDiscount(grossSubtotal);
+                          setDiscountModeOverride(null);
+                          setDiscountPercentInput(autoDef.percentText);
+                          setDiscountTouchedManually(false);
+                          applyManualDiscountAmount(
+                            autoDef.discountAmount,
+                            autoDef.discountLabel,
+                          );
+                        }
+                      }}
                       className="btn-press inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-dashed border-[var(--tx-primary-border)] bg-[var(--tx-primary-subtle)] px-3.5 py-2 text-xs font-bold text-[var(--tx-primary-accent)] transition-colors hover:bg-[var(--tx-primary-light)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)]"
                     >
                       <Percent className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1106,8 +1204,8 @@ export default function TransactionForm({
                   )}
               </div>
 
-              {/* Compact Progressive-Disclosure Discount Panel (Income only when enabled) */}
-              {effectiveDiscountSettings.enabled &&
+              {/* Compact Progressive-Disclosure Discount Panel (Income only when permitted) */}
+              {canUseDiscount &&
                 (discountPanelOpen || currentDiscount > 0) && (
                   <div className="ai-popover-in space-y-3 rounded-2xl border border-[var(--tx-primary-border)]/75 bg-[var(--tx-surface-secondary)]/85 p-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1119,135 +1217,149 @@ export default function TransactionForm({
                         <span>{isId ? 'Diskon Transaksi' : 'Transaction Discount'}</span>
                       </span>
 
-                      <button
-                        type="button"
-                        onClick={handleClearDiscount}
-                        className="text-[11px] font-bold text-[var(--tx-danger-text)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)]"
-                      >
-                        {isId ? 'Hapus Diskon' : 'Remove Discount'}
-                      </button>
+                      {canManualEditDiscount ? (
+                        <button
+                          type="button"
+                          onClick={handleClearDiscount}
+                          className="text-[11px] font-bold text-[var(--tx-danger-text)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)]"
+                        >
+                          {isId ? 'Hapus Diskon' : 'Remove Discount'}
+                        </button>
+                      ) : (
+                        <span className="rounded-lg border border-[var(--tx-primary-border)] bg-[var(--tx-primary-light)] px-2 py-0.5 text-[10px] font-bold text-[var(--tx-primary-accent)]">
+                          {isId ? 'Otomatis' : 'Auto'}
+                        </span>
+                      )}
                     </div>
 
-                    {/* 1. Official Discount Presets from Store Settings */}
-                    {effectiveDiscountSettings.presets.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {effectiveDiscountSettings.presets.map((preset) => {
-                          const isPresetActive =
-                            activeDiscountPresetId === preset.id &&
-                            currentDiscount > 0;
-                          return (
-                            <button
-                              key={preset.id}
-                              type="button"
-                              aria-pressed={isPresetActive}
-                              onClick={() => handleToggleDiscountPreset(preset)}
-                              className={`btn-press inline-flex min-h-[32px] items-center rounded-xl border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                                isPresetActive
-                                  ? 'border-[var(--tx-primary)] bg-[var(--tx-primary-light)] text-[var(--tx-primary-accent)] ring-1 ring-[var(--tx-primary-accent)]/20'
-                                  : 'border-[var(--tx-border)] bg-[var(--tx-card-bg)] text-[var(--tx-text-primary)] hover:border-[var(--tx-primary-border)]'
-                              }`}
-                            >
-                              {preset.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
+                    {/* Manual Discount Input (Rp / % switch) or Read-Only Auto Notice */}
+                    {canManualEditDiscount ? (
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex h-10 shrink-0 items-center rounded-xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)] p-1">
+                            {[
+                              { id: 'fixed', label: 'Rp' },
+                              { id: 'percent', label: '%' },
+                            ].map((modeOpt) => {
+                              const active = discountInputType === modeOpt.id;
+                              return (
+                                <button
+                                  key={modeOpt.id}
+                                  type="button"
+                                  aria-pressed={active}
+                                  onClick={() => {
+                                    setDiscountModeOverride(modeOpt.id);
+                                    if (modeOpt.id === 'percent') {
+                                      const approxPct =
+                                        grossSubtotal > 0 && currentDiscount > 0
+                                          ? Math.round(
+                                              ((currentDiscount / grossSubtotal) *
+                                                100) *
+                                                100,
+                                            ) / 100
+                                          : 0;
+                                      setDiscountPercentInput(
+                                        approxPct > 0 ? String(approxPct) : '',
+                                      );
+                                      if (approxPct > 0) {
+                                        const recomputed = Math.round(
+                                          (grossSubtotal * approxPct) / 100,
+                                        );
+                                        applyManualDiscountAmount(
+                                          recomputed,
+                                          buildDiscountLabel('percent', {
+                                            percentValue: approxPct,
+                                            isId,
+                                          }),
+                                        );
+                                      }
+                                    } else {
+                                      setDiscountPercentInput('');
+                                      if (currentDiscount > 0) {
+                                        applyManualDiscountAmount(
+                                          currentDiscount,
+                                          buildDiscountLabel('fixed', {
+                                            fixedAmount: currentDiscount,
+                                            isId,
+                                          }),
+                                        );
+                                      }
+                                    }
+                                  }}
+                                  className={`h-full rounded-lg px-2.5 text-xs font-bold transition-colors ${
+                                    active
+                                      ? 'bg-[var(--tx-primary-light)] text-[var(--tx-primary-accent)]'
+                                      : 'text-[var(--tx-text-muted)] hover:text-[var(--tx-text-primary)]'
+                                  }`}
+                                >
+                                  {modeOpt.label}
+                                </button>
+                              );
+                            })}
+                          </div>
 
-                    {/* 2. Manual Discount Input (Rp / % switch) or Cashier Preset-Only Notice */}
-                    {isCashierRole && !effectiveDiscountSettings.allowCashierManual ? (
+                          <div
+                            className={`flex h-10 min-w-[140px] flex-1 items-center gap-2 rounded-xl border bg-[var(--tx-input-bg)] px-3 focus-within:border-[var(--tx-primary-accent)] ${
+                              hasDiscountLimitError
+                                ? 'border-[var(--tx-danger-text)]'
+                                : 'border-[var(--tx-border)]'
+                            }`}
+                          >
+                            {discountInputType === 'fixed' && (
+                              <span className="text-xs font-bold text-[var(--tx-text-secondary)]">
+                                Rp
+                              </span>
+                            )}
+                            <input
+                              id="catalog-discount-input"
+                              type="text"
+                              inputMode="decimal"
+                              aria-label={
+                                isId ? 'Input diskon manual' : 'Manual discount input'
+                              }
+                              value={
+                                discountInputType === 'percent'
+                                  ? discountPercentInput
+                                  : currentDiscount > 0
+                                    ? formatThousandDots(currentDiscount)
+                                    : ''
+                              }
+                              onChange={(e) =>
+                                discountInputType === 'percent'
+                                  ? handleManualDiscountPercentChange(e.target.value)
+                                  : handleManualDiscountFixedChange(e.target.value)
+                              }
+                              placeholder={
+                                discountInputType === 'percent'
+                                  ? isCashierRole
+                                    ? `0 - ${maxCashierPercent}`
+                                    : '0 - 100'
+                                  : '0'
+                              }
+                              className="w-full min-w-0 bg-transparent text-xs font-bold text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] focus:outline-none tabular-nums"
+                            />
+                            {discountInputType === 'percent' && (
+                              <span className="text-xs font-bold text-[var(--tx-text-secondary)]">
+                                %
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {isCashierRole && (
+                          <p className="text-[11px] font-medium text-[var(--tx-text-secondary)]">
+                            {isId
+                              ? `Maksimal diskon Kasir: ${maxCashierPercent}%`
+                              : `Max Cashier discount: ${maxCashierPercent}%`}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
                       <p className="rounded-xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)]/80 px-3 py-2 text-[11px] font-medium text-[var(--tx-text-secondary)]">
                         {isId
-                          ? 'Kasir hanya dapat memilih preset diskon dari Owner.'
-                          : 'Cashiers can only apply official discount presets from Owner.'}
+                          ? 'Mengikuti diskon otomatis dari pengaturan toko (edit manual kasir dimatikan).'
+                          : 'Following automatic discount from store settings (cashier manual edit disabled).'}
                       </p>
-                    ) : (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <div className="flex h-10 shrink-0 items-center rounded-xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)] p-1">
-                          {[
-                            { id: 'fixed', label: 'Rp' },
-                            { id: 'percent', label: '%' },
-                          ].map((modeOpt) => {
-                            const active = discountInputType === modeOpt.id;
-                            return (
-                              <button
-                                key={modeOpt.id}
-                                type="button"
-                                aria-pressed={active}
-                                onClick={() => {
-                                  setDiscountModeOverride(modeOpt.id);
-                                  setActiveDiscountPresetId(null);
-                                  if (modeOpt.id === 'percent') {
-                                    const approxPct =
-                                      grossSubtotal > 0 && currentDiscount > 0
-                                        ? Math.round(
-                                            ((currentDiscount / grossSubtotal) *
-                                              100) *
-                                              100,
-                                          ) / 100
-                                        : '';
-                                    setDiscountPercentInput(
-                                      approxPct ? String(approxPct) : '',
-                                    );
-                                  } else {
-                                    setDiscountPercentInput('');
-                                  }
-                                }}
-                                className={`h-full rounded-lg px-2.5 text-xs font-bold transition-colors ${
-                                  active
-                                    ? 'bg-[var(--tx-primary-light)] text-[var(--tx-primary-accent)]'
-                                    : 'text-[var(--tx-text-muted)] hover:text-[var(--tx-text-primary)]'
-                                }`}
-                              >
-                                {modeOpt.label}
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        <div
-                          className={`flex h-10 min-w-[140px] flex-1 items-center gap-2 rounded-xl border bg-[var(--tx-input-bg)] px-3 focus-within:border-[var(--tx-primary-accent)] ${
-                            hasDiscountLimitError
-                              ? 'border-[var(--tx-danger-text)]'
-                              : 'border-[var(--tx-border)]'
-                          }`}
-                        >
-                          {discountInputType === 'fixed' && (
-                            <span className="text-xs font-bold text-[var(--tx-text-secondary)]">
-                              Rp
-                            </span>
-                          )}
-                          <input
-                            id="catalog-discount-input"
-                            type="text"
-                            inputMode="numeric"
-                            aria-label={
-                              isId ? 'Input diskon manual' : 'Manual discount input'
-                            }
-                            value={
-                              discountInputType === 'percent'
-                                ? discountPercentInput
-                                : currentDiscount > 0
-                                  ? formatThousandDots(currentDiscount)
-                                  : ''
-                            }
-                            onChange={(e) =>
-                              discountInputType === 'percent'
-                                ? handleManualDiscountPercentChange(e.target.value)
-                                : handleManualDiscountFixedChange(e.target.value)
-                            }
-                            placeholder={
-                              discountInputType === 'percent' ? '0 - 100' : '0'
-                            }
-                            className="w-full min-w-0 bg-transparent text-xs font-bold text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] focus:outline-none tabular-nums"
-                          />
-                          {discountInputType === 'percent' && (
-                            <span className="text-xs font-bold text-[var(--tx-text-secondary)]">
-                              %
-                            </span>
-                          )}
-                        </div>
-                      </div>
                     )}
 
                     {/* 3. Real-Time Discount Calculation Breakdown */}
@@ -1278,7 +1390,7 @@ export default function TransactionForm({
                       </div>
                       <div className="flex items-center justify-between border-t border-[var(--tx-divider)] pt-1 text-xs font-extrabold text-[var(--tx-text-primary)]">
                         <span>{isId ? 'Total Bayar Akhir' : 'Final Total'}</span>
-                        <span>{formatRupiah(formData.amount, true)}</span>
+                        <span>{formatRupiah(syncedFinalAmount, true)}</span>
                       </div>
                     </div>
 
@@ -1298,20 +1410,34 @@ export default function TransactionForm({
           )}
 
           <TransactionAmountInput
-            amount={formData.amount}
+            amount={syncedFinalAmount}
             onChangeAmount={(nextAmount) => {
               const safeNext = Math.max(0, Math.round(Number(nextAmount) || 0));
-              if (currentDiscount > 0) {
-                onChangeFormData({
-                  amount: safeNext,
-                  subtotalAmount: safeNext + currentDiscount,
-                });
-              } else {
-                onChangeFormData({
-                  amount: safeNext,
-                  subtotalAmount: safeNext,
-                });
-              }
+              onChangeFormData({
+                menuItemId: null,
+                productName: '',
+                unitPrice: null,
+                menuItems: [],
+                amount: safeNext,
+                subtotalAmount: safeNext + currentDiscount,
+              });
+              clearFieldError('amount');
+            }}
+            onClearAmount={() => {
+              setDiscountPercentInput('');
+              setDiscountModeOverride(null);
+              setDiscountPanelOpen(false);
+              setDiscountTouchedManually(false);
+              onChangeFormData({
+                menuItemId: null,
+                productName: '',
+                unitPrice: null,
+                menuItems: [],
+                amount: 0,
+                subtotalAmount: 0,
+                discountAmount: 0,
+                discountLabel: '',
+              });
               clearFieldError('amount');
             }}
             flowType={formData.type}

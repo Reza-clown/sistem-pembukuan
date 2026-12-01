@@ -9,6 +9,7 @@ import {
 import {
   DATA_SYNC_EVENT,
   dbState,
+  emitDataSync,
   hydrateWorkspaceData,
   resetWorkspaceCache,
 } from '../lib/workspaceSync';
@@ -509,8 +510,20 @@ export function AuthProvider({ children }) {
         return nextPerms;
       });
     };
+    const syncSettingsFromEvent = (event) => {
+      const scope = event?.detail?.scope;
+      if (scope && scope !== 'storeSettings' && scope !== 'all' && scope !== 'reset') {
+        return;
+      }
+      setStoreSettings(dbState.storeSettings || null);
+    };
+
     window.addEventListener(DATA_SYNC_EVENT, syncPermissions);
-    return () => window.removeEventListener(DATA_SYNC_EVENT, syncPermissions);
+    window.addEventListener(DATA_SYNC_EVENT, syncSettingsFromEvent);
+    return () => {
+      window.removeEventListener(DATA_SYNC_EVENT, syncPermissions);
+      window.removeEventListener(DATA_SYNC_EVENT, syncSettingsFromEvent);
+    };
   }, [clearAuthAndWorkspaceState]);
 
   // Supabase Realtime RBAC subscription: listen to active user's profile & roles matrix changes live
@@ -650,6 +663,30 @@ export function AuthProvider({ children }) {
         (payload) => {
           if (payload?.new) {
             applyUpdatedRoleRow(payload.new);
+          }
+        },
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'store_settings',
+        },
+        (payload) => {
+          if (payload?.new) {
+            const mapped = mapStoreSettingsFromDb(payload.new);
+            dbState.storeSettings = mapped;
+            setStoreSettings(mapped);
+            try {
+              window.localStorage.setItem(
+                'pumpkinut_outlet_settings_v1',
+                JSON.stringify(mapped),
+              );
+            } catch {
+              // Ignore storage quota errors.
+            }
+            emitDataSync('storeSettings');
           }
         },
       )
