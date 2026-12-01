@@ -198,7 +198,12 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
   let points = [];
   if (chartRange === '12m') {
     const nowParts = getWibDateKey(new Date()).split('-');
-    const yearNum = Number.parseInt(nowParts[0], 10) || 2026;
+    const yearNum =
+      period === 'year_2025'
+        ? 2025
+        : period === 'year_2026'
+          ? 2026
+          : Number.parseInt(nowParts[0], 10) || 2026;
     const monthLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
     points = monthLabels.map((lbl, idx) => {
       const mKey = `${yearNum}-${String(idx + 1).padStart(2, '0')}`;
@@ -247,6 +252,19 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
     adjustedYMax,
   ];
 
+  const soldCountByProduct = new Map();
+  for (const trx of scopedTrx) {
+    if (trx.type !== 'income') continue;
+    const prodKey = String(
+      trx.menuItemId || trx.productName || trx.menuItems?.[0]?.productId || trx.menuItems?.[0]?.productName || '',
+    )
+      .trim()
+      .toLowerCase();
+    if (!prodKey) continue;
+    const trxQty = Math.max(1, Number(trx.qty || trx.menuItems?.[0]?.quantity || 1));
+    soldCountByProduct.set(prodKey, (soldCountByProduct.get(prodKey) || 0) + trxQty);
+  }
+
   const dbProducts = Array.isArray(dbState.products) ? dbState.products : [];
   const dbRecipes = Array.isArray(dbState.recipes) ? dbState.recipes : [];
   const dbInventory = Array.isArray(dbState.inventoryItems) ? dbState.inventoryItems : [];
@@ -254,9 +272,18 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
     dbProducts.length > 0
       ? [...dbProducts]
           .filter((p) => p.isActive !== false)
-          .sort((a, b) => (Number(b.monthlySold) || 0) - (Number(a.monthlySold) || 0))
+          .map((p) => {
+            const byId = soldCountByProduct.get(String(p.id || '').toLowerCase()) || 0;
+            const byName = soldCountByProduct.get(String(p.name || '').toLowerCase()) || 0;
+            const scopedSold = byId || byName;
+            return {
+              product: p,
+              soldQty: scopedSold > 0 ? scopedSold : Number(p.monthlySold) || 0,
+            };
+          })
+          .sort((a, b) => b.soldQty - a.soldQty)
           .slice(0, 6)
-          .map((p, idx) => {
+          .map(({ product: p, soldQty }, idx) => {
             const linkedRecipe = dbRecipes.find(
               (r) => r.id === p.recipeId || r.productId === p.id,
             );
@@ -278,13 +305,13 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
                   })
                 : false;
 
-            const soldQty = Number(p.monthlySold) || 0;
+            const displaySoldQty = soldQty;
             return {
               id: p.id,
               rank: idx + 1,
               name: p.name,
-              soldDisplay: String(soldQty),
-              soldCount: soldQty,
+              soldDisplay: String(displaySoldQty),
+              soldCount: displaySoldQty,
               unitId: 'Terjual',
               unitEn: 'Sold',
               price: Number(p.sellingPrice) || 0,
@@ -293,7 +320,6 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
               stockStatusEn: hasLowIngredient ? 'Low Stock' : 'In Stock',
               isLowStock: hasLowIngredient,
               highlightOrange: idx === 0,
-              iconKey: p.iconKey || 'pie',
               ingredients: recipeIngredients,
               catalogProduct: p,
             };
@@ -317,8 +343,7 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
       channel:
         trx.type === 'expense'
           ? `Beban Toko (${trx.categoryBadgeId || 'Operasional'})`
-          : 'Kasir POS',
-      iconKey: 'box',
+          : trx.channel || 'Kasir POS',
     };
   });
 

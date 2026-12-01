@@ -213,11 +213,15 @@ export function validateTransactionForm(
       : 'Description must not exceed 160 characters.';
   }
 
-  if (formData.paymentMethod !== 'cash' && formData.paymentMethod !== 'non_cash') {
+  const validMethods = ['Tunai', 'Transfer', 'ShopeePay/Transfer Shopee', 'cash', 'non_cash'];
+  if (!validMethods.includes(formData.paymentMethod)) {
     errors.paymentMethod = isId
       ? 'Pilih salah satu metode pembayaran.'
       : 'Please choose a payment method.';
-  } else if (formData.paymentMethod === 'non_cash' && !formData.paymentAccountId) {
+  } else if (
+    (formData.paymentMethod === 'Transfer' || formData.paymentMethod === 'non_cash') &&
+    !formData.paymentAccountId
+  ) {
     errors.paymentAccountId = isId
       ? 'Pilih rekening bank tujuan.'
       : 'Please choose a destination bank account.';

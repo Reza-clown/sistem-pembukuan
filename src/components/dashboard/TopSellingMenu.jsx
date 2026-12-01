@@ -121,7 +121,7 @@ export default function TopSellingMenu({
 
           <div className="my-3 flex items-center gap-3 min-w-0">
             <ProductThumbnail
-              iconKey={insights.topMenu?.iconKey || 'pie'}
+              name={insights.topMenu?.name}
               product={insights.topMenu}
               size="sm"
             />
@@ -163,7 +163,7 @@ export default function TopSellingMenu({
 
           <div className="my-3 flex items-center gap-3 min-w-0">
             <ProductThumbnail
-              iconKey={insights.lowestMenu?.iconKey || 'box'}
+              name={insights.lowestMenu?.name}
               product={insights.lowestMenu}
               size="sm"
             />

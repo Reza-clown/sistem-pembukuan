@@ -36,7 +36,15 @@ import {
   getCurrentWibDateTimeLocal,
   validateTransactionForm,
 } from '../../utils/transactionValidation';
-import { QUICK_TRANSACTION_TEMPLATES } from '../../constants/transactionData';
+import {
+  QUICK_TRANSACTION_TEMPLATES,
+  SALES_CHANNELS,
+} from '../../constants/transactionData';
+import {
+  formatRupiah,
+  formatThousandDots,
+  parseRupiahInput,
+} from '../../utils/currency';
 import {
   getProducts,
   PRODUCTS_UPDATED_EVENT,
@@ -274,38 +282,65 @@ export default function TransactionForm({
       ),
     [catalogProducts],
   );
-  const [selectedCatalogMenuId, setSelectedCatalogMenuId] = useState(
-    () => activeCatalogMenus[0]?.id || '',
-  );
-  const [selectedCatalogQty, setSelectedCatalogQty] = useState(1);
 
-  const selectedCatalogProduct = useMemo(
-    () =>
-      activeCatalogMenus.find((p) => p.id === selectedCatalogMenuId) ||
-      activeCatalogMenus[0] ||
-      null,
-    [activeCatalogMenus, selectedCatalogMenuId],
+  const selectedCatalogProduct = useMemo(() => {
+    if (!formData.menuItemId && !formData.productName) return null;
+    return (
+      activeCatalogMenus.find(
+        (p) =>
+          (formData.menuItemId && p.id === formData.menuItemId) ||
+          (formData.productName &&
+            p.name?.toLowerCase() === String(formData.productName).toLowerCase()),
+      ) || null
+    );
+  }, [activeCatalogMenus, formData.menuItemId, formData.productName]);
+
+  const currentQty = Math.max(1, Math.round(Number(formData.qty) || 1));
+  const currentDiscount = Math.max(
+    0,
+    Math.round(Number(formData.discountAmount) || 0),
   );
 
-  const applyCatalogSelection = (product, qtyInput) => {
+  const resolveCategoryForProduct = (product) => {
+    if (!product) return formData.category;
+    const expectedName = `Penjualan ${product.name}`.toLowerCase();
+    const matchedCat = categories.find(
+      (cat) =>
+        (product.category && cat.id.toLowerCase() === product.category.toLowerCase()) ||
+        cat.id.toLowerCase() === expectedName ||
+        cat.labelId?.toLowerCase() === expectedName ||
+        cat.productName?.toLowerCase() === String(product.name || '').toLowerCase(),
+    );
+    return matchedCat?.id || product.category || `Penjualan ${product.name}`;
+  };
+
+  const applyCatalogSelection = (product, qtyInput, discountInput = currentDiscount) => {
     if (!product) return;
-    const qty = Math.max(1, Math.min(50, Math.round(Number(qtyInput) || 1)));
-    const mappedCategory =
-      product.categoryId === 'minuman'
-        ? 'beverage_sales'
-        : product.categoryId === 'paket_hamper'
-          ? 'package_sales'
-          : 'food_sales';
+    const qty = Math.max(1, Math.min(999, Math.round(Number(qtyInput) || 1)));
+    const unitPrice = Math.max(0, Math.round(Number(product.sellingPrice) || 0));
+    const discountAmount = Math.max(
+      0,
+      Math.min(unitPrice * qty, Math.round(Number(discountInput) || 0)),
+    );
+    const totalAmount = Math.max(0, unitPrice * qty - discountAmount);
+    const mappedCategory = resolveCategoryForProduct(product);
+
     onChangeFormData({
       category: mappedCategory,
-      amount: product.sellingPrice * qty,
-      description: qty > 1 ? `${product.name} x${qty}` : product.name,
+      menuItemId: product.id,
+      productName: product.name,
+      qty,
+      unitPrice,
+      discountAmount,
+      amount: totalAmount,
+      description: `Penjualan ${qty} pcs ${product.name}`,
       menuItems: [
         {
           productId: product.id,
           productName: product.name,
           quantity: qty,
-          unitPrice: product.sellingPrice,
+          unitPrice,
+          discountAmount,
         },
       ],
     });
@@ -313,38 +348,119 @@ export default function TransactionForm({
     if (submitError) onClearSubmitError();
   };
 
-  const handleCatalogMenuChange = (nextId) => {
-    setSelectedCatalogMenuId(nextId);
-    const nextProduct = activeCatalogMenus.find((p) => p.id === nextId);
-    if (nextProduct) {
-      applyCatalogSelection(nextProduct, selectedCatalogQty);
-    }
+  const handleProductCardSelect = (product) => {
+    const nextQty =
+      selectedCatalogProduct?.id === product.id ? currentQty : Math.max(1, currentQty);
+    applyCatalogSelection(product, nextQty, currentDiscount);
   };
 
   const handleCatalogQtyStep = (delta) => {
-    const nextQty = Math.max(1, Math.min(50, (Number(selectedCatalogQty) || 1) + delta));
-    setSelectedCatalogQty(nextQty);
+    const nextQty = Math.max(1, Math.min(999, currentQty + delta));
     if (selectedCatalogProduct) {
-      applyCatalogSelection(selectedCatalogProduct, nextQty);
+      applyCatalogSelection(selectedCatalogProduct, nextQty, currentDiscount);
+    } else if (activeCatalogMenus[0]) {
+      applyCatalogSelection(activeCatalogMenus[0], nextQty, currentDiscount);
+    } else {
+      onChangeFormData({ qty: nextQty });
     }
   };
 
+  const handleCatalogQtyInput = (rawVal) => {
+    const digits = String(rawVal || '').replace(/\D/g, '');
+    const parsed = Math.max(1, Math.min(999, Number.parseInt(digits || '1', 10) || 1));
+    if (selectedCatalogProduct) {
+      applyCatalogSelection(selectedCatalogProduct, parsed, currentDiscount);
+    } else {
+      onChangeFormData({ qty: parsed });
+    }
+  };
+
+  const handleDiscountInputChange = (rawVal) => {
+    const parsedDiscount = parseRupiahInput(rawVal);
+    if (selectedCatalogProduct) {
+      applyCatalogSelection(selectedCatalogProduct, currentQty, parsedDiscount);
+    } else {
+      onChangeFormData({ discountAmount: parsedDiscount });
+    }
+  };
+
+  const handleCategorySelect = (cat) => {
+    clearFieldError('category');
+    setCategoryMenuOpen(false);
+
+    if (formData.type === 'income') {
+      const matchedProduct = activeCatalogMenus.find(
+        (p) =>
+          (p.category && p.category.toLowerCase() === cat.id.toLowerCase()) ||
+          `penjualan ${String(p.name || '').toLowerCase()}` === cat.id.toLowerCase() ||
+          (cat.productName &&
+            String(p.name || '').toLowerCase() === cat.productName.toLowerCase()),
+      );
+      if (matchedProduct) {
+        applyCatalogSelection(matchedProduct, currentQty, currentDiscount);
+        return;
+      }
+    }
+
+    onChangeFormData({ category: cat.id });
+  };
+
+  const handleChannelChange = (channelId) => {
+    const channelMeta = SALES_CHANNELS.find((ch) => ch.id === channelId);
+    const nextMethod = channelMeta?.defaultPaymentMethod || 'Tunai';
+    const nextAccountId =
+      nextMethod === 'Transfer'
+        ? formData.paymentAccountId || 'ACC-BCA-8821'
+        : null;
+
+    onChangeFormData({
+      channel: channelId,
+      paymentMethod: nextMethod,
+      paymentAccountId: nextAccountId,
+      paymentStatus: 'Lunas',
+    });
+    clearFieldError('paymentMethod');
+    clearFieldError('paymentAccountId');
+  };
+
   const handleApplyTemplate = (tpl) => {
+    const matchedProd = tpl.productName
+      ? activeCatalogMenus.find(
+          (p) => p.name?.toLowerCase() === tpl.productName.toLowerCase(),
+        )
+      : null;
+
     onChangeFormData({
       category: tpl.category,
+      menuItemId: matchedProd?.id || null,
+      productName: matchedProd?.name || tpl.productName || null,
+      qty: tpl.qty || 1,
+      unitPrice: matchedProd?.sellingPrice || tpl.unitPrice || null,
+      discountAmount: tpl.discountAmount || 0,
+      channel: tpl.channel || formData.channel || 'Toko Fisik',
       amount: tpl.amount,
       description: isId ? tpl.descriptionId : tpl.descriptionEn,
       customerName: isId ? tpl.customerNameId : tpl.customerNameEn,
       paymentMethod: tpl.paymentMethod,
-      paymentAccountId: tpl.paymentAccountId,
-      menuItems: [],
+      paymentAccountId: tpl.paymentAccountId || null,
+      menuItems:
+        matchedProd || tpl.productName
+          ? [
+              {
+                productId: matchedProd?.id || null,
+                productName: matchedProd?.name || tpl.productName,
+                quantity: tpl.qty || 1,
+                unitPrice: matchedProd?.sellingPrice || tpl.unitPrice || tpl.amount,
+                discountAmount: tpl.discountAmount || 0,
+              },
+            ]
+          : [],
     });
     setErrors({});
     if (submitError) onClearSubmitError();
   };
 
-  const showCatalogPicker =
-    formData.type === 'income' && activeCatalogMenus.length > 0;
+  const showCatalogPicker = formData.type === 'income';
   const tabSlideClass =
     tabSlideDir === 'to-expense'
       ? 'tx-tab-slide-right'
@@ -456,8 +572,135 @@ export default function TransactionForm({
           }}
           className={`space-y-4 overflow-x-clip ${tabSlideClass}`}
         >
-        {/* Warm Recessed Box: Nominal + Quick Presets + Menu Katalog + Kategori */}
+        {/* Warm Recessed Box: Pilih Produk (Income) + Nominal + Kategori */}
         <div className="space-y-4 rounded-2xl border border-[var(--tx-border)] bg-[var(--tx-surface-secondary)] p-4 sm:p-5">
+          {/* Pilih Produk dari Database (Income only) */}
+          {showCatalogPicker && (
+            <div className="space-y-3 rounded-2xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)] p-3.5 sm:p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="text-xs font-extrabold text-[var(--tx-text-primary)]">
+                    {isId ? 'Pilih Produk' : 'Select Product'}
+                  </span>
+                  <p className="text-[11px] text-[var(--tx-text-secondary)]">
+                    {isId
+                      ? 'Klik produk untuk otomatis menghitung kategori, nominal & deskripsi'
+                      : 'Click a product to auto-fill category, amount & description'}
+                  </p>
+                </div>
+                {selectedCatalogProduct && (
+                  <span className="rounded-full bg-[var(--tx-primary-light)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--tx-primary-accent)] tabular-nums">
+                    {selectedCatalogProduct.name} •{' '}
+                    {formatRupiah(selectedCatalogProduct.sellingPrice, true)}
+                  </span>
+                )}
+              </div>
+
+              {activeCatalogMenus.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-[var(--tx-border)] px-3 py-3 text-xs text-[var(--tx-text-muted)]">
+                  {isId
+                    ? 'Memuat daftar produk aktif dari database...'
+                    : 'Loading active menu products from database...'}
+                </p>
+              ) : (
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+                  {activeCatalogMenus.map((prod) => {
+                    const isSelected = selectedCatalogProduct?.id === prod.id;
+                    const showStock =
+                      prod.trackStock ||
+                      (prod.stockQty !== null && prod.stockQty !== undefined);
+                    return (
+                      <button
+                        key={prod.id}
+                        type="button"
+                        onClick={() => handleProductCardSelect(prod)}
+                        aria-pressed={isSelected}
+                        className={`flex flex-col items-start justify-between rounded-xl border p-2.5 text-left transition-all focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] ${
+                          isSelected
+                            ? 'border-[var(--tx-primary-accent)] bg-[var(--tx-primary-light)] ring-1 ring-[var(--tx-primary-accent)]/30 shadow-2xs'
+                            : 'border-[var(--tx-border)] bg-[var(--tx-surface-secondary)] hover:border-[var(--tx-border-hover)] hover:bg-[var(--tx-input-bg)]'
+                        }`}
+                      >
+                        <div className="w-full">
+                          <p className="truncate text-xs font-extrabold text-[var(--tx-text-primary)]">
+                            {prod.name}
+                          </p>
+                          <p className="mt-0.5 text-[11px] font-bold text-[var(--tx-primary-accent)] tabular-nums">
+                            {formatRupiah(prod.sellingPrice, true)}
+                          </p>
+                        </div>
+                        {showStock && (
+                          <span className="mt-1.5 inline-block rounded-md bg-[var(--tx-card-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--tx-text-secondary)] tabular-nums">
+                            {isId ? 'Stok:' : 'Stock:'} {prod.stockQty ?? 0}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Qty & Discount Controls */}
+              <div className="grid grid-cols-1 gap-3 border-t border-[var(--tx-divider)] pt-3 sm:grid-cols-12 sm:items-end">
+                <div className="sm:col-span-5">
+                  <label
+                    htmlFor="catalog-qty-input"
+                    className="mb-1 block text-[11px] font-bold text-[var(--tx-text-secondary)]"
+                  >
+                    {isId ? 'Jumlah (Qty)' : 'Quantity'}
+                  </label>
+                  <div className="flex h-10 items-center justify-between rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] px-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleCatalogQtyStep(-1)}
+                      aria-label={isId ? 'Kurangi jumlah' : 'Decrease qty'}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--tx-text-secondary)] hover:bg-[var(--tx-surface-secondary)] hover:text-[var(--tx-text-primary)]"
+                    >
+                      <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                    <input
+                      id="catalog-qty-input"
+                      type="text"
+                      inputMode="numeric"
+                      value={currentQty}
+                      onChange={(e) => handleCatalogQtyInput(e.target.value)}
+                      className="w-16 bg-transparent text-center text-sm font-extrabold text-[var(--tx-text-primary)] focus:outline-none tabular-nums"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleCatalogQtyStep(1)}
+                      aria-label={isId ? 'Tambah jumlah' : 'Increase qty'}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--tx-text-secondary)] hover:bg-[var(--tx-surface-secondary)] hover:text-[var(--tx-text-primary)]"
+                    >
+                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="sm:col-span-7">
+                  <label
+                    htmlFor="catalog-discount-input"
+                    className="mb-1 block text-[11px] font-bold text-[var(--tx-text-secondary)]"
+                  >
+                    {isId ? 'Diskon (Rp) — Opsional' : 'Discount (Rp) — Optional'}
+                  </label>
+                  <div className="flex h-10 items-center gap-2 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] px-3 focus-within:border-[var(--tx-primary-accent)]">
+                    <span className="text-xs font-bold text-[var(--tx-text-secondary)]">Rp</span>
+                    <input
+                      id="catalog-discount-input"
+                      type="text"
+                      inputMode="numeric"
+                      value={currentDiscount > 0 ? formatThousandDots(currentDiscount) : ''}
+                      onChange={(e) => handleDiscountInputChange(e.target.value)}
+                      placeholder="0"
+                      className="w-full min-w-0 bg-transparent text-xs font-bold text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] focus:outline-none tabular-nums"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           <TransactionAmountInput
             amount={formData.amount}
             onChangeAmount={(nextAmount) => {
@@ -475,59 +718,39 @@ export default function TransactionForm({
               showCatalogPicker ? 'md:grid-cols-2' : ''
             }`}
           >
-            {/* Pilih Menu Katalog (Income only) */}
+            {/* Channel Penjualan (Income only) */}
             {showCatalogPicker && (
               <div>
-                <div className="mb-1.5 flex items-center justify-between gap-2">
-                  <label
-                    htmlFor="catalog-menu-select"
-                    className="text-xs font-bold text-[var(--tx-text-secondary)]"
-                  >
-                    {isId ? 'Pilih Menu Katalog' : 'Catalog Menu'}
-                  </label>
-                  {formData.menuItems?.length > 0 && (
-                    <span className="rounded-full bg-[var(--tx-success-bg)] px-2 py-0.5 text-[10px] font-bold text-[var(--tx-success-text)]">
-                      {isId ? 'Resep terhubung' : 'Recipe linked'}
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] px-2.5 py-1 focus-within:border-[var(--tx-primary-accent)]">
-                  <select
-                    id="catalog-menu-select"
-                    aria-label={isId ? 'Pilih menu katalog' : 'Select catalog menu'}
-                    value={selectedCatalogProduct?.id || selectedCatalogMenuId}
-                    onChange={(e) => handleCatalogMenuChange(e.target.value)}
-                    className="h-8 min-w-0 flex-1 bg-transparent text-xs font-semibold text-[var(--tx-text-primary)] focus:outline-none"
-                  >
-                    {activeCatalogMenus.map((prod) => (
-                      <option key={prod.id} value={prod.id}>
-                        {prod.name} — {formatRupiah(prod.sellingPrice, true)}
-                      </option>
-                    ))}
-                  </select>
-
-                  <div className="flex shrink-0 items-center rounded-lg border border-[var(--tx-border)] bg-[var(--tx-surface-secondary)]">
-                    <button
-                      type="button"
-                      onClick={() => handleCatalogQtyStep(-1)}
-                      aria-label={isId ? 'Kurangi porsi' : 'Decrease qty'}
-                      className="flex h-7 w-7 items-center justify-center text-[var(--tx-text-secondary)] hover:text-[var(--tx-text-primary)]"
-                    >
-                      <Minus className="h-3 w-3" aria-hidden="true" />
-                    </button>
-                    <span className="min-w-[22px] text-center text-xs font-bold text-[var(--tx-text-primary)] tabular-nums">
-                      {selectedCatalogQty}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleCatalogQtyStep(1)}
-                      aria-label={isId ? 'Tambah porsi' : 'Increase qty'}
-                      className="flex h-7 w-7 items-center justify-center text-[var(--tx-text-secondary)] hover:text-[var(--tx-text-primary)]"
-                    >
-                      <Plus className="h-3 w-3" aria-hidden="true" />
-                    </button>
-                  </div>
+                <span
+                  id="sales-channel-group-label"
+                  className="mb-1.5 block text-xs font-bold text-[var(--tx-text-secondary)]"
+                >
+                  {isId ? 'Channel Penjualan' : 'Sales Channel'}
+                </span>
+                <div
+                  role="radiogroup"
+                  aria-labelledby="sales-channel-group-label"
+                  className="grid grid-cols-3 gap-2"
+                >
+                  {SALES_CHANNELS.map((ch) => {
+                    const active = (formData.channel || 'Toko Fisik') === ch.id;
+                    return (
+                      <button
+                        key={ch.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => handleChannelChange(ch.id)}
+                        className={`min-h-[44px] rounded-xl border px-2.5 py-2 text-center text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] ${
+                          active
+                            ? 'border-[var(--tx-primary-border)] bg-[var(--tx-primary-light)] text-[var(--tx-primary-accent)] ring-1 ring-[var(--tx-primary-accent)]/25'
+                            : 'border-[var(--tx-border)] bg-[var(--tx-input-bg)] text-[var(--tx-text-primary)] hover:bg-[var(--tx-card-bg)]'
+                        }`}
+                      >
+                        {isId ? ch.labelId : ch.labelEn}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -599,11 +822,7 @@ export default function TransactionForm({
                         >
                           <button
                             type="button"
-                            onClick={() => {
-                              onChangeFormData({ category: cat.id });
-                              clearFieldError('category');
-                              setCategoryMenuOpen(false);
-                            }}
+                            onClick={() => handleCategorySelect(cat)}
                             className={`flex min-h-[38px] w-full items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-left text-xs font-semibold transition-colors ${
                               isSelected
                                 ? 'bg-[var(--tx-primary-light)] text-[var(--tx-primary-accent)]'
@@ -666,21 +885,23 @@ export default function TransactionForm({
         {/* Middle 2-Column Row: Payment Method + Description */}
         <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
           <PaymentMethodSelector
+            flowType={formData.type}
+            channel={formData.channel || 'Toko Fisik'}
             paymentMethod={formData.paymentMethod}
             paymentAccountId={formData.paymentAccountId}
-            paymentStatus={formData.paymentStatus || 'confirmed'}
+            paymentStatus={formData.paymentStatus || 'Lunas'}
             paymentReference={formData.paymentReference || ''}
             onChangeMethod={(methodId) => {
               onChangeFormData({
                 paymentMethod: methodId,
                 paymentAccountId:
-                  methodId === 'non_cash'
+                  methodId === 'Transfer'
                     ? formData.paymentAccountId || 'ACC-BCA-8821'
                     : null,
                 paymentStatus:
-                  methodId === 'non_cash'
-                    ? formData.paymentStatus || 'confirmed'
-                    : 'confirmed',
+                  methodId !== 'Tunai'
+                    ? formData.paymentStatus || 'Lunas'
+                    : 'Lunas',
               });
               clearFieldError('paymentMethod');
               clearFieldError('paymentAccountId');

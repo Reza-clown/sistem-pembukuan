@@ -154,6 +154,33 @@ export function getPeriodBounds(
     };
   }
 
+  if (period === 'year_2026' || period === '2026') {
+    return {
+      startMs: toWibDayStartMs(2026, 1, 1),
+      endMs: toWibDayEndMs(2026, 12, 31),
+      prevStartMs: toWibDayStartMs(2025, 1, 1),
+      prevEndMs: toWibDayEndMs(2025, 12, 31),
+    };
+  }
+
+  if (period === 'year_2025' || period === '2025') {
+    return {
+      startMs: toWibDayStartMs(2025, 1, 1),
+      endMs: toWibDayEndMs(2025, 12, 31),
+      prevStartMs: null,
+      prevEndMs: null,
+    };
+  }
+
+  if (period === 'all') {
+    return {
+      startMs: Number.NEGATIVE_INFINITY,
+      endMs: Number.POSITIVE_INFINITY,
+      prevStartMs: null,
+      prevEndMs: null,
+    };
+  }
+
   if (period === 'custom') {
     const parsedStart = parseYmd(customStartDate);
     const parsedEnd = parseYmd(customEndDate);
@@ -221,6 +248,9 @@ export function getPeriodDropdownOptions(lang = 'ID', referenceDate = new Date()
 
   if (lang === 'ID') {
     return [
+      { id: 'all', label: 'Semua Periode (2025–2026)', comparisonLabel: 'seluruh data' },
+      { id: 'year_2026', label: 'Tahun 2026', comparisonLabel: 'tahun 2025' },
+      { id: 'year_2025', label: 'Tahun 2025', comparisonLabel: 'data historis 2025' },
       { id: 'today', label: 'Hari Ini', comparisonLabel: 'kemarin' },
       { id: '7d', label: '7 Hari Terakhir', comparisonLabel: '7 hari sebelumnya' },
       { id: '30d', label: '30 Hari Terakhir', comparisonLabel: '30 hari sebelumnya' },
@@ -248,6 +278,9 @@ export function getPeriodDropdownOptions(lang = 'ID', referenceDate = new Date()
   }
 
   return [
+    { id: 'all', label: 'All Periods (2025–2026)', comparisonLabel: 'all records' },
+    { id: 'year_2026', label: 'Year 2026', comparisonLabel: 'year 2025' },
+    { id: 'year_2025', label: 'Year 2025', comparisonLabel: '2025 historical' },
     { id: 'today', label: 'Today', comparisonLabel: 'yesterday' },
     { id: '7d', label: 'Last 7 Days', comparisonLabel: 'prior 7 days' },
     { id: '30d', label: 'Last 30 Days', comparisonLabel: 'prior 30 days' },
@@ -278,15 +311,23 @@ export function resolvePaymentMethodInfo(trx) {
   if (!trx) {
     return {
       filterKey: 'cash',
-      labelId: 'Tunai Laci Kasir',
+      labelId: 'Tunai (Laci Kasir)',
       labelEn: 'Cash Drawer',
     };
   }
-  if (trx.paymentMethod === 'cash') {
+  const methodRaw = String(trx.paymentMethod || '').trim().toLowerCase();
+  if (methodRaw === 'tunai' || methodRaw === 'cash' || methodRaw === 'tunai (laci kasir)') {
     return {
       filterKey: 'cash',
-      labelId: 'Tunai Laci Kasir',
+      labelId: 'Tunai (Laci Kasir)',
       labelEn: 'Cash Drawer',
+    };
+  }
+  if (methodRaw === 'shopeepay/transfer shopee' || methodRaw === 'shopee') {
+    return {
+      filterKey: 'shopee',
+      labelId: 'ShopeePay / Transfer Shopee',
+      labelEn: 'ShopeePay / Shopee Transfer',
     };
   }
   const paymentLabel = String(trx.paymentLabel || '');

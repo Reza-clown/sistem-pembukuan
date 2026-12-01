@@ -537,8 +537,8 @@ export default function PosReceiptSection({
 
               <div className="space-y-1.5 border-b border-dashed border-[var(--app-border)] pb-3 text-[11px]">
                 <div className="flex justify-between gap-2 font-semibold">
-                  <span>Pie Labu Keju Melt x2</span>
-                  <span className="tabular-nums">{formatRupiah(130000, true)}</span>
+                  <span>Brownies x2</span>
+                  <span className="tabular-nums">{formatRupiah(37000, true)}</span>
                 </div>
               </div>
 

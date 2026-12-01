@@ -17,7 +17,11 @@ import CashRegisterSummary from '../components/transactions/CashRegisterSummary'
 import RecentTransactions from '../components/transactions/RecentTransactions';
 import ReceiptPreview from '../components/transactions/ReceiptPreview';
 import { DASHBOARD_COPY } from '../constants/dashboardData';
-import { getProducts, PRODUCTS_UPDATED_EVENT } from '../services/productService';
+import {
+  fetchProducts,
+  getProducts,
+  PRODUCTS_UPDATED_EVENT,
+} from '../services/productService';
 import {
   CASHIER_SOP_ITEMS,
   NON_CASH_ACCOUNTS,
@@ -51,13 +55,19 @@ function createInitialFormState(initialType = 'income') {
   const isExpense = initialType === 'expense';
   return {
     type: isExpense ? 'expense' : 'income',
-    amount: isExpense ? 150000 : 350000,
+    amount: 0,
     transactionDate: getCurrentWibDateTimeLocal(),
-    category: isExpense ? 'raw_materials' : 'food_sales',
+    category: isExpense ? 'Bahan Baku' : 'Penjualan Brownies',
+    menuItemId: null,
+    productName: '',
+    qty: 1,
+    unitPrice: null,
+    discountAmount: 0,
+    channel: isExpense ? null : 'Toko Fisik',
     description: '',
-    paymentMethod: 'cash',
+    paymentMethod: 'Tunai',
     paymentAccountId: null,
-    paymentStatus: 'confirmed',
+    paymentStatus: 'Lunas',
     paymentReference: '',
     receiptNumber: '',
     customerName: '',
@@ -67,22 +77,7 @@ function createInitialFormState(initialType = 'income') {
 }
 
 function createClearedFormState(flowType = 'income') {
-  const isExpense = flowType === 'expense';
-  return {
-    type: isExpense ? 'expense' : 'income',
-    amount: 0,
-    transactionDate: getCurrentWibDateTimeLocal(),
-    category: isExpense ? 'raw_materials' : 'food_sales',
-    description: '',
-    paymentMethod: 'cash',
-    paymentAccountId: null,
-    paymentStatus: 'confirmed',
-    paymentReference: '',
-    receiptNumber: '',
-    customerName: '',
-    notes: '',
-    menuItems: [],
-  };
+  return createInitialFormState(flowType);
 }
 
 function TransactionPageSkeleton() {
@@ -214,7 +209,11 @@ export default function CatatTransaksiPage({
     window.addEventListener(DATA_SYNC_EVENT, syncWorkspace);
 
     let active = true;
-    Promise.all([fetchTransactionLedger(), fetchCashRegisterData()])
+    Promise.all([
+      fetchProducts(),
+      fetchTransactionLedger(),
+      fetchCashRegisterData(),
+    ])
       .then(() => {
         if (active) syncWorkspace();
       })
@@ -248,23 +247,59 @@ export default function CatatTransaksiPage({
         id: p.id,
         name: p.name,
         price: p.sellingPrice,
-        iconKey: p.iconKey,
         rawProduct: p,
       })),
     [catalogProducts],
   );
 
+  const dynamicProductCategories = useMemo(() => {
+    const baseIncome = TRANSACTION_CATEGORIES.income || [];
+    const customIncome = customCategories.income || [];
+    const seen = new Set(
+      [...baseIncome, ...customIncome].map((c) => String(c.id).toLowerCase()),
+    );
+    const derived = [];
+
+    for (const prod of catalogProducts) {
+      if (prod.isActive === false) continue;
+      const catName = String(
+        prod.category || prod.categoryId || (prod.name ? `Penjualan ${prod.name}` : ''),
+      ).trim();
+      if (!catName || seen.has(catName.toLowerCase())) continue;
+      seen.add(catName.toLowerCase());
+      derived.push({
+        id: catName,
+        productName: prod.name,
+        defaultPrice: prod.sellingPrice,
+        labelId: catName,
+        labelEn: catName,
+        badgeId: catName,
+        badgeEn: catName,
+        icon: 'Tag',
+      });
+    }
+    return derived;
+  }, [catalogProducts, customCategories]);
+
   const activeCategories = useMemo(
-    () => [
-      ...(TRANSACTION_CATEGORIES[formData.type] || []),
-      ...(customCategories[formData.type] || []),
-    ],
-    [formData.type, customCategories],
+    () =>
+      formData.type === 'income'
+        ? [
+            ...(TRANSACTION_CATEGORIES.income || []),
+            ...dynamicProductCategories,
+            ...(customCategories.income || []),
+          ]
+        : [
+            ...(TRANSACTION_CATEGORIES.expense || []),
+            ...(customCategories.expense || []),
+          ],
+    [formData.type, dynamicProductCategories, customCategories],
   );
 
   const allCategoriesMap = useMemo(() => {
     const combined = [
       ...TRANSACTION_CATEGORIES.income,
+      ...dynamicProductCategories,
       ...(customCategories.income || []),
       ...TRANSACTION_CATEGORIES.expense,
       ...(customCategories.expense || []),
@@ -274,7 +309,7 @@ export default function CatatTransaksiPage({
       map[cat.id] = cat;
     }
     return map;
-  }, [customCategories]);
+  }, [dynamicProductCategories, customCategories]);
 
   const effectiveTransactions = useMemo(
     () => (uiState === 'empty' ? [] : transactions),
@@ -310,7 +345,9 @@ export default function CatatTransaksiPage({
   const isFormDirty = useMemo(
     () =>
       Boolean(
-        formData.description.trim() ||
+        formData.amount > 0 ||
+          formData.productName ||
+          formData.description.trim() ||
           formData.receiptNumber.trim() ||
           formData.customerName.trim() ||
           formData.notes.trim(),
@@ -325,10 +362,17 @@ export default function CatatTransaksiPage({
         const nextList = getCategoriesForType(patch.type);
         next.category = nextList[0]?.id || '';
         next.menuItems = [];
-        if (prev.amount === 350000 && patch.type === 'expense') {
-          next.amount = 150000;
-        } else if (prev.amount === 150000 && patch.type === 'income') {
-          next.amount = 350000;
+        next.menuItemId = null;
+        next.productName = '';
+        next.qty = 1;
+        next.unitPrice = null;
+        next.discountAmount = 0;
+        next.amount = 0;
+        next.description = '';
+        next.channel = patch.type === 'income' ? 'Toko Fisik' : null;
+        if (patch.type === 'expense' && next.paymentMethod === 'ShopeePay/Transfer Shopee') {
+          next.paymentMethod = 'Tunai';
+          next.paymentAccountId = null;
         }
       }
       return next;
@@ -352,6 +396,8 @@ export default function CatatTransaksiPage({
         transactionDate: getCurrentWibDateTimeLocal(),
       });
       setTransactions(result.transactions);
+      setCatalogProducts(getProducts());
+      setShiftConfig(getShiftConfig());
       setNotifications(getSharedNotifications());
       if (uiState === 'empty') {
         setUiState('ready');
@@ -393,7 +439,7 @@ export default function CatatTransaksiPage({
   };
 
   const handleConfirmReset = () => {
-    setFormData(createClearedFormState());
+    setFormData((prev) => createClearedFormState(prev.type));
     setSubmitError('');
     setResetConfirmOpen(false);
     showToast(
@@ -460,13 +506,15 @@ export default function CatatTransaksiPage({
       (acc) => acc.id === formData.paymentAccountId,
     );
     const paymentLabel =
-      formData.paymentMethod === 'cash'
+      formData.paymentMethod === 'Tunai' || formData.paymentMethod === 'cash'
         ? lang === 'ID'
           ? 'Tunai (Laci Kasir)'
           : 'Cash (Drawer)'
-        : accountObj
-          ? accountObj.shortLabel
-          : 'Transfer Bank';
+        : formData.paymentMethod === 'ShopeePay/Transfer Shopee'
+          ? 'ShopeePay / Transfer Shopee'
+          : accountObj
+            ? accountObj.shortLabel
+            : 'Transfer Bank';
 
     const catObj = allCategoriesMap[formData.category];
     const numericAmount = Math.max(0, Math.round(Number(formData.amount) || 0));

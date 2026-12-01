@@ -325,11 +325,7 @@ export default function Topbar({
                           >
                             <div className="flex min-w-0 items-center gap-2.5">
                               <ProductThumbnail
-                                iconKey={
-                                  item.iconKey ||
-                                  item.rawProduct?.iconKey ||
-                                  'pie'
-                                }
+                                name={item.name}
                                 product={item.rawProduct || item}
                                 size="xs"
                               />

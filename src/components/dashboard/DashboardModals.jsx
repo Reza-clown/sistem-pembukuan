@@ -124,7 +124,7 @@ export function RecipeModal({
       <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3.5">
         <div className="flex min-w-0 items-center gap-3">
           <ProductThumbnail
-            iconKey={activeMenu.iconKey}
+            name={activeMenu.name}
             product={activeMenu.catalogProduct || activeMenu}
             size="md"
           />
@@ -240,7 +240,8 @@ export function TransactionDetailModal({
     >
       <div className="mb-4 flex items-center gap-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3.5">
         <ProductThumbnail
-          iconKey={transaction.iconKey}
+          name={transaction.product?.name || transaction.menu}
+          tone={transaction.type === 'expense' ? 'expense' : 'income'}
           product={transaction.product || null}
           size="md"
         />
@@ -347,36 +348,34 @@ export function RecordSaleModal({
   const [menuId, setMenuId] = useState(safeMenus[0]?.id || 'menu-1');
   const [quantity, setQuantity] = useState(1);
   const [customerName, setCustomerName] = useState('');
-  const [channel, setChannel] = useState('Dine-in');
-  const [paymentMethod, setPaymentMethod] = useState('Tunai Kasir');
+  const [channel, setChannel] = useState('Toko Fisik');
+  const [paymentMethod, setPaymentMethod] = useState('Tunai');
   const [cashierName, setCashierName] = useState(defaultCashierName);
   const [errorMsg, setErrorMsg] = useState('');
 
   const selectedMenu = safeMenus.find((item) => item.id === menuId) || safeMenus[0];
-  const estimatedTotal = (selectedMenu?.price || 35000) * Math.max(1, quantity);
+  const estimatedTotal = (selectedMenu?.price || 18500) * Math.max(1, quantity);
 
   const handleSubmit = (event) => {
     event.preventDefault();
     if (!customerName.trim()) {
       setErrorMsg(
         lang === 'ID'
-          ? 'Mohon isi nama pelanggan atau nomor meja.'
-          : 'Please enter a customer name or table number.',
+          ? 'Mohon isi nama pelanggan atau catatan singkat.'
+          : 'Please enter a customer name.',
       );
       return;
     }
 
     onAddSale({
-      menu:
-        quantity > 1
-          ? `${selectedMenu.name} x${quantity}`
-          : selectedMenu.name,
+      menu: `Penjualan ${quantity} pcs ${selectedMenu.name}`,
       customer: `${customerName.trim()} (${channel})`,
       amount: estimatedTotal,
+      quantity,
+      unitPrice: selectedMenu?.price || 18500,
       paymentMethod,
       cashier: cashierName,
       channel,
-      iconKey: selectedMenu.iconKey,
       product: selectedMenu.catalogProduct || selectedMenu,
     });
     onClose();
@@ -472,13 +471,18 @@ export function RecordSaleModal({
             <select
               id="pos-channel-select"
               value={channel}
-              onChange={(e) => setChannel(e.target.value)}
+              onChange={(e) => {
+                const nextCh = e.target.value;
+                setChannel(nextCh);
+                if (nextCh === 'Shopee') setPaymentMethod('ShopeePay/Transfer Shopee');
+                else if (nextCh === 'WhatsApp') setPaymentMethod('Transfer BCA');
+                else if (paymentMethod === 'ShopeePay/Transfer Shopee') setPaymentMethod('Tunai');
+              }}
               className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-medium text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             >
-              <option value="Dine-in">Dine-in</option>
-              <option value="Drive-thru">Drive-thru</option>
-              <option value="Takeaway">Takeaway</option>
-              <option value="GoFood">GoFood</option>
+              <option value="Toko Fisik">Toko Fisik</option>
+              <option value="WhatsApp">WhatsApp</option>
+              <option value="Shopee">Shopee</option>
             </select>
           </div>
 
@@ -495,10 +499,10 @@ export function RecordSaleModal({
               onChange={(e) => setPaymentMethod(e.target.value)}
               className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-medium text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             >
-              <option value="Tunai Kasir">Tunai Kasir</option>
-              <option value="Transfer BCA">Transfer BCA</option>
-              <option value="Transfer Mandiri">Transfer Mandiri</option>
-              <option value="GoFood Wallet">GoFood Wallet</option>
+              <option value="Tunai">Tunai (Laci Kasir)</option>
+              <option value="Transfer BCA">Transfer Bank BCA</option>
+              <option value="Transfer Mandiri">Transfer Bank Mandiri</option>
+              <option value="ShopeePay/Transfer Shopee">ShopeePay / Transfer Shopee</option>
             </select>
           </div>
 

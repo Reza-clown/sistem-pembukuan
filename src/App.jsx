@@ -255,14 +255,6 @@ function AppRoutes() {
             }
           />
           <Route
-            path="/integrasi-qris-bank"
-            element={
-              <ProtectedRoute lang={lang}>
-                <RootRedirect />
-              </ProtectedRoute>
-            }
-          />
-          <Route
             path="/pengaturan-gerai"
             element={
               <ProtectedRoute requiredMenu="outlet-settings" lang={lang}>

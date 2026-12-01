@@ -172,7 +172,7 @@ export default function RiwayatTransaksiPage({
   const [filterSearch, setFilterSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
-  const [period, setPeriod] = useState('month');
+  const [period, setPeriod] = useState('all');
   const [customStartDate, setCustomStartDate] = useState(() =>
     getWibDateKey(new Date()),
   );
@@ -273,6 +273,9 @@ export default function RiwayatTransaksiPage({
   );
 
   const periodShortLabel = useMemo(() => {
+    if (period === 'all') return isId ? 'SEMUA PERIODE' : 'ALL PERIODS';
+    if (period === 'year_2026') return isId ? 'TAHUN 2026' : 'YEAR 2026';
+    if (period === 'year_2025') return isId ? 'TAHUN 2025' : 'YEAR 2025';
     if (period === 'month') return isId ? 'BULAN INI' : 'THIS MONTH';
     if (period === 'last_month') return isId ? 'BULAN LALU' : 'LAST MONTH';
     if (period === 'today') return isId ? 'HARI INI' : 'TODAY';
@@ -344,7 +347,7 @@ export default function RiwayatTransaksiPage({
   const hasActiveFilters = Boolean(
     filterSearch.trim() ||
       typeFilter !== 'all' ||
-      period !== 'month' ||
+      period !== 'all' ||
       paymentFilter !== 'all' ||
       sortBy !== 'newest',
   );
@@ -353,7 +356,7 @@ export default function RiwayatTransaksiPage({
     setFilterSearch('');
     setDebouncedSearch('');
     setTypeFilter('all');
-    setPeriod('month');
+    setPeriod('all');
     setCustomStartDate(getWibDateKey(new Date()));
     setCustomEndDate(getWibDateKey(new Date()));
     setPaymentFilter('all');

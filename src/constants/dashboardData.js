@@ -25,6 +25,9 @@ export const SIDEBAR_NAVIGATION = {
 };
 
 export const PERIOD_OPTIONS = [
+  { id: 'all', labelId: 'Semua Periode (2025–2026)', labelEn: 'All Periods (2025–2026)' },
+  { id: 'year_2026', labelId: 'Tahun 2026', labelEn: 'Year 2026' },
+  { id: 'year_2025', labelId: 'Tahun 2025', labelEn: 'Year 2025' },
   { id: 'today', labelId: 'Hari Ini', labelEn: 'Today' },
   { id: '7d', labelId: '7 Hari Terakhir', labelEn: 'Last 7 Days' },
   { id: 'month', labelId: 'Bulan Ini', labelEn: 'This Month' },

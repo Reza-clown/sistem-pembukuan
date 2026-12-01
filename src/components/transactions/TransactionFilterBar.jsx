@@ -41,6 +41,7 @@ export default function TransactionFilterBar({
     { id: 'all', label: copy.paymentAll },
     { id: 'cash', label: copy.paymentCash },
     { id: 'transfer', label: copy.paymentTransfer },
+    { id: 'shopee', label: copy.paymentShopee || 'ShopeePay / Transfer Shopee' },
   ];
 
   const sortOptions = [

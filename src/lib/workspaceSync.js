@@ -47,8 +47,51 @@ function createInitialDbState() {
     helpPreferences: { bookmarkedIds: [], feedbackVotes: {} },
     dailyChecklist: { date: '', completedIds: [] },
     notifications: [],
+    monthlySummary: [],
     auditLogs: [],
   };
+}
+
+export async function fetchAllTransactionsFromSupabase(client) {
+  const pageSize = 1000;
+  const firstRes = await client
+    .from('transactions')
+    .select('*', { count: 'exact' })
+    .order('transaction_date', { ascending: false })
+    .order('id', { ascending: false })
+    .range(0, pageSize - 1);
+
+  if (firstRes.error) {
+    return { data: null, error: firstRes.error };
+  }
+
+  const allRows = [...(firstRes.data || [])];
+  const totalCount = Number(firstRes.count ?? allRows.length);
+
+  if (totalCount > pageSize && allRows.length === pageSize) {
+    const pagePromises = [];
+    for (let from = pageSize; from < totalCount; from += pageSize) {
+      pagePromises.push(
+        client
+          .from('transactions')
+          .select('*')
+          .order('transaction_date', { ascending: false })
+          .order('id', { ascending: false })
+          .range(from, Math.min(totalCount - 1, from + pageSize - 1)),
+      );
+    }
+    const extraResults = await Promise.all(pagePromises);
+    for (const res of extraResults) {
+      if (res.error) {
+        return { data: null, error: res.error };
+      }
+      if (Array.isArray(res.data)) {
+        allRows.push(...res.data);
+      }
+    }
+  }
+
+  return { data: allRows, error: null };
 }
 
 export const dbState = createInitialDbState();
@@ -247,6 +290,7 @@ export async function hydrateWorkspaceData({
         auditRes,
         profilesRes,
         accessAuditRes,
+        monthlySummaryRes,
       ] = await withSyncTimeout(
         Promise.all([
           client.from('store_settings').select('*').eq('id', 1).maybeSingle(),
@@ -273,11 +317,7 @@ export async function hydrateWorkspaceData({
             .from('transaction_categories')
             .select('*')
             .order('created_at', { ascending: true }),
-          client
-            .from('transactions')
-            .select('*')
-            .order('transaction_date', { ascending: false })
-            .limit(500),
+          fetchAllTransactionsFromSupabase(client),
           client.from('cash_register_shifts').select('*').limit(1).maybeSingle(),
           client
             .from('financial_adjustments')
@@ -324,8 +364,13 @@ export async function hydrateWorkspaceData({
             .order('created_at', { ascending: false })
             .limit(200)
             .then((res) => (res.error ? { data: [], error: null } : res)),
+          client
+            .from('monthly_finance_summary')
+            .select('*')
+            .order('periode', { ascending: true })
+            .then((res) => (res.error ? { data: [], error: null } : res)),
         ]),
-        15000,
+        30000,
         'memuat data workspace',
       );
 
@@ -448,6 +493,9 @@ export async function hydrateWorkspaceData({
         : { date: todayIso, completedIds: [] };
 
       dbState.notifications = (notifRes.data || []).map(mapNotificationFromDb);
+      dbState.monthlySummary = Array.isArray(monthlySummaryRes?.data)
+        ? monthlySummaryRes.data
+        : [];
       dbState.auditLogs = (auditRes.data || []).map(mapAuditLogFromDb);
       dbState.profiles = Array.isArray(profilesRes?.data) ? profilesRes.data : [];
       dbState.accessAuditLogs = Array.isArray(accessAuditRes?.data)

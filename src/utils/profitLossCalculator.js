@@ -72,6 +72,27 @@ export function getFinancialPeriodOptions(lang = 'ID', referenceDate = new Date(
 
   return [
     {
+      id: 'all',
+      label: isId ? 'Semua Periode (2025–2026)' : 'All Periods (2025–2026)',
+      shortLabel: isId ? '2025–2026' : 'All',
+      comparisonLabel: isId ? 'seluruh histori' : 'full history',
+      periodCode: '2025-2026',
+    },
+    {
+      id: 'year_2026',
+      label: isId ? 'Tahun 2026' : 'Year 2026',
+      shortLabel: '2026',
+      comparisonLabel: 'vs 2025',
+      periodCode: '2026',
+    },
+    {
+      id: 'year_2025',
+      label: isId ? 'Tahun 2025' : 'Year 2025',
+      shortLabel: '2025',
+      comparisonLabel: isId ? 'data 2025' : '2025 data',
+      periodCode: '2025',
+    },
+    {
       id: 'today',
       label: isId ? 'Hari Ini' : 'Today',
       shortLabel: isId ? 'Hari Ini' : 'Today',
@@ -144,12 +165,24 @@ function computeDeltaPercent(currentVal, previousVal) {
 function resolveAccountIdForLiveTransaction(trx) {
   if (!trx) return null;
   if (trx.type === 'income') {
-    if (trx.category === 'package_sales' || trx.category === 'online_sales') {
+    if (
+      trx.channel === 'Shopee' ||
+      trx.channel === 'WhatsApp' ||
+      trx.paymentMethod === 'ShopeePay/Transfer Shopee' ||
+      trx.category === 'package_sales' ||
+      trx.category === 'online_sales'
+    ) {
       return 'ACC-002';
     }
     return 'ACC-001';
   }
   const map = {
+    'Bahan Baku': 'ACC-004',
+    Kemasan: 'ACC-005',
+    'Upah Karyawan': 'ACC-006',
+    'Listrik & Gas': 'ACC-007',
+    'Ongkir & Biaya Platform': 'ACC-009',
+    'Lain-lain': 'ACC-014',
     raw_materials: 'ACC-004',
     packaging: 'ACC-005',
     staff_salary: 'ACC-006',

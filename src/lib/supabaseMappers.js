@@ -228,22 +228,25 @@ export function mapRoleFromDb(row) {
 // ─── Products, Inventory, Recipes, Stock Movements ───────────────────────────
 export function mapProductFromDb(row) {
   if (!row) return null;
+  const resolvedCategory = row.category || row.category_id || '';
   return {
     id: row.id,
     name: row.name,
     type: row.type || 'menu',
-    categoryId: row.category_id,
+    category: resolvedCategory,
+    categoryId: resolvedCategory,
     description: row.description || '',
     sellingPrice: num(row.selling_price, 0),
     hpp: num(row.hpp, 0),
     previousHpp: num(row.previous_hpp, 0),
     salesType: row.sales_type || 'ready',
+    stockQty: nullableNum(row.stock_qty),
+    trackStock: Boolean(row.track_stock),
     isActive: row.is_active !== false,
     isNewThisMonth: Boolean(row.is_new_this_month),
     monthlySold: num(row.monthly_sold, 0),
     catalogOrder: num(row.catalog_order, 999),
     recipeId: row.recipe_id || null,
-    iconKey: row.icon_key || 'pie',
     history: Array.isArray(row.history) ? row.history : [],
     createdBy: row.created_by || null,
     updatedBy: row.updated_by || null,
@@ -253,22 +256,27 @@ export function mapProductFromDb(row) {
 }
 
 export function mapProductToDb(prd) {
+  const resolvedCategory = String(
+    prd.category || prd.categoryId || 'Penjualan Brownies',
+  ).trim();
   return {
     id: prd.id || 'AUTO',
     name: prd.name,
     type: prd.type || 'menu',
-    category_id: prd.categoryId || 'kue_pastry',
+    category: resolvedCategory,
+    category_id: resolvedCategory,
     description: prd.description || null,
     selling_price: Math.max(0, Math.round(num(prd.sellingPrice, 0))),
     hpp: Math.max(0, Math.round(num(prd.hpp, 0))),
     previous_hpp: Math.max(0, Math.round(num(prd.previousHpp, 0))),
     sales_type: prd.salesType || 'ready',
+    stock_qty: nullableNum(prd.stockQty),
+    track_stock: Boolean(prd.trackStock),
     is_active: prd.isActive !== false,
     is_new_this_month: Boolean(prd.isNewThisMonth),
     monthly_sold: Math.max(0, Math.round(num(prd.monthlySold, 0))),
     catalog_order: Math.round(num(prd.catalogOrder, 999)),
     recipe_id: prd.recipeId || null,
-    icon_key: prd.iconKey || 'pie',
     history: Array.isArray(prd.history) ? prd.history : [],
     created_by: prd.createdBy || null,
     updated_by: prd.updatedBy || null,
@@ -359,7 +367,8 @@ export function mapStockMovementFromDb(row) {
   if (!row) return null;
   return {
     id: row.id,
-    inventoryItemId: row.inventory_item_id,
+    inventoryItemId: row.inventory_item_id || null,
+    menuItemId: row.menu_item_id || null,
     itemName: row.item_name,
     type: row.type,
     quantity: num(row.quantity, 0),
@@ -376,7 +385,8 @@ export function mapStockMovementFromDb(row) {
 export function mapStockMovementToDb(mov) {
   return {
     id: mov.id,
-    inventory_item_id: mov.inventoryItemId,
+    inventory_item_id: mov.inventoryItemId || null,
+    menu_item_id: mov.menuItemId || null,
     item_name: mov.itemName,
     type: mov.type,
     quantity: num(mov.quantity, 0),
@@ -390,28 +400,56 @@ export function mapStockMovementToDb(mov) {
   };
 }
 
+function normalizeDbPaymentMethod(raw) {
+  const val = String(raw || '').trim();
+  const lower = val.toLowerCase();
+  if (lower === 'tunai' || lower === 'cash' || lower === 'tunai (laci kasir)') {
+    return 'Tunai';
+  }
+  if (lower === 'shopeepay/transfer shopee' || lower === 'shopee') {
+    return 'ShopeePay/Transfer Shopee';
+  }
+  return 'Transfer';
+}
+
 // ─── Transactions ────────────────────────────────────────────────────────────
 export function mapTransactionFromDb(row) {
   if (!row) return null;
   const finalAmount = num(row.total_amount, num(row.amount, 0));
+  const paymentMethod = normalizeDbPaymentMethod(row.payment_method);
   return {
     id: row.id,
     userId: row.user_id || null,
+    createdBy: row.created_by || null,
     cashierId: row.cashier_id || '',
     cashierName: row.cashier_name || '',
     type: row.type,
     category: row.category,
-    categoryBadgeId: row.category_badge_id || '',
-    categoryBadgeEn: row.category_badge_en || '',
+    categoryBadgeId: row.category_badge_id || row.category || '',
+    categoryBadgeEn: row.category_badge_en || row.category || '',
+    menuItemId: row.menu_item_id || null,
+    productName: row.product_name || null,
+    qty: nullableNum(row.qty),
+    unitPrice: nullableNum(row.unit_price),
+    discountAmount: num(row.discount_amount, 0),
     amount: finalAmount,
-    paymentMethod: row.payment_method,
+    channel: row.channel || null,
+    paymentMethod,
+    bankAccount: row.bank_account || null,
     paymentAccountId: row.payment_account_id || null,
     paymentChannelId: row.payment_channel_id || null,
-    paymentReference: row.payment_reference || null,
-    paymentStatus: row.payment_status || 'paid',
+    paymentReference: row.payment_reference || row.reference_code || null,
+    referenceCode: row.reference_code || row.payment_reference || null,
+    paymentStatus: row.payment_status || 'Lunas',
     settlementStatus: row.settlement_status || null,
     paymentDestinationLabel: row.payment_destination_label || null,
-    paymentLabel: row.payment_label || '',
+    paymentLabel:
+      row.payment_label ||
+      (paymentMethod === 'Tunai'
+        ? 'Tunai (Laci Kasir)'
+        : paymentMethod === 'ShopeePay/Transfer Shopee'
+          ? 'ShopeePay / Transfer Shopee'
+          : 'Transfer Bank'),
     transactionDate: row.transaction_date,
     description: row.description,
     receiptNumber:
@@ -430,8 +468,14 @@ export function mapTransactionFromDb(row) {
     auditTrail: Array.isArray(row.audit_trail) ? row.audit_trail : [],
     inventoryConsumed: row.inventory_consumed || null,
     isDemoSeed: Boolean(row.is_demo_seed),
+    isHistoricalImport: Boolean(row.is_historical_import),
     subtotalAmount: num(row.subtotal_amount, finalAmount),
     totalAmount: finalAmount,
+    tahun: nullableNum(row.tahun),
+    bulan: nullableNum(row.bulan),
+    periode: row.periode || null,
+    namaHari: row.nama_hari || null,
+    isAkhirPekan: row.is_akhir_pekan,
     updatedBy: row.updated_by || null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -440,22 +484,46 @@ export function mapTransactionFromDb(row) {
 
 export function mapTransactionToDb(trx) {
   const finalAmount = Math.max(0, Math.round(num(trx.totalAmount ?? trx.amount, 0)));
-  const subtotalAmount = Math.max(0, Math.round(num(trx.subtotalAmount, finalAmount)));
+  const discountAmount = Math.max(0, Math.round(num(trx.discountAmount, 0)));
+  const subtotalAmount = Math.max(
+    0,
+    Math.round(num(trx.subtotalAmount, finalAmount + discountAmount)),
+  );
+  const paymentMethod = normalizeDbPaymentMethod(trx.paymentMethod);
+  const bankAccount =
+    paymentMethod === 'Transfer'
+      ? trx.bankAccount ||
+        (trx.paymentAccountId === 'ACC-MDR-4410'
+          ? 'Mandiri'
+          : trx.paymentAccountId === 'ACC-BCA-8821'
+            ? 'BCA'
+            : null)
+      : null;
+
   return {
     id: trx.id || 'AUTO',
     user_id: trx.userId || null,
+    created_by: trx.createdBy || null,
     cashier_id: trx.cashierId || null,
     cashier_name: trx.cashierName || null,
     type: trx.type,
     category: trx.category,
-    category_badge_id: trx.categoryBadgeId || null,
-    category_badge_en: trx.categoryBadgeEn || null,
+    category_badge_id: trx.categoryBadgeId || trx.category || null,
+    category_badge_en: trx.categoryBadgeEn || trx.category || null,
+    menu_item_id: trx.menuItemId || null,
+    product_name: trx.productName || null,
+    qty: nullableNum(trx.qty),
+    unit_price: nullableNum(trx.unitPrice),
+    discount_amount: discountAmount,
     amount: finalAmount,
-    payment_method: trx.paymentMethod === 'non_cash' ? 'non_cash' : 'cash',
-    payment_account_id: trx.paymentAccountId || null,
-    payment_channel_id: trx.paymentChannelId || null,
-    payment_reference: trx.paymentReference || null,
-    payment_status: trx.paymentStatus || 'paid',
+    channel: trx.type === 'income' ? trx.channel || null : null,
+    payment_method: paymentMethod,
+    bank_account: bankAccount,
+    payment_account_id: paymentMethod === 'Transfer' ? trx.paymentAccountId || null : null,
+    payment_channel_id: paymentMethod === 'Tunai' ? null : trx.paymentChannelId || null,
+    payment_reference: trx.paymentReference || trx.referenceCode || null,
+    reference_code: trx.referenceCode || trx.paymentReference || null,
+    payment_status: trx.paymentStatus || 'Lunas',
     settlement_status: trx.settlementStatus || null,
     payment_destination_label: trx.paymentDestinationLabel || null,
     payment_label: trx.paymentLabel || null,
@@ -474,6 +542,7 @@ export function mapTransactionToDb(trx) {
     audit_trail: Array.isArray(trx.auditTrail) ? trx.auditTrail : [],
     inventory_consumed: trx.inventoryConsumed || null,
     is_demo_seed: Boolean(trx.isDemoSeed),
+    is_historical_import: Boolean(trx.isHistoricalImport),
     subtotal_amount: subtotalAmount,
     total_amount: finalAmount,
     updated_by: trx.updatedBy || null,

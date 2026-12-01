@@ -113,7 +113,6 @@ function buildSyncedTopMenus(baseMenus = [], catalogProducts = getProducts()) {
         soldCount: Number(matched.monthlySold) || 0,
         price: Number(matched.sellingPrice) || 0,
         hpp: Number(matched.hpp) || 0,
-        iconKey: matched.iconKey || 'pie',
         catalogProduct: matched,
       }));
   }
@@ -125,7 +124,6 @@ function buildSyncedTopMenus(baseMenus = [], catalogProducts = getProducts()) {
     if (!matched) return item;
     return {
       ...item,
-      iconKey: matched.iconKey || item.iconKey,
       catalogProduct: matched,
     };
   });
@@ -155,8 +153,7 @@ function buildSyncedDashboardTransactions(catalogProducts = getProducts()) {
         channel:
           trx.type === 'expense'
             ? `Beban Toko (${trx.categoryBadgeId || 'Operasional'})`
-            : 'Kasir POS',
-        iconKey: linkedProduct?.iconKey || 'box',
+            : trx.channel || 'Kasir POS',
         product: linkedProduct,
       };
     });
@@ -190,8 +187,8 @@ export default function DashboardPage({
   const [activeMenu, setActiveMenu] = useState(
     () => location.state?.openSection || 'dashboard',
   );
-  const [period, setPeriod] = useState('year');
-  const [chartRange, setChartRange] = useState('7d');
+  const [period, setPeriod] = useState('all');
+  const [chartRange, setChartRange] = useState('12m');
   const [searchQuery, setSearchQuery] = useState('');
   const [uiState, setUiState] = useState('ready');
 
@@ -422,12 +419,27 @@ export default function DashboardPage({
 
   const handleAddSale = async (saleData) => {
     try {
+      const productCategory = saleData.product?.name
+        ? `Penjualan ${saleData.product.name}`
+        : 'Penjualan Brownies';
+      const payStr = String(saleData.paymentMethod || '');
+      const isShopee = payStr === 'ShopeePay/Transfer Shopee';
+      const isMandiri = payStr === 'Transfer Mandiri';
+      const isTransfer = payStr === 'non_cash' || payStr.startsWith('Transfer');
+      const qty = Math.max(1, Number(saleData.quantity) || 1);
+      const unitPrice = Number(saleData.unitPrice) || Math.round(Number(saleData.amount) / qty);
       const res = await createTransaction({
         type: 'income',
-        category: 'food_sales',
+        category: productCategory,
+        menuItemId: saleData.product?.id || null,
+        productName: saleData.product?.name || null,
+        qty,
+        unitPrice,
+        discountAmount: 0,
+        channel: saleData.channel || 'Toko Fisik',
         amount: saleData.amount,
-        paymentMethod: saleData.paymentMethod === 'non_cash' ? 'non_cash' : 'cash',
-        paymentAccountId: saleData.paymentMethod === 'non_cash' ? 'bca_8821' : null,
+        paymentMethod: isShopee ? 'ShopeePay/Transfer Shopee' : isTransfer ? 'Transfer' : 'Tunai',
+        paymentAccountId: isTransfer ? (isMandiri ? 'ACC-MDR-4410' : 'ACC-BCA-8821') : null,
         description: saleData.menu,
         customerName: saleData.customer,
         menuItems: saleData.product
@@ -435,8 +447,8 @@ export default function DashboardPage({
               {
                 productId: saleData.product.id,
                 productName: saleData.product.name,
-                quantity: 1,
-                unitPrice: saleData.amount,
+                quantity: qty,
+                unitPrice,
               },
             ]
           : [],

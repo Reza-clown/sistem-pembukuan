@@ -188,7 +188,7 @@ export default function HardwareAlertsSection({
             <SettingsToggleSwitch
               id="settings-notif-bank"
               label={isId ? 'Mutasi rekening bank' : 'Bank settlements'}
-              checked={Boolean(notifications.bankSettlement ?? notifications.qrisSettlement)}
+              checked={Boolean(notifications.bankSettlement)}
               onChange={(val) => onChangeNotifications({ bankSettlement: val })}
             />
             <SettingsToggleSwitch

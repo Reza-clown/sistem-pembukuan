@@ -150,7 +150,8 @@ export default function RecentTransactions({
                           className="flex items-center gap-3 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                         >
                           <ProductThumbnail
-                            iconKey={trx.iconKey}
+                            name={trx.product?.name || trx.menu}
+                            tone={isExpense ? 'expense' : 'income'}
                             product={trx.product || null}
                             size="sm"
                           />
@@ -213,7 +214,8 @@ export default function RecentTransactions({
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2.5">
                         <ProductThumbnail
-                          iconKey={trx.iconKey}
+                          name={trx.product?.name || trx.menu}
+                          tone={isExpense ? 'expense' : 'income'}
                           product={trx.product || null}
                           size="sm"
                         />
