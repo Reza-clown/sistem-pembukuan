@@ -47,6 +47,8 @@ import {
   updateOpeningCashBalance,
 } from '../services/cashRegisterService';
 import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
+import { useAuth } from '../context/authStore';
+import { normalizeRoleKey } from '../constants/permissions';
 import { useOutletSettings } from '../hooks/useOutletSettings';
 import { formatRupiah } from '../utils/currency';
 import { getCurrentWibDateTimeLocal } from '../utils/transactionValidation';
@@ -63,6 +65,8 @@ function createInitialFormState(initialType = 'income') {
     qty: 1,
     unitPrice: null,
     discountAmount: 0,
+    discountLabel: '',
+    subtotalAmount: 0,
     channel: isExpense ? null : 'Toko Fisik',
     description: '',
     paymentMethod: 'Tunai',
@@ -148,6 +152,10 @@ export default function CatatTransaksiPage({
 }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const { userIdentity, session } = useAuth();
+  const activeUserRole = normalizeRoleKey(
+    userIdentity?.roleId || session?.role || 'cashier',
+  );
   const shellCopy = DASHBOARD_COPY[lang] || DASHBOARD_COPY.ID;
   const copy = TRANSACTION_COPY[lang] || TRANSACTION_COPY.ID;
   const { settings: liveSettings } = useOutletSettings({
@@ -367,6 +375,8 @@ export default function CatatTransaksiPage({
         next.qty = 1;
         next.unitPrice = null;
         next.discountAmount = 0;
+        next.discountLabel = '';
+        next.subtotalAmount = 0;
         next.amount = 0;
         next.description = '';
         next.channel = patch.type === 'income' ? 'Toko Fisik' : null;
@@ -385,14 +395,23 @@ export default function CatatTransaksiPage({
     return created;
   };
 
-  const handleSubmitTransaction = async () => {
+  const handleSubmitTransaction = async ({ openReceiptOnSuccess = false } = {}) => {
     if (isSubmitting) return;
     setIsSubmitting(true);
     setSubmitError('');
 
     try {
+      const discountEnabled = liveSettings?.discount?.enabled !== false;
       const result = await createTransaction({
         ...formData,
+        discountAmount:
+          formData.type === 'income' && discountEnabled
+            ? formData.discountAmount
+            : 0,
+        discountLabel:
+          formData.type === 'income' && discountEnabled
+            ? formData.discountLabel
+            : '',
         transactionDate: getCurrentWibDateTimeLocal(),
       });
       setTransactions(result.transactions);
@@ -426,6 +445,9 @@ export default function CatatTransaksiPage({
       );
 
       setFormData(createClearedFormState(saved.type));
+      if (openReceiptOnSuccess) {
+        handleOpenSavedReceipt(saved);
+      }
     } catch (err) {
       setSubmitError(
         err?.message ||
@@ -518,6 +540,14 @@ export default function CatatTransaksiPage({
 
     const catObj = allCategoriesMap[formData.category];
     const numericAmount = Math.max(0, Math.round(Number(formData.amount) || 0));
+    const discountAmount = Math.max(
+      0,
+      Math.round(Number(formData.discountAmount) || 0),
+    );
+    const subtotalAmount = Math.max(
+      numericAmount,
+      Math.round(Number(formData.subtotalAmount) || numericAmount + discountAmount),
+    );
 
     setReceiptModalState({
       isDraft: true,
@@ -528,7 +558,8 @@ export default function CatatTransaksiPage({
         : '-',
       data: {
         ...formData,
-        subtotalAmount: numericAmount,
+        discountAmount,
+        subtotalAmount,
         totalAmount: numericAmount,
         amount: numericAmount,
         transactionDate: getCurrentWibDateTimeLocal(),
@@ -766,11 +797,17 @@ export default function CatatTransaksiPage({
                 onAddCategory={handleAddCategory}
                 existingTransactions={effectiveTransactions}
                 onSubmitTransaction={handleSubmitTransaction}
+                onSaveAndPrint={() =>
+                  handleSubmitTransaction({ openReceiptOnSuccess: true })
+                }
                 onPreviewReceipt={handleOpenDraftReceipt}
                 onRequestReset={handleRequestReset}
+                onResetDirect={handleConfirmReset}
                 isSubmitting={isSubmitting}
                 submitError={submitError}
                 onClearSubmitError={() => setSubmitError('')}
+                discountSettings={liveSettings?.discount}
+                userRole={activeUserRole}
                 lang={lang}
                 copy={copy}
               />

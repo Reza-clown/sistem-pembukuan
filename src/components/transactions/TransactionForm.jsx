@@ -12,6 +12,7 @@ import {
   Loader2,
   Minus,
   Package,
+  Percent,
   Plus,
   Printer,
   Receipt,
@@ -75,6 +76,21 @@ function formatCompactDateBadge(dateTimeLocal, lang = 'ID') {
   return full.replace(/\s+\d{4},/, ',');
 }
 
+function formatShortRupiah(amount) {
+  const num = Math.max(0, Math.round(Number(amount) || 0));
+  if (num >= 1000) {
+    const rb = num / 1000;
+    const formatted = Number.isInteger(rb)
+      ? String(rb)
+      : rb.toLocaleString('id-ID', {
+          minimumFractionDigits: 0,
+          maximumFractionDigits: 2,
+        });
+    return `Rp${formatted}rb`;
+  }
+  return `Rp${num}`;
+}
+
 export default function TransactionForm({
   formData,
   onChangeFormData,
@@ -82,11 +98,15 @@ export default function TransactionForm({
   onAddCategory,
   existingTransactions,
   onSubmitTransaction,
+  onSaveAndPrint,
   onPreviewReceipt,
   onRequestReset,
+  onResetDirect,
   isSubmitting,
   submitError,
   onClearSubmitError,
+  discountSettings = null,
+  userRole = 'cashier',
   lang,
   copy,
 }) {
@@ -98,14 +118,38 @@ export default function TransactionForm({
   );
   const [newCategoryName, setNewCategoryName] = useState('');
   const [categoryAddError, setCategoryAddError] = useState('');
-  const [optionalDetailsOpen, setOptionalDetailsOpen] = useState(() =>
-    Boolean(formData.receiptNumber || formData.customerName || formData.notes),
-  );
+  const [optionalDetailsOpen, setOptionalDetailsOpen] = useState(false);
+  const [manualReceiptOpen, setManualReceiptOpen] = useState(false);
+  const [discountPanelOpen, setDiscountPanelOpen] = useState(false);
+  const [discountModeOverride, setDiscountModeOverride] = useState(null);
+  const [activeDiscountPresetId, setActiveDiscountPresetId] = useState(null);
+  const [discountPercentInput, setDiscountPercentInput] = useState('');
+  const [resetArmed, setResetArmed] = useState(false);
   const [tabSlideDir, setTabSlideDir] = useState(null);
+
+  const effectiveDiscountSettings = useMemo(
+    () => ({
+      enabled: discountSettings?.enabled !== false,
+      defaultType:
+        discountSettings?.defaultType === 'percent' ? 'percent' : 'fixed',
+      allowCashierManual: discountSettings?.allowCashierManual !== false,
+      cashierMaxPercent: Number(discountSettings?.cashierMaxPercent ?? 20),
+      cashierMaxAmount: Number(discountSettings?.cashierMaxAmount ?? 50000),
+      presets: Array.isArray(discountSettings?.presets)
+        ? discountSettings.presets
+        : [],
+    }),
+    [discountSettings],
+  );
+  const isCashierRole = userRole !== 'owner';
+  const discountInputType =
+    discountModeOverride || effectiveDiscountSettings.defaultType;
 
   const categoryDropdownRef = useRef(null);
   const errorSummaryRef = useRef(null);
   const notesTextareaRef = useRef(null);
+  const receiptInputRef = useRef(null);
+  const resetArmTimerRef = useRef(null);
   const submitLockRef = useRef(false);
   const slideRafRef = useRef(null);
 
@@ -164,6 +208,14 @@ export default function TransactionForm({
     el.style.height = `${Math.min(Math.max(el.scrollHeight, 80), 160)}px`;
   }, [formData.notes]);
 
+  useEffect(() => {
+    return () => {
+      if (resetArmTimerRef.current) {
+        window.clearTimeout(resetArmTimerRef.current);
+      }
+    };
+  }, []);
+
   const clearFieldError = (field) => {
     if (errors[field]) {
       setErrors((prev) => {
@@ -181,6 +233,10 @@ export default function TransactionForm({
       window.cancelAnimationFrame(slideRafRef.current);
     }
     setTabSlideDir(null);
+    setDiscountPanelOpen(false);
+    setDiscountModeOverride(null);
+    setActiveDiscountPresetId(null);
+    setDiscountPercentInput('');
     onChangeFormData({ type: nextType });
     setErrors({});
     setCategoryMenuOpen(false);
@@ -207,9 +263,8 @@ export default function TransactionForm({
     }
   };
 
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-    if (isSubmitting || submitLockRef.current) return;
+  const handleSubmitWithMode = async (saveAndPrint = false) => {
+    if (isSubmitting || submitLockRef.current || hasDiscountLimitError) return;
 
     const currentWib = getCurrentWibDateTimeLocal();
     setLiveWibDateTime(currentWib);
@@ -229,6 +284,9 @@ export default function TransactionForm({
       if (validation.errors.receiptNumber || validation.errors.notes) {
         setOptionalDetailsOpen(true);
       }
+      if (validation.errors.receiptNumber) {
+        setManualReceiptOpen(true);
+      }
       setTimeout(() => {
         errorSummaryRef.current?.focus();
       }, 0);
@@ -236,12 +294,25 @@ export default function TransactionForm({
     }
 
     setErrors({});
+    setResetArmed(false);
     submitLockRef.current = true;
     try {
-      await onSubmitTransaction();
+      if (saveAndPrint && onSaveAndPrint) {
+        await onSaveAndPrint();
+      } else {
+        await onSubmitTransaction();
+        if (saveAndPrint && onPreviewReceipt) {
+          onPreviewReceipt();
+        }
+      }
     } finally {
       submitLockRef.current = false;
     }
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    await handleSubmitWithMode(false);
   };
 
   const errorEntries = Object.entries(errors);
@@ -259,7 +330,6 @@ export default function TransactionForm({
     CATEGORY_ICON_MAP[selectedCategory?.icon] || Store;
   const compactDateLabel = formatCompactDateBadge(liveWibDateTime, lang);
   const notesLength = (formData.notes || '').length;
-  const quickTemplates = QUICK_TRANSACTION_TEMPLATES[formData.type] || [];
 
   const [catalogProducts, setCatalogProducts] = useState(() => getProducts());
 
@@ -301,6 +371,68 @@ export default function TransactionForm({
     Math.round(Number(formData.discountAmount) || 0),
   );
 
+  const grossSubtotal = useMemo(() => {
+    if (selectedCatalogProduct) {
+      return Math.max(
+        0,
+        Math.round(Number(selectedCatalogProduct.sellingPrice) || 0) * currentQty,
+      );
+    }
+    if (Number(formData.unitPrice) > 0) {
+      return Math.max(
+        0,
+        Math.round(Number(formData.unitPrice) * currentQty),
+      );
+    }
+    if (Number(formData.subtotalAmount) > 0) {
+      return Math.max(0, Math.round(Number(formData.subtotalAmount)));
+    }
+    return Math.max(0, Math.round(Number(formData.amount) || 0) + currentDiscount);
+  }, [
+    selectedCatalogProduct,
+    currentQty,
+    formData.unitPrice,
+    formData.subtotalAmount,
+    formData.amount,
+    currentDiscount,
+  ]);
+
+  const effectiveDiscountPercent = useMemo(() => {
+    if (currentDiscount <= 0 || grossSubtotal <= 0) return 0;
+    return Math.round(((currentDiscount / grossSubtotal) * 100) * 100) / 100;
+  }, [currentDiscount, grossSubtotal]);
+
+  const cashierExceedsPercent =
+    isCashierRole &&
+    effectiveDiscountSettings.enabled &&
+    formData.type === 'income' &&
+    currentDiscount > 0 &&
+    effectiveDiscountPercent > effectiveDiscountSettings.cashierMaxPercent + 0.01;
+
+  const cashierExceedsAmount =
+    isCashierRole &&
+    effectiveDiscountSettings.enabled &&
+    formData.type === 'income' &&
+    currentDiscount > 0 &&
+    effectiveDiscountSettings.cashierMaxAmount > 0 &&
+    currentDiscount > effectiveDiscountSettings.cashierMaxAmount;
+
+  const hasDiscountLimitError = cashierExceedsPercent || cashierExceedsAmount;
+
+  const discountLimitWarning = useMemo(() => {
+    if (!hasDiscountLimitError) return '';
+    const maxPct = effectiveDiscountSettings.cashierMaxPercent;
+    const maxAmt = effectiveDiscountSettings.cashierMaxAmount;
+    if (isId) {
+      return maxAmt > 0
+        ? `Maksimal diskon Kasir adalah ${maxPct}% atau ${formatRupiah(maxAmt, true)}`
+        : `Maksimal diskon Kasir adalah ${maxPct}%`;
+    }
+    return maxAmt > 0
+      ? `Maximum Cashier discount is ${maxPct}% or ${formatRupiah(maxAmt, true)}`
+      : `Maximum Cashier discount is ${maxPct}%`;
+  }, [hasDiscountLimitError, effectiveDiscountSettings, isId]);
+
   const resolveCategoryForProduct = (product) => {
     if (!product) return formData.category;
     const expectedName = `Penjualan ${product.name}`.toLowerCase();
@@ -314,16 +446,47 @@ export default function TransactionForm({
     return matchedCat?.id || product.category || `Penjualan ${product.name}`;
   };
 
-  const applyCatalogSelection = (product, qtyInput, discountInput = currentDiscount) => {
+  const applyCatalogSelection = (
+    product,
+    qtyInput,
+    discountInput = currentDiscount,
+    discountLabelOverride = undefined,
+  ) => {
     if (!product) return;
     const qty = Math.max(1, Math.min(999, Math.round(Number(qtyInput) || 1)));
     const unitPrice = Math.max(0, Math.round(Number(product.sellingPrice) || 0));
-    const discountAmount = Math.max(
-      0,
-      Math.min(unitPrice * qty, Math.round(Number(discountInput) || 0)),
-    );
-    const totalAmount = Math.max(0, unitPrice * qty - discountAmount);
+    const subtotalAmount = unitPrice * qty;
+
+    let resolvedDiscount = Math.round(Number(discountInput) || 0);
+    if (
+      discountLabelOverride === undefined &&
+      discountInputType === 'percent' &&
+      discountPercentInput !== ''
+    ) {
+      const pct = Math.max(0, Math.min(100, Number(discountPercentInput) || 0));
+      resolvedDiscount = Math.round((subtotalAmount * pct) / 100);
+    } else if (discountLabelOverride === undefined && activeDiscountPresetId) {
+      const matchedPreset = effectiveDiscountSettings.presets.find(
+        (p) => p.id === activeDiscountPresetId,
+      );
+      if (matchedPreset?.type === 'percent') {
+        resolvedDiscount = Math.round(
+          (subtotalAmount * Number(matchedPreset.value || 0)) / 100,
+        );
+      }
+    }
+
+    const discountAmount = effectiveDiscountSettings.enabled
+      ? Math.max(0, Math.min(subtotalAmount, resolvedDiscount))
+      : 0;
+    const totalAmount = Math.max(0, subtotalAmount - discountAmount);
     const mappedCategory = resolveCategoryForProduct(product);
+    const nextLabel =
+      discountAmount > 0
+        ? discountLabelOverride !== undefined
+          ? discountLabelOverride
+          : formData.discountLabel || ''
+        : '';
 
     onChangeFormData({
       category: mappedCategory,
@@ -331,7 +494,9 @@ export default function TransactionForm({
       productName: product.name,
       qty,
       unitPrice,
+      subtotalAmount,
       discountAmount,
+      discountLabel: nextLabel,
       amount: totalAmount,
       description: `Penjualan ${qty} pcs ${product.name}`,
       menuItems: [
@@ -375,13 +540,86 @@ export default function TransactionForm({
     }
   };
 
-  const handleDiscountInputChange = (rawVal) => {
-    const parsedDiscount = parseRupiahInput(rawVal);
-    if (selectedCatalogProduct) {
-      applyCatalogSelection(selectedCatalogProduct, currentQty, parsedDiscount);
-    } else {
-      onChangeFormData({ discountAmount: parsedDiscount });
+  const applyManualDiscountAmount = (nextDiscountRaw, nextLabel = '') => {
+    const clamped = Math.max(
+      0,
+      Math.min(grossSubtotal, Math.round(Number(nextDiscountRaw) || 0)),
+    );
+    const nextTotal = Math.max(0, grossSubtotal - clamped);
+    onChangeFormData({
+      subtotalAmount: grossSubtotal,
+      discountAmount: clamped,
+      discountLabel: clamped > 0 ? nextLabel : '',
+      amount: nextTotal,
+      menuItems: selectedCatalogProduct
+        ? [
+            {
+              productId: selectedCatalogProduct.id,
+              productName: selectedCatalogProduct.name,
+              quantity: currentQty,
+              unitPrice: Math.round(Number(selectedCatalogProduct.sellingPrice) || 0),
+              discountAmount: clamped,
+            },
+          ]
+        : formData.menuItems || [],
+    });
+    clearFieldError('amount');
+  };
+
+  const handleToggleDiscountPreset = (preset) => {
+    if (!preset) return;
+    if (activeDiscountPresetId === preset.id && currentDiscount > 0) {
+      setActiveDiscountPresetId(null);
+      setDiscountPercentInput('');
+      applyManualDiscountAmount(0, '');
+      return;
     }
+
+    setActiveDiscountPresetId(preset.id);
+    if (preset.type === 'percent') {
+      const pct = Math.max(0, Math.min(100, Number(preset.value) || 0));
+      setDiscountModeOverride('percent');
+      setDiscountPercentInput(String(pct));
+      const computed = Math.round((grossSubtotal * pct) / 100);
+      applyManualDiscountAmount(computed, preset.label);
+    } else {
+      setDiscountModeOverride('fixed');
+      setDiscountPercentInput('');
+      applyManualDiscountAmount(Math.round(Number(preset.value) || 0), preset.label);
+    }
+  };
+
+  const handleManualDiscountFixedChange = (rawVal) => {
+    setActiveDiscountPresetId(null);
+    setDiscountPercentInput('');
+    const parsed = parseRupiahInput(rawVal);
+    applyManualDiscountAmount(parsed, '');
+  };
+
+  const handleManualDiscountPercentChange = (rawVal) => {
+    setActiveDiscountPresetId(null);
+    const cleaned = String(rawVal || '').replace(/[^0-9.,]/g, '').slice(0, 5);
+    setDiscountPercentInput(cleaned);
+    const parsedPct = Number(cleaned.replace(',', '.'));
+    if (!Number.isFinite(parsedPct) || parsedPct <= 0) {
+      applyManualDiscountAmount(0, '');
+      return;
+    }
+    const clampedPct = Math.max(0, Math.min(100, parsedPct));
+    const computed = Math.round((grossSubtotal * clampedPct) / 100);
+    const pctDisplay = `${clampedPct}%`;
+    applyManualDiscountAmount(
+      computed,
+      isId ? `Diskon ${pctDisplay}` : `${pctDisplay} Discount`,
+    );
+  };
+
+  const handleClearDiscount = () => {
+    setActiveDiscountPresetId(null);
+    setDiscountPercentInput('');
+    setDiscountModeOverride(null);
+    setDiscountPanelOpen(false);
+    applyManualDiscountAmount(0, '');
   };
 
   const handleCategorySelect = (cat) => {
@@ -423,44 +661,169 @@ export default function TransactionForm({
     clearFieldError('paymentAccountId');
   };
 
-  const handleApplyTemplate = (tpl) => {
-    const matchedProd = tpl.productName
-      ? activeCatalogMenus.find(
-          (p) => p.name?.toLowerCase() === tpl.productName.toLowerCase(),
-        )
-      : null;
+  const resolvedIncomePresets = useMemo(() => {
+    const rawList = QUICK_TRANSACTION_TEMPLATES.income || [];
+    return rawList.map((tpl) => {
+      const matchedProd = tpl.productName
+        ? activeCatalogMenus.find(
+            (p) =>
+              String(p.name || '').trim().toLowerCase() ===
+              tpl.productName.toLowerCase(),
+          )
+        : null;
+      const qty = Math.max(1, Math.round(Number(tpl.qty) || 1));
+      const unitPrice = matchedProd
+        ? Math.max(0, Math.round(Number(matchedProd.sellingPrice) || 0))
+        : Math.max(0, Math.round(Number(tpl.defaultUnitPrice) || 0));
+      const computedAmount = unitPrice * qty;
+      const productName = matchedProd?.name || tpl.productName;
+      const shortChannel = isId ? tpl.shortChannelId : tpl.shortChannelEn;
+
+      return {
+        ...tpl,
+        matchedProd,
+        qty,
+        unitPrice,
+        computedAmount,
+        productName,
+        shortPriceLabel: formatShortRupiah(computedAmount),
+        chipLabel: `${qty}x ${productName} • ${shortChannel}`,
+      };
+    });
+  }, [activeCatalogMenus, isId]);
+
+  const handleApplyIncomePreset = (preset) => {
+    const matchedProd = preset.matchedProd || null;
+    const qty = preset.qty;
+    const unitPrice = preset.unitPrice;
+    const totalAmount = preset.computedAmount;
+    const resolvedCategory = matchedProd
+      ? resolveCategoryForProduct(matchedProd)
+      : preset.category;
+    const paymentMethod = preset.paymentMethod || 'Tunai';
+    const paymentAccountId =
+      paymentMethod === 'Transfer'
+        ? preset.paymentAccountId || formData.paymentAccountId || 'ACC-BCA-8821'
+        : null;
+
+    setResetArmed(false);
+    setDiscountPanelOpen(false);
+    setDiscountModeOverride(null);
+    setActiveDiscountPresetId(null);
+    setDiscountPercentInput('');
+    if (resetArmTimerRef.current) {
+      window.clearTimeout(resetArmTimerRef.current);
+      resetArmTimerRef.current = null;
+    }
 
     onChangeFormData({
-      category: tpl.category,
+      category: resolvedCategory,
       menuItemId: matchedProd?.id || null,
-      productName: matchedProd?.name || tpl.productName || null,
-      qty: tpl.qty || 1,
-      unitPrice: matchedProd?.sellingPrice || tpl.unitPrice || null,
-      discountAmount: tpl.discountAmount || 0,
-      channel: tpl.channel || formData.channel || 'Toko Fisik',
-      amount: tpl.amount,
-      description: isId ? tpl.descriptionId : tpl.descriptionEn,
-      customerName: isId ? tpl.customerNameId : tpl.customerNameEn,
-      paymentMethod: tpl.paymentMethod,
-      paymentAccountId: tpl.paymentAccountId || null,
-      menuItems:
-        matchedProd || tpl.productName
-          ? [
-              {
-                productId: matchedProd?.id || null,
-                productName: matchedProd?.name || tpl.productName,
-                quantity: tpl.qty || 1,
-                unitPrice: matchedProd?.sellingPrice || tpl.unitPrice || tpl.amount,
-                discountAmount: tpl.discountAmount || 0,
-              },
-            ]
-          : [],
+      productName: preset.productName,
+      qty,
+      unitPrice,
+      subtotalAmount: totalAmount,
+      discountAmount: 0,
+      discountLabel: '',
+      channel: preset.channel || 'Toko Fisik',
+      amount: totalAmount,
+      description: `Penjualan ${qty} pcs ${preset.productName}`,
+      paymentMethod,
+      paymentAccountId,
+      paymentStatus: 'Lunas',
+      menuItems: [
+        {
+          productId: matchedProd?.id || null,
+          productName: preset.productName,
+          quantity: qty,
+          unitPrice,
+          discountAmount: 0,
+        },
+      ],
     });
     setErrors({});
     if (submitError) onClearSubmitError();
   };
 
   const showCatalogPicker = formData.type === 'income';
+  const hasResettableData = Boolean(
+    Number(formData.amount) > 0 ||
+      formData.productName ||
+      String(formData.description || '').trim() ||
+      String(formData.receiptNumber || '').trim() ||
+      String(formData.customerName || '').trim() ||
+      String(formData.notes || '').trim(),
+  );
+
+  const hasValidAmount =
+    Number.isInteger(Number(formData.amount)) &&
+    (Number(formData.amount) > 0 ||
+      (formData.type === 'income' &&
+        currentDiscount > 0 &&
+        grossSubtotal > 0 &&
+        Number(formData.amount) === 0));
+  const hasCategory = Boolean(formData.category);
+  const hasDescription = String(formData.description || '').trim().length >= 3;
+  const needsBankAccount =
+    formData.paymentMethod === 'Transfer' || formData.paymentMethod === 'non_cash';
+  const hasPaymentValid =
+    Boolean(formData.paymentMethod) &&
+    (!needsBankAccount || Boolean(formData.paymentAccountId));
+  const isFormReadyToSave =
+    hasValidAmount &&
+    hasCategory &&
+    hasDescription &&
+    hasPaymentValid &&
+    !hasDiscountLimitError;
+
+  const handleSafeResetClick = () => {
+    if (isSubmitting) return;
+    if (!hasResettableData) {
+      setResetArmed(false);
+      if (onResetDirect) {
+        onResetDirect();
+      } else {
+        onRequestReset();
+      }
+      setManualReceiptOpen(false);
+      setDiscountPanelOpen(false);
+      setDiscountModeOverride(null);
+      setActiveDiscountPresetId(null);
+      setDiscountPercentInput('');
+      setErrors({});
+      return;
+    }
+
+    if (!resetArmed) {
+      setResetArmed(true);
+      if (resetArmTimerRef.current) {
+        window.clearTimeout(resetArmTimerRef.current);
+      }
+      resetArmTimerRef.current = window.setTimeout(() => {
+        setResetArmed(false);
+        resetArmTimerRef.current = null;
+      }, 3500);
+      return;
+    }
+
+    setResetArmed(false);
+    if (resetArmTimerRef.current) {
+      window.clearTimeout(resetArmTimerRef.current);
+      resetArmTimerRef.current = null;
+    }
+    setManualReceiptOpen(false);
+    setDiscountPanelOpen(false);
+    setDiscountModeOverride(null);
+    setActiveDiscountPresetId(null);
+    setDiscountPercentInput('');
+    setErrors({});
+    if (onResetDirect) {
+      onResetDirect();
+    } else {
+      onRequestReset();
+    }
+  };
+
   const tabSlideClass =
     tabSlideDir === 'to-expense'
       ? 'tx-tab-slide-right'
@@ -560,6 +923,58 @@ export default function TransactionForm({
           </div>
         </div>
 
+        {/* Isi Cepat Row (Income mode only, directly below Pemasukan / Pengeluaran switch) */}
+        {showCatalogPicker && resolvedIncomePresets.length > 0 && (
+          <div
+            aria-label={isId ? 'Isi Cepat Transaksi' : 'Quick Fill Presets'}
+            className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-[var(--tx-border-soft)] bg-[var(--tx-surface-secondary)]/65 px-3 py-2"
+          >
+            <span className="mr-1 inline-flex items-center gap-1 text-[11px] font-bold text-[var(--tx-text-secondary)]">
+              <Zap
+                className="h-3.5 w-3.5 text-[var(--tx-primary-accent)]"
+                aria-hidden="true"
+              />
+              <span>{isId ? 'Isi Cepat:' : 'Quick Fill:'}</span>
+            </span>
+
+            {resolvedIncomePresets.map((preset) => {
+              const isApplied =
+                formData.type === 'income' &&
+                String(formData.productName || '').toLowerCase() ===
+                  String(preset.productName || '').toLowerCase() &&
+                currentQty === preset.qty &&
+                (formData.channel || 'Toko Fisik') === preset.channel &&
+                formData.paymentMethod === preset.paymentMethod &&
+                Number(formData.amount) === preset.computedAmount;
+
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => handleApplyIncomePreset(preset)}
+                  aria-pressed={isApplied}
+                  className={`btn-press inline-flex min-h-[32px] items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] ${
+                    isApplied
+                      ? 'border-[var(--tx-primary-border)] bg-[var(--tx-primary-light)] text-[var(--tx-primary-accent)] ring-1 ring-[var(--tx-primary-accent)]/20'
+                      : 'border-[var(--tx-border)] bg-[var(--tx-card-bg)] text-[var(--tx-text-primary)] hover:border-[var(--tx-primary-border)] hover:bg-[var(--tx-primary-subtle)]'
+                  }`}
+                >
+                  <span>{preset.chipLabel}</span>
+                  <span
+                    className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                      isApplied
+                        ? 'bg-[var(--tx-card-bg)] text-[var(--tx-primary-accent)]'
+                        : 'bg-[var(--tx-surface-secondary)] text-[var(--tx-text-secondary)]'
+                    }`}
+                  >
+                    {preset.shortPriceLabel}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         {/* Transitioning Form Content (preserves input state without remounting) */}
         <div
           onAnimationEnd={(event) => {
@@ -640,9 +1055,9 @@ export default function TransactionForm({
                 </div>
               )}
 
-              {/* Qty & Discount Controls */}
-              <div className="grid grid-cols-1 gap-3 border-t border-[var(--tx-divider)] pt-3 sm:grid-cols-12 sm:items-end">
-                <div className="sm:col-span-5">
+              {/* Qty & Progressive Disclosure Discount Trigger */}
+              <div className="flex flex-wrap items-end justify-between gap-3 border-t border-[var(--tx-divider)] pt-3">
+                <div className="w-full sm:w-52">
                   <label
                     htmlFor="catalog-qty-input"
                     className="mb-1 block text-[11px] font-bold text-[var(--tx-text-secondary)]"
@@ -677,34 +1092,226 @@ export default function TransactionForm({
                   </div>
                 </div>
 
-                <div className="sm:col-span-7">
-                  <label
-                    htmlFor="catalog-discount-input"
-                    className="mb-1 block text-[11px] font-bold text-[var(--tx-text-secondary)]"
-                  >
-                    {isId ? 'Diskon (Rp) — Opsional' : 'Discount (Rp) — Optional'}
-                  </label>
-                  <div className="flex h-10 items-center gap-2 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] px-3 focus-within:border-[var(--tx-primary-accent)]">
-                    <span className="text-xs font-bold text-[var(--tx-text-secondary)]">Rp</span>
-                    <input
-                      id="catalog-discount-input"
-                      type="text"
-                      inputMode="numeric"
-                      value={currentDiscount > 0 ? formatThousandDots(currentDiscount) : ''}
-                      onChange={(e) => handleDiscountInputChange(e.target.value)}
-                      placeholder="0"
-                      className="w-full min-w-0 bg-transparent text-xs font-bold text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] focus:outline-none tabular-nums"
-                    />
-                  </div>
-                </div>
+                {effectiveDiscountSettings.enabled &&
+                  !discountPanelOpen &&
+                  currentDiscount === 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setDiscountPanelOpen(true)}
+                      className="btn-press inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-dashed border-[var(--tx-primary-border)] bg-[var(--tx-primary-subtle)] px-3.5 py-2 text-xs font-bold text-[var(--tx-primary-accent)] transition-colors hover:bg-[var(--tx-primary-light)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)]"
+                    >
+                      <Percent className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{isId ? '+ Tambah Diskon' : '+ Add Discount'}</span>
+                    </button>
+                  )}
               </div>
+
+              {/* Compact Progressive-Disclosure Discount Panel (Income only when enabled) */}
+              {effectiveDiscountSettings.enabled &&
+                (discountPanelOpen || currentDiscount > 0) && (
+                  <div className="ai-popover-in space-y-3 rounded-2xl border border-[var(--tx-primary-border)]/75 bg-[var(--tx-surface-secondary)]/85 p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[var(--tx-text-primary)]">
+                        <Percent
+                          className="h-3.5 w-3.5 text-[var(--tx-primary-accent)]"
+                          aria-hidden="true"
+                        />
+                        <span>{isId ? 'Diskon Transaksi' : 'Transaction Discount'}</span>
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={handleClearDiscount}
+                        className="text-[11px] font-bold text-[var(--tx-danger-text)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)]"
+                      >
+                        {isId ? 'Hapus Diskon' : 'Remove Discount'}
+                      </button>
+                    </div>
+
+                    {/* 1. Official Discount Presets from Store Settings */}
+                    {effectiveDiscountSettings.presets.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {effectiveDiscountSettings.presets.map((preset) => {
+                          const isPresetActive =
+                            activeDiscountPresetId === preset.id &&
+                            currentDiscount > 0;
+                          return (
+                            <button
+                              key={preset.id}
+                              type="button"
+                              aria-pressed={isPresetActive}
+                              onClick={() => handleToggleDiscountPreset(preset)}
+                              className={`btn-press inline-flex min-h-[32px] items-center rounded-xl border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                                isPresetActive
+                                  ? 'border-[var(--tx-primary)] bg-[var(--tx-primary-light)] text-[var(--tx-primary-accent)] ring-1 ring-[var(--tx-primary-accent)]/20'
+                                  : 'border-[var(--tx-border)] bg-[var(--tx-card-bg)] text-[var(--tx-text-primary)] hover:border-[var(--tx-primary-border)]'
+                              }`}
+                            >
+                              {preset.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {/* 2. Manual Discount Input (Rp / % switch) or Cashier Preset-Only Notice */}
+                    {isCashierRole && !effectiveDiscountSettings.allowCashierManual ? (
+                      <p className="rounded-xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)]/80 px-3 py-2 text-[11px] font-medium text-[var(--tx-text-secondary)]">
+                        {isId
+                          ? 'Kasir hanya dapat memilih preset diskon dari Owner.'
+                          : 'Cashiers can only apply official discount presets from Owner.'}
+                      </p>
+                    ) : (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex h-10 shrink-0 items-center rounded-xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)] p-1">
+                          {[
+                            { id: 'fixed', label: 'Rp' },
+                            { id: 'percent', label: '%' },
+                          ].map((modeOpt) => {
+                            const active = discountInputType === modeOpt.id;
+                            return (
+                              <button
+                                key={modeOpt.id}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => {
+                                  setDiscountModeOverride(modeOpt.id);
+                                  setActiveDiscountPresetId(null);
+                                  if (modeOpt.id === 'percent') {
+                                    const approxPct =
+                                      grossSubtotal > 0 && currentDiscount > 0
+                                        ? Math.round(
+                                            ((currentDiscount / grossSubtotal) *
+                                              100) *
+                                              100,
+                                          ) / 100
+                                        : '';
+                                    setDiscountPercentInput(
+                                      approxPct ? String(approxPct) : '',
+                                    );
+                                  } else {
+                                    setDiscountPercentInput('');
+                                  }
+                                }}
+                                className={`h-full rounded-lg px-2.5 text-xs font-bold transition-colors ${
+                                  active
+                                    ? 'bg-[var(--tx-primary-light)] text-[var(--tx-primary-accent)]'
+                                    : 'text-[var(--tx-text-muted)] hover:text-[var(--tx-text-primary)]'
+                                }`}
+                              >
+                                {modeOpt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <div
+                          className={`flex h-10 min-w-[140px] flex-1 items-center gap-2 rounded-xl border bg-[var(--tx-input-bg)] px-3 focus-within:border-[var(--tx-primary-accent)] ${
+                            hasDiscountLimitError
+                              ? 'border-[var(--tx-danger-text)]'
+                              : 'border-[var(--tx-border)]'
+                          }`}
+                        >
+                          {discountInputType === 'fixed' && (
+                            <span className="text-xs font-bold text-[var(--tx-text-secondary)]">
+                              Rp
+                            </span>
+                          )}
+                          <input
+                            id="catalog-discount-input"
+                            type="text"
+                            inputMode="numeric"
+                            aria-label={
+                              isId ? 'Input diskon manual' : 'Manual discount input'
+                            }
+                            value={
+                              discountInputType === 'percent'
+                                ? discountPercentInput
+                                : currentDiscount > 0
+                                  ? formatThousandDots(currentDiscount)
+                                  : ''
+                            }
+                            onChange={(e) =>
+                              discountInputType === 'percent'
+                                ? handleManualDiscountPercentChange(e.target.value)
+                                : handleManualDiscountFixedChange(e.target.value)
+                            }
+                            placeholder={
+                              discountInputType === 'percent' ? '0 - 100' : '0'
+                            }
+                            className="w-full min-w-0 bg-transparent text-xs font-bold text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] focus:outline-none tabular-nums"
+                          />
+                          {discountInputType === 'percent' && (
+                            <span className="text-xs font-bold text-[var(--tx-text-secondary)]">
+                              %
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* 3. Real-Time Discount Calculation Breakdown */}
+                    <div className="space-y-1 rounded-xl border border-[var(--tx-border-soft)] bg-[var(--tx-card-bg)] px-3 py-2 text-[11px] tabular-nums">
+                      <div className="flex items-center justify-between text-[var(--tx-text-secondary)]">
+                        <span>
+                          {isId ? 'Subtotal' : 'Subtotal'}
+                          {selectedCatalogProduct
+                            ? ` (${currentQty} × ${formatRupiah(selectedCatalogProduct.sellingPrice, true)})`
+                            : ''}
+                        </span>
+                        <span className="font-semibold">
+                          {formatRupiah(grossSubtotal, true)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-[var(--tx-primary-accent)]">
+                        <span>
+                          {isId ? 'Diskon' : 'Discount'}
+                          {formData.discountLabel
+                            ? ` (${formData.discountLabel})`
+                            : effectiveDiscountPercent > 0
+                              ? ` (${effectiveDiscountPercent}%)`
+                              : ''}
+                        </span>
+                        <span className="font-bold">
+                          -{formatRupiah(currentDiscount, true)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between border-t border-[var(--tx-divider)] pt-1 text-xs font-extrabold text-[var(--tx-text-primary)]">
+                        <span>{isId ? 'Total Bayar Akhir' : 'Final Total'}</span>
+                        <span>{formatRupiah(formData.amount, true)}</span>
+                      </div>
+                    </div>
+
+                    {/* 4. Cashier Limit Inline Warning */}
+                    {hasDiscountLimitError && (
+                      <p
+                        role="alert"
+                        className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--tx-danger-text)]"
+                      >
+                        <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>{discountLimitWarning}</span>
+                      </p>
+                    )}
+                  </div>
+                )}
             </div>
           )}
 
           <TransactionAmountInput
             amount={formData.amount}
             onChangeAmount={(nextAmount) => {
-              onChangeFormData({ amount: nextAmount });
+              const safeNext = Math.max(0, Math.round(Number(nextAmount) || 0));
+              if (currentDiscount > 0) {
+                onChangeFormData({
+                  amount: safeNext,
+                  subtotalAmount: safeNext + currentDiscount,
+                });
+              } else {
+                onChangeFormData({
+                  amount: safeNext,
+                  subtotalAmount: safeNext,
+                });
+              }
               clearFieldError('amount');
             }}
             flowType={formData.type}
@@ -965,54 +1572,63 @@ export default function TransactionForm({
           </div>
         </div>
 
-        {/* Collapsible Optional Section: Nota, Pelanggan, Catatan, Preset */}
+        {/* Collapsible Optional Section: Nota & Pelanggan (Collapsed by default) */}
         {optionalDetailsOpen && (
-          <div className="anim-pop-in space-y-3.5 rounded-2xl border border-[var(--tx-border)] bg-[var(--tx-surface-secondary)]/70 p-4">
-            {quickTemplates.length > 0 && (
-              <div>
-                <p className="mb-2 text-[11px] font-bold text-[var(--tx-text-secondary)]">
-                  {isId ? 'Isi Cepat:' : 'Quick Fill:'}
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {quickTemplates.map((tpl) => {
-                    const tplDesc = isId ? tpl.descriptionId : tpl.descriptionEn;
-                    const isApplied =
-                      formData.description === tplDesc &&
-                      formData.amount === tpl.amount &&
-                      formData.category === tpl.category;
-                    return (
-                      <button
-                        key={tpl.id}
-                        type="button"
-                        onClick={() => handleApplyTemplate(tpl)}
-                        aria-pressed={isApplied}
-                        className={`min-h-[32px] rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                          isApplied
-                            ? 'border-[var(--tx-primary)] bg-[var(--tx-primary-light)] text-[var(--tx-primary-accent)]'
-                            : 'border-[var(--tx-border)] bg-[var(--tx-card-bg)] text-[var(--tx-text-primary)] hover:border-[var(--tx-border-hover)]'
-                        }`}
-                      >
-                        {isId ? tpl.labelId : tpl.labelEn}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="transaction-receipt-input"
-                  className="mb-1 block text-xs font-bold text-[var(--tx-text-secondary)]"
+          <div className="ai-popover-in space-y-3.5 rounded-2xl border border-[var(--tx-border)] bg-[var(--tx-surface-secondary)]/70 p-4">
+            {/* Auto Receipt Number Info Bar + Optional Manual Override */}
+            {!manualReceiptOpen && !formData.receiptNumber && !errors.receiptNumber ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--tx-border-soft)] bg-[var(--tx-card-bg)]/80 px-3 py-2 text-[11px]">
+                <span className="inline-flex items-center gap-1.5 font-medium text-[var(--tx-text-muted)]">
+                  <Hash className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {isId
+                      ? 'Nomor nota dibuat otomatis saat disimpan'
+                      : 'Receipt number is auto-generated on save'}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setManualReceiptOpen(true);
+                    window.requestAnimationFrame(() => {
+                      receiptInputRef.current?.focus();
+                    });
+                  }}
+                  className="font-semibold text-[var(--tx-primary-accent)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)]"
                 >
-                  {formData.type === 'expense'
-                    ? copy.receiptLabelExpense
-                    : copy.receiptLabelIncome}
-                </label>
+                  {isId ? 'Isi manual?' : 'Enter manually?'}
+                </button>
+              </div>
+            ) : (
+              <div>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="transaction-receipt-input"
+                    className="text-xs font-bold text-[var(--tx-text-secondary)]"
+                  >
+                    {formData.type === 'expense'
+                      ? copy.receiptLabelExpense
+                      : copy.receiptLabelIncome}{' '}
+                    <span className="font-medium text-[var(--tx-text-muted)]">
+                      {copy.optionalLabel}
+                    </span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setManualReceiptOpen(false);
+                      onChangeFormData({ receiptNumber: '' });
+                      clearFieldError('receiptNumber');
+                    }}
+                    className="text-[11px] font-semibold text-[var(--tx-primary-accent)] hover:underline"
+                  >
+                    {isId ? 'Gunakan otomatis' : 'Use automatic'}
+                  </button>
+                </div>
                 <div className="flex h-10 items-center gap-2 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] px-3">
                   <Hash className="h-3.5 w-3.5 shrink-0 text-[var(--tx-text-muted)]" aria-hidden="true" />
                   <input
+                    ref={receiptInputRef}
                     id="transaction-receipt-input"
                     name="receiptNumber"
                     type="text"
@@ -1022,11 +1638,7 @@ export default function TransactionForm({
                       onChangeFormData({ receiptNumber: e.target.value });
                       clearFieldError('receiptNumber');
                     }}
-                    placeholder={
-                      isId
-                        ? 'Otomatis dibuat saat disimpan'
-                        : 'Auto-generated on save'
-                    }
+                    placeholder={copy.receiptPlaceholder}
                     className="w-full min-w-0 bg-transparent text-xs text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] focus:outline-none tabular-nums"
                   />
                 </div>
@@ -1036,35 +1648,39 @@ export default function TransactionForm({
                   </p>
                 )}
               </div>
+            )}
 
-              <div>
-                <label
-                  htmlFor="transaction-customer-input"
-                  className="mb-1 block text-xs font-bold text-[var(--tx-text-secondary)]"
-                >
-                  {formData.type === 'expense'
-                    ? copy.customerLabelExpense
-                    : copy.customerLabelIncome}
-                </label>
-                <div className="flex h-10 items-center gap-2 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] px-3">
-                  <User className="h-3.5 w-3.5 shrink-0 text-[var(--tx-text-muted)]" aria-hidden="true" />
-                  <input
-                    id="transaction-customer-input"
-                    name="customerName"
-                    type="text"
-                    maxLength={80}
-                    value={formData.customerName}
-                    onChange={(e) =>
-                      onChangeFormData({ customerName: e.target.value })
-                    }
-                    placeholder={
-                      formData.type === 'income'
-                        ? copy.customerPlaceholderIncome
-                        : copy.customerPlaceholderExpense
-                    }
-                    className="w-full min-w-0 bg-transparent text-xs text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] focus:outline-none"
-                  />
-                </div>
+            {/* 2 Clean Optional Fields: Pelanggan & Catatan Tambahan */}
+            <div>
+              <label
+                htmlFor="transaction-customer-input"
+                className="mb-1 block text-xs font-bold text-[var(--tx-text-secondary)]"
+              >
+                {formData.type === 'expense'
+                  ? copy.customerLabelExpense
+                  : copy.customerLabelIncome}{' '}
+                <span className="font-medium text-[var(--tx-text-muted)]">
+                  {copy.optionalLabel}
+                </span>
+              </label>
+              <div className="flex h-10 items-center gap-2 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] px-3 focus-within:border-[var(--tx-primary-accent)]">
+                <User className="h-3.5 w-3.5 shrink-0 text-[var(--tx-text-muted)]" aria-hidden="true" />
+                <input
+                  id="transaction-customer-input"
+                  name="customerName"
+                  type="text"
+                  maxLength={80}
+                  value={formData.customerName}
+                  onChange={(e) =>
+                    onChangeFormData({ customerName: e.target.value })
+                  }
+                  placeholder={
+                    formData.type === 'income'
+                      ? copy.customerPlaceholderIncome
+                      : copy.customerPlaceholderExpense
+                  }
+                  className="w-full min-w-0 bg-transparent text-xs text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] focus:outline-none"
+                />
               </div>
             </div>
 
@@ -1074,7 +1690,10 @@ export default function TransactionForm({
                   htmlFor="transaction-notes-input"
                   className="text-xs font-bold text-[var(--tx-text-secondary)]"
                 >
-                  {copy.notesLabel}
+                  {copy.notesLabel}{' '}
+                  <span className="font-medium text-[var(--tx-text-muted)]">
+                    {copy.optionalLabel}
+                  </span>
                 </label>
                 <span className="text-[11px] text-[var(--tx-text-muted)] tabular-nums">
                   {notesLength}/300
@@ -1105,7 +1724,7 @@ export default function TransactionForm({
 
         {/* Bottom Action Row */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--tx-divider)] pt-4">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={() => setOptionalDetailsOpen((prev) => !prev)}
@@ -1123,23 +1742,41 @@ export default function TransactionForm({
               </span>
             </button>
 
+            <span
+              aria-hidden="true"
+              className="hidden h-5 w-px bg-[var(--tx-divider)] sm:block"
+            />
+
             <button
               type="button"
-              onClick={onRequestReset}
+              onClick={handleSafeResetClick}
               disabled={isSubmitting}
-              aria-label={copy.resetFormBtn}
-              title={copy.resetFormBtn}
-              className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-xl text-[var(--tx-text-muted)] transition-colors hover:bg-[var(--tx-surface-secondary)] hover:text-[var(--tx-text-primary)] disabled:opacity-50"
+              aria-label={resetArmed ? (isId ? 'Yakin reset?' : 'Confirm reset?') : 'Reset'}
+              title={
+                resetArmed
+                  ? isId
+                    ? 'Klik sekali lagi untuk mengosongkan formulir'
+                    : 'Click again to clear the form'
+                  : copy.resetFormBtn
+              }
+              className={`btn-press inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] disabled:opacity-50 ${
+                resetArmed
+                  ? 'border-[var(--tx-danger-border)] bg-[var(--tx-danger-bg)] text-[var(--tx-danger-text)]'
+                  : 'border-[var(--tx-border)] bg-[var(--tx-card-bg)] text-[var(--tx-text-secondary)] hover:border-[var(--tx-danger-border)] hover:bg-[var(--tx-danger-bg)]/60 hover:text-[var(--tx-danger-text)]'
+              }`}
             >
-              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                {resetArmed ? (isId ? 'Yakin reset?' : 'Confirm?') : 'Reset'}
+              </span>
             </button>
           </div>
 
           <div className="flex items-center gap-2">
             <button
               type="submit"
-              disabled={isSubmitting}
-              className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl px-5 py-2 text-xs font-bold text-white shadow-2xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tx-primary-accent)] disabled:opacity-65 sm:text-sm ${
+              disabled={isSubmitting || !isFormReadyToSave}
+              className={`btn-press inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl px-5 py-2 text-xs font-bold text-white shadow-2xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tx-primary-accent)] disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm ${
                 formData.type === 'expense'
                   ? 'bg-[var(--app-danger-solid)] hover:bg-[var(--app-danger-solid-hover)]'
                   : 'bg-[var(--tx-primary)] hover:bg-[var(--tx-primary-hover)]'
@@ -1161,13 +1798,16 @@ export default function TransactionForm({
 
             <button
               type="button"
-              onClick={onPreviewReceipt}
-              disabled={isSubmitting}
-              aria-label={copy.printSlipBtn}
-              title={copy.printSlipBtn}
-              className="flex h-[42px] w-[42px] items-center justify-center rounded-xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)] text-[var(--tx-text-primary)] transition-colors hover:bg-[var(--tx-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] disabled:opacity-50"
+              onClick={() => void handleSubmitWithMode(true)}
+              disabled={isSubmitting || !isFormReadyToSave}
+              aria-label={isId ? 'Simpan & Cetak Struk' : 'Save & Print Receipt'}
+              title={isId ? 'Simpan & Cetak Struk' : 'Save & Print Receipt'}
+              className="btn-press inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)] px-3.5 py-2 text-xs font-bold text-[var(--tx-text-primary)] transition-colors hover:border-[var(--tx-primary-border)] hover:bg-[var(--tx-primary-subtle)] hover:text-[var(--tx-primary-accent)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] disabled:cursor-not-allowed disabled:opacity-45"
             >
-              <Printer className="h-4 w-4 text-[var(--tx-text-secondary)]" aria-hidden="true" />
+              <Printer className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">
+                {isId ? 'Cetak' : 'Print'}
+              </span>
             </button>
           </div>
         </div>

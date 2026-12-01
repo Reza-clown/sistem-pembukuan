@@ -106,7 +106,8 @@ function isTabDirtyCheck(tabId, draftSettings, savedSettings) {
   if (tabId === 'pos_receipt') {
     return (
       JSON.stringify(draftSettings.pos) !== JSON.stringify(savedSettings.pos) ||
-      JSON.stringify(draftSettings.receipt) !== JSON.stringify(savedSettings.receipt)
+      JSON.stringify(draftSettings.receipt) !== JSON.stringify(savedSettings.receipt) ||
+      JSON.stringify(draftSettings.discount) !== JSON.stringify(savedSettings.discount)
     );
   }
   if (tabId === 'tax_finance') {
@@ -248,7 +249,12 @@ export default function PengaturanGeraiPage({
         );
       }
       if (tabId === 'pos_receipt') {
-        return validatePosAndReceipt(currentDraft.pos, currentDraft.receipt, lang);
+        return validatePosAndReceipt(
+          currentDraft.pos,
+          currentDraft.receipt,
+          currentDraft.discount,
+          lang,
+        );
       }
       if (tabId === 'tax_finance') {
         return validateTaxAndBookkeeping(currentDraft.bookkeeping, lang);
@@ -309,7 +315,11 @@ export default function PengaturanGeraiPage({
         );
       } else if (tabToSave === 'pos_receipt') {
         res = await savePosAndReceiptSettings(
-          { pos: draftSettings.pos, receipt: draftSettings.receipt },
+          {
+            pos: draftSettings.pos,
+            receipt: draftSettings.receipt,
+            discount: draftSettings.discount,
+          },
           actor,
           lang,
         );
@@ -380,6 +390,7 @@ export default function PengaturanGeraiPage({
           ...prev,
           pos: { ...savedSettings.pos },
           receipt: { ...savedSettings.receipt },
+          discount: { ...savedSettings.discount },
         };
       }
       if (tabToReset === 'tax_finance') {
@@ -880,6 +891,7 @@ export default function PengaturanGeraiPage({
                   owner={draftSettings.owner}
                   pos={draftSettings.pos}
                   receipt={draftSettings.receipt}
+                  discount={draftSettings.discount}
                   errors={fieldErrors}
                   onChangePos={(patch) =>
                     setDraftSettings((prev) => ({
@@ -891,6 +903,12 @@ export default function PengaturanGeraiPage({
                     setDraftSettings((prev) => ({
                       ...prev,
                       receipt: { ...prev.receipt, ...patch },
+                    }))
+                  }
+                  onChangeDiscount={(patch) =>
+                    setDraftSettings((prev) => ({
+                      ...prev,
+                      discount: { ...prev.discount, ...patch },
                     }))
                   }
                   onBlurValidate={handleBlurValidate}

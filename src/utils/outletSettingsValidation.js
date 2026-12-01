@@ -77,7 +77,22 @@ export function validateProfileAndHours(profile = {}, operatingHours = {}, lang 
   };
 }
 
-export function validatePosAndReceipt(pos = {}, receipt = {}, lang = 'ID') {
+export function validatePosAndReceipt(
+  pos = {},
+  receipt = {},
+  langOrDiscount = 'ID',
+  maybeLang = null,
+) {
+  const discount =
+    typeof langOrDiscount === 'object' && langOrDiscount !== null
+      ? langOrDiscount
+      : {};
+  const lang =
+    typeof langOrDiscount === 'string'
+      ? langOrDiscount
+      : typeof maybeLang === 'string'
+        ? maybeLang
+        : 'ID';
   const isId = lang === 'ID';
   const errors = {};
 
@@ -95,6 +110,22 @@ export function validatePosAndReceipt(pos = {}, receipt = {}, lang = 'ID') {
     errors.posOpeningCash = isId
       ? 'Saldo awal kas default harus di antara Rp0 hingga Rp100.000.000.'
       : 'Default opening float must be between Rp0 and Rp100,000,000.';
+  }
+
+  if (discount && typeof discount === 'object' && Object.keys(discount).length > 0) {
+    const maxPct = Number(discount.cashierMaxPercent ?? 20);
+    if (!Number.isFinite(maxPct) || maxPct < 0 || maxPct > 100) {
+      errors.discountMaxPercent = isId
+        ? 'Maks. diskon kasir (%) harus di antara 0% hingga 100%.'
+        : 'Cashier max discount (%) must be between 0% and 100%.';
+    }
+
+    const maxAmt = Number(discount.cashierMaxAmount ?? 50000);
+    if (!Number.isFinite(maxAmt) || maxAmt < 0 || maxAmt > 500000000) {
+      errors.discountMaxAmount = isId
+        ? 'Maks. diskon kasir (Rp) harus bernilai Rp0 atau lebih.'
+        : 'Cashier max discount (Rp) must be Rp0 or higher.';
+    }
   }
 
   const invPrefix = String(receipt.invoicePrefix ?? '').trim().toUpperCase();

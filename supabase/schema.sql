@@ -205,10 +205,39 @@ create table if not exists public.store_settings (
   notifications jsonb not null default '{}'::jsonb,
   owner jsonb not null default '{}'::jsonb,
   system_prefs jsonb not null default '{}'::jsonb,
+  discount_enabled boolean not null default true,
+  discount_default_type text not null default 'fixed' check (discount_default_type in ('fixed', 'percent')),
+  allow_cashier_manual_discount boolean not null default true,
+  cashier_max_discount_percent numeric not null default 20 check (cashier_max_discount_percent >= 0 and cashier_max_discount_percent <= 100),
+  cashier_max_discount_amount numeric not null default 50000 check (cashier_max_discount_amount >= 0),
+  discount_presets jsonb not null default '[{"id":"disc-5pct","label":"Promo 5%","type":"percent","value":5},{"id":"disc-10pct","label":"Diskon 10%","type":"percent","value":10},{"id":"disc-2k","label":"Potongan Rp2.000","type":"fixed","value":2000},{"id":"disc-5k","label":"Potongan Rp5.000","type":"fixed","value":5000}]'::jsonb,
   updated_by text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.store_settings
+  add column if not exists discount_enabled boolean not null default true,
+  add column if not exists discount_default_type text not null default 'fixed',
+  add column if not exists allow_cashier_manual_discount boolean not null default true,
+  add column if not exists cashier_max_discount_percent numeric not null default 20,
+  add column if not exists cashier_max_discount_amount numeric not null default 50000,
+  add column if not exists discount_presets jsonb not null default '[{"id":"disc-5pct","label":"Promo 5%","type":"percent","value":5},{"id":"disc-10pct","label":"Diskon 10%","type":"percent","value":10},{"id":"disc-2k","label":"Potongan Rp2.000","type":"fixed","value":2000},{"id":"disc-5k","label":"Potongan Rp5.000","type":"fixed","value":5000}]'::jsonb;
+
+alter table public.store_settings
+  drop constraint if exists store_settings_discount_default_type_check,
+  add constraint store_settings_discount_default_type_check
+    check (discount_default_type in ('fixed', 'percent'));
+
+alter table public.store_settings
+  drop constraint if exists store_settings_cashier_max_discount_percent_check,
+  add constraint store_settings_cashier_max_discount_percent_check
+    check (cashier_max_discount_percent >= 0 and cashier_max_discount_percent <= 100);
+
+alter table public.store_settings
+  drop constraint if exists store_settings_cashier_max_discount_amount_check,
+  add constraint store_settings_cashier_max_discount_amount_check
+    check (cashier_max_discount_amount >= 0);
 
 drop trigger if exists trg_store_settings_updated_at on public.store_settings;
 create trigger trg_store_settings_updated_at
@@ -599,6 +628,7 @@ create table if not exists public.transactions (
   qty integer check (qty is null or qty >= 0),
   unit_price numeric check (unit_price is null or unit_price >= 0),
   discount_amount numeric not null default 0 check (discount_amount >= 0),
+  discount_label text,
   amount numeric not null check (amount >= 0),
   channel text check (channel is null or channel in ('Toko Fisik', 'WhatsApp', 'Shopee')),
   payment_method text not null constraint transactions_payment_method_check check (payment_method in ('Tunai', 'Transfer', 'ShopeePay/Transfer Shopee')),
@@ -649,6 +679,7 @@ alter table public.transactions
   add column if not exists qty integer,
   add column if not exists unit_price numeric,
   add column if not exists discount_amount numeric not null default 0,
+  add column if not exists discount_label text,
   add column if not exists channel text,
   add column if not exists bank_account text,
   add column if not exists reference_code text,

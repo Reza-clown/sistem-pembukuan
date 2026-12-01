@@ -272,6 +272,34 @@ export function TransactionDetailModal({
           <p className="mt-2.5 text-xs font-semibold text-[var(--app-text-primary)]">
             {isId ? 'Kategori:' : 'Category:'} {categoryLabel}
           </p>
+
+          {Number(transaction.discountAmount) > 0 && (
+            <div className="mt-3 space-y-1 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)]/80 px-3 py-2 text-xs tabular-nums">
+              <div className="flex items-center justify-between gap-2 text-[var(--app-text-secondary)]">
+                <span>{isId ? 'Subtotal' : 'Subtotal'}</span>
+                <span className="font-semibold">
+                  {formatRupiah(
+                    Math.max(
+                      Number(transaction.amount) || 0,
+                      Number(transaction.subtotalAmount) ||
+                        (Number(transaction.amount) || 0) +
+                          Math.round(Number(transaction.discountAmount) || 0),
+                    ),
+                    true,
+                  )}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 text-[var(--app-primary-accent)]">
+                <span>
+                  {isId ? 'Diskon' : 'Discount'}
+                  {transaction.discountLabel ? ` (${transaction.discountLabel})` : ''}
+                </span>
+                <span className="font-bold">
+                  -{formatRupiah(Math.round(Number(transaction.discountAmount) || 0), true)}
+                </span>
+              </div>
+            </div>
+          )}
         </section>
 
         {/* Section 1: Transaction Information */}

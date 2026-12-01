@@ -142,6 +142,8 @@ export const SETTINGS_FIELD_ID_MAPS = {
   pos_receipt: {
     posDrawers: 'settings-pos-new-drawer',
     posOpeningCash: 'settings-pos-opening-cash',
+    discountMaxPercent: 'settings-discount-max-pct',
+    discountMaxAmount: 'settings-discount-max-amount',
     receiptInvoicePrefix: 'settings-receipt-inv-prefix',
     receiptExpensePrefix: 'settings-receipt-exp-prefix',
     receiptFooterNote: 'settings-receipt-footer-note',
@@ -197,6 +199,19 @@ export const INITIAL_OUTLET_SETTINGS = {
     requirePinForVoid: true,
     requireVoidReason: true,
     autoDeductRecipeStock: true,
+  },
+  discount: {
+    enabled: true,
+    defaultType: 'fixed',
+    allowCashierManual: true,
+    cashierMaxPercent: 20,
+    cashierMaxAmount: 50000,
+    presets: [
+      { id: 'disc-5pct', label: 'Promo 5%', type: 'percent', value: 5 },
+      { id: 'disc-10pct', label: 'Diskon 10%', type: 'percent', value: 10 },
+      { id: 'disc-2k', label: 'Potongan Rp2.000', type: 'fixed', value: 2000 },
+      { id: 'disc-5k', label: 'Potongan Rp5.000', type: 'fixed', value: 5000 },
+    ],
   },
   receipt: {
     paperWidth: '80mm',

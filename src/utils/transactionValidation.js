@@ -169,7 +169,12 @@ export function validateTransactionForm(
   }
 
   const amount = Number(formData.amount);
-  if (!Number.isInteger(amount) || amount <= 0) {
+  const hasFullDiscount =
+    formData.type === 'income' &&
+    Number(formData.discountAmount) > 0 &&
+    Number(formData.subtotalAmount) > 0 &&
+    amount === 0;
+  if (!Number.isInteger(amount) || amount < 0 || (!hasFullDiscount && amount <= 0)) {
     errors.amount = isId
       ? 'Nominal transaksi harus lebih besar dari Rp0.'
       : 'Transaction amount must be greater than Rp0.';

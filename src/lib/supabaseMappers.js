@@ -12,6 +12,33 @@ const nullableNum = (value) => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
+const DEFAULT_DISCOUNT_PRESETS = [
+  { id: 'disc-5pct', label: 'Promo 5%', type: 'percent', value: 5 },
+  { id: 'disc-10pct', label: 'Diskon 10%', type: 'percent', value: 10 },
+  { id: 'disc-2k', label: 'Potongan Rp2.000', type: 'fixed', value: 2000 },
+  { id: 'disc-5k', label: 'Potongan Rp5.000', type: 'fixed', value: 5000 },
+];
+
+function normalizeDiscountPresets(rawPresets) {
+  if (!Array.isArray(rawPresets)) return DEFAULT_DISCOUNT_PRESETS;
+  return rawPresets
+    .map((item, idx) => {
+      if (!item || typeof item !== 'object') return null;
+      const type = item.type === 'percent' ? 'percent' : 'fixed';
+      const rawVal = Math.max(0, num(item.value, 0));
+      const value = type === 'percent' ? Math.min(100, rawVal) : Math.round(rawVal);
+      const label = String(item.label || '').trim();
+      if (!label || value <= 0) return null;
+      return {
+        id: String(item.id || `disc-${idx}-${Date.now()}`).trim(),
+        label,
+        type,
+        value,
+      };
+    })
+    .filter(Boolean);
+}
+
 // ─── Store Profile & Single-Store Settings ───────────────────────────────────
 export function mapStoreSettingsFromDb(row) {
   if (!row) return null;
@@ -111,6 +138,20 @@ export function mapStoreSettingsFromDb(row) {
     notifications: row.notifications || {},
     owner: row.owner || {},
     system: row.system_prefs || {},
+    discount: {
+      enabled: row.discount_enabled !== false,
+      defaultType: row.discount_default_type === 'percent' ? 'percent' : 'fixed',
+      allowCashierManual: row.allow_cashier_manual_discount !== false,
+      cashierMaxPercent: Math.max(
+        0,
+        Math.min(100, num(row.cashier_max_discount_percent, 20)),
+      ),
+      cashierMaxAmount: Math.max(
+        0,
+        Math.round(num(row.cashier_max_discount_amount, 50000)),
+      ),
+      presets: normalizeDiscountPresets(row.discount_presets),
+    },
     updatedBy: row.updated_by || 'System',
     updatedAt: row.updated_at,
   };
@@ -157,6 +198,16 @@ export function mapStoreSettingsToDb(settings) {
     Array.isArray(pos.drawers) && pos.drawers.length > 0
       ? pos.drawers
       : ['Laci #01', 'Laci #02'];
+  const discount = settings.discount || {};
+  const discountMaxPercent = Math.max(
+    0,
+    Math.min(100, num(discount.cashierMaxPercent, 20)),
+  );
+  const discountMaxAmount = Math.max(
+    0,
+    Math.round(num(discount.cashierMaxAmount, 50000)),
+  );
+  const discountPresets = normalizeDiscountPresets(discount.presets);
 
   return {
     id: 1,
@@ -206,6 +257,12 @@ export function mapStoreSettingsToDb(settings) {
     notifications: settings.notifications || {},
     owner: settings.owner || {},
     system_prefs: settings.system || {},
+    discount_enabled: discount.enabled !== false,
+    discount_default_type: discount.defaultType === 'percent' ? 'percent' : 'fixed',
+    allow_cashier_manual_discount: discount.allowCashierManual !== false,
+    cashier_max_discount_percent: discountMaxPercent,
+    cashier_max_discount_amount: discountMaxAmount,
+    discount_presets: discountPresets,
     updated_by: settings.updatedBy || 'Owner',
   };
 }
@@ -432,6 +489,7 @@ export function mapTransactionFromDb(row) {
     qty: nullableNum(row.qty),
     unitPrice: nullableNum(row.unit_price),
     discountAmount: num(row.discount_amount, 0),
+    discountLabel: row.discount_label || '',
     amount: finalAmount,
     channel: row.channel || null,
     paymentMethod,
@@ -515,6 +573,10 @@ export function mapTransactionToDb(trx) {
     qty: nullableNum(trx.qty),
     unit_price: nullableNum(trx.unitPrice),
     discount_amount: discountAmount,
+    discount_label:
+      discountAmount > 0 && trx.discountLabel
+        ? String(trx.discountLabel).trim()
+        : null,
     amount: finalAmount,
     channel: trx.type === 'income' ? trx.channel || null : null,
     payment_method: paymentMethod,

@@ -81,6 +81,13 @@ function mergeWithDefaults(stored) {
     notifications: { ...base.notifications, ...(src.notifications || {}) },
     owner: { ...base.owner, ...(src.owner || {}) },
     system: { ...base.system, ...(src.system || {}) },
+    discount: {
+      ...base.discount,
+      ...(src.discount || {}),
+      presets: Array.isArray(src.discount?.presets)
+        ? src.discount.presets
+        : base.discount.presets,
+    },
   };
 }
 
@@ -275,11 +282,13 @@ export async function saveOutletProfileAndHours(
 }
 
 export async function savePosAndReceiptSettings(
-  { pos, receipt },
+  { pos, receipt, discount },
   actorName,
   lang = 'ID',
 ) {
-  const check = validatePosAndReceipt(pos, receipt, lang);
+  const current = getOutletSettings();
+  const effectiveDiscount = discount || current.discount;
+  const check = validatePosAndReceipt(pos, receipt, effectiveDiscount, lang);
   if (!check.isValid) {
     const firstMsg = Object.values(check.errors)[0];
     const err = new Error(firstMsg || 'Pengaturan kasir atau struk belum valid.');
@@ -287,7 +296,6 @@ export async function savePosAndReceiptSettings(
     throw err;
   }
 
-  const current = getOutletSettings();
   const actor = actorName || getActiveActorName();
   const cleanDrawers = Array.from(
     new Set(
@@ -297,6 +305,39 @@ export async function savePosAndReceiptSettings(
     ),
   );
   const cleanOpeningCash = Math.max(0, Math.round(Number(pos.defaultOpeningCash) || 0));
+  const cleanPresets = Array.isArray(effectiveDiscount?.presets)
+    ? effectiveDiscount.presets
+        .map((p, idx) => {
+          if (!p || typeof p !== 'object') return null;
+          const type = p.type === 'percent' ? 'percent' : 'fixed';
+          const rawVal = Math.max(0, Number(p.value) || 0);
+          const value = type === 'percent' ? Math.min(100, rawVal) : Math.round(rawVal);
+          const label = String(p.label || '').trim();
+          if (!label || value <= 0) return null;
+          return {
+            id: String(p.id || `disc-${idx}-${Date.now()}`).trim(),
+            label,
+            type,
+            value,
+          };
+        })
+        .filter(Boolean)
+    : current.discount.presets;
+
+  const cleanDiscount = {
+    enabled: effectiveDiscount?.enabled !== false,
+    defaultType: effectiveDiscount?.defaultType === 'percent' ? 'percent' : 'fixed',
+    allowCashierManual: effectiveDiscount?.allowCashierManual !== false,
+    cashierMaxPercent: Math.max(
+      0,
+      Math.min(100, Number(effectiveDiscount?.cashierMaxPercent ?? 20)),
+    ),
+    cashierMaxAmount: Math.max(
+      0,
+      Math.round(Number(effectiveDiscount?.cashierMaxAmount ?? 50000)),
+    ),
+    presets: cleanPresets,
+  };
 
   const draft = {
     ...current,
@@ -316,6 +357,7 @@ export async function savePosAndReceiptSettings(
       headerNote: String(receipt.headerNote ?? '').trim(),
       footerNote: String(receipt.footerNote ?? '').trim(),
     },
+    discount: cleanDiscount,
     updatedAt: getCurrentIsoNowWib(),
     updatedBy: actor,
   };

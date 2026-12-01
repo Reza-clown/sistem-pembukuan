@@ -294,6 +294,10 @@ export async function createTransaction(payload) {
     qty,
     unitPrice,
     discountAmount,
+    discountLabel:
+      discountAmount > 0 && payload.discountLabel
+        ? String(payload.discountLabel).trim()
+        : '',
     amount: totalNumericAmount,
     subtotalAmount: subtotalNumeric,
     totalAmount: totalNumericAmount,

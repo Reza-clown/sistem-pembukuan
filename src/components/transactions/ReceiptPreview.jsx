@@ -3,7 +3,7 @@ import { Printer, Receipt, X } from 'lucide-react';
 import { BrandLogoMark } from '../BrandLogo';
 import { OUTLET_CASHIER_SESSION } from '../../constants/transactionData';
 import { useOutletSettings } from '../../hooks/useOutletSettings';
-import { formatSignedRupiah } from '../../utils/currency';
+import { formatRupiah, formatSignedRupiah } from '../../utils/currency';
 import { formatWibDateTimeDisplay } from '../../utils/transactionValidation';
 
 export default function ReceiptPreview({
@@ -236,12 +236,50 @@ export default function ReceiptPreview({
             )}
           </div>
 
+          {(() => {
+            const discountAmt = Math.max(
+              0,
+              Math.round(Number(receiptData.discountAmount) || 0),
+            );
+            const finalAmt = Math.max(
+              0,
+              Math.round(Number(receiptData.totalAmount ?? receiptData.amount) || 0),
+            );
+            const subtotalAmt = Math.max(
+              finalAmt,
+              Math.round(Number(receiptData.subtotalAmount) || finalAmt + discountAmt),
+            );
+            if (discountAmt <= 0) return null;
+            return (
+              <div className="mt-3 space-y-1 border-b border-dashed border-[var(--app-border)] pb-3 text-xs tabular-nums">
+                <div className="flex items-center justify-between gap-2 text-[var(--app-text-secondary)]">
+                  <span>{lang === 'ID' ? 'Subtotal' : 'Subtotal'}</span>
+                  <span className="font-semibold">
+                    {formatRupiah(subtotalAmt, false)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 text-[var(--app-primary-accent)]">
+                  <span>
+                    {lang === 'ID' ? 'Diskon' : 'Discount'}
+                    {receiptData.discountLabel
+                      ? ` (${receiptData.discountLabel})`
+                      : ''}
+                  </span>
+                  <span className="font-bold">
+                    -{formatRupiah(discountAmt, false)}
+                  </span>
+                </div>
+              </div>
+            );
+          })()}
+
           <div className="mt-3.5 flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
               {lang === 'ID' ? 'Total Nominal' : 'Total Amount'}
             </span>
             <span className="text-xl font-extrabold tabular-nums">
-              {(receiptData.totalAmount ?? receiptData.amount) > 0
+              {(receiptData.totalAmount ?? receiptData.amount) > 0 ||
+              Number(receiptData.discountAmount) > 0
                 ? formatSignedRupiah(
                     receiptData.totalAmount ?? receiptData.amount,
                     receiptData.type,
