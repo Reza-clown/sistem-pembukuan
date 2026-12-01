@@ -684,6 +684,7 @@ alter table public.transactions
     check (channel is null or channel in ('Toko Fisik', 'WhatsApp', 'Shopee'));
 
 create index if not exists idx_transactions_date on public.transactions(transaction_date desc);
+create index if not exists idx_transactions_date_type on public.transactions(transaction_date, type);
 create index if not exists idx_transactions_user_id on public.transactions(user_id);
 create index if not exists idx_transactions_type_status on public.transactions(type, status);
 create index if not exists idx_transactions_periode on public.transactions(periode);
@@ -822,6 +823,428 @@ $$;
 
 revoke execute on function public.get_transactions_overview(integer) from PUBLIC;
 grant execute on function public.get_transactions_overview(integer) to authenticated;
+
+-- ============================================================================
+-- 5A. RPC ANALITIK DASHBOARD TERAGREGASI SERVER-SIDE (SINGLE-STORE)
+-- ============================================================================
+create or replace function public.get_dashboard_analytics(
+  p_period text default 'year',
+  p_chart_mode text default null
+)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_period text := lower(trim(coalesce(p_period, 'year')));
+  v_mode text := lower(trim(coalesce(p_chart_mode, '')));
+  v_wib_now timestamp := now() at time zone 'Asia/Jakarta';
+  v_wib_today date := v_wib_now::date;
+  v_curr_year integer := extract(year from v_wib_today)::integer;
+  v_month_start date := date_trunc('month', v_wib_today)::date;
+  v_month_end date := (v_month_start + interval '1 month - 1 day')::date;
+
+  v_kpi_start date := null;
+  v_kpi_end date := null;
+  v_prev_start date := null;
+  v_prev_end date := null;
+  v_kpi_start_ts timestamptz := null;
+  v_kpi_end_ts timestamptz := null;
+  v_prev_start_ts timestamptz := null;
+  v_prev_end_ts timestamptz := null;
+
+  v_total_income numeric := 0;
+  v_total_expense numeric := 0;
+  v_net_profit numeric := 0;
+  v_margin_percent numeric := 0;
+  v_income_trx_count bigint := 0;
+  v_expense_trx_count bigint := 0;
+  v_pending_trx_count bigint := 0;
+  v_total_trx_count bigint := 0;
+  v_aov numeric := 0;
+
+  v_prev_income numeric := 0;
+  v_prev_expense numeric := 0;
+  v_prev_profit numeric := 0;
+  v_prev_income_count bigint := 0;
+  v_prev_total_count bigint := 0;
+  v_income_change_pct numeric := null;
+  v_trx_change_pct numeric := null;
+  v_prev_json jsonb := null;
+
+  v_chart_start date;
+  v_chart_end date;
+  v_chart_start_ts timestamptz;
+  v_chart_end_ts timestamptz;
+  v_min_trx_date date;
+  v_max_trx_date date;
+  v_chart_year integer;
+  v_chart_points jsonb := '[]'::jsonb;
+  v_chart_total_income numeric := 0;
+  v_chart_total_profit numeric := 0;
+  v_month_names text[] := array['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+begin
+  if auth.uid() is not null and not private.is_active_store_member() then
+    raise exception 'Akses ditolak: akun tidak aktif.';
+  end if;
+
+  -- Normalisasi periode KPI utama
+  if v_period = 'all' then
+    v_kpi_start := null;
+    v_kpi_end := null;
+  elsif v_period in ('year_2026', '2026') then
+    v_kpi_start := date '2026-01-01';
+    v_kpi_end := date '2026-12-31';
+    v_prev_start := date '2025-01-01';
+    v_prev_end := date '2025-12-31';
+  elsif v_period in ('year_2025', '2025') then
+    v_kpi_start := date '2025-01-01';
+    v_kpi_end := date '2025-12-31';
+  elsif v_period = 'month' then
+    v_kpi_start := v_month_start;
+    v_kpi_end := v_month_end;
+    v_prev_start := (v_month_start - interval '1 month')::date;
+    v_prev_end := (v_month_start - interval '1 day')::date;
+  elsif v_period = 'last_month' then
+    v_kpi_start := (v_month_start - interval '1 month')::date;
+    v_kpi_end := (v_month_start - interval '1 day')::date;
+    v_prev_start := (v_month_start - interval '2 months')::date;
+    v_prev_end := ((v_month_start - interval '1 month') - interval '1 day')::date;
+  elsif v_period = '30d' then
+    v_kpi_start := v_wib_today - 29;
+    v_kpi_end := v_wib_today;
+    v_prev_start := v_wib_today - 59;
+    v_prev_end := v_wib_today - 30;
+  elsif v_period = '7d' then
+    v_kpi_start := v_wib_today - 6;
+    v_kpi_end := v_wib_today;
+    v_prev_start := v_wib_today - 13;
+    v_prev_end := v_wib_today - 7;
+  elsif v_period = 'today' then
+    v_kpi_start := v_wib_today;
+    v_kpi_end := v_wib_today;
+    v_prev_start := v_wib_today - 1;
+    v_prev_end := v_wib_today - 1;
+  else
+    v_period := 'year';
+    v_kpi_start := make_date(v_curr_year, 1, 1);
+    v_kpi_end := make_date(v_curr_year, 12, 31);
+    v_prev_start := make_date(v_curr_year - 1, 1, 1);
+    v_prev_end := make_date(v_curr_year - 1, 12, 31);
+  end if;
+
+  v_kpi_start_ts := case when v_kpi_start is not null then (v_kpi_start::timestamp at time zone 'Asia/Jakarta') else null end;
+  v_kpi_end_ts := case when v_kpi_end is not null then ((v_kpi_end + 1)::timestamp at time zone 'Asia/Jakarta') else null end;
+  v_prev_start_ts := case when v_prev_start is not null then (v_prev_start::timestamp at time zone 'Asia/Jakarta') else null end;
+  v_prev_end_ts := case when v_prev_end is not null then ((v_prev_end + 1)::timestamp at time zone 'Asia/Jakarta') else null end;
+
+  -- Agregasi KPI periode terpilih (memakai index idx_transactions_date_type)
+  select
+    coalesce(sum(case when t.type = 'income' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
+    coalesce(sum(case when t.type = 'expense' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
+    count(*) filter (where t.type = 'income'),
+    count(*) filter (where t.type = 'expense'),
+    count(*) filter (where t.type = 'income' and t.status = 'pending'),
+    count(*)
+  into
+    v_total_income,
+    v_total_expense,
+    v_income_trx_count,
+    v_expense_trx_count,
+    v_pending_trx_count,
+    v_total_trx_count
+  from public.transactions t
+  where t.status <> 'cancelled'
+    and coalesce(t.is_demo_seed, false) = false
+    and (v_kpi_start_ts is null or t.transaction_date >= v_kpi_start_ts)
+    and (v_kpi_end_ts is null or t.transaction_date < v_kpi_end_ts);
+
+  v_net_profit := v_total_income - v_total_expense;
+  v_margin_percent := case
+    when v_total_income > 0 then round((v_net_profit / v_total_income) * 100, 2)
+    else 0
+  end;
+  v_aov := case
+    when v_income_trx_count > 0 then round(v_total_income / v_income_trx_count)
+    else 0
+  end;
+
+  -- Agregasi pembanding periode sebelumnya (jika ada)
+  if v_prev_start_ts is not null and v_prev_end_ts is not null then
+    select
+      coalesce(sum(case when t.type = 'income' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
+      coalesce(sum(case when t.type = 'expense' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
+      count(*) filter (where t.type = 'income'),
+      count(*)
+    into
+      v_prev_income,
+      v_prev_expense,
+      v_prev_income_count,
+      v_prev_total_count
+    from public.transactions t
+    where t.status <> 'cancelled'
+      and coalesce(t.is_demo_seed, false) = false
+      and t.transaction_date >= v_prev_start_ts
+      and t.transaction_date < v_prev_end_ts;
+
+    v_prev_profit := v_prev_income - v_prev_expense;
+    v_income_change_pct := case
+      when v_prev_income > 0 then round(((v_total_income - v_prev_income) / v_prev_income) * 100, 1)
+      else null
+    end;
+    v_trx_change_pct := case
+      when v_prev_total_count > 0 then round(((v_total_trx_count - v_prev_total_count)::numeric / v_prev_total_count::numeric) * 100, 1)
+      else null
+    end;
+
+    v_prev_json := jsonb_build_object(
+      'total_income', round(v_prev_income)::bigint,
+      'total_expense', round(v_prev_expense)::bigint,
+      'net_profit', round(v_prev_profit)::bigint,
+      'income_trx_count', v_prev_income_count,
+      'total_trx_count', v_prev_total_count,
+      'income_change_percent', v_income_change_pct,
+      'trx_change_percent', v_trx_change_pct
+    );
+  end if;
+
+  -- Resolusi mode grafik otomatis jika NULL / kosong
+  if v_mode = '' then
+    v_mode := case
+      when v_period = 'all' then 'all_months'
+      when v_period in ('year_2025', '2025') then '12m_2025'
+      when v_period in ('year', 'year_2026', '2026') then '12m_2026'
+      when v_period in ('month', 'last_month') then 'daily_month'
+      when v_period = '30d' then '30d'
+      when v_period in ('7d', 'today') then '7d'
+      else '12m_2026'
+    end;
+  elsif v_mode = '12m' then
+    v_mode := case
+      when v_period in ('year_2025', '2025') then '12m_2025'
+      else '12m_2026'
+    end;
+  end if;
+
+  -- Pembentukan seri titik data grafik berurutan
+  if v_mode = 'all_months' then
+    select
+      min((t.transaction_date at time zone 'Asia/Jakarta')::date),
+      max((t.transaction_date at time zone 'Asia/Jakarta')::date)
+    into v_min_trx_date, v_max_trx_date
+    from public.transactions t
+    where t.status <> 'cancelled'
+      and coalesce(t.is_demo_seed, false) = false;
+
+    v_chart_start := date_trunc('month', least(coalesce(v_min_trx_date, date '2025-01-01'), date '2025-01-01'))::date;
+    v_chart_end := greatest(
+      date_trunc('month', coalesce(v_max_trx_date, v_wib_today))::date,
+      date_trunc('month', v_wib_today)::date
+    );
+    v_chart_start_ts := v_chart_start::timestamp at time zone 'Asia/Jakarta';
+    v_chart_end_ts := ((v_chart_end + interval '1 month')::date::timestamp at time zone 'Asia/Jakarta');
+
+    with buckets as (
+      select
+        gs::date as bucket_date,
+        to_char(gs::date, 'YYYY-MM') as period_key,
+        v_month_names[extract(month from gs)::integer] || ' ' || to_char(gs::date, 'YY') as label
+      from generate_series(v_chart_start, v_chart_end, interval '1 month') as gs
+    ),
+    agg as (
+      select
+        to_char((t.transaction_date at time zone 'Asia/Jakarta')::date, 'YYYY-MM') as period_key,
+        coalesce(sum(case when t.type = 'income' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0) as income,
+        coalesce(sum(case when t.type = 'expense' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0) as expense
+      from public.transactions t
+      where t.status <> 'cancelled'
+        and coalesce(t.is_demo_seed, false) = false
+        and t.transaction_date >= v_chart_start_ts
+        and t.transaction_date < v_chart_end_ts
+      group by 1
+    ),
+    series as (
+      select
+        b.label,
+        b.period_key,
+        round(coalesce(a.income, 0))::bigint as income,
+        round(coalesce(a.expense, 0))::bigint as expense,
+        round(coalesce(a.income, 0) - coalesce(a.expense, 0))::bigint as net_profit
+      from buckets b
+      left join agg a on a.period_key = b.period_key
+      order by b.bucket_date asc
+    )
+    select
+      coalesce(jsonb_agg(jsonb_build_object(
+        'label', s.label,
+        'period_key', s.period_key,
+        'income', s.income,
+        'expense', s.expense,
+        'net_profit', s.net_profit
+      ) order by s.period_key asc), '[]'::jsonb),
+      coalesce(sum(s.income), 0),
+      coalesce(sum(s.net_profit), 0)
+    into v_chart_points, v_chart_total_income, v_chart_total_profit
+    from series s;
+
+  elsif v_mode in ('12m_2025', '12m_2026') then
+    v_chart_year := case when v_mode = '12m_2025' then 2025 else 2026 end;
+    v_chart_start := make_date(v_chart_year, 1, 1);
+    v_chart_end := make_date(v_chart_year, 12, 1);
+    v_chart_start_ts := v_chart_start::timestamp at time zone 'Asia/Jakarta';
+    v_chart_end_ts := (make_date(v_chart_year + 1, 1, 1)::timestamp at time zone 'Asia/Jakarta');
+
+    with buckets as (
+      select
+        gs::date as bucket_date,
+        to_char(gs::date, 'YYYY-MM') as period_key,
+        v_month_names[extract(month from gs)::integer] as label
+      from generate_series(v_chart_start, v_chart_end, interval '1 month') as gs
+    ),
+    agg as (
+      select
+        to_char((t.transaction_date at time zone 'Asia/Jakarta')::date, 'YYYY-MM') as period_key,
+        coalesce(sum(case when t.type = 'income' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0) as income,
+        coalesce(sum(case when t.type = 'expense' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0) as expense
+      from public.transactions t
+      where t.status <> 'cancelled'
+        and coalesce(t.is_demo_seed, false) = false
+        and t.transaction_date >= v_chart_start_ts
+        and t.transaction_date < v_chart_end_ts
+      group by 1
+    ),
+    series as (
+      select
+        b.label,
+        b.period_key,
+        round(coalesce(a.income, 0))::bigint as income,
+        round(coalesce(a.expense, 0))::bigint as expense,
+        round(coalesce(a.income, 0) - coalesce(a.expense, 0))::bigint as net_profit
+      from buckets b
+      left join agg a on a.period_key = b.period_key
+      order by b.bucket_date asc
+    )
+    select
+      coalesce(jsonb_agg(jsonb_build_object(
+        'label', s.label,
+        'period_key', s.period_key,
+        'income', s.income,
+        'expense', s.expense,
+        'net_profit', s.net_profit
+      ) order by s.period_key asc), '[]'::jsonb),
+      coalesce(sum(s.income), 0),
+      coalesce(sum(s.net_profit), 0)
+    into v_chart_points, v_chart_total_income, v_chart_total_profit
+    from series s;
+
+  else
+    -- Mode harian: daily_month, 30d, atau 7d
+    if v_mode = 'daily_month' then
+      if v_period = 'last_month' then
+        v_chart_start := (v_month_start - interval '1 month')::date;
+        v_chart_end := (v_month_start - interval '1 day')::date;
+      else
+        v_chart_start := v_month_start;
+        v_chart_end := v_month_end;
+      end if;
+    elsif v_mode = '30d' then
+      v_chart_start := v_wib_today - 29;
+      v_chart_end := v_wib_today;
+    else
+      v_mode := '7d';
+      v_chart_start := v_wib_today - 6;
+      v_chart_end := v_wib_today;
+    end if;
+
+    v_chart_start_ts := v_chart_start::timestamp at time zone 'Asia/Jakarta';
+    v_chart_end_ts := ((v_chart_end + 1)::timestamp at time zone 'Asia/Jakarta');
+
+    with buckets as (
+      select
+        gs::date as bucket_date,
+        to_char(gs::date, 'YYYY-MM-DD') as period_key,
+        to_char(gs::date, 'DD') || ' ' || v_month_names[extract(month from gs)::integer] as label
+      from generate_series(v_chart_start, v_chart_end, interval '1 day') as gs
+    ),
+    agg as (
+      select
+        to_char((t.transaction_date at time zone 'Asia/Jakarta')::date, 'YYYY-MM-DD') as period_key,
+        coalesce(sum(case when t.type = 'income' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0) as income,
+        coalesce(sum(case when t.type = 'expense' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0) as expense
+      from public.transactions t
+      where t.status <> 'cancelled'
+        and coalesce(t.is_demo_seed, false) = false
+        and t.transaction_date >= v_chart_start_ts
+        and t.transaction_date < v_chart_end_ts
+      group by 1
+    ),
+    series as (
+      select
+        b.label,
+        b.period_key,
+        round(coalesce(a.income, 0))::bigint as income,
+        round(coalesce(a.expense, 0))::bigint as expense,
+        round(coalesce(a.income, 0) - coalesce(a.expense, 0))::bigint as net_profit
+      from buckets b
+      left join agg a on a.period_key = b.period_key
+      order by b.bucket_date asc
+    )
+    select
+      coalesce(jsonb_agg(jsonb_build_object(
+        'label', s.label,
+        'period_key', s.period_key,
+        'income', s.income,
+        'expense', s.expense,
+        'net_profit', s.net_profit
+      ) order by s.period_key asc), '[]'::jsonb),
+      coalesce(sum(s.income), 0),
+      coalesce(sum(s.net_profit), 0)
+    into v_chart_points, v_chart_total_income, v_chart_total_profit
+    from series s;
+  end if;
+
+  return jsonb_build_object(
+    'period', v_period,
+    'chart_mode', v_mode,
+    'kpi', jsonb_build_object(
+      'total_income', round(v_total_income)::bigint,
+      'total_expense', round(v_total_expense)::bigint,
+      'net_profit', round(v_net_profit)::bigint,
+      'margin_percent', v_margin_percent,
+      'income_trx_count', v_income_trx_count,
+      'expense_trx_count', v_expense_trx_count,
+      'pending_trx_count', v_pending_trx_count,
+      'total_trx_count', v_total_trx_count,
+      'aov', v_aov,
+      'previous', v_prev_json
+    ),
+    'chart', v_chart_points,
+    'chart_total_income', round(v_chart_total_income)::bigint,
+    'chart_total_profit', round(v_chart_total_profit)::bigint
+  );
+end;
+$$;
+
+revoke execute on function public.get_dashboard_analytics(text, text) from PUBLIC;
+grant execute on function public.get_dashboard_analytics(text, text) to authenticated;
+
+-- Aktifkan Supabase Realtime secara idempoten pada public.transactions
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (
+       select 1
+       from pg_publication_tables
+       where pubname = 'supabase_realtime'
+         and schemaname = 'public'
+         and tablename = 'transactions'
+     ) then
+    execute 'alter publication supabase_realtime add table public.transactions';
+  end if;
+end;
+$$;
 
 create table if not exists public.cash_register_shifts (
   id integer primary key default 1 check (id = 1),

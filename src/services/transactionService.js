@@ -202,6 +202,7 @@ export async function fetchTransactionLedger(filters = {}) {
   }
 
   dbState.transactions = sortByNewest((trxRes.data || []).map(mapTransactionFromDb));
+  dbState.allTransactionsHydrated = true;
   dbState.transactionCategories = (catRes.data || []).map((row) => ({
     id: row.id,
     type: row.type,

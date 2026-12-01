@@ -15,6 +15,7 @@ export default function TopSellingMenu({
   lang,
   menus,
   transactions = [],
+  analyticsKpi = null,
   onOpenRecipeModal,
   onNavigateInventory,
   onNavigateHistory,
@@ -47,14 +48,20 @@ export default function TopSellingMenu({
     );
     const criticalItem = lowStockItems[0] || null;
 
-    // 4. Transaction activity summary
-    const completedCount = transactions.filter(
-      (t) => t.type !== 'expense' && t.status === 'completed',
-    ).length;
-    const pendingCount = transactions.filter(
-      (t) => t.type !== 'expense' && t.status === 'pending',
-    ).length;
-    const expenseCount = transactions.filter((t) => t.type === 'expense').length;
+    // 4. Transaction activity summary (prefer full PostgreSQL KPI totals when available)
+    const pendingCount = analyticsKpi
+      ? Number(analyticsKpi.pendingTrxCount) || 0
+      : transactions.filter(
+          (t) => t.type !== 'expense' && t.status === 'pending',
+        ).length;
+    const completedCount = analyticsKpi
+      ? Math.max(0, (Number(analyticsKpi.incomeTrxCount) || 0) - pendingCount)
+      : transactions.filter(
+          (t) => t.type !== 'expense' && t.status === 'completed',
+        ).length;
+    const expenseCount = analyticsKpi
+      ? Number(analyticsKpi.expenseTrxCount) || 0
+      : transactions.filter((t) => t.type === 'expense').length;
 
     return {
       topMenu,
@@ -66,7 +73,7 @@ export default function TopSellingMenu({
       expenseCount,
       totalActiveMenus: catalog.length || menus.length,
     };
-  }, [menus, transactions]);
+  }, [menus, transactions, analyticsKpi]);
 
   const topSoldQty =
     insights.topMenu?.monthlySold ?? insights.topMenu?.soldCount ?? 0;

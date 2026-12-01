@@ -22,6 +22,7 @@ function createInitialDbState() {
   return {
     hydrated: false,
     hydrating: false,
+    allTransactionsHydrated: false,
     lastHydratedAt: null,
     lastError: null,
     activeUserId: null,
@@ -50,6 +51,21 @@ function createInitialDbState() {
     monthlySummary: [],
     auditLogs: [],
   };
+}
+
+export async function fetchRecentTransactionsFromSupabase(client, limit = 50) {
+  const res = await client
+    .from('transactions')
+    .select('*')
+    .order('transaction_date', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(limit);
+
+  if (res.error) {
+    return { data: null, error: res.error };
+  }
+
+  return { data: res.data || [], error: null };
 }
 
 export async function fetchAllTransactionsFromSupabase(client) {
@@ -246,15 +262,21 @@ export async function persistNotificationToDb(notification) {
 export async function hydrateWorkspaceData({
   force = false,
   userId = null,
+  includeAllTransactions = false,
 } = {}) {
   if (!supabase) {
     return dbState;
   }
 
   const targetUserId = userId || dbState.activeUserId;
-  const requestKey = `${targetUserId || 'anon'}::single-store`;
+  const requestKey = `${targetUserId || 'anon'}::single-store::${includeAllTransactions ? 'full' : 'lite'}`;
 
-  if (!force && dbState.hydrated && !inFlightHydration) {
+  if (
+    !force &&
+    dbState.hydrated &&
+    (!includeAllTransactions || dbState.allTransactionsHydrated) &&
+    !inFlightHydration
+  ) {
     return dbState;
   }
   if (inFlightHydration && (!force || inFlightHydrationKey === requestKey)) {
@@ -317,7 +339,9 @@ export async function hydrateWorkspaceData({
             .from('transaction_categories')
             .select('*')
             .order('created_at', { ascending: true }),
-          fetchAllTransactionsFromSupabase(client),
+          includeAllTransactions
+            ? fetchAllTransactionsFromSupabase(client)
+            : fetchRecentTransactionsFromSupabase(client, 50),
           client.from('cash_register_shifts').select('*').limit(1).maybeSingle(),
           client
             .from('financial_adjustments')
@@ -512,6 +536,9 @@ export async function hydrateWorkspaceData({
         : [];
 
       dbState.hydrated = true;
+      if (includeAllTransactions) {
+        dbState.allTransactionsHydrated = true;
+      }
       dbState.lastHydratedAt = new Date().toISOString();
       emitDataSync('all');
       return dbState;

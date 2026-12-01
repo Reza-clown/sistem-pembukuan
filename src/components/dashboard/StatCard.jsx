@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowDownRight, ArrowUpRight, Info } from 'lucide-react';
-import { useCountUp } from '../../hooks/useCountUp';
 import { formatKpiValue } from '../../services/dashboardService';
 
 export default function StatCard({
@@ -15,12 +14,10 @@ export default function StatCard({
   overrideBadgePositive,
   overrideSecondary,
   overrideTooltip,
-  staggerIndex,
-  countTriggerKey,
+  isLoading = false,
   className = '',
 }) {
   const [tooltipOpen, setTooltipOpen] = useState(false);
-  const [entered, setEntered] = useState(false);
   const wrapRef = useRef(null);
 
   const isHero = variant === 'hero';
@@ -38,15 +35,11 @@ export default function StatCard({
 
   const rawTarget =
     typeof numericValue === 'number' ? numericValue : Number(kpi?.value ?? 0);
-  const animatedVal = useCountUp(rawTarget, {
-    duration: 1800,
-    triggerKey: countTriggerKey,
-  });
 
   const formattedValue = formatNumericValue
-    ? formatNumericValue(animatedVal)
+    ? formatNumericValue(rawTarget)
     : overrideValue ||
-      (kpi ? formatKpiValue({ ...kpi, value: animatedVal }, lang) : '');
+      (kpi ? formatKpiValue({ ...kpi, value: rawTarget }, lang) : '');
 
   useEffect(() => {
     if (!tooltipOpen) return undefined;
@@ -70,19 +63,34 @@ export default function StatCard({
     };
   }, [tooltipOpen]);
 
-  const shouldRise = staggerIndex !== undefined && !entered;
+  if (isLoading) {
+    return (
+      <article
+        aria-busy="true"
+        className={`bo-kpi-card relative flex min-h-[144px] flex-col justify-between rounded-2xl p-5 sm:p-6 ${
+          isHero
+            ? 'border-[var(--app-primary-border)] bg-gradient-to-br from-[var(--app-card-bg)] via-[var(--app-card-bg)] to-[var(--app-primary-subtle)]'
+            : ''
+        } ${className}`}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="h-3.5 w-24 animate-pulse rounded-md bg-[var(--app-surface-secondary)]" />
+          <div className="h-5 w-5 animate-pulse rounded-lg bg-[var(--app-surface-secondary)]" />
+        </div>
+        <div className="my-3.5">
+          <div className="h-8 w-40 animate-pulse rounded-lg bg-[var(--app-surface-secondary)]" />
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="h-5 w-16 animate-pulse rounded-lg bg-[var(--app-surface-secondary)]" />
+          <div className="h-3.5 w-24 animate-pulse rounded-md bg-[var(--app-surface-secondary)]" />
+        </div>
+      </article>
+    );
+  }
 
   return (
     <article
-      style={staggerIndex !== undefined ? { '--i': staggerIndex } : undefined}
-      onAnimationEnd={(event) => {
-        if (event.animationName === 'bo-rise') {
-          setEntered(true);
-        }
-      }}
-      className={`bo-kpi-card relative flex flex-col justify-between rounded-2xl p-5 sm:p-6 ${
-        shouldRise ? 'bo-rise' : ''
-      } ${
+      className={`bo-kpi-card anim-fade-in relative flex flex-col justify-between rounded-2xl p-5 sm:p-6 ${
         isHero
           ? 'border-[var(--app-primary-border)] bg-gradient-to-br from-[var(--app-card-bg)] via-[var(--app-card-bg)] to-[var(--app-primary-subtle)]'
           : ''

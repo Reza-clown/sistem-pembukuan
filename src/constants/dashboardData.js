@@ -35,10 +35,37 @@ export const PERIOD_OPTIONS = [
 ];
 
 export const CHART_RANGE_OPTIONS = [
-  { id: '7d', labelId: '7 Hari Terakhir', labelEn: 'Last 7 Days' },
+  { id: 'all_months', labelId: 'Semua Bulan (2025–2026)', labelEn: 'All Months (2025–2026)' },
+  { id: '12m_2026', labelId: '12 Bulan (2026)', labelEn: '12 Months (2026)' },
+  { id: '12m_2025', labelId: '12 Bulan (2025)', labelEn: '12 Months (2025)' },
+  { id: 'daily_month', labelId: 'Harian (Bulan Ini)', labelEn: 'Daily (This Month)' },
   { id: '30d', labelId: '30 Hari Terakhir', labelEn: 'Last 30 Days' },
-  { id: '12m', labelId: '12 Bulan', labelEn: '12 Months' },
+  { id: '7d', labelId: '7 Hari Terakhir', labelEn: 'Last 7 Days' },
 ];
+
+export function getDefaultChartModeForPeriod(period) {
+  switch (period) {
+    case 'all':
+      return 'all_months';
+    case 'year':
+    case 'year_2026':
+    case '2026':
+      return '12m_2026';
+    case 'year_2025':
+    case '2025':
+      return '12m_2025';
+    case 'month':
+    case 'last_month':
+      return 'daily_month';
+    case '30d':
+      return '30d';
+    case '7d':
+    case 'today':
+      return '7d';
+    default:
+      return '12m_2026';
+  }
+}
 
 export const DASHBOARD_COPY = {
   ID: {
