@@ -135,7 +135,7 @@ function ChartSkeleton() {
   );
 }
 
-export default function SalesChart({
+function SalesChart({
   lang,
   copy,
   period = 'year',
@@ -905,3 +905,5 @@ export default function SalesChart({
     </section>
   );
 }
+
+export default React.memo(SalesChart);

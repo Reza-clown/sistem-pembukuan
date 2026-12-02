@@ -45,7 +45,7 @@ function TermTooltip({ label, explanation }) {
   );
 }
 
-export default function FinancialSummaryCards({
+function FinancialSummaryCards({
   summary,
   cashFlowStatement,
   periodShortLabel,
@@ -495,3 +495,5 @@ export default function FinancialSummaryCards({
     </section>
   );
 }
+
+export default React.memo(FinancialSummaryCards);

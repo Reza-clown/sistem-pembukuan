@@ -6,22 +6,24 @@ import React, {
   useState,
 } from 'react';
 import {
-  getOutletSettings,
-  OUTLET_SETTINGS_UPDATED_EVENT,
-  updateAppearancePreference,
-} from '../services/outletSettingsService';
-import {
   applyThemeToDocument,
+  LANG_STORAGE_KEY,
+  readStoredLang,
   resolveEffectiveTheme,
+  THEME_CHANGED_EVENT,
   THEME_STORAGE_KEY,
   ThemeContext,
+  writeStoredLang,
   writeStoredTheme,
 } from './themeStore';
 
+function notifyThemeChanged(detail) {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent(THEME_CHANGED_EVENT, { detail }));
+}
+
 export function ThemeProvider({ children }) {
-  const [lang, setLangState] = useState(
-    () => getOutletSettings()?.system?.lang || 'ID',
-  );
+  const [lang, setLangState] = useState(() => readStoredLang());
   const [theme, setThemeState] = useState(() => resolveEffectiveTheme());
   const darkMode = theme === 'dark';
 
@@ -30,14 +32,6 @@ export function ThemeProvider({ children }) {
   }, [theme]);
 
   useEffect(() => {
-    const handleSettingsUpdate = (event) => {
-      const next = event?.detail || getOutletSettings();
-      if (next?.system?.lang) {
-        const nextLang = next.system.lang === 'EN' ? 'EN' : 'ID';
-        setLangState((prev) => (prev === nextLang ? prev : nextLang));
-      }
-    };
-
     const handleStorageSync = (event) => {
       if (
         event.key === THEME_STORAGE_KEY &&
@@ -45,21 +39,25 @@ export function ThemeProvider({ children }) {
       ) {
         applyThemeToDocument(event.newValue);
         setThemeState(event.newValue);
+      } else if (
+        event.key === LANG_STORAGE_KEY &&
+        (event.newValue === 'ID' || event.newValue === 'EN')
+      ) {
+        setLangState(event.newValue);
       }
     };
 
-    window.addEventListener(OUTLET_SETTINGS_UPDATED_EVENT, handleSettingsUpdate);
     window.addEventListener('storage', handleStorageSync);
     return () => {
-      window.removeEventListener(OUTLET_SETTINGS_UPDATED_EVENT, handleSettingsUpdate);
       window.removeEventListener('storage', handleStorageSync);
     };
   }, []);
 
   const setLang = useCallback((nextLang) => {
     const resolved = nextLang === 'EN' ? 'EN' : 'ID';
+    writeStoredLang(resolved);
     setLangState(resolved);
-    updateAppearancePreference({ lang: resolved });
+    notifyThemeChanged({ lang: resolved });
   }, []);
 
   const setTheme = useCallback((nextThemeOrUpdater) => {
@@ -71,9 +69,10 @@ export function ThemeProvider({ children }) {
       const resolved =
         candidate === 'dark' || candidate === true ? 'dark' : 'light';
 
+      if (resolved === prevTheme) return prevTheme;
       writeStoredTheme(resolved);
       applyThemeToDocument(resolved);
-      updateAppearancePreference({ darkMode: resolved === 'dark' });
+      notifyThemeChanged({ theme: resolved, darkMode: resolved === 'dark' });
       return resolved;
     });
   }, []);

@@ -28,6 +28,7 @@ import {
   resolveActiveMenuId,
 } from '../../constants/navigationData';
 import { BrandLogoMark } from '../BrandLogo';
+import { prefetchRouteByPath } from '../../lib/routePrefetch';
 import { useAuth } from '../../context/authStore';
 
 const ICON_MAP = {
@@ -236,9 +237,15 @@ export default function Sidebar({
         <Link
           to={item.route}
           onClick={(event) => handleItemClick(event, item)}
-          onMouseEnter={(event) => showCollapsedTooltip(event, label)}
+          onMouseEnter={(event) => {
+            prefetchRouteByPath(item.route);
+            showCollapsedTooltip(event, label);
+          }}
           onMouseLeave={hideCollapsedTooltip}
-          onFocus={(event) => showCollapsedTooltip(event, label)}
+          onFocus={(event) => {
+            prefetchRouteByPath(item.route);
+            showCollapsedTooltip(event, label);
+          }}
           onBlur={hideCollapsedTooltip}
           aria-current={isActive ? 'page' : undefined}
           aria-label={isCollapsedView ? label : undefined}

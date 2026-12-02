@@ -15,6 +15,12 @@ import {
   fetchRecentTransactionsFromSupabase,
   hydrateWorkspaceData,
 } from '../lib/workspaceSync';
+import {
+  clearDashboardSwrStore,
+  readDashboardSwrStore,
+  writeDashboardRecentTransactions,
+  writeDashboardSwrEntry,
+} from '../lib/swrCache';
 import { getPeriodBounds, getTransactionTimestampMs } from '../utils/transactionFilters';
 import { formatWibTimeOnly, getWibDateKey } from '../utils/transactionValidation';
 import { getRecentTransactions } from './transactionService';
@@ -28,14 +34,55 @@ export const API_ENDPOINTS = {
 };
 
 const DASHBOARD_CACHE_TTL_MS = 60_000;
+const DASHBOARD_RPC_TIMEOUT_MS = 8_000;
 const dashboardAnalyticsCache = new Map();
 const inFlightAnalyticsMap = new Map();
 let analyticsCacheEpoch = 0;
 
-export function invalidateDashboardAnalyticsCache() {
+function hydrateDashboardSwrCacheOnBoot() {
+  const swr = readDashboardSwrStore();
+  Object.entries(swr.entries || {}).forEach(([key, entry]) => {
+    if (entry && entry.data && !dashboardAnalyticsCache.has(key)) {
+      dashboardAnalyticsCache.set(key, {
+        data: entry.data,
+        fetchedAt: Number(entry.fetchedAt) || 0,
+      });
+    }
+  });
+  if (
+    Array.isArray(swr.recentTransactions) &&
+    swr.recentTransactions.length > 0 &&
+    (!Array.isArray(dbState.transactions) || dbState.transactions.length === 0)
+  ) {
+    dbState.transactions = swr.recentTransactions;
+  }
+}
+
+hydrateDashboardSwrCacheOnBoot();
+
+function withDashboardTimeout(promise, ms = DASHBOARD_RPC_TIMEOUT_MS) {
+  let timerId = null;
+  const timeoutPromise = new Promise((_, reject) => {
+    timerId = setTimeout(() => {
+      reject(
+        new Error(
+          `Timeout memuat analitik dashboard (${Math.round(ms / 1000)} detik).`,
+        ),
+      );
+    }, ms);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => {
+    if (timerId !== null) clearTimeout(timerId);
+  });
+}
+
+export function invalidateDashboardAnalyticsCache({ clearStorage = true } = {}) {
   analyticsCacheEpoch += 1;
   dashboardAnalyticsCache.clear();
   inFlightAnalyticsMap.clear();
+  if (clearStorage) {
+    clearDashboardSwrStore();
+  }
 }
 
 const CACHE_INVALIDATING_SCOPES = new Set([
@@ -227,7 +274,7 @@ export async function fetchDashboardAnalytics({
       query = query.abortSignal(signal);
     }
 
-    const { data, error } = await query;
+    const { data, error } = await withDashboardTimeout(query);
     if (signal?.aborted) {
       const abortErr = new Error('Permintaan analitik dashboard dibatalkan.');
       abortErr.name = 'AbortError';
@@ -245,10 +292,12 @@ export async function fetchDashboardAnalytics({
 
     const normalized = normalizeRpcAnalytics(data, resolvedPeriod, resolvedMode);
     if (requestEpoch === analyticsCacheEpoch) {
+      const nowMs = Date.now();
       dashboardAnalyticsCache.set(cacheKey, {
         data: normalized,
-        fetchedAt: Date.now(),
+        fetchedAt: nowMs,
       });
+      writeDashboardSwrEntry(cacheKey, normalized, nowMs);
     }
     return normalized;
   })().finally(() => {
@@ -280,6 +329,7 @@ export async function fetchLatestDashboardTransactions(limit = 10) {
     if (tB !== tA) return tB - tA;
     return String(b.id).localeCompare(String(a.id));
   });
+  writeDashboardRecentTransactions(mapped);
   return mapped;
 }
 

@@ -31,10 +31,14 @@ import {
 } from '../constants/transactionData';
 import {
   exportTransactionsCsv,
-  fetchTransactionLedger,
+  fetchFilteredTransactionKpis,
+  fetchFilteredTransactionsForExport,
+  fetchPaginatedTransactions,
+  getCachedPaginatedTransactions,
   getCustomCategories,
   getRecentTransactions,
   getSharedNotifications,
+  invalidateTransactionPageCache,
   markAllSharedNotificationsRead,
   markSharedNotificationRead,
   updateTransaction,
@@ -42,14 +46,16 @@ import {
 } from '../services/transactionService';
 import {
   calculateTransactionKpis,
-  filterTransactions,
   getPeriodDropdownOptions,
-  sortTransactions,
 } from '../utils/transactionFilters';
 import { getWibDateKey } from '../utils/transactionValidation';
 import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
 import { normalizeTransactionDiscount } from '../lib/supabaseMappers';
-import { invalidateDashboardAnalyticsCache } from '../services/dashboardService';
+import {
+  fetchDashboardAnalytics,
+  getCachedDashboardAnalytics,
+  invalidateDashboardAnalyticsCache,
+} from '../services/dashboardService';
 
 function HistoryPageSkeleton({ label }) {
   return (
@@ -167,7 +173,49 @@ export default function RiwayatTransaksiPage({
   const [notifications, setNotifications] = useState(() =>
     getSharedNotifications(),
   );
-  const [transactions, setTransactions] = useState(() => getRecentTransactions());
+  const [transactions, setTransactions] = useState(() => {
+    const cachedPage = getCachedPaginatedTransactions(
+      { period: 'all', sortBy: 'newest' },
+      1,
+      7,
+    );
+    if (cachedPage?.rows?.length) return cachedPage.rows;
+    return getRecentTransactions().slice(0, 7);
+  });
+  const [totalServerEntries, setTotalServerEntries] = useState(() => {
+    const cachedPage = getCachedPaginatedTransactions(
+      { period: 'all', sortBy: 'newest' },
+      1,
+      7,
+    );
+    if (cachedPage && Number.isFinite(cachedPage.totalCount)) {
+      return cachedPage.totalCount;
+    }
+    const cachedDash = getCachedDashboardAnalytics('all')?.data?.kpi;
+    if (cachedDash?.totalTrxCount != null) {
+      return cachedDash.totalTrxCount;
+    }
+    return getRecentTransactions().length;
+  });
+  const [serverKpis, setServerKpis] = useState(() => {
+    const cachedDash = getCachedDashboardAnalytics('all')?.data?.kpi;
+    if (cachedDash) {
+      return {
+        totalIncome: cachedDash.totalIncome || 0,
+        totalExpense: cachedDash.totalExpense || 0,
+        netCashFlow: (cachedDash.totalIncome || 0) - (cachedDash.totalExpense || 0),
+        totalCount: cachedDash.totalTrxCount || 0,
+        completedCount:
+          (cachedDash.totalTrxCount || 0) - (cachedDash.pendingTrxCount || 0),
+        voidCount: 0,
+        incomeCount: cachedDash.incomeTrxCount || 0,
+        expenseCount: cachedDash.expenseTrxCount || 0,
+        incomeDeltaPct: cachedDash.previous?.incomeChangePercent ?? null,
+        expenseDeltaPct: null,
+      };
+    }
+    return null;
+  });
   const [customCategories] = useState(() => getCustomCategories());
   const [referenceDate] = useState(() => new Date());
 
@@ -186,6 +234,7 @@ export default function RiwayatTransaksiPage({
   const [sortBy, setSortBy] = useState('newest');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(7);
+  const [refreshTick, setRefreshTick] = useState(0);
 
   // Modals & notifications state
   const [detailTransaction, setDetailTransaction] = useState(null);
@@ -196,6 +245,7 @@ export default function RiwayatTransaksiPage({
   const [toastState, setToastState] = useState(null);
 
   const toastTimerRef = useRef(null);
+  const pageReqIdRef = useRef(0);
 
   const showToast = useCallback((message, variant = 'success') => {
     setToastState({ message, variant });
@@ -205,22 +255,100 @@ export default function RiwayatTransaksiPage({
     }, 4800);
   }, []);
 
+  const activeFilters = useMemo(
+    () => ({
+      searchQuery: debouncedSearch,
+      typeFilter,
+      period,
+      customStartDate,
+      customEndDate,
+      paymentFilter,
+      sortBy,
+    }),
+    [
+      debouncedSearch,
+      typeFilter,
+      period,
+      customStartDate,
+      customEndDate,
+      paymentFilter,
+      sortBy,
+    ],
+  );
+
+  // Server-side paginated fetch + KPI sync (no full 4000-row download)
+  useEffect(() => {
+    let active = true;
+    const reqId = ++pageReqIdRef.current;
+
+    const canUseRpcKpi =
+      !debouncedSearch.trim() &&
+      typeFilter === 'all' &&
+      paymentFilter === 'all' &&
+      period !== 'custom';
+
+    const kpiPromise = canUseRpcKpi
+      ? fetchDashboardAnalytics({ period }).then((analytics) => {
+          const k = analytics?.kpi;
+          if (!k) return null;
+          return {
+            totalIncome: k.totalIncome || 0,
+            totalExpense: k.totalExpense || 0,
+            netCashFlow: (k.totalIncome || 0) - (k.totalExpense || 0),
+            totalCount: k.totalTrxCount || 0,
+            completedCount:
+              (k.totalTrxCount || 0) - (k.pendingTrxCount || 0),
+            voidCount: 0,
+            incomeCount: k.incomeTrxCount || 0,
+            expenseCount: k.expenseTrxCount || 0,
+            incomeDeltaPct: k.previous?.incomeChangePercent ?? null,
+            expenseDeltaPct: null,
+          };
+        })
+      : fetchFilteredTransactionKpis(activeFilters);
+
+    Promise.all([
+      fetchPaginatedTransactions({ ...activeFilters, page, pageSize }),
+      kpiPromise.catch(() => null),
+    ])
+      .then(([pageRes, kpiRes]) => {
+        if (!active || reqId !== pageReqIdRef.current) return;
+        setTransactions(pageRes.rows || []);
+        setTotalServerEntries(Number(pageRes.totalCount ?? pageRes.rows?.length ?? 0));
+        if (kpiRes) {
+          setServerKpis(kpiRes);
+        }
+        setUiState((prev) => (prev === 'loading' || prev === 'error' ? 'ready' : prev));
+      })
+      .catch(() => {
+        if (!active || reqId !== pageReqIdRef.current) return;
+        setUiState((prev) => (prev === 'loading' ? 'error' : prev));
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [
+    activeFilters,
+    debouncedSearch,
+    typeFilter,
+    paymentFilter,
+    period,
+    page,
+    pageSize,
+    refreshTick,
+  ]);
+
   useEffect(() => {
     const syncLedger = (event) => {
       const scope = event?.detail?.scope;
-      if (!scope || scope === 'transactions' || scope === 'all' || scope === 'reset') {
-        setTransactions(getRecentTransactions());
+      if (scope === 'transactions' || scope === 'reset') {
+        invalidateTransactionPageCache();
         setNotifications(getSharedNotifications());
+        setRefreshTick((v) => v + 1);
       }
     };
     window.addEventListener(DATA_SYNC_EVENT, syncLedger);
-    void fetchTransactionLedger()
-      .then((res) => {
-        if (res?.transactions) {
-          setTransactions(res.transactions);
-        }
-      })
-      .catch(() => {});
 
     return () => {
       window.removeEventListener(DATA_SYNC_EVENT, syncLedger);
@@ -233,37 +361,54 @@ export default function RiwayatTransaksiPage({
     const timer = setTimeout(() => {
       setDebouncedSearch(filterSearch);
       setPage(1);
-    }, 150);
+    }, 180);
     return () => clearTimeout(timer);
   }, [filterSearch]);
 
   const reloadLedger = useCallback(async () => {
+    invalidateTransactionPageCache();
     setUiState('loading');
     try {
-      const res = await fetchTransactionLedger({
-        searchQuery: debouncedSearch,
-        typeFilter,
-        period,
-        customStartDate,
-        customEndDate,
-        paymentFilter,
-        sortBy,
-        page,
-        pageSize,
-      });
-      setTransactions(res.transactions);
+      const canUseRpcKpi =
+        !debouncedSearch.trim() &&
+        typeFilter === 'all' &&
+        paymentFilter === 'all' &&
+        period !== 'custom';
+      const [pageRes, kpiRes] = await Promise.all([
+        fetchPaginatedTransactions({ ...activeFilters, page, pageSize }, { force: true }),
+        canUseRpcKpi
+          ? fetchDashboardAnalytics({ period, force: true }).then((analytics) => {
+              const k = analytics?.kpi;
+              if (!k) return null;
+              return {
+                totalIncome: k.totalIncome || 0,
+                totalExpense: k.totalExpense || 0,
+                netCashFlow: (k.totalIncome || 0) - (k.totalExpense || 0),
+                totalCount: k.totalTrxCount || 0,
+                completedCount:
+                  (k.totalTrxCount || 0) - (k.pendingTrxCount || 0),
+                voidCount: 0,
+                incomeCount: k.incomeTrxCount || 0,
+                expenseCount: k.expenseTrxCount || 0,
+                incomeDeltaPct: k.previous?.incomeChangePercent ?? null,
+                expenseDeltaPct: null,
+              };
+            })
+          : fetchFilteredTransactionKpis(activeFilters, { force: true }),
+      ]);
+      setTransactions(pageRes.rows || []);
+      setTotalServerEntries(Number(pageRes.totalCount ?? 0));
+      if (kpiRes) setServerKpis(kpiRes);
       setUiState('ready');
     } catch {
       setUiState('error');
     }
   }, [
+    activeFilters,
     debouncedSearch,
     typeFilter,
-    period,
-    customStartDate,
-    customEndDate,
     paymentFilter,
-    sortBy,
+    period,
     page,
     pageSize,
   ]);
@@ -305,64 +450,46 @@ export default function RiwayatTransaksiPage({
     return isId ? 'KUSTOM' : 'CUSTOM';
   }, [period, isId]);
 
+  const cachedActivePage = getCachedPaginatedTransactions(
+    activeFilters,
+    page,
+    pageSize,
+  );
   const effectiveTransactions = useMemo(
-    () => (uiState === 'empty' ? [] : transactions),
-    [uiState, transactions],
-  );
-
-  const activeFilters = useMemo(
-    () => ({
-      searchQuery: debouncedSearch,
-      typeFilter,
-      period,
-      customStartDate,
-      customEndDate,
-      paymentFilter,
-    }),
-    [
-      debouncedSearch,
-      typeFilter,
-      period,
-      customStartDate,
-      customEndDate,
-      paymentFilter,
-    ],
-  );
-
-  const filteredTransactions = useMemo(
     () =>
-      filterTransactions(
-        effectiveTransactions,
-        activeFilters,
-        categoriesMap,
-        referenceDate,
-      ),
-    [effectiveTransactions, activeFilters, categoriesMap, referenceDate],
+      uiState === 'empty'
+        ? []
+        : cachedActivePage?.rows || transactions,
+    [uiState, cachedActivePage?.rows, transactions],
   );
 
-  const sortedTransactions = useMemo(
-    () => sortTransactions(filteredTransactions, sortBy),
-    [filteredTransactions, sortBy],
-  );
+  const kpis = useMemo(() => {
+    if (uiState === 'empty') {
+      return calculateTransactionKpis([], activeFilters, categoriesMap, referenceDate);
+    }
+    if (serverKpis) return serverKpis;
+    return calculateTransactionKpis(
+      effectiveTransactions,
+      activeFilters,
+      categoriesMap,
+      referenceDate,
+    );
+  }, [
+    uiState,
+    serverKpis,
+    effectiveTransactions,
+    activeFilters,
+    categoriesMap,
+    referenceDate,
+  ]);
 
-  const kpis = useMemo(
-    () =>
-      calculateTransactionKpis(
-        effectiveTransactions,
-        activeFilters,
-        categoriesMap,
-        referenceDate,
-      ),
-    [effectiveTransactions, activeFilters, categoriesMap, referenceDate],
-  );
-
-  const totalPages = Math.max(1, Math.ceil(sortedTransactions.length / pageSize));
+  const effectiveTotalEntries =
+    uiState === 'empty'
+      ? 0
+      : Number(cachedActivePage?.totalCount ?? totalServerEntries);
+  const totalPages = Math.max(1, Math.ceil(effectiveTotalEntries / pageSize));
   const safePage = Math.min(page, totalPages);
-
-  const paginatedTransactions = useMemo(() => {
-    const start = (safePage - 1) * pageSize;
-    return sortedTransactions.slice(start, start + pageSize);
-  }, [sortedTransactions, safePage, pageSize]);
+  const paginatedTransactions = effectiveTransactions;
 
   const hasActiveFilters = Boolean(
     filterSearch.trim() ||
@@ -420,10 +547,14 @@ export default function RiwayatTransaksiPage({
     navigate('/dashboard', { state: { openSection: menuId } });
   };
 
-  const handleExportCsv = () => {
+  const handleExportCsv = async () => {
     try {
+      const exportRows =
+        effectiveTotalEntries > paginatedTransactions.length
+          ? await fetchFilteredTransactionsForExport(activeFilters)
+          : paginatedTransactions;
       const result = exportTransactionsCsv({
-        transactions: sortedTransactions,
+        transactions: exportRows,
         categoriesMap,
         periodLabel: activePeriodMeta?.label || 'Bulan Ini',
         lang,
@@ -477,8 +608,9 @@ export default function RiwayatTransaksiPage({
       payload,
       OUTLET_CASHIER_SESSION.cashierName,
     );
+    invalidateTransactionPageCache();
     invalidateDashboardAnalyticsCache();
-    setTransactions(res.transactions);
+    setRefreshTick((v) => v + 1);
     setNotifications(getSharedNotifications());
     if (detailTransaction?.id === trxId) {
       setDetailTransaction(res.transaction);
@@ -497,8 +629,9 @@ export default function RiwayatTransaksiPage({
       reason,
       OUTLET_CASHIER_SESSION.cashierName,
     );
+    invalidateTransactionPageCache();
     invalidateDashboardAnalyticsCache();
-    setTransactions(res.transactions);
+    setRefreshTick((v) => v + 1);
     setNotifications(getSharedNotifications());
     if (detailTransaction?.id === trxId) {
       setDetailTransaction(res.transaction);
@@ -769,8 +902,8 @@ export default function RiwayatTransaksiPage({
           {/* Main Transaction Ledger Table & Pagination */}
           <TransactionTable
             transactions={paginatedTransactions}
-            allTransactionsCount={effectiveTransactions.length}
-            totalEntries={sortedTransactions.length}
+            allTransactionsCount={effectiveTotalEntries}
+            totalEntries={effectiveTotalEntries}
             page={safePage}
             pageSize={pageSize}
             totalPages={totalPages}

@@ -46,10 +46,10 @@ import {
   sendTestOutletNotification,
 } from '../services/outletSettingsService';
 import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
+import { fetchLatestDashboardTransactions } from '../services/dashboardService';
 import { useAuth } from '../context/authStore';
 import { getActiveActorName } from '../utils/userIdentity';
 import {
-  fetchTransactionLedger,
   getRecentTransactions,
   getSharedNotifications,
   markAllSharedNotificationsRead,
@@ -175,6 +175,11 @@ export default function PengaturanGeraiPage({
   const toastTimerRef = useRef(null);
   const errorSummaryRef = useRef(null);
   const dirtyTabsRef = useRef({});
+  const activeTabRef = useRef(activeTab);
+
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+  }, [activeTab]);
 
   const showToast = useCallback((message, variant = 'success') => {
     setToastState({ message, variant });
@@ -189,7 +194,7 @@ export default function PengaturanGeraiPage({
       setSavedSettings(nextSettings);
       if (
         (!scope || scope === 'all' || scope === 'storeSettings' || scope === 'reset') &&
-        !dirtyTabsRef.current[activeTab]
+        !dirtyTabsRef.current[activeTabRef.current]
       ) {
         setDraftSettings(nextSettings);
       }
@@ -202,7 +207,9 @@ export default function PengaturanGeraiPage({
     let active = true;
     Promise.all([
       fetchOutletSettings(),
-      fetchTransactionLedger().catch(() => null),
+      getRecentTransactions().length === 0
+        ? fetchLatestDashboardTransactions(10).catch(() => null)
+        : Promise.resolve(null),
     ])
       .then(() => {
         if (!active) return;
@@ -230,7 +237,7 @@ export default function PengaturanGeraiPage({
       window.removeEventListener(DATA_SYNC_EVENT, syncFromDb);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
-  }, [activeTab, lang, showToast]);
+  }, [lang, showToast]);
 
   const dirtyTabsMap = useMemo(() => {
     const map = {};

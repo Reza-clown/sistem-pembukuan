@@ -37,6 +37,7 @@ import { deriveUserInitials, getActiveActorName } from '../utils/userIdentity';
 import {
   mergeWithBrowserThemePreference,
   readStoredTheme,
+  THEME_CHANGED_EVENT,
   writeStoredTheme,
 } from '../context/themeStore';
 
@@ -44,8 +45,34 @@ export const OUTLET_SETTINGS_STORAGE_KEY = 'pumpkinut_outlet_settings_v1';
 export const OUTLET_SETTINGS_AUDIT_KEY = 'pumpkinut_outlet_settings_audit_v1';
 export const OUTLET_SETTINGS_UPDATED_EVENT = 'pumpkinut:outlet-settings-updated';
 
+const SETTINGS_FRESH_TTL_MS = 30_000;
+let lastSettingsFetchedAt = 0;
+
 function syncThemeStorageKey(isDark) {
   writeStoredTheme(isDark ? 'dark' : 'light');
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener(THEME_CHANGED_EVENT, (event) => {
+    const detail = event?.detail || {};
+    const current = dbState.storeSettings || readCachedOutletSettings();
+    if (!current) return;
+    const nextSystem = {
+      ...(current.system || {}),
+      ...(detail.lang !== undefined ? { lang: detail.lang === 'EN' ? 'EN' : 'ID' } : {}),
+      ...(detail.darkMode !== undefined ? { darkMode: Boolean(detail.darkMode) } : {}),
+    };
+    const nextSettings = { ...current, system: nextSystem };
+    dbState.storeSettings = nextSettings;
+    writeCachedOutletSettings(nextSettings);
+
+    if (supabase && dbState.activeUserId) {
+      void supabase
+        .from('store_settings')
+        .update({ system_prefs: nextSystem })
+        .eq('id', 1);
+    }
+  });
 }
 
 function mergeWithDefaults(stored) {
@@ -207,7 +234,16 @@ export function getOutletSettings() {
   return merged;
 }
 
-export async function fetchOutletSettings() {
+export async function fetchOutletSettings({ force = false } = {}) {
+  if (
+    !force &&
+    dbState.storeSettings &&
+    lastSettingsFetchedAt > 0 &&
+    Date.now() - lastSettingsFetchedAt < SETTINGS_FRESH_TTL_MS
+  ) {
+    return getOutletSettings();
+  }
+
   const client = requireSupabaseClient();
   const settingsRes = await client
     .from('store_settings')
@@ -225,6 +261,7 @@ export async function fetchOutletSettings() {
     );
   }
 
+  lastSettingsFetchedAt = Date.now();
   if (settingsRes.data) {
     const mapped = mergeWithBrowserThemePreference(
       mergeWithDefaults(mapStoreSettingsFromDb(settingsRes.data)),

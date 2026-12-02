@@ -234,6 +234,7 @@ export default function DashboardPage({
   const requestIdRef = useRef(0);
   const abortControllerRef = useRef(null);
   const realtimeDebounceRef = useRef(null);
+  const hasRefreshedRecentRef = useRef(false);
   const activeFilterRef = useRef({ period, chartRange });
 
   useEffect(() => {
@@ -317,9 +318,11 @@ export default function DashboardPage({
   // Fetch aggregated PostgreSQL analytics with SWR caching & race-condition protection
   useEffect(() => {
     const cached = getCachedDashboardAnalytics(period, chartRange);
-    if (cached?.isFresh) {
+    const shouldRefreshRecent = !hasRefreshedRecentRef.current;
+    if (cached?.isFresh && !shouldRefreshRecent) {
       return undefined;
     }
+    hasRefreshedRecentRef.current = true;
 
     let cancelled = false;
     const executeFetch = async () => {
@@ -329,6 +332,7 @@ export default function DashboardPage({
         targetChartMode: chartRange,
         force: Boolean(cached?.isStale),
         silent: Boolean(cached),
+        refreshRecent: true,
       });
     };
     void executeFetch();
@@ -579,11 +583,11 @@ export default function DashboardPage({
     );
   }, [transactions, searchQuery]);
 
-  const handleChangePeriod = (nextPeriod) => {
+  const handleChangePeriod = useCallback((nextPeriod) => {
     const nextChartMode = getDefaultChartModeForPeriod(nextPeriod);
     setPeriod(nextPeriod);
     setChartRange(nextChartMode);
-  };
+  }, []);
 
   const handleSelectSidebarMenu = (menuId) => {
     if (menuId === 'pos-entry') {

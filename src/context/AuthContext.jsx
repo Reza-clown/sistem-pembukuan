@@ -26,6 +26,15 @@ import {
   resolveActiveUserIdentity,
 } from '../utils/userIdentity';
 import { mergeWithBrowserThemePreference } from './themeStore';
+import {
+  readAuthContextCache,
+  writeAuthContextCache,
+} from '../lib/swrCache';
+import {
+  fetchDashboardAnalytics,
+  fetchLatestDashboardTransactions,
+} from '../services/dashboardService';
+import { getDefaultChartModeForPeriod } from '../constants/dashboardData';
 
 function arePermissionMapsEqual(a, b) {
   if (a === b) return true;
@@ -176,35 +185,38 @@ export function AuthProvider({ children }) {
         }
         setAuthError('');
 
-        // Refresh active auth user metadata when reachable
-        try {
-          const { data: userRes } = await withAuthTimeout(
-            supabase.auth.getUser(),
-            5000,
-            'memverifikasi user aktif',
-          );
-          if (userRes?.user?.id === authUser.id) {
-            authUser = userRes.user;
-          }
-        } catch {
-          // Keep session user fallback if getUser times out
-        }
-
-        const effectiveSession = { ...authSession, user: authUser };
-
-        // Load profile by auth.uid()
-        let { data: profileRow, error: profileErr } = await withAuthTimeout(
-          supabase
-            .from('profiles')
-            .select('*')
-            .eq('id', authUser.id)
-            .maybeSingle(),
-          10000,
-          'memuat profil pengguna',
+        // Parallelize critical initial load (profile, roles, store_settings, dashboard RPC, 10 recent transactions)
+        const initialChartMode = getDefaultChartModeForPeriod('year_2026');
+        const [
+          profileRes,
+          rolesRes,
+          storeSettingsRes,
+        ] = await withAuthTimeout(
+          Promise.all([
+            supabase
+              .from('profiles')
+              .select('*')
+              .eq('id', authUser.id)
+              .maybeSingle(),
+            supabase.from('roles').select('*'),
+            supabase
+              .from('store_settings')
+              .select('*')
+              .eq('id', 1)
+              .maybeSingle(),
+            fetchDashboardAnalytics({
+              period: 'year_2026',
+              chartMode: initialChartMode,
+            }).catch(() => null),
+            fetchLatestDashboardTransactions(10).catch(() => null),
+          ]),
+          8000,
+          'memuat profil, hak akses, dan ringkasan toko',
         );
 
-        if (profileErr) {
-          throw profileErr;
+        let profileRow = profileRes?.data || null;
+        if (profileRes?.error) {
+          throw profileRes.error;
         }
 
         const resolvedRoleId = normalizeRoleKey(
@@ -234,7 +246,7 @@ export function AuthProvider({ children }) {
               )
               .select('*')
               .maybeSingle(),
-            10000,
+            8000,
             'membuat profil pengguna',
           );
 
@@ -253,19 +265,10 @@ export function AuthProvider({ children }) {
             profilePatch.role_id = resolvedRoleId;
           }
           if (Object.keys(profilePatch).length > 0) {
-            const { data: syncedProfile } = await withAuthTimeout(
-              supabase
-                .from('profiles')
-                .update(profilePatch)
-                .eq('id', authUser.id)
-                .select('*')
-                .maybeSingle(),
-              10000,
-              'menyelaraskan profil pengguna',
-            );
-            if (syncedProfile) {
-              profileRow = syncedProfile;
-            }
+            void supabase
+              .from('profiles')
+              .update(profilePatch)
+              .eq('id', authUser.id);
           }
         }
 
@@ -280,7 +283,7 @@ export function AuthProvider({ children }) {
           return { ok: false, reason: 'inactive' };
         }
 
-        // Update real-time last_login_at on PostgreSQL
+        // Update real-time last_login_at on PostgreSQL (non-blocking)
         const nowIso = new Date().toISOString();
         if (profileRow) {
           profileRow = { ...profileRow, last_login_at: nowIso };
@@ -292,19 +295,10 @@ export function AuthProvider({ children }) {
           .then(() => {})
           .catch(() => {});
 
-        const [{ data: roleRow }, { data: storeSettingsRow }] =
-          await withAuthTimeout(
-            Promise.all([
-              supabase.from('roles').select('*').eq('id', resolvedRoleId).maybeSingle(),
-              supabase
-                .from('store_settings')
-                .select('*')
-                .eq('id', 1)
-                .maybeSingle(),
-            ]),
-            10000,
-            'memuat hak akses dan pengaturan toko',
-          );
+        const allRoleRows = Array.isArray(rolesRes?.data) ? rolesRes.data : [];
+        const roleRow =
+          allRoleRows.find((r) => r.id === resolvedRoleId) || null;
+        const storeSettingsRow = storeSettingsRes?.data || null;
 
         const mappedRole = mapRoleFromDb(roleRow);
         const mappedSettings = mergeWithBrowserThemePreference(
@@ -336,11 +330,19 @@ export function AuthProvider({ children }) {
         }
 
         activeAuthUserIdRef.current = authUser.id;
-        setSupabaseSession(effectiveSession);
+        setSupabaseSession(authSession);
         setProfile(finalProfile);
         setStoreSettings(mappedSettings);
         setRoleInfo(mappedRole);
         setPermissions(effectivePerms);
+
+        writeAuthContextCache({
+          userId: authUser.id,
+          profile: finalProfile,
+          roleInfo: mappedRole,
+          storeSettings: mappedSettings,
+          permissions: effectivePerms,
+        });
 
         const hydrationPromise = runWorkspaceHydration(authUser.id, {
           force: forceHydrate || isUserSwitch,
@@ -398,16 +400,44 @@ export function AuthProvider({ children }) {
           return;
         }
         if (data?.session?.user) {
-          activeAuthUserIdRef.current = data.session.user.id;
+          const sessionUser = data.session.user;
+          activeAuthUserIdRef.current = sessionUser.id;
           setSupabaseSession(data.session);
-          await loadUserContextAndWorkspace(data.session, {
-            commitSession: true,
-            awaitHydration: false,
-          }).catch((err) => {
-            if (isMounted) {
-              setAuthError(normalizeAuthError(err).messageId);
+
+          // Stale-While-Revalidate instant restore from localStorage cache
+          const cachedAuth = readAuthContextCache(sessionUser.id);
+          if (cachedAuth?.permissions) {
+            const cachedSettings = mergeWithBrowserThemePreference(
+              cachedAuth.storeSettings || null,
+            );
+            dbState.activeUserId = sessionUser.id;
+            dbState.activeUserEmail =
+              sessionUser.email || cachedAuth.profile?.email || null;
+            dbState.profile = cachedAuth.profile || null;
+            dbState.activeRole = cachedAuth.roleInfo || null;
+            if (cachedSettings) {
+              dbState.storeSettings = cachedSettings;
             }
-          });
+            setProfile(cachedAuth.profile || null);
+            setStoreSettings(cachedSettings);
+            setRoleInfo(cachedAuth.roleInfo || null);
+            setPermissions(cachedAuth.permissions);
+            setIsAuthLoading(false);
+
+            void loadUserContextAndWorkspace(data.session, {
+              commitSession: true,
+              awaitHydration: false,
+            }).catch(() => {});
+          } else {
+            await loadUserContextAndWorkspace(data.session, {
+              commitSession: true,
+              awaitHydration: false,
+            }).catch((err) => {
+              if (isMounted) {
+                setAuthError(normalizeAuthError(err).messageId);
+              }
+            });
+          }
         }
       } catch (err) {
         if (isMounted) {

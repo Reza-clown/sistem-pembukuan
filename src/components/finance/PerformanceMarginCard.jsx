@@ -2,7 +2,7 @@ import React from 'react';
 import { Award } from 'lucide-react';
 import { formatRupiah } from '../../utils/currency';
 
-export default function PerformanceMarginCard({
+function PerformanceMarginCard({
   summary,
   periodShortLabel,
   netMarginTargetPct = 32,
@@ -141,3 +141,5 @@ export default function PerformanceMarginCard({
     </section>
   );
 }
+
+export default React.memo(PerformanceMarginCard);

@@ -2,6 +2,8 @@ import { createContext, useContext } from 'react';
 
 export const THEME_STORAGE_KEY = 'pumpkinut_theme';
 export const LEGACY_THEME_STORAGE_KEY = 'pumpkinut_theme_v1';
+export const LANG_STORAGE_KEY = 'pumpkinut_lang';
+export const THEME_CHANGED_EVENT = 'pumpkinut:theme-changed';
 
 export function readStoredTheme() {
   if (typeof window === 'undefined') return null;
@@ -33,6 +35,32 @@ export function writeStoredTheme(nextTheme) {
     window.localStorage.removeItem(LEGACY_THEME_STORAGE_KEY);
   } catch {
     // Ignore storage quota errors in restricted browser contexts.
+  }
+}
+
+export function readStoredLang() {
+  if (typeof window === 'undefined') return 'ID';
+  try {
+    const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
+    if (saved === 'EN' || saved === 'ID') return saved;
+    const rawSettings = window.localStorage.getItem('pumpkinut_outlet_settings_v1');
+    if (rawSettings) {
+      const parsed = JSON.parse(rawSettings);
+      if (parsed?.system?.lang === 'EN') return 'EN';
+    }
+  } catch {
+    // Ignore storage restrictions.
+  }
+  return 'ID';
+}
+
+export function writeStoredLang(nextLang) {
+  if (typeof window === 'undefined') return;
+  const resolved = nextLang === 'EN' ? 'EN' : 'ID';
+  try {
+    window.localStorage.setItem(LANG_STORAGE_KEY, resolved);
+  } catch {
+    // Ignore storage restrictions.
   }
 }
 

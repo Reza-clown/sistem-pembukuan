@@ -5,14 +5,17 @@ import {
 import {
   formatSupabaseError,
   requireSupabaseClient,
+  supabase,
 } from '../lib/supabaseClient';
 import {
   appendAuditLog,
   dbState,
   emitDataSync,
+  fetchRecentTransactionsFromSupabase,
   getAuditLogsByModule,
-  hydrateWorkspaceData,
 } from '../lib/workspaceSync';
+import { mapTransactionFromDb } from '../lib/supabaseMappers';
+import { fetchDashboardAnalytics } from './dashboardService';
 import { addSharedNotification } from './transactionService';
 import { formatRupiah } from '../utils/currency';
 import { formatWibTime, getCurrentIsoNowWib } from '../utils/dateFormatter';
@@ -51,14 +54,97 @@ export function getBaseFinancialAccounts() {
   return INITIAL_FINANCIAL_ACCOUNTS;
 }
 
-export async function fetchFinancialOverview(params = {}) {
-  await hydrateWorkspaceData({ force: true, includeAllTransactions: true });
-  return {
+const FINANCIAL_CACHE_TTL_MS = 60_000;
+const financialSummaryCache = new Map();
+
+export function invalidateFinancialOverviewCache() {
+  financialSummaryCache.clear();
+}
+
+export async function fetchFinancialOverview(params = {}, { force = false } = {}) {
+  const period = params.period || 'all';
+  const cacheEntry = !force ? financialSummaryCache.get(period) : null;
+  if (cacheEntry && Date.now() - cacheEntry.fetchedAt < FINANCIAL_CACHE_TTL_MS) {
+    return cacheEntry.result;
+  }
+
+  const client = requireSupabaseClient();
+  const [
+    monthlyRes,
+    adjRes,
+    overrideRes,
+    recentRes,
+    analyticsRes,
+  ] = await Promise.all([
+    client
+      .from('monthly_finance_summary')
+      .select('*')
+      .order('periode', { ascending: true })
+      .then((r) => (r.error ? { data: [] } : r)),
+    client
+      .from('financial_adjustments')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(150),
+    client.from('financial_account_overrides').select('*'),
+    supabase
+      ? fetchRecentTransactionsFromSupabase(supabase, 30)
+      : Promise.resolve({ data: [] }),
+    fetchDashboardAnalytics({ period, force }).catch(() => null),
+  ]);
+
+  if (Array.isArray(monthlyRes?.data)) {
+    dbState.monthlySummary = monthlyRes.data;
+  }
+  if (Array.isArray(adjRes?.data)) {
+    dbState.financialAdjustments = adjRes.data.map((row) => ({
+      id: row.id,
+      accountId: row.account_id,
+      accountCode: row.account_code || '',
+      accountNameId: row.account_name_id || '',
+      accountNameEn: row.account_name_en || '',
+      direction: row.direction,
+      amount: Number(row.amount || 0),
+      referenceNo: row.reference_no || '',
+      reason: row.reason,
+      createdBy: row.created_by || 'Owner',
+      createdAt: row.created_at,
+    }));
+  }
+  if (Array.isArray(overrideRes?.data)) {
+    const overridesMap = {};
+    overrideRes.data.forEach((row) => {
+      overridesMap[row.account_id] = {
+        status: row.status,
+        subCategoryLabelId: row.sub_category_label_id,
+        subCategoryLabelEn: row.sub_category_label_en,
+        notesId: row.notes_id,
+        updatedAt: row.updated_at,
+      };
+    });
+    dbState.financialAccountOverrides = overridesMap;
+  }
+  if (Array.isArray(recentRes?.data) && recentRes.data.length > 0) {
+    const mapped = recentRes.data.map(mapTransactionFromDb);
+    const existingMap = new Map(
+      (Array.isArray(dbState.transactions) ? dbState.transactions : []).map((t) => [
+        t.id,
+        t,
+      ]),
+    );
+    mapped.forEach((t) => existingMap.set(t.id, t));
+    dbState.transactions = Array.from(existingMap.values());
+  }
+
+  const result = {
     sourceMode: 'supabase',
     endpoint: FINANCIAL_API_ENDPOINTS.SUMMARY,
     params,
+    analytics: analyticsRes || null,
     lastSyncedAt: getCurrentIsoNowWib(),
   };
+  financialSummaryCache.set(period, { result, fetchedAt: Date.now() });
+  return result;
 }
 
 export async function createAdjustingJournalEntry(

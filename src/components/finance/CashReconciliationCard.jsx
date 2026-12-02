@@ -2,7 +2,7 @@ import React from 'react';
 import { Store } from 'lucide-react';
 import { formatRupiah } from '../../utils/currency';
 
-export default function CashReconciliationCard({
+function CashReconciliationCard({
   cashierShift,
   lang,
   copy,
@@ -115,3 +115,5 @@ export default function CashReconciliationCard({
     </section>
   );
 }
+
+export default React.memo(CashReconciliationCard);

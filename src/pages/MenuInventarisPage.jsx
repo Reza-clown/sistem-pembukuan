@@ -47,6 +47,7 @@ import {
 } from '../services/inventoryService';
 import {
   fetchDashboardAnalytics,
+  getCachedDashboardAnalytics,
   invalidateDashboardAnalyticsCache,
 } from '../services/dashboardService';
 import {
@@ -207,7 +208,19 @@ export default function MenuInventarisPage({
     getStockMovements(),
   );
   const [categories, setCategories] = useState(() => getAllInventoryCategories());
-  const [productSalesMap, setProductSalesMap] = useState({});
+  const [productSalesMap, setProductSalesMap] = useState(() => {
+    const cached = getCachedDashboardAnalytics('all', 'all_months')?.data?.highlights
+      ?.productSales;
+    if (!Array.isArray(cached)) return {};
+    const map = {};
+    for (const entry of cached) {
+      if (entry.id) map[entry.id] = entry;
+      if (entry.name) {
+        map[`name:${String(entry.name).trim().toLowerCase()}`] = entry;
+      }
+    }
+    return map;
+  });
 
   // Tabs, search, filters, sorting, and pagination
   const [activeTab, setActiveTab] = useState('all');

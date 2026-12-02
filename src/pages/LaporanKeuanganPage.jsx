@@ -193,10 +193,21 @@ export default function LaporanKeuanganPage({
   }, []);
 
   useEffect(() => {
+    let active = true;
+    void fetchFinancialOverview({ period })
+      .then(() => {
+        if (active) {
+          setNotifications(getSharedNotifications());
+          setDataRevision((v) => v + 1);
+        }
+      })
+      .catch(() => {});
+
     return () => {
+      active = false;
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
-  }, []);
+  }, [period]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -277,7 +288,7 @@ export default function LaporanKeuanganPage({
   const reloadReports = useCallback(async () => {
     setUiState('loading');
     try {
-      await fetchFinancialOverview({ period });
+      await fetchFinancialOverview({ period }, { force: true });
       setNotifications(getSharedNotifications());
       setDataRevision((v) => v + 1);
       setUiState('ready');

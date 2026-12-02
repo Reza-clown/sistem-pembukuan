@@ -24,7 +24,10 @@ import {
 } from '../services/productService';
 import { fetchInventoryOverview } from '../services/inventoryService';
 import { fetchRecipes } from '../services/recipeService';
-import { invalidateDashboardAnalyticsCache } from '../services/dashboardService';
+import {
+  fetchLatestDashboardTransactions,
+  invalidateDashboardAnalyticsCache,
+} from '../services/dashboardService';
 import {
   CASHIER_SOP_ITEMS,
   NON_CASH_ACCOUNTS,
@@ -36,7 +39,6 @@ import { getCategoryIconName } from '../utils/categoryIcons';
 import {
   addCustomCategory,
   createTransaction,
-  fetchTransactionLedger,
   getCategoriesForType,
   getCustomCategories,
   getRecentTransactions,
@@ -225,8 +227,8 @@ export default function CatatTransaksiPage({
       fetchProducts(),
       fetchRecipes().catch(() => null),
       fetchInventoryOverview().catch(() => null),
-      fetchTransactionLedger(),
-      fetchCashRegisterData(),
+      fetchLatestDashboardTransactions(10).catch(() => null),
+      fetchCashRegisterData().catch(() => null),
     ])
       .then(() => {
         if (active) syncWorkspace();

@@ -423,7 +423,7 @@ function CashFlowStatementView({ cashFlow, onReturnToLedger, lang }) {
   );
 }
 
-export default function ProfitLossTable({
+function ProfitLossTable({
   rows,
   allAccountsCount,
   totalEntries,
@@ -908,3 +908,5 @@ export default function ProfitLossTable({
     </section>
   );
 }
+
+export default React.memo(ProfitLossTable);

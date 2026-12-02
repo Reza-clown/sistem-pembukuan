@@ -16,35 +16,59 @@ import {
   mapTransactionFromDb,
 } from './supabaseMappers';
 import { mergeWithBrowserThemePreference } from '../context/themeStore';
+import {
+  clearAllSwrCaches,
+  readWorkspaceMasterCache,
+  writeWorkspaceMasterCache,
+} from './swrCache';
 
 export const DATA_SYNC_EVENT = 'pumpkinut:data-synced';
 
 function createInitialDbState() {
+  const cached = readWorkspaceMasterCache();
   return {
     hydrated: false,
     hydrating: false,
     allTransactionsHydrated: false,
     lastHydratedAt: null,
     lastError: null,
-    activeUserId: null,
+    activeUserId: cached?.userId || null,
     activeUserEmail: null,
     profile: null,
     activeRole: null,
-    profiles: [],
+    profiles: Array.isArray(cached?.profiles) ? cached.profiles : [],
     storeSettings: null,
-    roles: [],
-    rolePermissionsMatrix: {},
+    roles: Array.isArray(cached?.roles) ? cached.roles : [],
+    rolePermissionsMatrix:
+      cached?.rolePermissionsMatrix &&
+      typeof cached.rolePermissionsMatrix === 'object'
+        ? cached.rolePermissionsMatrix
+        : {},
     accessAuditLogs: [],
-    products: [],
-    inventoryItems: [],
-    inventoryCustomCategories: [],
-    recipes: [],
+    products: Array.isArray(cached?.products) ? cached.products : [],
+    inventoryItems: Array.isArray(cached?.inventoryItems)
+      ? cached.inventoryItems
+      : [],
+    inventoryCustomCategories: Array.isArray(cached?.inventoryCustomCategories)
+      ? cached.inventoryCustomCategories
+      : [],
+    recipes: Array.isArray(cached?.recipes) ? cached.recipes : [],
     stockMovements: [],
-    transactionCategories: [],
-    transactions: [],
-    cashRegisterShift: null,
-    financialAdjustments: [],
-    financialAccountOverrides: {},
+    transactionCategories: Array.isArray(cached?.transactionCategories)
+      ? cached.transactionCategories
+      : [],
+    transactions: Array.isArray(cached?.recentTransactions)
+      ? cached.recentTransactions
+      : [],
+    cashRegisterShift: cached?.cashRegisterShift || null,
+    financialAdjustments: Array.isArray(cached?.financialAdjustments)
+      ? cached.financialAdjustments
+      : [],
+    financialAccountOverrides:
+      cached?.financialAccountOverrides &&
+      typeof cached.financialAccountOverrides === 'object'
+        ? cached.financialAccountOverrides
+        : {},
     supportTickets: [],
     helpPreferences: { bookmarkedIds: [], feedbackVotes: {} },
     dailyChecklist: { date: '', completedIds: [] },
@@ -142,6 +166,7 @@ export function emitDataSync(scope = 'all') {
 }
 
 export function resetWorkspaceCache() {
+  clearAllSwrCaches();
   const fresh = createInitialDbState();
   Object.keys(fresh).forEach((key) => {
     dbState[key] = fresh[key];
@@ -342,67 +367,76 @@ export async function hydrateWorkspaceData({
             .from('stock_movements')
             .select('*')
             .order('created_at', { ascending: false })
-            .limit(500),
+            .limit(includeAllTransactions ? 500 : 100),
           client
             .from('transaction_categories')
             .select('*')
             .order('created_at', { ascending: true }),
           includeAllTransactions
             ? fetchAllTransactionsFromSupabase(client)
-            : fetchRecentTransactionsFromSupabase(client, 50),
+            : fetchRecentTransactionsFromSupabase(client, 10),
           client.from('cash_register_shifts').select('*').limit(1).maybeSingle(),
           client
             .from('financial_adjustments')
             .select('*')
-            .order('created_at', { ascending: false }),
+            .order('created_at', { ascending: false })
+            .limit(150),
           client.from('financial_account_overrides').select('*'),
-          client
-            .from('support_tickets')
-            .select('*')
-            .order('updated_at', { ascending: false })
-            .limit(200),
-          targetUserId
+          includeAllTransactions
+            ? client
+                .from('support_tickets')
+                .select('*')
+                .order('updated_at', { ascending: false })
+                .limit(200)
+            : Promise.resolve({ data: null, error: null }),
+          includeAllTransactions && targetUserId
             ? client
                 .from('help_preferences')
                 .select('*')
                 .eq('user_id', targetUserId)
                 .maybeSingle()
             : Promise.resolve({ data: null, error: null }),
-          client
-            .from('daily_checklists')
-            .select('*')
-            .eq('work_date', todayIso)
-            .limit(1)
-            .maybeSingle(),
+          includeAllTransactions
+            ? client
+                .from('daily_checklists')
+                .select('*')
+                .eq('work_date', todayIso)
+                .limit(1)
+                .maybeSingle()
+            : Promise.resolve({ data: null, error: null }),
           client
             .from('store_notifications')
             .select('*')
             .order('created_at', { ascending: false })
-            .limit(50)
+            .limit(30)
             .then((res) => (res.error ? { data: [], error: null } : res)),
-          client
-            .from('audit_logs')
-            .select('*')
-            .order('created_at', { ascending: false })
-            .limit(250),
+          includeAllTransactions
+            ? client
+                .from('audit_logs')
+                .select('*')
+                .order('created_at', { ascending: false })
+                .limit(250)
+            : Promise.resolve({ data: null, error: null }),
           client
             .from('profiles')
             .select('*')
             .order('created_at', { ascending: true })
             .then((res) => (res.error ? { data: [], error: null } : res)),
-          client
-            .from('access_audit_logs')
-            .select('*')
-            .order('created_at', { ascending: false })
-            .limit(200)
-            .then((res) => (res.error ? { data: [], error: null } : res)),
+          includeAllTransactions
+            ? client
+                .from('access_audit_logs')
+                .select('*')
+                .order('created_at', { ascending: false })
+                .limit(200)
+                .then((res) => (res.error ? { data: [], error: null } : res))
+            : Promise.resolve({ data: null, error: null }),
           client
             .from('monthly_finance_summary')
             .select('*')
             .order('periode', { ascending: true })
             .then((res) => (res.error ? { data: [], error: null } : res)),
         ]),
-        30000,
+        8000,
         'memuat data workspace',
       );
 
@@ -516,51 +550,56 @@ export async function hydrateWorkspaceData({
       });
       dbState.financialAccountOverrides = overridesMap;
 
-      dbState.supportTickets = (ticketsRes.data || []).map(mapSupportTicketFromDb);
+      if (Array.isArray(ticketsRes?.data)) {
+        dbState.supportTickets = ticketsRes.data.map(mapSupportTicketFromDb);
+      }
 
-      dbState.helpPreferences = helpPrefRes.data
-        ? {
-            bookmarkedIds: Array.isArray(helpPrefRes.data.bookmarked_guide_ids)
-              ? helpPrefRes.data.bookmarked_guide_ids
-              : [],
-            feedbackVotes: helpPrefRes.data.feedback_votes || {},
-          }
-        : { bookmarkedIds: [], feedbackVotes: {} };
+      if (helpPrefRes?.data) {
+        dbState.helpPreferences = {
+          bookmarkedIds: Array.isArray(helpPrefRes.data.bookmarked_guide_ids)
+            ? helpPrefRes.data.bookmarked_guide_ids
+            : [],
+          feedbackVotes: helpPrefRes.data.feedback_votes || {},
+        };
+      }
 
-      dbState.dailyChecklist = checklistRes.data
-        ? {
-            date: checklistRes.data.work_date,
-            completedIds: Array.isArray(checklistRes.data.completed_ids)
-              ? checklistRes.data.completed_ids
-              : [],
-          }
-        : { date: todayIso, completedIds: [] };
+      if (checklistRes?.data) {
+        dbState.dailyChecklist = {
+          date: checklistRes.data.work_date,
+          completedIds: Array.isArray(checklistRes.data.completed_ids)
+            ? checklistRes.data.completed_ids
+            : [],
+        };
+      }
 
       dbState.notifications = (notifRes.data || []).map(mapNotificationFromDb);
       dbState.monthlySummary = Array.isArray(monthlySummaryRes?.data)
         ? monthlySummaryRes.data
         : [];
-      dbState.auditLogs = (auditRes.data || []).map(mapAuditLogFromDb);
+      if (Array.isArray(auditRes?.data)) {
+        dbState.auditLogs = auditRes.data.map(mapAuditLogFromDb);
+      }
       dbState.profiles = Array.isArray(profilesRes?.data) ? profilesRes.data : [];
-      dbState.accessAuditLogs = Array.isArray(accessAuditRes?.data)
-        ? accessAuditRes.data.map((row) => ({
-            id: row.id,
-            category: row.category || 'role',
-            action: row.action || row.category || 'role',
-            actor: row.actor_name || 'Sistem',
-            target: row.target_label || row.target_user_id || '-',
-            summaryId: row.summary_id || '-',
-            summaryEn: row.summary_en || row.summary_id || '-',
-            at: row.created_at || new Date().toISOString(),
-          }))
-        : [];
+      if (Array.isArray(accessAuditRes?.data)) {
+        dbState.accessAuditLogs = accessAuditRes.data.map((row) => ({
+          id: row.id,
+          category: row.category || 'role',
+          action: row.action || row.category || 'role',
+          actor: row.actor_name || 'Sistem',
+          target: row.target_label || row.target_user_id || '-',
+          summaryId: row.summary_id || '-',
+          summaryEn: row.summary_en || row.summary_id || '-',
+          at: row.created_at || new Date().toISOString(),
+        }));
+      }
 
       dbState.hydrated = true;
       if (includeAllTransactions) {
         dbState.allTransactionsHydrated = true;
       }
       dbState.lastHydratedAt = new Date().toISOString();
-      emitDataSync('all');
+      writeWorkspaceMasterCache(dbState);
+      emitDataSync(force ? 'all' : 'bootstrap');
       return dbState;
     } catch (err) {
       dbState.lastError = err?.message || 'Gagal memuat data workspace.';

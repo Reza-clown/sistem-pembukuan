@@ -14,21 +14,9 @@ import {
   getDefaultLandingRoute,
   normalizeRoleKey,
 } from './constants/permissions';
+import { routeLoaders, warmAllRouteChunks } from './lib/routePrefetch';
 import DashboardPage from './pages/DashboardPage';
 import LoginPage from './pages/LoginPage';
-
-const routeLoaders = {
-  catatTransaksi: () => import('./pages/CatatTransaksiPage'),
-  riwayatTransaksi: () => import('./pages/RiwayatTransaksiPage'),
-  menuInventaris: () => import('./pages/MenuInventarisPage'),
-  laporanKeuangan: () => import('./pages/LaporanKeuanganPage'),
-  pengaturanGerai: () => import('./pages/PengaturanGeraiPage'),
-  kelolaHakAkses: () => import('./pages/KelolaHakAksesPage'),
-  pusatBantuan: () => import('./pages/PusatBantuanPage'),
-  register: () => import('./pages/RegisterPage'),
-  forgotPassword: () => import('./pages/ForgotPasswordPage'),
-  contactAdmin: () => import('./pages/ContactAdminPage'),
-};
 
 const CatatTransaksiPage = lazy(routeLoaders.catatTransaksi);
 const RiwayatTransaksiPage = lazy(routeLoaders.riwayatTransaksi);
@@ -194,18 +182,12 @@ function AppRoutes() {
 
   // Warm up secondary route chunks during browser idle time so page switches feel instant.
   useEffect(() => {
-    const warmUpChunks = () => {
-      Object.values(routeLoaders).forEach((loader) => {
-        loader().catch(() => {});
-      });
-    };
-
     if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
-      const idleId = window.requestIdleCallback(warmUpChunks, { timeout: 1200 });
+      const idleId = window.requestIdleCallback(warmAllRouteChunks, { timeout: 1200 });
       return () => window.cancelIdleCallback(idleId);
     }
 
-    const timer = setTimeout(warmUpChunks, 350);
+    const timer = setTimeout(warmAllRouteChunks, 350);
     return () => clearTimeout(timer);
   }, []);
 

@@ -33,10 +33,356 @@ import {
   getWibDateKey,
   toWibIsoString,
 } from '../utils/transactionValidation';
+import { getPeriodBounds } from '../utils/transactionFilters';
 import {
   consumeInventoryForTransaction,
   reverseInventoryForVoidedTransaction,
 } from './recipeService';
+
+const PAGINATED_CACHE_TTL_MS = 60_000;
+const paginatedPageCache = new Map();
+const paginatedBlockCache = new Map();
+const summaryKpiCache = new Map();
+
+export function invalidateTransactionPageCache() {
+  paginatedPageCache.clear();
+  paginatedBlockCache.clear();
+  summaryKpiCache.clear();
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pumpkinut:data-synced', (event) => {
+    const scope = event?.detail?.scope;
+    if (scope === 'transactions' || scope === 'reset' || scope === 'all') {
+      invalidateTransactionPageCache();
+    }
+  });
+}
+
+function buildFilterSignature(filters = {}) {
+  return JSON.stringify({
+    searchQuery: String(filters.searchQuery || '').trim().toLowerCase(),
+    typeFilter: filters.typeFilter || 'all',
+    period: filters.period || 'all',
+    customStartDate: filters.customStartDate || '',
+    customEndDate: filters.customEndDate || '',
+    paymentFilter: filters.paymentFilter || 'all',
+    sortBy: filters.sortBy || 'newest',
+  });
+}
+
+function applyServerTransactionFilters(query, filters = {}) {
+  let q = query.eq('is_demo_seed', false);
+
+  if (filters.typeFilter && filters.typeFilter !== 'all') {
+    q = q.eq('type', filters.typeFilter);
+  }
+
+  if (filters.paymentFilter && filters.paymentFilter !== 'all') {
+    if (filters.paymentFilter === 'cash') {
+      q = q.in('payment_method', ['Tunai', 'cash', 'Tunai (Laci Kasir)']);
+    } else if (filters.paymentFilter === 'shopee') {
+      q = q.in('payment_method', ['ShopeePay/Transfer Shopee', 'shopee']);
+    } else if (filters.paymentFilter === 'transfer') {
+      q = q.not(
+        'payment_method',
+        'in',
+        '("Tunai","cash","Tunai (Laci Kasir)","ShopeePay/Transfer Shopee","shopee")',
+      );
+    }
+  }
+
+  if (filters.period && filters.period !== 'all') {
+    const bounds = getPeriodBounds(
+      filters.period,
+      filters.customStartDate || '',
+      filters.customEndDate || '',
+      new Date(),
+    );
+    if (Number.isFinite(bounds.startMs) && Number.isFinite(bounds.endMs)) {
+      q = q
+        .gte('transaction_date', new Date(bounds.startMs).toISOString())
+        .lte('transaction_date', new Date(bounds.endMs).toISOString());
+    }
+  }
+
+  const rawSearch = String(filters.searchQuery || '').trim();
+  if (rawSearch) {
+    const safeSearch = rawSearch.replace(/[%(),]/g, ' ').trim();
+    if (safeSearch) {
+      q = q.or(
+        `description.ilike.%${safeSearch}%,product_name.ilike.%${safeSearch}%,category.ilike.%${safeSearch}%,customer_name.ilike.%${safeSearch}%,invoice_number.ilike.%${safeSearch}%,receipt_number.ilike.%${safeSearch}%,transaction_code.ilike.%${safeSearch}%,cashier_name.ilike.%${safeSearch}%`,
+      );
+    }
+  }
+
+  return q;
+}
+
+export function getCachedPaginatedTransactions(filters = {}, page = 1, pageSize = 7) {
+  const sig = buildFilterSignature(filters);
+  const key = `${sig}::${page}::${pageSize}`;
+  const entry = paginatedPageCache.get(key);
+  if (!entry) return null;
+  const ageMs = Date.now() - entry.fetchedAt;
+  return {
+    ...entry,
+    isFresh: ageMs < PAGINATED_CACHE_TTL_MS,
+    isStale: ageMs >= PAGINATED_CACHE_TTL_MS,
+  };
+}
+
+export async function fetchPaginatedTransactions(
+  filters = {},
+  { force = false } = {},
+) {
+  const page = Math.max(1, Number(filters.page) || 1);
+  const pageSize = Math.max(1, Number(filters.pageSize) || 7);
+  const sig = buildFilterSignature(filters);
+  const pageKey = `${sig}::${page}::${pageSize}`;
+
+  if (!force) {
+    const cached = getCachedPaginatedTransactions(filters, page, pageSize);
+    if (cached?.isFresh) {
+      return cached;
+    }
+  }
+
+  const client = requireSupabaseClient();
+  const startIdx = (page - 1) * pageSize;
+  // Fetch server blocks in 25-50 row chunks so page switches stay instant via cache
+  const blockSize = Math.max(25, Math.min(50, pageSize));
+  const blockIndex = Math.floor(startIdx / blockSize);
+  const blockFrom = blockIndex * blockSize;
+  const blockTo = blockFrom + blockSize - 1;
+  const blockKey = `${sig}::block::${blockFrom}..${blockTo}`;
+
+  const existingBlock = !force ? paginatedBlockCache.get(blockKey) : null;
+  if (existingBlock && Date.now() - existingBlock.fetchedAt < PAGINATED_CACHE_TTL_MS) {
+    const offset = startIdx - blockFrom;
+    const pageRows = existingBlock.rows.slice(offset, offset + pageSize);
+    const result = {
+      rows: pageRows,
+      totalCount: existingBlock.totalCount,
+      page,
+      pageSize,
+      fetchedAt: existingBlock.fetchedAt,
+    };
+    paginatedPageCache.set(pageKey, result);
+    return result;
+  }
+
+  let query = applyServerTransactionFilters(
+    client.from('transactions').select('*', { count: 'exact' }),
+    filters,
+  );
+
+  if (filters.sortBy === 'highest') {
+    query = query
+      .order('amount', { ascending: false })
+      .order('transaction_date', { ascending: false });
+  } else if (filters.sortBy === 'lowest') {
+    query = query
+      .order('amount', { ascending: true })
+      .order('transaction_date', { ascending: false });
+  } else if (filters.sortBy === 'oldest') {
+    query = query
+      .order('transaction_date', { ascending: true })
+      .order('id', { ascending: true });
+  } else {
+    query = query
+      .order('transaction_date', { ascending: false })
+      .order('id', { ascending: false });
+  }
+
+  const needCategories =
+    !Array.isArray(dbState.transactionCategories) ||
+    dbState.transactionCategories.length === 0;
+
+  const [trxRes, catRes] = await Promise.all([
+    query.range(blockFrom, blockTo),
+    needCategories
+      ? client
+          .from('transaction_categories')
+          .select('*')
+          .order('created_at', { ascending: true })
+      : Promise.resolve(null),
+  ]);
+
+  if (trxRes.error) {
+    throw new Error(
+      formatSupabaseError(
+        trxRes.error,
+        'Gagal memuat halaman transaksi dari database.',
+        'Failed to load paginated transactions from database.',
+      ),
+    );
+  }
+
+  if (catRes && !catRes.error && Array.isArray(catRes.data)) {
+    dbState.transactionCategories = catRes.data.map((row) => ({
+      id: row.id,
+      type: row.type,
+      labelId: row.label_id,
+      labelEn: row.label_en,
+      badgeId: row.badge_id,
+      badgeEn: row.badge_en,
+      icon: getCategoryIconName(
+        { id: row.id, labelId: row.label_id, labelEn: row.label_en, type: row.type },
+        row.type,
+      ),
+      isCustom: row.is_custom !== false,
+    }));
+  }
+
+  const mappedRows = (trxRes.data || []).map(mapTransactionFromDb);
+  const totalCount = Number(trxRes.count ?? mappedRows.length);
+  const fetchedAt = Date.now();
+
+  paginatedBlockCache.set(blockKey, {
+    rows: mappedRows,
+    totalCount,
+    fetchedAt,
+  });
+
+  // Merge newly fetched page rows into dbState.transactions for instant detail lookup
+  if (mappedRows.length > 0) {
+    const existingMap = new Map(
+      (Array.isArray(dbState.transactions) ? dbState.transactions : []).map((t) => [
+        t.id,
+        t,
+      ]),
+    );
+    mappedRows.forEach((row) => existingMap.set(row.id, row));
+    dbState.transactions = sortByNewest(Array.from(existingMap.values()));
+  }
+
+  const offset = startIdx - blockFrom;
+  const pageRows = mappedRows.slice(offset, offset + pageSize);
+  const result = {
+    rows: pageRows,
+    totalCount,
+    page,
+    pageSize,
+    fetchedAt,
+  };
+  paginatedPageCache.set(pageKey, result);
+  return result;
+}
+
+export async function fetchFilteredTransactionKpis(filters = {}, { force = false } = {}) {
+  const sig = JSON.stringify({
+    searchQuery: String(filters.searchQuery || '').trim().toLowerCase(),
+    typeFilter: filters.typeFilter || 'all',
+    period: filters.period || 'all',
+    customStartDate: filters.customStartDate || '',
+    customEndDate: filters.customEndDate || '',
+    paymentFilter: filters.paymentFilter || 'all',
+  });
+  const cached = !force ? summaryKpiCache.get(sig) : null;
+  if (cached && Date.now() - cached.fetchedAt < PAGINATED_CACHE_TTL_MS) {
+    return cached.kpis;
+  }
+
+  const client = requireSupabaseClient();
+  const baseQuery = applyServerTransactionFilters(
+    client.from('transactions').select('type,amount,status'),
+    filters,
+  );
+  const { data, error } = await baseQuery.limit(5000);
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal menghitung ringkasan transaksi dari database.',
+        'Failed to summarize transactions from database.',
+      ),
+    );
+  }
+
+  let totalIncome = 0;
+  let totalExpense = 0;
+  let incomeCount = 0;
+  let expenseCount = 0;
+  let completedCount = 0;
+  let voidCount = 0;
+
+  for (const row of data || []) {
+    if (row.status === 'cancelled') {
+      voidCount += 1;
+      continue;
+    }
+    completedCount += 1;
+    const amt = Math.round(Number(row.amount) || 0);
+    if (row.type === 'expense') {
+      totalExpense += amt;
+      expenseCount += 1;
+    } else {
+      totalIncome += amt;
+      incomeCount += 1;
+    }
+  }
+
+  const kpis = {
+    totalIncome,
+    totalExpense,
+    netCashFlow: totalIncome - totalExpense,
+    totalCount: (data || []).length,
+    completedCount,
+    voidCount,
+    incomeCount,
+    expenseCount,
+    incomeDeltaPct: null,
+    expenseDeltaPct: null,
+  };
+
+  summaryKpiCache.set(sig, { kpis, fetchedAt: Date.now() });
+  return kpis;
+}
+
+export async function fetchFilteredTransactionsForExport(filters = {}) {
+  const client = requireSupabaseClient();
+  let query = applyServerTransactionFilters(
+    client.from('transactions').select('*'),
+    filters,
+  );
+  if (filters.sortBy === 'highest') {
+    query = query
+      .order('amount', { ascending: false })
+      .order('transaction_date', { ascending: false });
+  } else if (filters.sortBy === 'lowest') {
+    query = query
+      .order('amount', { ascending: true })
+      .order('transaction_date', { ascending: false });
+  } else if (filters.sortBy === 'oldest') {
+    query = query
+      .order('transaction_date', { ascending: true })
+      .order('id', { ascending: true });
+  } else {
+    query = query
+      .order('transaction_date', { ascending: false })
+      .order('id', { ascending: false });
+  }
+
+  const rows = [];
+  const pageSize = 1000;
+  for (let from = 0; from < 5000; from += pageSize) {
+    const { data, error } = await query.range(from, from + pageSize - 1);
+    if (error) {
+      throw new Error(
+        formatSupabaseError(
+          error,
+          'Gagal mengunduh data ekspor transaksi.',
+          'Failed to export filtered transactions.',
+        ),
+      );
+    }
+    const batch = (data || []).map(mapTransactionFromDb);
+    rows.push(...batch);
+    if (batch.length < pageSize) break;
+  }
+  return rows;
+}
 
 export const TRANSACTION_API_ENDPOINTS = {
   LIST_TRANSACTIONS: '/api/v1/transactions',
