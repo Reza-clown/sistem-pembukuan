@@ -1,37 +1,27 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
-  Building2,
   Calendar,
   Check,
   ChevronDown,
-  Coffee,
-  Coins,
-  FileText,
   Hash,
   Loader2,
   Minus,
-  Package,
   Percent,
   Plus,
   Printer,
-  Receipt,
   RotateCcw,
-  ShoppingCart,
-  Smartphone,
-  Store,
-  Tag,
-  Truck,
   User,
-  Users,
-  UtensilsCrossed,
-  Wrench,
   X,
   Zap,
 } from 'lucide-react';
 import TransactionTypeSelector from './TransactionTypeSelector';
 import TransactionAmountInput from './TransactionAmountInput';
 import PaymentMethodSelector from './PaymentMethodSelector';
+import {
+  CATEGORY_ICON_REGISTRY,
+  getCategoryIconKey,
+} from '../../utils/categoryIcons';
 import {
   formatWibDateTimeDisplay,
   getCurrentWibDateTimeLocal,
@@ -50,24 +40,6 @@ import {
   getProducts,
   PRODUCTS_UPDATED_EVENT,
 } from '../../services/productService';
-
-const CATEGORY_ICON_MAP = {
-  UtensilsCrossed,
-  Coffee,
-  Package,
-  Smartphone,
-  Coins,
-  ShoppingCart,
-  Users,
-  Store,
-  Zap,
-  Truck,
-  Wrench,
-  Building2,
-  FileText,
-  Tag,
-  Receipt,
-};
 
 function formatCompactDateBadge(dateTimeLocal, lang = 'ID') {
   const full = formatWibDateTimeDisplay(dateTimeLocal || getCurrentWibDateTimeLocal(), lang);
@@ -371,7 +343,9 @@ export default function TransactionForm({
   };
 
   const SelectedCategoryIcon =
-    CATEGORY_ICON_MAP[selectedCategory?.icon] || Store;
+    CATEGORY_ICON_REGISTRY[
+      getCategoryIconKey(selectedCategory || formData.category, formData.type)
+    ] || CATEGORY_ICON_REGISTRY.ShoppingBag;
   const compactDateLabel = formatCompactDateBadge(liveWibDateTime, lang);
   const notesLength = (formData.notes || '').length;
 
@@ -1106,9 +1080,30 @@ export default function TransactionForm({
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
                   {activeCatalogMenus.map((prod) => {
                     const isSelected = selectedCatalogProduct?.id === prod.id;
-                    const showStock =
-                      prod.trackStock ||
-                      (prod.stockQty !== null && prod.stockQty !== undefined);
+                    const availableStock = Math.max(
+                      0,
+                      Number(prod.stock ?? prod.stockQty ?? 0) || 0,
+                    );
+                    const minStockLimit = Math.max(0, Number(prod.minStock ?? 10) || 0);
+                    const stockTone =
+                      availableStock <= 0
+                        ? 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
+                        : availableStock <= minStockLimit
+                          ? 'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]'
+                          : 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]';
+                    const stockText =
+                      availableStock <= 0
+                        ? isId
+                          ? 'Habis'
+                          : 'Out'
+                        : availableStock <= minStockLimit
+                          ? isId
+                            ? `Sisa ${availableStock}`
+                            : `${availableStock} left`
+                          : isId
+                            ? `Stok: ${availableStock}`
+                            : `Stock: ${availableStock}`;
+
                     return (
                       <button
                         key={prod.id}
@@ -1129,11 +1124,11 @@ export default function TransactionForm({
                             {formatRupiah(prod.sellingPrice, true)}
                           </p>
                         </div>
-                        {showStock && (
-                          <span className="mt-1.5 inline-block rounded-md bg-[var(--tx-card-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--tx-text-secondary)] tabular-nums">
-                            {isId ? 'Stok:' : 'Stock:'} {prod.stockQty ?? 0}
-                          </span>
-                        )}
+                        <span
+                          className={`mt-1.5 inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${stockTone}`}
+                        >
+                          {stockText}
+                        </span>
                       </button>
                     );
                   })}
@@ -1203,6 +1198,29 @@ export default function TransactionForm({
                     </button>
                   )}
               </div>
+
+              {selectedCatalogProduct &&
+                Number(currentQty || 0) >
+                  Math.max(
+                    0,
+                    Number(
+                      selectedCatalogProduct.stock ??
+                        selectedCatalogProduct.stockQty ??
+                        0,
+                    ) || 0,
+                  ) && (
+                  <p
+                    role="status"
+                    className="flex items-center gap-1.5 rounded-xl border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-3 py-2 text-[11px] font-semibold text-[var(--app-warning-text)]"
+                  >
+                    <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>
+                      {isId
+                        ? `Qty melebihi sisa stok tercatat (${Math.max(0, Number(selectedCatalogProduct.stock ?? selectedCatalogProduct.stockQty ?? 0) || 0)} ${selectedCatalogProduct.unit || 'pcs'})`
+                        : `Qty exceeds recorded stock (${Math.max(0, Number(selectedCatalogProduct.stock ?? selectedCatalogProduct.stockQty ?? 0) || 0)} ${selectedCatalogProduct.unit || 'pcs'})`}
+                    </span>
+                  </p>
+                )}
 
               {/* Compact Progressive-Disclosure Discount Panel (Income only when permitted) */}
               {canUseDiscount &&
@@ -1545,7 +1563,10 @@ export default function TransactionForm({
                     className="max-h-56 space-y-0.5 overflow-y-auto"
                   >
                     {categories.map((cat) => {
-                      const CatIcon = CATEGORY_ICON_MAP[cat.icon] || Store;
+                      const CatIcon =
+                        CATEGORY_ICON_REGISTRY[
+                          getCategoryIconKey(cat, formData.type)
+                        ] || CATEGORY_ICON_REGISTRY.ShoppingBag;
                       const isSelected = cat.id === formData.category;
                       return (
                         <li
@@ -1563,7 +1584,7 @@ export default function TransactionForm({
                             }`}
                           >
                             <span className="flex min-w-0 items-center gap-2">
-                              <CatIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              <CatIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
                               <span className="truncate">
                                 {isId ? cat.labelId : cat.labelEn}
                               </span>

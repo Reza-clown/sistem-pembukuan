@@ -66,8 +66,13 @@ export default function InventorySummaryCards({
           </p>
           <p className="mt-2 text-xs font-medium text-[var(--app-text-secondary)] tabular-nums">
             {isId
-              ? `${kpis.readyProductsCount} siap saji • ${kpis.preorderProductsCount} pre-order`
-              : `${kpis.readyProductsCount} ready • ${kpis.preorderProductsCount} pre-order`}
+              ? `${kpis.readyProductsCount} siap saji • ${kpis.outOfStockProductsCount ?? 0} stok habis`
+              : `${kpis.readyProductsCount} ready • ${kpis.outOfStockProductsCount ?? 0} out of stock`}
+            {kpis.preorderProductsCount > 0
+              ? isId
+                ? ` • ${kpis.preorderProductsCount} pre-order`
+                : ` • ${kpis.preorderProductsCount} pre-order`
+              : ''}
           </p>
         </div>
       </article>
@@ -148,8 +153,14 @@ export default function InventorySummaryCards({
             {formatRupiah(kpis.totalAssetValue, true)}
           </p>
           <p className="mt-2 text-xs font-medium text-[var(--app-text-secondary)] tabular-nums">
-            {isId ? 'Bahan' : 'Raw'} {formatCompactAsset(kpis.rawMaterialAssetValue, lang)} •{' '}
-            {isId ? 'Kemasan' : 'Pack'} {formatCompactAsset(kpis.packagingAssetValue, lang)}
+            {isId ? 'Produk' : 'Products'}{' '}
+            {formatCompactAsset(kpis.finishedProductAssetValue ?? 0, lang)} •{' '}
+            {isId ? 'Bahan' : 'Materials'}{' '}
+            {formatCompactAsset(
+              kpis.materialAssetValue ??
+                (kpis.rawMaterialAssetValue || 0) + (kpis.packagingAssetValue || 0),
+              lang,
+            )}
           </p>
         </div>
       </article>

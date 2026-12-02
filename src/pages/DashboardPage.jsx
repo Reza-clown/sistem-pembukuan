@@ -38,6 +38,7 @@ import {
 } from '../services/dashboardService';
 import { supabase } from '../lib/supabaseClient';
 import {
+  confirmTransactionPaid,
   createTransaction,
   getRecentTransactions,
   getSharedNotifications,
@@ -384,7 +385,14 @@ export default function DashboardPage({
       setLiveSettings(getOutletSettings());
       setNotifications(getSharedNotifications());
 
-      if (scope === 'transactions') {
+      if (
+        scope === 'transactions' ||
+        scope === 'inventory' ||
+        scope === 'inventoryItems' ||
+        scope === 'products' ||
+        scope === 'stockMovements' ||
+        scope === 'recipes'
+      ) {
         scheduleRealtimeAnalyticsRefresh(250);
       }
     };
@@ -429,12 +437,61 @@ export default function DashboardPage({
           scheduleRealtimeAnalyticsRefresh(650);
         },
       )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'inventory_items',
+        },
+        () => {
+          scheduleRealtimeAnalyticsRefresh(650);
+        },
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'menu_items',
+        },
+        () => {
+          scheduleRealtimeAnalyticsRefresh(650);
+        },
+      )
       .subscribe();
 
     return () => {
       supabase.removeChannel(channel);
     };
   }, [userIdentity?.authUserId, session?.authUserId, scheduleRealtimeAnalyticsRefresh]);
+
+  const syncedMenus = useMemo(() => {
+    const productSales = analytics?.highlights?.productSales;
+    if (!Array.isArray(productSales) || productSales.length === 0) {
+      return menus;
+    }
+    const salesById = new Map();
+    const salesByName = new Map();
+    productSales.forEach((ps) => {
+      if (ps.id) salesById.set(ps.id, ps);
+      if (ps.name) salesByName.set(String(ps.name).trim().toLowerCase(), ps);
+    });
+    return menus.map((item) => {
+      const matched =
+        (item.id && salesById.get(item.id)) ||
+        (item.name && salesByName.get(String(item.name).trim().toLowerCase()));
+      if (!matched) return item;
+      const qty = Number(matched.totalQty) || 0;
+      return {
+        ...item,
+        soldCount: qty,
+        soldDisplay: String(qty),
+        trxCount: Number(matched.trxCount) || 0,
+        totalRevenue: Number(matched.totalRevenue) || 0,
+      };
+    });
+  }, [menus, analytics]);
 
   const chartSeries = useMemo(() => {
     const pts = Array.isArray(analytics?.chart?.points)
@@ -575,7 +632,7 @@ export default function DashboardPage({
       lang,
       kpis: buildKpiCardsForExport(analytics, lang),
       chartPoints: chartSeries.points,
-      topMenus: menus,
+      topMenus: syncedMenus,
       transactions: filteredTransactions,
     });
 
@@ -648,31 +705,73 @@ export default function DashboardPage({
   };
 
   const handleUpdateTransactionStatus = async (trxId, nextStatus) => {
-    if (nextStatus === 'cancelled') {
-      const ledgerMatch = getRecentTransactions().find(
-        (t) => t.id === trxId || t.receiptNumber === trxId || `#${t.id}` === trxId,
-      );
-      if (ledgerMatch) {
-        try {
-          await voidTransaction(
-            ledgerMatch.id,
-            lang === 'ID' ? 'Dibatalkan melalui ringkasan Dashboard' : 'Voided from Dashboard',
-          );
-          setTransactions(buildSyncedDashboardTransactions(getProducts()));
-          setNotifications(getSharedNotifications());
-          setActiveTransaction(null);
-          showToast(
-            lang === 'ID'
-              ? `Status ${trxId} diperbarui menjadi ${copy.statusLabels[nextStatus]}.`
-              : `${trxId} updated to ${copy.statusLabels[nextStatus]}.`,
-          );
-          return;
-        } catch (err) {
-          showToast(err?.message || 'Gagal memperbarui status transaksi di database.');
-          return;
-        }
+    const ledgerMatch = getRecentTransactions().find(
+      (t) =>
+        t.id === trxId ||
+        t.invoiceNumber === trxId ||
+        t.transactionCode === trxId ||
+        t.receiptNumber === trxId ||
+        `#${t.id}` === trxId,
+    );
+
+    if (nextStatus === 'cancelled' && ledgerMatch) {
+      try {
+        await voidTransaction(
+          ledgerMatch.id,
+          lang === 'ID' ? 'Dibatalkan melalui ringkasan Dashboard' : 'Voided from Dashboard',
+          actorName,
+        );
+        setTransactions(buildSyncedDashboardTransactions(getProducts()));
+        setNotifications(getSharedNotifications());
+        invalidateDashboardAnalyticsCache();
+        void runAnalyticsQuery({
+          targetPeriod: period,
+          targetChartMode: chartRange,
+          force: true,
+          silent: true,
+          refreshRecent: true,
+        });
+        setActiveTransaction(null);
+        showToast(
+          lang === 'ID'
+            ? `Status ${trxId} diperbarui menjadi ${copy.statusLabels[nextStatus]}.`
+            : `${trxId} updated to ${copy.statusLabels[nextStatus]}.`,
+        );
+        return;
+      } catch (err) {
+        showToast(err?.message || 'Gagal memperbarui status transaksi di database.');
+        return;
       }
     }
+
+    if (nextStatus === 'completed' && ledgerMatch) {
+      try {
+        await confirmTransactionPaid(ledgerMatch.id, actorName);
+        setTransactions(buildSyncedDashboardTransactions(getProducts()));
+        setNotifications(getSharedNotifications());
+        invalidateDashboardAnalyticsCache();
+        void runAnalyticsQuery({
+          targetPeriod: period,
+          targetChartMode: chartRange,
+          force: true,
+          silent: true,
+          refreshRecent: true,
+        });
+        setActiveTransaction((prev) =>
+          prev && prev.id === trxId ? { ...prev, status: nextStatus } : prev,
+        );
+        showToast(
+          lang === 'ID'
+            ? `Status ${trxId} diperbarui menjadi ${copy.statusLabels[nextStatus]}.`
+            : `${trxId} updated to ${copy.statusLabels[nextStatus]}.`,
+        );
+        return;
+      } catch (err) {
+        showToast(err?.message || 'Gagal memperbarui status transaksi di database.');
+        return;
+      }
+    }
+
     setTransactions((prev) =>
       prev.map((item) =>
         item.id === trxId ? { ...item, status: nextStatus } : item,
@@ -734,7 +833,7 @@ export default function DashboardPage({
       searchQuery={searchQuery}
       setSearchQuery={setSearchQuery}
       transactions={transactions}
-      menus={menus}
+      menus={syncedMenus}
       notifications={notifications}
       onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
       onMarkNotificationRead={handleMarkNotificationRead}
@@ -881,8 +980,8 @@ export default function DashboardPage({
           </h2>
           <p className="mt-1 max-w-md text-xs text-[var(--app-text-secondary)]">
             {isId
-              ? 'Catat transaksi kasir pertama Anda atau tampilkan kembali data ringkasan gerai.'
-              : 'Record your first cashier sale or restore the sample outlet ledger.'}
+              ? 'Catat transaksi kasir pertama Anda atau tampilkan kembali data ringkasan toko.'
+              : 'Record your first cashier sale or restore the store ledger.'}
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-2.5">
             <button
@@ -931,8 +1030,8 @@ export default function DashboardPage({
               }
               overrideTooltip={
                 isId
-                  ? `Total uang masuk gerai pada periode terpilih (Target Harian Gerai: ${formatRupiah(ownerKpiSummary.dailyRevenueTarget)}).`
-                  : `Total outlet sales revenue (Daily Target: ${formatRupiah(ownerKpiSummary.dailyRevenueTarget)}).`
+                  ? `Total uang masuk toko pada periode terpilih (Target Harian Toko: ${formatRupiah(ownerKpiSummary.dailyRevenueTarget)}).`
+                  : `Total store sales revenue (Daily Target: ${formatRupiah(ownerKpiSummary.dailyRevenueTarget)}).`
               }
             />
 
@@ -1025,11 +1124,13 @@ export default function DashboardPage({
           <div className="anim-stagger-2">
             <TopSellingMenu
               lang={lang}
-              menus={menus}
+              menus={syncedMenus}
               transactions={filteredTransactions}
-              analyticsKpi={searchQuery.trim() ? null : analytics?.kpi || null}
+              analyticsKpi={analytics?.kpi || null}
+              highlights={analytics?.highlights || null}
+              isLoading={isAnalyticsLoading && !analytics}
               onOpenRecipeModal={(menu) =>
-                setRecipeModalMenuId(menu?.id || menus[0]?.id || 'menu-1')
+                setRecipeModalMenuId(menu?.id || syncedMenus[0]?.id || 'menu-1')
               }
               onNavigateInventory={() => navigate('/menu-inventaris')}
               onNavigateHistory={() => navigate('/riwayat-transaksi')}
@@ -1055,7 +1156,7 @@ export default function DashboardPage({
       {recipeModalMenuId && (
         <RecipeModal
           lang={lang}
-          menus={menus}
+          menus={syncedMenus}
           selectedMenuId={recipeModalMenuId}
           onSelectMenuId={setRecipeModalMenuId}
           onToggleStockStatus={handleToggleStockStatus}
@@ -1076,7 +1177,7 @@ export default function DashboardPage({
       {recordSaleOpen && (
         <RecordSaleModal
           lang={lang}
-          menus={menus}
+          menus={syncedMenus}
           defaultCashierName={actorName}
           onAddSale={handleAddSale}
           onClose={() => setRecordSaleOpen(false)}

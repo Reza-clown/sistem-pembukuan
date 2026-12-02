@@ -34,19 +34,18 @@ import { recordAccessAuditLog } from './permissionService';
 import { createStoreNotification } from './notificationService';
 import { getSharedNotifications } from './transactionService';
 import { deriveUserInitials, getActiveActorName } from '../utils/userIdentity';
+import {
+  mergeWithBrowserThemePreference,
+  readStoredTheme,
+  writeStoredTheme,
+} from '../context/themeStore';
 
 export const OUTLET_SETTINGS_STORAGE_KEY = 'pumpkinut_outlet_settings_v1';
 export const OUTLET_SETTINGS_AUDIT_KEY = 'pumpkinut_outlet_settings_audit_v1';
 export const OUTLET_SETTINGS_UPDATED_EVENT = 'pumpkinut:outlet-settings-updated';
 
-const THEME_PREF_KEY = 'pumpkinut_theme_v1';
-
 function syncThemeStorageKey(isDark) {
-  try {
-    window.localStorage.setItem(THEME_PREF_KEY, isDark ? 'dark' : 'light');
-  } catch {
-    // Ignore storage quota errors in restricted browser contexts.
-  }
+  writeStoredTheme(isDark ? 'dark' : 'light');
 }
 
 function mergeWithDefaults(stored) {
@@ -179,18 +178,7 @@ function dispatchSettingsUpdated(settings) {
 
 export function getOutletSettings() {
   const stored = dbState.storeSettings || readCachedOutletSettings();
-  const merged = mergeWithDefaults(stored);
-
-  if (!stored) {
-    try {
-      const explicitTheme = window.localStorage.getItem(THEME_PREF_KEY);
-      if (explicitTheme === 'dark' || explicitTheme === 'light') {
-        merged.system.darkMode = explicitTheme === 'dark';
-      }
-    } catch {
-      // Ignore storage access errors.
-    }
-  }
+  const merged = mergeWithBrowserThemePreference(mergeWithDefaults(stored));
 
   try {
     merged.dailyRevenueTarget = Number(merged.bookkeeping?.dailyRevenueTarget ?? 8000000);
@@ -238,7 +226,9 @@ export async function fetchOutletSettings() {
   }
 
   if (settingsRes.data) {
-    const mapped = mergeWithDefaults(mapStoreSettingsFromDb(settingsRes.data));
+    const mapped = mergeWithBrowserThemePreference(
+      mergeWithDefaults(mapStoreSettingsFromDb(settingsRes.data)),
+    );
     dbState.storeSettings = mapped;
     dispatchSettingsUpdated(mapped);
   }
@@ -783,8 +773,12 @@ export async function restoreLocalBackupSnapshot(parsedJson, actorName, lang = '
     parsedSettings = rawSettingsEntry;
   }
 
-  const restoredSettings = await persistSettingsToDb(mergeWithDefaults(parsedSettings));
-  syncThemeStorageKey(Boolean(restoredSettings?.system?.darkMode));
+  const restoredPayload = mergeWithDefaults(parsedSettings);
+  const restoredSettings = await persistSettingsToDb(restoredPayload);
+  if (parsedSettings?.system?.darkMode !== undefined) {
+    syncThemeStorageKey(Boolean(restoredPayload.system.darkMode));
+  }
+  const finalRestored = mergeWithBrowserThemePreference(restoredSettings);
   const actor = actorName || getActiveActorName();
 
   updateShiftDefaults({
@@ -799,10 +793,10 @@ export async function restoreLocalBackupSnapshot(parsedJson, actorName, lang = '
     summaryEn: `Backup restore to PostgreSQL completed (${keys.length} modules restored).`,
   });
 
-  dispatchSettingsUpdated(restoredSettings);
+  dispatchSettingsUpdated(finalRestored);
   return {
     restoredKeyCount: keys.length,
-    settings: restoredSettings,
+    settings: finalRestored,
     auditLogs,
     endpoint: OUTLET_SETTINGS_API_ENDPOINTS.BACKUP_RESTORE,
   };
@@ -811,13 +805,17 @@ export async function restoreLocalBackupSnapshot(parsedJson, actorName, lang = '
 export async function resetOutletSettingsToDefault(actorName) {
   const current = getOutletSettings();
   const actor = actorName || INITIAL_OUTLET_SETTINGS.owner.name;
+  const activeBrowserTheme = readStoredTheme();
 
   const draft = {
     ...INITIAL_OUTLET_SETTINGS,
     system: {
       ...INITIAL_OUTLET_SETTINGS.system,
       lang: current.system.lang,
-      darkMode: current.system.darkMode,
+      darkMode:
+        activeBrowserTheme !== null
+          ? activeBrowserTheme === 'dark'
+          : current.system.darkMode,
     },
     updatedAt: getCurrentIsoNowWib(),
     updatedBy: actor,

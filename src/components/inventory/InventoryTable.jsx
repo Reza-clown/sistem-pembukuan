@@ -38,6 +38,52 @@ function getPageNumbers(currentPage, totalPages) {
   return pages;
 }
 
+function StockAvailabilityCell({ row, lang }) {
+  const isId = lang === 'ID';
+  const qty = Math.max(0, Number(row.quantity ?? 0) || 0);
+  const min = Math.max(0, Number(row.minStockValue ?? row.minStock ?? 0) || 0);
+  const unit = row.unit || 'pcs';
+  const status = row.stockStatus || (qty <= 0 ? 'empty' : qty <= min ? 'low' : 'safe');
+
+  const pillClass =
+    status === 'empty'
+      ? 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
+      : status === 'low'
+        ? 'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]'
+        : 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]';
+
+  const pillLabel =
+    status === 'empty'
+      ? isId
+        ? 'Habis'
+        : 'Out'
+      : status === 'low'
+        ? isId
+          ? 'Menipis'
+          : 'Low'
+        : isId
+          ? 'Aman'
+          : 'Safe';
+
+  return (
+    <div>
+      <div className="flex items-center gap-1.5">
+        <span className="text-xs font-extrabold text-[var(--app-text-primary)] tabular-nums">
+          {qty} {unit}
+        </span>
+        <span
+          className={`inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-bold ${pillClass}`}
+        >
+          {pillLabel}
+        </span>
+      </div>
+      <p className="mt-0.5 text-[11px] font-medium text-[var(--app-text-secondary)] tabular-nums">
+        Min. {min} {unit}
+      </p>
+    </div>
+  );
+}
+
 function StatusBadge({ row, lang }) {
   const isId = lang === 'ID';
   if (!row.isActive) {
@@ -49,6 +95,17 @@ function StatusBadge({ row, lang }) {
   }
 
   if (row.kind === 'menu') {
+    if (row.trackStock && (row.stockStatus === 'empty' || row.stockStatus === 'low')) {
+      return row.stockStatus === 'empty' ? (
+        <span className="inline-flex items-center rounded-full border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--app-danger-text)]">
+          {isId ? 'Stok Habis' : 'Out of Stock'}
+        </span>
+      ) : (
+        <span className="inline-flex items-center rounded-full border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--app-warning-text)]">
+          {isId ? 'Stok Menipis' : 'Low Stock'}
+        </span>
+      );
+    }
     if (row.salesType === 'preorder') {
       return (
         <span className="inline-flex items-center rounded-full border border-[var(--app-info-border)] bg-[var(--app-info-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--app-info-text)]">
@@ -255,7 +312,7 @@ export default function InventoryTable({
                   {isInventoryOnlyTab ? (
                     <>
                       <th scope="col" className="whitespace-nowrap px-2.5 py-3">
-                        {isId ? 'Stok' : 'Stock'}
+                        {isId ? 'Stok Tersedia' : 'Available Stock'}
                       </th>
                       <th scope="col" className="whitespace-nowrap px-2.5 py-3 text-right">
                         {isId ? 'Biaya' : 'Cost'}
@@ -264,25 +321,19 @@ export default function InventoryTable({
                         {isId ? 'Nilai' : 'Value'}
                       </th>
                     </>
-                  ) : isMenuOnlyTab ? (
-                    <>
-                      <th scope="col" className="whitespace-nowrap px-2.5 py-3 text-right">
-                        {isId ? 'HPP' : 'COGS'}
-                      </th>
-                      <th scope="col" className="whitespace-nowrap px-2.5 py-3 text-right">
-                        {isId ? 'Harga' : 'Price'}
-                      </th>
-                    </>
                   ) : (
                     <>
-                      <th scope="col" className="whitespace-nowrap px-2.5 py-3 text-right">
-                        {isId ? 'HPP / Biaya' : 'COGS / Cost'}
-                      </th>
-                      <th scope="col" className="whitespace-nowrap px-2.5 py-3 text-right">
-                        {isId ? 'Harga' : 'Price'}
-                      </th>
                       <th scope="col" className="whitespace-nowrap px-2.5 py-3">
-                        {isId ? 'Stok / Margin' : 'Stock / Margin'}
+                        {isId ? 'Stok Tersedia' : 'Available Stock'}
+                      </th>
+                      <th scope="col" className="whitespace-nowrap px-2.5 py-3 text-right">
+                        {isMenuOnlyTab
+                          ? isId
+                            ? 'Harga & HPP'
+                            : 'Price & COGS'
+                          : isId
+                            ? 'Harga / Biaya'
+                            : 'Price / Cost'}
                       </th>
                     </>
                   )}
@@ -321,9 +372,17 @@ export default function InventoryTable({
                             tone={row.kind === 'menu' ? 'menu' : row.kind === 'packaging' ? 'packaging' : 'raw_material'}
                             size="sm"
                           />
-                          <span className="truncate text-xs font-bold text-[var(--app-text-primary)] transition-colors group-hover:text-[var(--app-primary-accent)]">
-                            {row.name}
-                          </span>
+                          <div className="min-w-0">
+                            <span className="block truncate text-xs font-bold text-[var(--app-text-primary)] transition-colors group-hover:text-[var(--app-primary-accent)]">
+                              {row.name}
+                            </span>
+                            {isMenu && (
+                              <span className="block truncate text-[11px] font-medium text-[var(--app-text-secondary)] tabular-nums">
+                                {(row.soldCount ?? row.monthlySold ?? 0).toLocaleString('id-ID')}{' '}
+                                {isId ? 'terjual' : 'sold'}
+                              </span>
+                            )}
+                          </div>
                         </button>
                       </td>
 
@@ -338,12 +397,7 @@ export default function InventoryTable({
                       {isInventoryOnlyTab ? (
                         <>
                           <td className="whitespace-nowrap px-2.5 py-3.5 align-middle">
-                            <p className="text-xs font-extrabold text-[var(--app-text-primary)] tabular-nums">
-                              {row.quantity} {row.unit}
-                            </p>
-                            <p className="mt-0.5 text-[11px] font-medium text-[var(--app-text-secondary)] tabular-nums">
-                              Min {row.minStock} {row.unit}
-                            </p>
+                            <StockAvailabilityCell row={row} lang={lang} />
                           </td>
                           <td className="whitespace-nowrap px-2.5 py-3.5 text-right align-middle">
                             <span className="text-xs font-semibold text-[var(--app-text-primary)] tabular-nums">
@@ -356,51 +410,30 @@ export default function InventoryTable({
                             </span>
                           </td>
                         </>
-                      ) : isMenuOnlyTab ? (
-                        <>
-                          <td className="whitespace-nowrap px-2.5 py-3.5 text-right align-middle">
-                            <span className="text-xs font-semibold text-[var(--app-text-secondary)] tabular-nums">
-                              {formatRupiah(row.costValue, true)}
-                            </span>
-                          </td>
-                          <td className="whitespace-nowrap px-2.5 py-3.5 text-right align-middle">
-                            <p className="text-xs font-extrabold text-[var(--app-primary-accent)] tabular-nums">
-                              {formatRupiah(row.sellingPriceValue, true)}
-                            </p>
-                            <p className="mt-0.5 text-[11px] font-semibold text-[var(--app-success-text)] tabular-nums">
-                              Margin {row.marginPct}%
-                            </p>
-                          </td>
-                        </>
                       ) : (
                         <>
-                          <td className="whitespace-nowrap px-2.5 py-3.5 text-right align-middle">
-                            <span className="text-xs font-semibold text-[var(--app-text-secondary)] tabular-nums">
-                              {isMenu
-                                ? formatRupiah(row.costValue, true)
-                                : `${formatRupiah(row.costValue, true)}/${row.unit}`}
-                            </span>
-                          </td>
-                          <td className="whitespace-nowrap px-2.5 py-3.5 text-right align-middle">
-                            {isMenu ? (
-                              <span className="text-xs font-extrabold text-[var(--app-primary-accent)] tabular-nums">
-                                {formatRupiah(row.sellingPriceValue, true)}
-                              </span>
-                            ) : (
-                              <span className="text-xs font-medium text-[var(--app-text-muted)]">
-                                -
-                              </span>
-                            )}
-                          </td>
                           <td className="whitespace-nowrap px-2.5 py-3.5 align-middle">
+                            <StockAvailabilityCell row={row} lang={lang} />
+                          </td>
+                          <td className="whitespace-nowrap px-2.5 py-3.5 text-right align-middle">
                             {isMenu ? (
-                              <span className="text-[11px] font-semibold text-[var(--app-text-secondary)] tabular-nums">
-                                {isId ? `Margin ${row.marginPct}%` : `${row.marginPct}% Margin`}
-                              </span>
+                              <div>
+                                <p className="text-xs font-extrabold text-[var(--app-primary-accent)] tabular-nums">
+                                  {formatRupiah(row.sellingPriceValue, true)}
+                                </p>
+                                <p className="mt-0.5 text-[11px] font-medium text-[var(--app-text-secondary)] tabular-nums">
+                                  HPP {formatRupiah(row.costValue, true)} • Margin {row.marginPct}%
+                                </p>
+                              </div>
                             ) : (
-                              <span className="text-xs font-bold text-[var(--app-text-primary)] tabular-nums">
-                                {row.quantity} {row.unit}
-                              </span>
+                              <div>
+                                <p className="text-xs font-extrabold text-[var(--app-text-primary)] tabular-nums">
+                                  {formatRupiah(row.costValue, true)}/{row.unit}
+                                </p>
+                                <p className="mt-0.5 text-[11px] font-medium text-[var(--app-text-secondary)] tabular-nums">
+                                  {isId ? 'Nilai' : 'Val'}: {formatRupiah(row.assetValue, true)}
+                                </p>
+                              </div>
                             )}
                           </td>
                         </>
@@ -413,7 +446,18 @@ export default function InventoryTable({
 
                       {/* Actions */}
                       <td className="whitespace-nowrap py-3.5 pl-2 pr-4 text-right align-middle">
-                        <div className="inline-flex items-center justify-end gap-0.5">
+                        <div className="inline-flex items-center justify-end gap-1">
+                          {permissions?.canAdjustStock && (
+                            <button
+                              type="button"
+                              onClick={() => onAdjustStock(row.raw, 'in')}
+                              title={isId ? 'Ubah / Tambah Stok Cepat' : 'Quick Adjust Stock'}
+                              className="inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] px-2.5 text-[11px] font-bold text-[var(--app-primary-accent)] transition-colors hover:bg-[var(--app-primary-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+                            >
+                              <span>{isId ? '± Stok' : '± Stock'}</span>
+                            </button>
+                          )}
+
                           <button
                             type="button"
                             onClick={() => onViewDetail(row)}
@@ -424,17 +468,22 @@ export default function InventoryTable({
                             <Eye className="h-4 w-4" aria-hidden="true" />
                           </button>
 
-                          <button
-                            type="button"
-                            data-inv-action-trigger="true"
-                            onClick={(e) => handleToggleActionMenu(row, e)}
-                            aria-expanded={openMenuState?.row.id === row.id}
-                            aria-haspopup="menu"
-                            aria-label={`${isId ? 'Menu aksi' : 'Actions'}: ${row.name}`}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--app-text-secondary)] transition-colors hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
-                          >
-                            <MoreVertical className="h-4 w-4" aria-hidden="true" />
-                          </button>
+                          {(permissions?.canEditCatalog ||
+                            permissions?.canAdjustStock ||
+                            permissions?.canArchive ||
+                            permissions?.canCreate) && (
+                            <button
+                              type="button"
+                              data-inv-action-trigger="true"
+                              onClick={(e) => handleToggleActionMenu(row, e)}
+                              aria-expanded={openMenuState?.row.id === row.id}
+                              aria-haspopup="menu"
+                              aria-label={`${isId ? 'Menu aksi' : 'Actions'}: ${row.name}`}
+                              className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--app-text-secondary)] transition-colors hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+                            >
+                              <MoreVertical className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -467,6 +516,12 @@ export default function InventoryTable({
                         </p>
                         <p className="text-xs font-medium text-[var(--app-text-secondary)]">
                           {row.categoryLabel}
+                          {isMenu && (
+                            <span className="ml-1.5 tabular-nums">
+                              • {(row.soldCount ?? row.monthlySold ?? 0).toLocaleString('id-ID')}{' '}
+                              {isId ? 'terjual' : 'sold'}
+                            </span>
+                          )}
                         </p>
                       </div>
                     </button>
@@ -487,6 +542,7 @@ export default function InventoryTable({
                             {row.quantity} {row.unit}
                           </p>
                           <p className="text-[11px] font-medium text-[var(--app-text-secondary)] tabular-nums">
+                            Min {row.minStockValue ?? row.minStock ?? 0} {row.unit} •{' '}
                             {formatRupiah(row.costValue, true)}/{row.unit}
                           </p>
                         </>
@@ -495,7 +551,12 @@ export default function InventoryTable({
                   </div>
 
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                    <StatusBadge row={row} lang={lang} />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StatusBadge row={row} lang={lang} />
+                      <span className="text-xs font-extrabold text-[var(--app-text-primary)] tabular-nums">
+                        {row.quantity ?? 0} {row.unit || 'pcs'}
+                      </span>
+                    </div>
                     {isMenu ? (
                       <span className="text-xs font-bold text-[var(--app-success-text)] tabular-nums">
                         Margin {row.marginPct}%
@@ -516,31 +577,25 @@ export default function InventoryTable({
                       {isId ? 'Detail' : 'Details'}
                     </button>
 
-                    {isMenu ? (
-                      <button
-                        type="button"
-                        onClick={() => onManageRecipe(row.raw)}
-                        className="min-h-[44px] flex-1 rounded-xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] px-3 py-2 text-xs font-bold text-[var(--app-primary-accent)] hover:bg-[var(--app-primary-subtle)]"
-                      >
-                        {isId ? 'Resep & HPP' : 'Recipe & COGS'}
-                      </button>
-                    ) : (
+                    {permissions?.canAdjustStock && (
                       <button
                         type="button"
                         onClick={() => onAdjustStock(row.raw, 'in')}
                         className="min-h-[44px] flex-1 rounded-xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] px-3 py-2 text-xs font-bold text-[var(--app-primary-accent)] hover:bg-[var(--app-primary-subtle)]"
                       >
-                        {isId ? 'Kelola Stok' : 'Manage Stock'}
+                        {isId ? '± Stok' : '± Stock'}
                       </button>
                     )}
 
-                    <button
-                      type="button"
-                      onClick={() => onEditItem(row)}
-                      className="min-h-[44px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 py-2 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-elevated)]"
-                    >
-                      {isId ? 'Edit' : 'Edit'}
-                    </button>
+                    {permissions?.canEditCatalog && (
+                      <button
+                        type="button"
+                        onClick={() => onEditItem(row)}
+                        className="min-h-[44px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 py-2 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-elevated)]"
+                      >
+                        {isId ? 'Edit' : 'Edit'}
+                      </button>
+                    )}
                   </div>
                 </li>
               );
@@ -592,6 +647,22 @@ export default function InventoryTable({
 
               {openMenuState.row.kind === 'menu' ? (
                 <>
+                  {permissions?.canAdjustStock && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        const target = openMenuState.row.raw;
+                        setOpenMenuState(null);
+                        onAdjustStock(target, 'in');
+                      }}
+                      className="flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-[var(--app-primary-accent)] transition-colors hover:bg-[var(--app-primary-subtle)]"
+                    >
+                      <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                      <span>{isId ? '± Kelola Stok Produk' : '± Adjust Product Stock'}</span>
+                    </button>
+                  )}
+
                   {permissions?.canEditCatalog && (
                     <button
                       type="button"
@@ -637,6 +708,20 @@ export default function InventoryTable({
                       <span>{isId ? 'Duplikasi Produk' : 'Duplicate Product'}</span>
                     </button>
                   )}
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      const target = openMenuState.row;
+                      setOpenMenuState(null);
+                      onViewMovements(target);
+                    }}
+                    className="flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-secondary)]"
+                  >
+                    <History className="h-4 w-4 text-[var(--app-text-muted)]" aria-hidden="true" />
+                    <span>{isId ? 'Riwayat Mutasi' : 'Movement History'}</span>
+                  </button>
                 </>
               ) : (
                 <>

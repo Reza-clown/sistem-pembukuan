@@ -29,15 +29,48 @@ export default function StockAdjustmentModal({
 }) {
   const isId = lang === 'ID';
   const submitLockRef = useRef(false);
+
+  const normalizedItem = useMemo(() => {
+    const isMenu =
+      item?.kind === 'menu' ||
+      item?.sellingPrice !== undefined ||
+      item?.salesType !== undefined;
+    const unit = item?.unit || (isMenu ? 'pcs' : 'pcs');
+    const quantity = Math.max(
+      0,
+      Number(item?.stock ?? item?.stockQty ?? item?.quantity ?? 0) || 0,
+    );
+    const minStock = Math.max(
+      0,
+      Number(item?.minStock ?? item?.minStockValue ?? (isMenu ? 10 : 0)) || 0,
+    );
+    const costPerUnit = Math.max(
+      0,
+      Number(item?.costPerUnit ?? item?.hpp ?? item?.costValue ?? 0) || 0,
+    );
+    return {
+      ...item,
+      kind: isMenu ? 'menu' : item?.kind || 'ingredient',
+      isMenu,
+      unit,
+      quantity,
+      minStock,
+      costPerUnit,
+    };
+  }, [item]);
+
   const compatibleUnits = useMemo(
-    () => getCompatibleRecipeUnits(item?.unit || 'pcs'),
-    [item?.unit],
+    () =>
+      normalizedItem.isMenu
+        ? [normalizedItem.unit]
+        : getCompatibleRecipeUnits(normalizedItem.unit),
+    [normalizedItem.isMenu, normalizedItem.unit],
   );
 
   const [formData, setFormData] = useState({
     type: initialType,
-    quantity: initialType === 'opname' ? item.quantity : 1,
-    unit: item.unit,
+    quantity: initialType === 'opname' ? normalizedItem.quantity : 1,
+    unit: normalizedItem.unit,
     reason: '',
     referenceId: '',
   });
@@ -48,21 +81,21 @@ export default function StockAdjustmentModal({
   const preview = useMemo(
     () =>
       computeAdjustedStock(
-        item,
+        normalizedItem,
         formData.type,
         formData.quantity,
         formData.unit,
       ),
-    [item, formData.type, formData.quantity, formData.unit],
+    [normalizedItem, formData.type, formData.quantity, formData.unit],
   );
 
-  const nextStatus = resolveStockStatus(preview.stockAfter, item.minStock);
+  const nextStatus = resolveStockStatus(preview.stockAfter, normalizedItem.minStock);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (isSubmitting || submitLockRef.current) return;
 
-    const validation = validateStockAdjustment(formData, item, lang);
+    const validation = validateStockAdjustment(formData, normalizedItem, lang);
     if (!validation.isValid) {
       setErrors(validation.errors);
       return;
@@ -73,7 +106,11 @@ export default function StockAdjustmentModal({
     setIsSubmitting(true);
     submitLockRef.current = true;
     try {
-      await onSubmitAdjustment(item.id, { ...formData, lang });
+      await onSubmitAdjustment(item.id, {
+        ...formData,
+        itemType: normalizedItem.kind,
+        lang,
+      });
       onClose();
     } catch (err) {
       setSubmitError(
@@ -96,7 +133,7 @@ export default function StockAdjustmentModal({
           ? `Kelola & Mutasi Stok: ${item.name}`
           : `Stock Adjustment: ${item.name}`
       }
-      subtitle={`${isId ? 'Stok saat ini' : 'Current stock'}: ${item.quantity} ${item.unit} (${isId ? 'Batas aman' : 'Min'}: ${item.minStock} ${item.unit})`}
+      subtitle={`${isId ? 'Stok saat ini' : 'Current stock'}: ${normalizedItem.quantity} ${normalizedItem.unit} (${isId ? 'Min' : 'Min'}: ${normalizedItem.minStock} ${normalizedItem.unit})`}
       maxWidthClass="max-w-lg"
       onClose={onClose}
     >
@@ -126,8 +163,11 @@ export default function StockAdjustmentModal({
                     setFormData((prev) => ({
                       ...prev,
                       type: mt.id,
-                      quantity: mt.id === 'opname' ? item.quantity : prev.quantity,
-                      unit: item.unit,
+                      quantity:
+                        mt.id === 'opname'
+                          ? normalizedItem.quantity
+                          : prev.quantity,
+                      unit: normalizedItem.unit,
                     }))
                   }
                   aria-pressed={active}
@@ -166,7 +206,7 @@ export default function StockAdjustmentModal({
             <input
               id="adj-qty-input"
               type="number"
-              step="any"
+              step={normalizedItem.isMenu ? '1' : 'any'}
               value={formData.quantity}
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, quantity: e.target.value }))
@@ -190,10 +230,11 @@ export default function StockAdjustmentModal({
             <select
               id="adj-unit-select"
               value={formData.unit}
+              disabled={normalizedItem.isMenu}
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, unit: e.target.value }))
               }
-              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-sm font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
+              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-sm font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none disabled:opacity-75"
             >
               {compatibleUnits.map((u) => (
                 <option key={u} value={u}>
@@ -263,7 +304,7 @@ export default function StockAdjustmentModal({
               {isId ? 'Stok Sebelum' : 'Before'}
             </p>
             <p className="mt-0.5 font-extrabold text-[var(--app-text-primary)] tabular-nums">
-              {item.quantity} {item.unit}
+              {normalizedItem.quantity} {normalizedItem.unit}
             </p>
           </div>
 
@@ -280,7 +321,7 @@ export default function StockAdjustmentModal({
                     : 'text-[var(--app-warning-text)]'
               }`}
             >
-              {preview.stockAfter} {item.unit}
+              {preview.stockAfter} {normalizedItem.unit}
             </p>
           </div>
 
@@ -290,7 +331,7 @@ export default function StockAdjustmentModal({
             </p>
             <p className="mt-0.5 font-extrabold text-[var(--app-text-primary)] tabular-nums">
               {formatRupiah(
-                Math.max(0, preview.stockAfter) * (item.costPerUnit || 0),
+                Math.max(0, preview.stockAfter) * normalizedItem.costPerUnit,
                 true,
               )}
             </p>

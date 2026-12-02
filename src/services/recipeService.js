@@ -19,6 +19,7 @@ import {
 import { validateRecipeForm } from '../utils/stockValidation';
 import { toWibIsoString } from '../utils/transactionValidation';
 import {
+  fetchInventoryOverview,
   getInventoryItems,
   recordStockAdjustment,
 } from './inventoryService';
@@ -314,12 +315,24 @@ export async function consumeInventoryForTransaction(
   transaction,
   actor = INVENTORY_OUTLET_CONTEXT.actorName,
 ) {
+  const effectiveLines =
+    Array.isArray(transaction?.menuItems) && transaction.menuItems.length > 0
+      ? transaction.menuItems
+      : transaction?.menuItemId || transaction?.productName
+        ? [
+            {
+              productId: transaction.menuItemId || null,
+              productName: transaction.productName || null,
+              quantity: transaction.qty || 1,
+            },
+          ]
+        : [];
+
   if (
     !transaction?.id ||
     transaction.type !== 'income' ||
-    transaction.status !== 'completed' ||
-    !Array.isArray(transaction.menuItems) ||
-    transaction.menuItems.length === 0
+    transaction.status === 'cancelled' ||
+    effectiveLines.length === 0
   ) {
     return { skipped: true, reason: 'no_menu_items' };
   }
@@ -332,17 +345,40 @@ export async function consumeInventoryForTransaction(
     return { skipped: true, reason: 'already_consumed' };
   }
 
-  const recipes = getRecipes();
-  const inventoryItems = getInventoryItems();
+  let recipes = getRecipes();
+  if (recipes.length === 0) {
+    recipes = await fetchRecipes().catch(() => []);
+  }
+  let inventoryItems = getInventoryItems();
+  if (inventoryItems.length === 0) {
+    await fetchInventoryOverview().catch(() => null);
+    inventoryItems = getInventoryItems();
+  }
+  const productsList = getProducts();
   const invMap = Object.fromEntries(inventoryItems.map((i) => [i.id, i]));
 
   const deductionsByItem = {};
-  for (const soldLine of transaction.menuItems) {
+  for (const soldLine of effectiveLines) {
     const qtySold = Math.max(0, Number(soldLine.quantity) || 0);
     if (qtySold === 0) continue;
 
+    const resolvedProductId =
+      soldLine.productId ||
+      productsList.find(
+        (p) =>
+          soldLine.productName &&
+          String(p.name || '').trim().toLowerCase() ===
+            String(soldLine.productName).trim().toLowerCase(),
+      )?.id ||
+      null;
+
     const recipe = recipes.find(
-      (r) => r.productId === soldLine.productId && r.isActive !== false,
+      (r) =>
+        r.isActive !== false &&
+        ((resolvedProductId && r.productId === resolvedProductId) ||
+          (soldLine.productName &&
+            String(r.name || '').trim().toLowerCase() ===
+              String(soldLine.productName).trim().toLowerCase())),
     );
     if (!recipe || !Array.isArray(recipe.ingredients) || recipe.ingredients.length === 0) {
       continue;

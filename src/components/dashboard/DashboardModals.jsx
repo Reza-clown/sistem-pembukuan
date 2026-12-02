@@ -94,8 +94,8 @@ export function RecipeModal({
       }
       subtitle={
         lang === 'ID'
-          ? 'Pantau komposisi bahan, margin per porsi, dan ketersediaan stok gerai.'
-          : 'Review ingredient recipes, per-portion margin, and outlet stock.'
+          ? 'Pantau komposisi bahan, margin per porsi, dan ketersediaan stok toko.'
+          : 'Review ingredient recipes, per-portion margin, and store stock.'
       }
       onClose={onClose}
     >

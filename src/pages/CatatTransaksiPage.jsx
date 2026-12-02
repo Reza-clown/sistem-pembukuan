@@ -22,6 +22,9 @@ import {
   getProducts,
   PRODUCTS_UPDATED_EVENT,
 } from '../services/productService';
+import { fetchInventoryOverview } from '../services/inventoryService';
+import { fetchRecipes } from '../services/recipeService';
+import { invalidateDashboardAnalyticsCache } from '../services/dashboardService';
 import {
   CASHIER_SOP_ITEMS,
   NON_CASH_ACCOUNTS,
@@ -29,6 +32,7 @@ import {
   TRANSACTION_CATEGORIES,
   TRANSACTION_COPY,
 } from '../constants/transactionData';
+import { getCategoryIconName } from '../utils/categoryIcons';
 import {
   addCustomCategory,
   createTransaction,
@@ -219,6 +223,8 @@ export default function CatatTransaksiPage({
     let active = true;
     Promise.all([
       fetchProducts(),
+      fetchRecipes().catch(() => null),
+      fetchInventoryOverview().catch(() => null),
       fetchTransactionLedger(),
       fetchCashRegisterData(),
     ])
@@ -283,7 +289,7 @@ export default function CatatTransaksiPage({
         labelEn: catName,
         badgeId: catName,
         badgeEn: catName,
-        icon: 'Tag',
+        icon: getCategoryIconName(catName, 'income'),
       });
     }
     return derived;
@@ -440,6 +446,7 @@ export default function CatatTransaksiPage({
       setCatalogProducts(getProducts());
       setShiftConfig(getShiftConfig());
       setNotifications(getSharedNotifications());
+      invalidateDashboardAnalyticsCache();
       if (uiState === 'empty') {
         setUiState('ready');
       }
@@ -452,12 +459,23 @@ export default function CatatTransaksiPage({
         saved.id;
       const amountText = formatRupiah(saved.amount, true);
       const deductedCount = result.inventoryDeduction?.consumedRecords?.length || 0;
-      const stockSuffix =
-        deductedCount > 0
-          ? lang === 'ID'
-            ? ` Stok ${deductedCount} bahan resep otomatis terpotong.`
-            : ` ${deductedCount} recipe ingredients deducted.`
-          : '';
+      const prodDeducted = result.productStockMutation?.deducted || 0;
+      const stockParts = [];
+      if (prodDeducted > 0) {
+        stockParts.push(
+          lang === 'ID'
+            ? `Stok ${result.productStockMutation.productName} berkurang ${prodDeducted} pcs.`
+            : `${result.productStockMutation.productName} stock reduced by ${prodDeducted} pcs.`,
+        );
+      }
+      if (deductedCount > 0) {
+        stockParts.push(
+          lang === 'ID'
+            ? `Stok ${deductedCount} bahan resep otomatis terpotong.`
+            : `${deductedCount} recipe ingredients deducted.`,
+        );
+      }
+      const stockSuffix = stockParts.length > 0 ? ` ${stockParts.join(' ')}` : '';
       showToast(
         (lang === 'ID'
           ? `Transaksi ${officialDocNo} (${amountText} via ${saved.paymentLabel}) berhasil dicatat.`

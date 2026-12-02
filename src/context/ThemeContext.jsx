@@ -1,59 +1,37 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from 'react';
 import {
   getOutletSettings,
   OUTLET_SETTINGS_UPDATED_EVENT,
-  OUTLET_SETTINGS_STORAGE_KEY,
   updateAppearancePreference,
 } from '../services/outletSettingsService';
-import { THEME_STORAGE_KEY, ThemeContext } from './themeStore';
-
-function resolveInitialDarkMode() {
-  if (typeof window === 'undefined') return false;
-  try {
-    return window.localStorage.getItem(THEME_STORAGE_KEY) === 'dark';
-  } catch {
-    return false;
-  }
-}
-
-function applyThemeToDocument(isDark) {
-  if (typeof document === 'undefined') return;
-  const scheme = isDark ? 'dark' : 'only light';
-  const root = document.documentElement;
-  root.classList.remove('theme-transitioning');
-  root.classList.toggle('dark', isDark);
-  root.dataset.theme = isDark ? 'dark' : 'light';
-  root.style.colorScheme = scheme;
-
-  const metaScheme = document.getElementById('app-color-scheme');
-  if (metaScheme) {
-    metaScheme.setAttribute('content', scheme);
-  }
-}
+import {
+  applyThemeToDocument,
+  resolveEffectiveTheme,
+  THEME_STORAGE_KEY,
+  ThemeContext,
+  writeStoredTheme,
+} from './themeStore';
 
 export function ThemeProvider({ children }) {
   const [lang, setLangState] = useState(
     () => getOutletSettings()?.system?.lang || 'ID',
   );
-  const [darkMode, setDarkModeState] = useState(resolveInitialDarkMode);
+  const [theme, setThemeState] = useState(() => resolveEffectiveTheme());
+  const darkMode = theme === 'dark';
 
   useLayoutEffect(() => {
-    applyThemeToDocument(darkMode);
-    try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, darkMode ? 'dark' : 'light');
-    } catch {
-      // Ignore storage restrictions.
-    }
-  }, [darkMode]);
+    applyThemeToDocument(theme);
+  }, [theme]);
 
   useEffect(() => {
     const handleSettingsUpdate = (event) => {
       const next = event?.detail || getOutletSettings();
-      if (typeof next?.system?.darkMode === 'boolean') {
-        setDarkModeState((prev) =>
-          prev === next.system.darkMode ? prev : next.system.darkMode,
-        );
-      }
       if (next?.system?.lang) {
         const nextLang = next.system.lang === 'EN' ? 'EN' : 'ID';
         setLangState((prev) => (prev === nextLang ? prev : nextLang));
@@ -61,10 +39,12 @@ export function ThemeProvider({ children }) {
     };
 
     const handleStorageSync = (event) => {
-      if (event.key === THEME_STORAGE_KEY && event.newValue) {
-        setDarkModeState(event.newValue === 'dark');
-      } else if (event.key === OUTLET_SETTINGS_STORAGE_KEY) {
-        handleSettingsUpdate({});
+      if (
+        event.key === THEME_STORAGE_KEY &&
+        (event.newValue === 'dark' || event.newValue === 'light')
+      ) {
+        applyThemeToDocument(event.newValue);
+        setThemeState(event.newValue);
       }
     };
 
@@ -82,37 +62,51 @@ export function ThemeProvider({ children }) {
     updateAppearancePreference({ lang: resolved });
   }, []);
 
-  const setDarkMode = useCallback((nextDarkOrUpdater) => {
-    setDarkModeState((prev) => {
+  const setTheme = useCallback((nextThemeOrUpdater) => {
+    setThemeState((prevTheme) => {
+      const candidate =
+        typeof nextThemeOrUpdater === 'function'
+          ? nextThemeOrUpdater(prevTheme)
+          : nextThemeOrUpdater;
       const resolved =
-        typeof nextDarkOrUpdater === 'function'
-          ? Boolean(nextDarkOrUpdater(prev))
-          : Boolean(nextDarkOrUpdater);
+        candidate === 'dark' || candidate === true ? 'dark' : 'light';
+
+      writeStoredTheme(resolved);
       applyThemeToDocument(resolved);
-      try {
-        window.localStorage.setItem(THEME_STORAGE_KEY, resolved ? 'dark' : 'light');
-      } catch {
-        // Ignore storage restrictions.
-      }
-      updateAppearancePreference({ darkMode: resolved });
+      updateAppearancePreference({ darkMode: resolved === 'dark' });
       return resolved;
     });
   }, []);
 
+  const setDarkMode = useCallback(
+    (nextDarkOrUpdater) => {
+      setTheme((prevTheme) => {
+        const prevDark = prevTheme === 'dark';
+        const resolvedDark =
+          typeof nextDarkOrUpdater === 'function'
+            ? Boolean(nextDarkOrUpdater(prevDark))
+            : Boolean(nextDarkOrUpdater);
+        return resolvedDark ? 'dark' : 'light';
+      });
+    },
+    [setTheme],
+  );
+
   const toggleTheme = useCallback(() => {
-    setDarkMode((prev) => !prev);
-  }, [setDarkMode]);
+    setTheme((prevTheme) => (prevTheme === 'dark' ? 'light' : 'dark'));
+  }, [setTheme]);
 
   const value = useMemo(
     () => ({
-      theme: darkMode ? 'dark' : 'light',
+      theme,
       darkMode,
+      setTheme,
       setDarkMode,
       toggleTheme,
       lang,
       setLang,
     }),
-    [darkMode, setDarkMode, toggleTheme, lang, setLang],
+    [theme, darkMode, setTheme, setDarkMode, toggleTheme, lang, setLang],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

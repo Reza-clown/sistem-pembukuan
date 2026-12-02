@@ -25,6 +25,7 @@ import {
   formatDisplayNameFromEmail,
   resolveActiveUserIdentity,
 } from '../utils/userIdentity';
+import { mergeWithBrowserThemePreference } from './themeStore';
 
 function arePermissionMapsEqual(a, b) {
   if (a === b) return true;
@@ -306,7 +307,9 @@ export function AuthProvider({ children }) {
           );
 
         const mappedRole = mapRoleFromDb(roleRow);
-        const mappedSettings = mapStoreSettingsFromDb(storeSettingsRow);
+        const mappedSettings = mergeWithBrowserThemePreference(
+          mapStoreSettingsFromDb(storeSettingsRow),
+        );
 
         const effectivePerms = computeEffectivePermissions({
           roleId: resolvedRoleId,
@@ -675,7 +678,9 @@ export function AuthProvider({ children }) {
         },
         (payload) => {
           if (payload?.new) {
-            const mapped = mapStoreSettingsFromDb(payload.new);
+            const mapped = mergeWithBrowserThemePreference(
+              mapStoreSettingsFromDb(payload.new),
+            );
             dbState.storeSettings = mapped;
             setStoreSettings(mapped);
             try {

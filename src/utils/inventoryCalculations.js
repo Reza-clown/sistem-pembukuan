@@ -56,18 +56,11 @@ export function getCompatibleRecipeUnits(baseUnit) {
   return [String(baseUnit || 'Unit').trim()];
 }
 
-export function resolveEffectiveMinStock(item, lowStockThreshold = null) {
-  const baseMin = Math.max(0, Number(item?.minStock) || 0);
-  if (lowStockThreshold === null || lowStockThreshold === undefined) {
-    return baseMin;
+export function resolveEffectiveMinStock(item) {
+  if (typeof item === 'number') {
+    return Math.max(0, Number(item) || 0);
   }
-  const thresholdNum = Math.max(0, Number(lowStockThreshold) || 0);
-  const maxStock = Math.max(0, Number(item?.maxStock) || 0);
-  if (maxStock > 0) {
-    const scaledThreshold = Math.round((maxStock * thresholdNum) / 100);
-    return Math.max(baseMin, scaledThreshold);
-  }
-  return baseMin > 0 ? baseMin : thresholdNum;
+  return Math.max(0, Number(item?.minStock) || 0);
 }
 
 export function resolveStockStatus(quantity, minStock) {
@@ -178,8 +171,11 @@ export function calculateInventoryKpis({
   const activeProducts = products.filter(
     (p) => p.isActive !== false && p.salesType !== 'inactive',
   );
+  const outOfStockProductsCount = activeProducts.filter(
+    (p) => Number(p.stock ?? p.stockQty ?? 0) <= 0,
+  ).length;
   const readyProductsCount = activeProducts.filter(
-    (p) => p.salesType === 'ready',
+    (p) => p.salesType === 'ready' && Number(p.stock ?? p.stockQty ?? 0) > 0,
   ).length;
   const preorderProductsCount = activeProducts.filter(
     (p) => p.salesType === 'preorder',
@@ -189,11 +185,18 @@ export function calculateInventoryKpis({
   ).length;
 
   const activeInventory = inventoryItems.filter((item) => item.isActive !== false);
-  const lowStockItems = activeInventory.filter((item) => {
+  const lowStockInventory = activeInventory.filter((item) => {
     const effMin = resolveEffectiveMinStock(item, lowStockThreshold);
     const status = resolveStockStatus(item.quantity, effMin);
     return status === 'low' || status === 'empty';
   });
+  const lowStockTrackedProducts = activeProducts.filter((prod) => {
+    const stockVal = Number(prod.stock ?? prod.stockQty ?? 0);
+    const minVal = Number(prod.minStock ?? 10);
+    const status = resolveStockStatus(stockVal, minVal);
+    return status === 'low' || status === 'empty';
+  });
+  const lowStockItems = [...lowStockTrackedProducts, ...lowStockInventory];
 
   let rawMaterialAssetValue = 0;
   let packagingAssetValue = 0;
@@ -205,10 +208,14 @@ export function calculateInventoryKpis({
       rawMaterialAssetValue += val;
     }
   }
+  const materialAssetValue = rawMaterialAssetValue + packagingAssetValue;
 
   let finishedProductAssetValue = 0;
   for (const prod of activeProducts) {
-    const preparedQty = Math.max(0, Number(prod.preparedStock) || 0);
+    const preparedQty = Math.max(
+      0,
+      Number(prod.stock ?? prod.stockQty ?? prod.preparedStock) || 0,
+    );
     if (preparedQty > 0) {
       const hpp = resolveProductHpp(prod, recipesByProductId, inventoryMap);
       finishedProductAssetValue += Math.round(preparedQty * hpp);
@@ -216,7 +223,7 @@ export function calculateInventoryKpis({
   }
 
   const totalAssetValue =
-    rawMaterialAssetValue + packagingAssetValue + finishedProductAssetValue;
+    materialAssetValue + finishedProductAssetValue;
 
   const margins = activeProducts
     .filter((p) => (Number(p.sellingPrice) || 0) > 0)
@@ -235,12 +242,14 @@ export function calculateInventoryKpis({
   return {
     activeProductsCount: activeProducts.length,
     readyProductsCount,
+    outOfStockProductsCount,
     preorderProductsCount,
     newProductsThisMonthCount,
     lowStockCount: lowStockItems.length,
     lowStockItems,
     rawMaterialAssetValue,
     packagingAssetValue,
+    materialAssetValue,
     finishedProductAssetValue,
     totalAssetValue,
     averageGrossMargin,

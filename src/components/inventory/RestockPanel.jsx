@@ -12,7 +12,9 @@ import {
 } from '../../utils/inventoryCalculations';
 
 export default function RestockPanel({
+  products = [],
   inventoryItems = [],
+  canRestock = true,
   onRestockItem,
   lang,
   copy,
@@ -22,18 +24,34 @@ export default function RestockPanel({
   const lowStockThresholdPct = settings.bookkeeping?.lowStockThresholdPct;
 
   const urgentRestockList = useMemo(() => {
-    return inventoryItems
-      .filter((item) => item.isActive !== false)
+    const activeProducts = products
+      .filter((p) => p.isActive !== false && p.salesType !== 'inactive')
+      .map((p) => {
+        const qty = Math.max(0, Number(p.stock ?? p.stockQty) || 0);
+        const minStock = Math.max(0, Number(p.minStock ?? 10));
+        const unit = p.unit || 'pcs';
+        const costPerUnit = Math.max(0, Number(p.hpp) || 0);
+        return {
+          ...p,
+          kind: 'menu',
+          quantity: qty,
+          stock: qty,
+          minStock,
+          unit,
+          costPerUnit,
+          maxStock: Math.max(minStock * 2, qty),
+        };
+      });
+
+    const activeMaterials = inventoryItems.filter((item) => item.isActive !== false);
+
+    return [...activeProducts, ...activeMaterials]
       .map((item) => {
-        const status = resolveStockStatus(
-          item.quantity,
-          item.minStock,
-          lowStockThresholdPct,
-        );
-        const effMin = resolveEffectiveMinStock(
-          item.minStock,
-          lowStockThresholdPct,
-        );
+        const effMin =
+          item.kind === 'menu'
+            ? item.minStock
+            : resolveEffectiveMinStock(item, lowStockThresholdPct);
+        const status = resolveStockStatus(item.quantity, effMin);
         const suggestedQty = Math.max(
           0,
           Math.ceil((item.maxStock || effMin * 2) - item.quantity),
@@ -43,7 +61,7 @@ export default function RestockPanel({
       .filter((entry) => entry.status === 'empty' || entry.status === 'low')
       .sort((a, b) => a.item.quantity - b.item.quantity)
       .slice(0, 6);
-  }, [inventoryItems, lowStockThresholdPct]);
+  }, [products, inventoryItems, lowStockThresholdPct]);
 
   return (
     <section
@@ -81,8 +99,8 @@ export default function RestockPanel({
             <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
               {isId
-                ? 'Seluruh bahan baku dan kemasan berada pada stok aman.'
-                : 'All materials and packaging are at safe stock levels.'}
+                ? 'Seluruh produk jadi, bahan baku, dan kemasan berada pada stok aman.'
+                : 'All finished products, materials, and packaging are at safe stock levels.'}
             </span>
           </div>
         ) : (
@@ -105,6 +123,15 @@ export default function RestockPanel({
                     <p className="truncate text-xs font-extrabold text-[var(--app-text-primary)]">
                       {item.name}
                     </p>
+                    <span className="shrink-0 rounded bg-[var(--app-surface)] px-1.5 py-0.5 text-[9px] font-bold uppercase text-[var(--app-text-muted)]">
+                      {item.kind === 'menu'
+                        ? isId
+                          ? 'Produk'
+                          : 'Menu'
+                        : isId
+                          ? 'Bahan'
+                          : 'Mat'}
+                    </span>
                   </div>
                   <p className="mt-0.5 text-[11px] font-medium text-[var(--app-text-secondary)] tabular-nums">
                     {isId ? 'Sisa' : 'Left'}:{' '}
@@ -119,14 +146,14 @@ export default function RestockPanel({
                   </p>
                 </div>
 
-                {onRestockItem && (
+                {canRestock && onRestockItem && (
                   <button
                     type="button"
                     onClick={() => onRestockItem(item)}
                     className="btn-press inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-lg bg-[var(--app-primary)] px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-[var(--app-primary-hover)]"
                   >
                     <Plus className="h-3 w-3" aria-hidden="true" />
-                    <span>{isId ? 'Tambah Stok' : 'Restock'}</span>
+                    <span>{isId ? 'Restok' : 'Restock'}</span>
                   </button>
                 )}
               </div>

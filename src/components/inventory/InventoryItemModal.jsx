@@ -30,10 +30,16 @@ const MOVEMENT_LABELS = {
 export default function InventoryItemModal({
   mode = 'detail', // 'detail' | 'report'
   selectedRow = null,
+  products = [],
   inventoryItems = [],
   recipes = [],
   stockMovements = [],
   categories = [],
+  permissions = {
+    canEditCatalog: true,
+    canAdjustStock: true,
+    canArchive: true,
+  },
   onEditItem,
   onManageRecipe,
   onAdjustStock,
@@ -46,14 +52,20 @@ export default function InventoryItemModal({
   const [periodFilter, setPeriodFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [itemFilter, setItemFilter] = useState(
-    selectedRow?.kind !== 'menu' && selectedRow?.id ? selectedRow.id : 'all',
+    selectedRow?.id ? selectedRow.id : 'all',
   );
   const [mutationTypeFilter, setMutationTypeFilter] = useState('all');
 
-  const invMap = useMemo(
-    () => Object.fromEntries(inventoryItems.map((i) => [i.id, i])),
-    [inventoryItems],
-  );
+  const trackedItemMap = useMemo(() => {
+    const entries = {};
+    for (const p of products) {
+      entries[p.id] = { id: p.id, name: p.name, categoryId: p.categoryId, kind: 'menu' };
+    }
+    for (const i of inventoryItems) {
+      entries[i.id] = { id: i.id, name: i.name, categoryId: i.categoryId, kind: i.kind || 'raw_material' };
+    }
+    return entries;
+  }, [products, inventoryItems]);
 
   // Detail View Calculations
   const productRecipe = useMemo(() => {
@@ -67,19 +79,29 @@ export default function InventoryItemModal({
   }, [selectedRow, productRecipe, inventoryItems]);
 
   const itemMovements = useMemo(() => {
-    if (!selectedRow || selectedRow.kind === 'menu') return [];
-    return stockMovements.filter((m) => m.inventoryItemId === selectedRow.id);
+    if (!selectedRow) return [];
+    if (selectedRow.kind === 'menu') {
+      return stockMovements.filter(
+        (m) =>
+          m.menuItemId === selectedRow.id ||
+          (m.itemType === 'menu' && m.itemId === selectedRow.id),
+      );
+    }
+    return stockMovements.filter(
+      (m) => m.inventoryItemId === selectedRow.id || m.itemId === selectedRow.id,
+    );
   }, [selectedRow, stockMovements]);
 
   // Report View Filtering
   const filteredMovements = useMemo(() => {
     const todayDate = new Date(`${referenceTodayKey}T23:59:59+07:00`);
     return stockMovements.filter((mov) => {
-      const invItem = invMap[mov.inventoryItemId];
-      if (categoryFilter !== 'all' && invItem?.categoryId !== categoryFilter) {
+      const targetId = mov.menuItemId || mov.inventoryItemId || mov.itemId;
+      const linkedItem = trackedItemMap[targetId];
+      if (categoryFilter !== 'all' && linkedItem?.categoryId !== categoryFilter) {
         return false;
       }
-      if (itemFilter !== 'all' && mov.inventoryItemId !== itemFilter) {
+      if (itemFilter !== 'all' && targetId !== itemFilter) {
         return false;
       }
       if (mutationTypeFilter !== 'all' && mov.type !== mutationTypeFilter) {
@@ -102,7 +124,7 @@ export default function InventoryItemModal({
     });
   }, [
     stockMovements,
-    invMap,
+    trackedItemMap,
     categoryFilter,
     itemFilter,
     mutationTypeFilter,
@@ -134,7 +156,13 @@ export default function InventoryItemModal({
   }, [filteredMovements]);
 
   if (mode === 'report') {
-    const materialCats = categories.filter((c) => c.group !== 'menu');
+    const allFilterableItems = [
+      ...products.map((p) => ({
+        id: p.id,
+        name: `${p.name} (${isId ? 'Menu' : 'Menu'})`,
+      })),
+      ...inventoryItems.map((i) => ({ id: i.id, name: i.name })),
+    ];
     return (
       <InventoryModalShell
         titleId="stock-report-modal-title"
@@ -173,7 +201,7 @@ export default function InventoryItemModal({
               className="h-10 rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2.5 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             >
               <option value="all">{isId ? 'Semua Kategori' : 'All Categories'}</option>
-              {materialCats.map((c) => (
+              {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {isId ? c.labelId : c.labelEn}
                 </option>
@@ -186,8 +214,8 @@ export default function InventoryItemModal({
               onChange={(e) => setItemFilter(e.target.value)}
               className="h-10 rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2.5 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             >
-              <option value="all">{isId ? 'Semua Bahan & Kemasan' : 'All Items'}</option>
-              {inventoryItems.map((item) => (
+              <option value="all">{isId ? 'Semua Item (Menu & Bahan)' : 'All Items'}</option>
+              {allFilterableItems.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.name}
                 </option>
@@ -275,15 +303,27 @@ export default function InventoryItemModal({
                   filteredMovements.map((mov) => {
                     const meta =
                       MOVEMENT_LABELS[mov.type] || MOVEMENT_LABELS.adjustment;
+                    const delta = Number.isFinite(Number(mov.changeQty))
+                      ? Number(mov.changeQty)
+                      : mov.stockAfter >= mov.stockBefore
+                        ? Number(mov.quantity) || 0
+                        : -(Number(mov.quantity) || 0);
                     return (
                       <tr key={mov.id} className="hover:bg-[var(--app-surface-secondary)]">
                         <td className="whitespace-nowrap px-3.5 py-2.5 tabular-nums text-[var(--app-text-secondary)]">
                           {formatWibDateTimeDisplay(mov.createdAt, lang)}
                         </td>
                         <td className="px-3.5 py-2.5">
-                          <p className="font-bold text-[var(--app-text-primary)]">
-                            {mov.itemName}
-                          </p>
+                          <div className="flex items-center gap-1.5">
+                            <p className="font-bold text-[var(--app-text-primary)]">
+                              {mov.itemName}
+                            </p>
+                            {mov.itemType === 'menu' && (
+                              <span className="rounded bg-[var(--app-primary-light)] px-1.5 py-0.5 text-[9px] font-bold uppercase text-[var(--app-primary-accent)]">
+                                Menu
+                              </span>
+                            )}
+                          </div>
                           <p className="text-[11px] text-[var(--app-text-secondary)] tabular-nums">
                             {mov.referenceId || '-'}
                           </p>
@@ -296,9 +336,14 @@ export default function InventoryItemModal({
                         <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-[var(--app-text-secondary)]">
                           {mov.stockBefore} {mov.unit}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-right font-extrabold tabular-nums text-[var(--app-text-primary)]">
-                          {mov.stockAfter >= mov.stockBefore ? '+' : '-'}
-                          {mov.quantity} {mov.unit}
+                        <td
+                          className={`whitespace-nowrap px-3 py-2.5 text-right font-extrabold tabular-nums ${
+                            delta >= 0
+                              ? 'text-[var(--app-success-text)]'
+                              : 'text-[var(--app-danger-text)]'
+                          }`}
+                        >
+                          {delta > 0 ? `+${delta}` : delta} {mov.unit}
                         </td>
                         <td className="whitespace-nowrap px-3 py-2.5 text-right font-extrabold tabular-nums text-[var(--app-primary-accent)]">
                           {mov.stockAfter} {mov.unit}
@@ -381,6 +426,12 @@ export default function InventoryItemModal({
                 <p className="text-xs font-semibold text-[var(--app-success-text)] tabular-nums">
                   HPP {formatRupiah(selectedRow.costValue, true)} • Margin{' '}
                   {calculateGrossMargin(raw.sellingPrice, selectedRow.costValue)}%
+                </p>
+                <p className="mt-0.5 text-[11px] font-semibold text-[var(--app-text-secondary)] tabular-nums">
+                  {(selectedRow.soldCount ?? selectedRow.monthlySold ?? 0).toLocaleString('id-ID')}{' '}
+                  {isId ? 'terjual' : 'sold'} •{' '}
+                  {isId ? 'Stok' : 'Stock'} {selectedRow.quantity ?? 0}{' '}
+                  {selectedRow.unit || 'pcs'} (Min {selectedRow.minStockValue ?? 10})
                 </p>
               </>
             ) : (
@@ -465,6 +516,59 @@ export default function InventoryItemModal({
                 </ul>
               </div>
             )}
+
+            <div className="rounded-2xl border border-[var(--app-border)] p-4">
+              <h4 className="mb-2 flex items-center gap-1.5 text-xs font-extrabold text-[var(--app-text-primary)]">
+                <History className="h-3.5 w-3.5 text-[var(--app-primary-accent)]" aria-hidden="true" />
+                <span>
+                  {isId ? 'Riwayat Mutasi Stok Produk' : 'Product Stock Movements'}
+                </span>
+              </h4>
+              {itemMovements.length === 0 ? (
+                <p className="text-xs text-[var(--app-text-secondary)]">
+                  {isId ? 'Belum ada mutasi stok.' : 'No movements recorded yet.'}
+                </p>
+              ) : (
+                <ul className="max-h-40 space-y-1.5 overflow-y-auto text-xs">
+                  {itemMovements.slice(0, 8).map((mov) => {
+                    const meta =
+                      MOVEMENT_LABELS[mov.type] || MOVEMENT_LABELS.adjustment;
+                    const delta = Number.isFinite(Number(mov.changeQty))
+                      ? Number(mov.changeQty)
+                      : mov.stockAfter >= mov.stockBefore
+                        ? Number(mov.quantity) || 0
+                        : -(Number(mov.quantity) || 0);
+                    return (
+                      <li
+                        key={mov.id}
+                        className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-divider)] pb-1.5 last:border-none"
+                      >
+                        <div>
+                          <span className={`mr-1.5 rounded px-1.5 py-0.5 text-[10px] font-bold ${meta.badge}`}>
+                            {isId ? meta.id : meta.en}
+                          </span>
+                          <span className="text-[var(--app-text-secondary)]">
+                            {mov.reason}
+                          </span>
+                        </div>
+                        <span className="font-bold text-[var(--app-text-primary)] tabular-nums">
+                          <span
+                            className={
+                              delta >= 0
+                                ? 'text-[var(--app-success-text)]'
+                                : 'text-[var(--app-danger-text)]'
+                            }
+                          >
+                            {delta > 0 ? `+${delta}` : delta}
+                          </span>{' '}
+                          ({mov.stockBefore} {'->'} {mov.stockAfter} {mov.unit})
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
           </>
         ) : (
           <>
@@ -552,64 +656,85 @@ export default function InventoryItemModal({
 
         {/* Action Buttons */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--app-divider)] pt-4">
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onToggleStatus(selectedRow);
-            }}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-3.5 py-2 text-xs font-bold text-[var(--app-danger-text)] hover:opacity-90"
-          >
-            <Archive className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>
-              {selectedRow.isActive
-                ? isId
-                  ? 'Nonaktifkan'
-                  : 'Deactivate'
-                : isId
-                  ? 'Aktifkan Kembali'
-                  : 'Reactivate'}
-            </span>
-          </button>
-
-          <div className="flex flex-wrap items-center gap-2">
+          {permissions?.canArchive !== false ? (
             <button
               type="button"
               onClick={() => {
                 onClose();
-                onEditItem(selectedRow);
+                onToggleStatus(selectedRow);
               }}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3.5 py-2 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-elevated)]"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-3.5 py-2 text-xs font-bold text-[var(--app-danger-text)] hover:opacity-90"
             >
-              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{isId ? 'Edit' : 'Edit'}</span>
+              <Archive className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                {selectedRow.isActive
+                  ? isId
+                    ? 'Nonaktifkan'
+                    : 'Deactivate'
+                  : isId
+                    ? 'Aktifkan Kembali'
+                    : 'Reactivate'}
+              </span>
             </button>
+          ) : (
+            <span className="text-xs font-semibold text-[var(--app-text-secondary)]">
+              {isId ? 'Mode Cek Stok (Hanya Baca)' : 'Read-Only Stock Check'}
+            </span>
+          )}
 
-            {isMenu ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {permissions?.canEditCatalog !== false && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onEditItem(selectedRow);
+                }}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3.5 py-2 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-elevated)]"
+              >
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{isId ? 'Edit' : 'Edit'}</span>
+              </button>
+            )}
+
+            {isMenu && permissions?.canEditCatalog !== false && (
               <button
                 type="button"
                 onClick={() => {
                   onClose();
                   onManageRecipe(raw);
                 }}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] px-3.5 py-2 text-xs font-bold text-[var(--app-primary-accent)] hover:bg-[var(--app-primary-subtle)]"
               >
                 <Calculator className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{isId ? 'Kelola Resep & HPP' : 'Manage Recipe'}</span>
               </button>
-            ) : (
+            )}
+
+            {permissions?.canAdjustStock !== false && (
               <button
                 type="button"
                 onClick={() => {
                   onClose();
-                  onAdjustStock(raw, 'in');
+                  onAdjustStock(selectedRow, 'in');
                 }}
                 className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{isId ? 'Kelola Stok' : 'Manage Stock'}</span>
+                <span>{isId ? '± Kelola Stok' : '± Manage Stock'}</span>
               </button>
             )}
+
+            {permissions?.canAdjustStock === false &&
+              permissions?.canEditCatalog === false && (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="min-h-[40px] rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
+                >
+                  {isId ? 'Tutup' : 'Close'}
+                </button>
+              )}
           </div>
         </div>
       </div>

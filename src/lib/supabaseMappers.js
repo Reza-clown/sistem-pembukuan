@@ -340,6 +340,7 @@ export function mapRoleFromDb(row) {
 export function mapProductFromDb(row) {
   if (!row) return null;
   const resolvedCategory = row.category || row.category_id || '';
+  const resolvedStock = Math.max(0, num(row.stock ?? row.stock_qty, 0));
   return {
     id: row.id,
     name: row.name,
@@ -351,8 +352,11 @@ export function mapProductFromDb(row) {
     hpp: num(row.hpp, 0),
     previousHpp: num(row.previous_hpp, 0),
     salesType: row.sales_type || 'ready',
-    stockQty: nullableNum(row.stock_qty),
-    trackStock: Boolean(row.track_stock),
+    stock: resolvedStock,
+    stockQty: resolvedStock,
+    minStock: Math.max(0, num(row.min_stock, 10)),
+    unit: row.unit || 'pcs',
+    trackStock: row.track_stock !== false,
     isActive: row.is_active !== false,
     isNewThisMonth: Boolean(row.is_new_this_month),
     monthlySold: num(row.monthly_sold, 0),
@@ -370,6 +374,10 @@ export function mapProductToDb(prd) {
   const resolvedCategory = String(
     prd.category || prd.categoryId || 'Penjualan Brownies',
   ).trim();
+  const resolvedStock = Math.max(
+    0,
+    Math.round(num(prd.stock ?? prd.stockQty, 0)),
+  );
   return {
     id: prd.id || 'AUTO',
     name: prd.name,
@@ -381,8 +389,11 @@ export function mapProductToDb(prd) {
     hpp: Math.max(0, Math.round(num(prd.hpp, 0))),
     previous_hpp: Math.max(0, Math.round(num(prd.previousHpp, 0))),
     sales_type: prd.salesType || 'ready',
-    stock_qty: nullableNum(prd.stockQty),
-    track_stock: Boolean(prd.trackStock),
+    stock: resolvedStock,
+    stock_qty: resolvedStock,
+    min_stock: Math.max(0, Math.round(num(prd.minStock, 10))),
+    unit: String(prd.unit || 'pcs').trim() || 'pcs',
+    track_stock: prd.trackStock !== false,
     is_active: prd.isActive !== false,
     is_new_this_month: Boolean(prd.isNewThisMonth),
     monthly_sold: Math.max(0, Math.round(num(prd.monthlySold, 0))),
@@ -476,16 +487,29 @@ export function mapRecipeToDb(recipe) {
 
 export function mapStockMovementFromDb(row) {
   if (!row) return null;
+  const stockBefore = num(row.stock_before, 0);
+  const stockAfter = num(row.stock_after, 0);
+  const changeQty =
+    row.change_qty !== undefined && row.change_qty !== null
+      ? num(row.change_qty, stockAfter - stockBefore)
+      : stockAfter - stockBefore;
+  const itemType =
+    row.item_type || (row.menu_item_id ? 'menu' : 'ingredient');
+  const itemId =
+    row.item_id || row.menu_item_id || row.inventory_item_id || null;
   return {
     id: row.id,
     inventoryItemId: row.inventory_item_id || null,
     menuItemId: row.menu_item_id || null,
+    itemType,
+    itemId,
     itemName: row.item_name,
     type: row.type,
-    quantity: num(row.quantity, 0),
+    quantity: num(row.quantity, Math.abs(changeQty)),
+    changeQty,
     unit: row.unit,
-    stockBefore: num(row.stock_before, 0),
-    stockAfter: num(row.stock_after, 0),
+    stockBefore,
+    stockAfter,
     reason: row.reason || '',
     referenceId: row.reference_id || null,
     createdBy: row.created_by || 'System',
@@ -494,16 +518,29 @@ export function mapStockMovementFromDb(row) {
 }
 
 export function mapStockMovementToDb(mov) {
+  const stockBefore = num(mov.stockBefore, 0);
+  const stockAfter = num(mov.stockAfter, 0);
+  const changeQty =
+    mov.changeQty !== undefined && mov.changeQty !== null
+      ? num(mov.changeQty, stockAfter - stockBefore)
+      : stockAfter - stockBefore;
+  const itemType =
+    mov.itemType || (mov.menuItemId ? 'menu' : 'ingredient');
+  const itemId =
+    mov.itemId || mov.menuItemId || mov.inventoryItemId || null;
   return {
     id: mov.id,
     inventory_item_id: mov.inventoryItemId || null,
     menu_item_id: mov.menuItemId || null,
+    item_type: itemType,
+    item_id: itemId,
     item_name: mov.itemName,
     type: mov.type,
-    quantity: num(mov.quantity, 0),
+    quantity: num(mov.quantity, Math.abs(changeQty)),
+    change_qty: changeQty,
     unit: mov.unit || 'pcs',
-    stock_before: num(mov.stockBefore, 0),
-    stock_after: num(mov.stockAfter, 0),
+    stock_before: stockBefore,
+    stock_after: stockAfter,
     reason: mov.reason || null,
     reference_id: mov.referenceId || null,
     created_by: mov.createdBy || null,

@@ -22,11 +22,16 @@
       (function () {
         var isDark = false;
         try {
-          var savedTheme = window.localStorage.getItem('pumpkinut_theme_v1');
-          isDark = savedTheme === 'dark';
+          var savedTheme = window.localStorage.getItem('pumpkinut_theme');
           if (savedTheme !== 'dark' && savedTheme !== 'light') {
-            window.localStorage.setItem('pumpkinut_theme_v1', 'light');
+            var legacyTheme = window.localStorage.getItem('pumpkinut_theme_v1');
+            if (legacyTheme === 'dark' || legacyTheme === 'light') {
+              savedTheme = legacyTheme;
+              window.localStorage.setItem('pumpkinut_theme', legacyTheme);
+              window.localStorage.removeItem('pumpkinut_theme_v1');
+            }
           }
+          isDark = savedTheme === 'dark';
         } catch (e) {
           isDark = false;
         }

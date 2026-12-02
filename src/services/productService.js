@@ -8,10 +8,15 @@ import {
   mapProductToDb,
   mapRecipeFromDb,
   mapRecipeToDb,
+  mapStockMovementFromDb,
 } from '../lib/supabaseMappers';
 import { dbState, emitDataSync } from '../lib/workspaceSync';
 import { calculateRecipeHpp } from '../utils/inventoryCalculations';
-import { validateProductForm } from '../utils/stockValidation';
+import {
+  computeAdjustedStock,
+  validateProductForm,
+  validateStockAdjustment,
+} from '../utils/stockValidation';
 import { formatWibTimeOnly, toWibIsoString } from '../utils/transactionValidation';
 import { getInventoryItems } from './inventoryService';
 import { pushSharedNotification } from './inventoryStorage';
@@ -112,6 +117,11 @@ export async function createProduct(
     hpp: calculatedHpp,
     previousHpp: calculatedHpp,
     salesType: payload.salesType || 'ready',
+    stock: Math.max(0, Math.round(Number(payload.stock ?? payload.stockQty ?? 0))),
+    stockQty: Math.max(0, Math.round(Number(payload.stock ?? payload.stockQty ?? 0))),
+    minStock: Math.max(0, Math.round(Number(payload.minStock ?? 10))),
+    unit: String(payload.unit || 'pcs').trim() || 'pcs',
+    trackStock: payload.trackStock !== false,
     isActive: payload.salesType !== 'inactive' && payload.isActive !== false,
     isNewThisMonth: true,
     monthlySold: 0,
@@ -555,5 +565,113 @@ export async function deleteProduct(productId) {
     deletedProductId: productId,
     products: nextProducts,
     endpoint: PRODUCT_API_ENDPOINTS.DETAIL,
+  };
+}
+
+export async function adjustMenuProductStock(
+  productId,
+  adjustmentPayload,
+  actor = INVENTORY_OUTLET_CONTEXT.actorName,
+) {
+  const client = requireSupabaseClient();
+  const currentProducts = getProducts();
+  const target = currentProducts.find((p) => p.id === productId);
+  if (!target) {
+    throw new Error('Produk menu tidak ditemukan.');
+  }
+
+  const normalizedItem = {
+    id: target.id,
+    name: target.name,
+    quantity: Math.max(0, Number(target.stock ?? target.stockQty ?? 0)),
+    minStock: Math.max(0, Number(target.minStock ?? 10)),
+    unit: target.unit || 'pcs',
+  };
+
+  const validation = validateStockAdjustment(
+    { ...adjustmentPayload, unit: adjustmentPayload.unit || normalizedItem.unit },
+    normalizedItem,
+    adjustmentPayload.lang || 'ID',
+  );
+  if (!validation.isValid) {
+    const firstMsg = Object.values(validation.errors)[0];
+    throw new Error(firstMsg || 'Penyesuaian stok produk tidak valid.');
+  }
+
+  const computed = computeAdjustedStock(
+    normalizedItem,
+    adjustmentPayload.type,
+    adjustmentPayload.quantity,
+    adjustmentPayload.unit || normalizedItem.unit,
+  );
+  if (!computed.valid) {
+    throw new Error('Stok sesudah mutasi tidak boleh kurang dari 0.');
+  }
+
+  const isOpname = adjustmentPayload.type === 'opname';
+  const { data, error } = await client.rpc('adjust_menu_stock', {
+    p_menu_item_id: productId,
+    p_change_qty: isOpname ? 0 : Math.round(computed.delta),
+    p_reason: String(adjustmentPayload.reason || '').trim() || 'Penyesuaian stok produk',
+    p_reference_id: String(adjustmentPayload.referenceId || '').trim() || null,
+    p_movement_type: adjustmentPayload.type,
+    p_actor: actor,
+    p_is_opname: isOpname,
+    p_new_stock: isOpname ? Math.round(computed.stockAfter) : null,
+    p_sold_delta: 0,
+  });
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal memperbarui stok produk di database.',
+        'Failed to update menu stock in database.',
+      ),
+    );
+  }
+
+  const updatedProduct = data?.menu_item
+    ? mapProductFromDb(data.menu_item)
+    : {
+        ...target,
+        stock: Math.round(computed.stockAfter),
+        stockQty: Math.round(computed.stockAfter),
+      };
+  const nextProducts = currentProducts.map((p) =>
+    p.id === productId ? updatedProduct : p,
+  );
+  dispatchProductsUpdated(nextProducts);
+
+  const mappedMovement = data?.movement
+    ? mapStockMovementFromDb(data.movement)
+    : {
+        id: `STK-MNU-${Date.now()}`,
+        inventoryItemId: null,
+        menuItemId: target.id,
+        itemType: 'menu',
+        itemId: target.id,
+        itemName: target.name,
+        type: adjustmentPayload.type,
+        quantity: Math.abs(Math.round(computed.delta)),
+        changeQty: Math.round(computed.delta),
+        unit: normalizedItem.unit,
+        stockBefore: normalizedItem.quantity,
+        stockAfter: Math.round(computed.stockAfter),
+        reason: String(adjustmentPayload.reason || '').trim(),
+        referenceId: String(adjustmentPayload.referenceId || '').trim() || null,
+        createdBy: actor,
+        createdAt: toWibIsoString(),
+      };
+
+  const nextMovements = [mappedMovement, ...(dbState.stockMovements || [])];
+  dbState.stockMovements = nextMovements;
+  emitDataSync('stockMovements');
+
+  return {
+    item: updatedProduct,
+    products: nextProducts,
+    movement: mappedMovement,
+    movements: nextMovements,
   };
 }

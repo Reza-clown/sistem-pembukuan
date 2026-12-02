@@ -49,6 +49,7 @@ import {
 import { getWibDateKey } from '../utils/transactionValidation';
 import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
 import { normalizeTransactionDiscount } from '../lib/supabaseMappers';
+import { invalidateDashboardAnalyticsCache } from '../services/dashboardService';
 
 function HistoryPageSkeleton({ label }) {
   return (
@@ -476,6 +477,7 @@ export default function RiwayatTransaksiPage({
       payload,
       OUTLET_CASHIER_SESSION.cashierName,
     );
+    invalidateDashboardAnalyticsCache();
     setTransactions(res.transactions);
     setNotifications(getSharedNotifications());
     if (detailTransaction?.id === trxId) {
@@ -495,6 +497,7 @@ export default function RiwayatTransaksiPage({
       reason,
       OUTLET_CASHIER_SESSION.cashierName,
     );
+    invalidateDashboardAnalyticsCache();
     setTransactions(res.transactions);
     setNotifications(getSharedNotifications());
     if (detailTransaction?.id === trxId) {

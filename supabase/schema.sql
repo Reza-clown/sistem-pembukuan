@@ -474,8 +474,11 @@ create table if not exists public.menu_items (
   hpp bigint not null default 0 check (hpp >= 0),
   previous_hpp bigint not null default 0,
   sales_type text not null default 'ready',
+  stock integer not null default 0 check (stock >= 0),
   stock_qty integer check (stock_qty is null or stock_qty >= 0),
-  track_stock boolean not null default false,
+  min_stock integer not null default 10 check (min_stock >= 0),
+  unit text not null default 'pcs',
+  track_stock boolean not null default true,
   is_active boolean not null default true,
   is_new_this_month boolean not null default false,
   monthly_sold integer not null default 0,
@@ -495,8 +498,44 @@ alter table public.menu_items
   drop column if exists catalog_icon,
   drop column if exists icon_key,
   add column if not exists category text,
+  add column if not exists hpp bigint not null default 0,
+  add column if not exists stock integer not null default 0,
   add column if not exists stock_qty integer,
-  add column if not exists track_stock boolean not null default false;
+  add column if not exists min_stock integer not null default 10,
+  add column if not exists unit text not null default 'pcs',
+  add column if not exists track_stock boolean not null default true;
+
+create or replace function public.sync_menu_item_stock_fields()
+returns trigger
+language plpgsql
+as $$
+begin
+  if tg_op = 'INSERT' then
+    new.stock := greatest(0, coalesce(new.stock, new.stock_qty, 0));
+    new.stock_qty := new.stock;
+  else
+    if new.stock is distinct from old.stock then
+      new.stock := greatest(0, coalesce(new.stock, 0));
+      new.stock_qty := new.stock;
+    elsif new.stock_qty is distinct from old.stock_qty and new.stock_qty is not null then
+      new.stock := greatest(0, new.stock_qty);
+    else
+      new.stock := greatest(0, coalesce(new.stock, new.stock_qty, 0));
+      new.stock_qty := new.stock;
+    end if;
+  end if;
+
+  new.min_stock := greatest(0, coalesce(new.min_stock, 10));
+  new.unit := coalesce(nullif(trim(new.unit), ''), 'pcs');
+  new.track_stock := coalesce(new.track_stock, true);
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_menu_items_sync_stock on public.menu_items;
+create trigger trg_menu_items_sync_stock
+  before insert or update on public.menu_items
+  for each row execute function public.sync_menu_item_stock_fields();
 
 create index if not exists idx_menu_items_active on public.menu_items(is_active);
 create unique index if not exists idx_menu_items_name_unique on public.menu_items(name);
@@ -579,9 +618,12 @@ create table if not exists public.stock_movements (
   id text primary key,
   inventory_item_id text references public.inventory_items(id) on delete cascade,
   menu_item_id text references public.menu_items(id) on delete cascade,
+  item_type text not null default 'ingredient',
+  item_id text,
   item_name text not null,
   type text not null,
   quantity numeric(14,4) not null,
+  change_qty numeric(14,4) not null default 0,
   unit text not null,
   stock_before numeric(14,4) not null,
   stock_after numeric(14,4) not null,
@@ -593,10 +635,259 @@ create table if not exists public.stock_movements (
 
 alter table public.stock_movements
   alter column inventory_item_id drop not null,
-  add column if not exists menu_item_id text references public.menu_items(id) on delete cascade;
+  add column if not exists menu_item_id text references public.menu_items(id) on delete cascade,
+  add column if not exists item_type text not null default 'ingredient',
+  add column if not exists item_id text,
+  add column if not exists change_qty numeric(14,4) not null default 0;
 
 create index if not exists idx_stock_movements_item_date on public.stock_movements(inventory_item_id, created_at desc);
 create index if not exists idx_stock_movements_menu_date on public.stock_movements(menu_item_id, created_at desc);
+create index if not exists idx_stock_movements_created_desc on public.stock_movements(created_at desc);
+
+-- RPC Atomik penyesuaian stok produk jadi (menu_items) & logging stock_movements (aman untuk Owner & Kasir POS)
+create or replace function public.adjust_menu_stock(
+  p_menu_item_id text,
+  p_change_qty integer default 0,
+  p_reason text default null,
+  p_reference_id text default null,
+  p_movement_type text default null,
+  p_actor text default null,
+  p_is_opname boolean default false,
+  p_new_stock integer default null,
+  p_sold_delta integer default 0
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_item public.menu_items%rowtype;
+  v_updated public.menu_items%rowtype;
+  v_mov public.stock_movements%rowtype;
+  v_before integer := 0;
+  v_after integer := 0;
+  v_delta integer := 0;
+  v_mov_type text;
+  v_mov_id text;
+  v_actor text;
+begin
+  if auth.uid() is not null and not private.is_active_store_member() then
+    raise exception 'Akses ditolak: akun tidak aktif.';
+  end if;
+
+  select *
+  into v_item
+  from public.menu_items
+  where id = p_menu_item_id
+  for update;
+
+  if not found then
+    raise exception 'Produk menu % tidak ditemukan.', coalesce(p_menu_item_id, '-');
+  end if;
+
+  v_before := greatest(0, coalesce(v_item.stock, v_item.stock_qty, 0));
+  if coalesce(p_is_opname, false) then
+    v_after := greatest(0, coalesce(p_new_stock, 0));
+  else
+    v_after := greatest(0, v_before + coalesce(p_change_qty, 0));
+  end if;
+  v_delta := v_after - v_before;
+
+  v_actor := coalesce(nullif(trim(p_actor), ''), 'Sistem');
+  v_mov_type := coalesce(
+    nullif(trim(p_movement_type), ''),
+    case
+      when coalesce(p_is_opname, false) then 'opname'
+      when v_delta >= 0 then 'in'
+      else 'out'
+    end
+  );
+
+  update public.menu_items
+  set stock = v_after,
+      stock_qty = v_after,
+      track_stock = true,
+      monthly_sold = greatest(0, coalesce(monthly_sold, 0) + coalesce(p_sold_delta, 0)),
+      updated_by = v_actor
+  where id = v_item.id
+  returning * into v_updated;
+
+  if v_delta <> 0 or coalesce(p_is_opname, false) or coalesce(p_change_qty, 0) <> 0 then
+    v_mov_id := 'STK-MNU-' || to_char(now() at time zone 'Asia/Jakarta', 'YYYYMMDDHH24MISS') || '-' || substr(md5(random()::text), 1, 5);
+    insert into public.stock_movements (
+      id,
+      inventory_item_id,
+      menu_item_id,
+      item_type,
+      item_id,
+      item_name,
+      type,
+      quantity,
+      change_qty,
+      unit,
+      stock_before,
+      stock_after,
+      reason,
+      reference_id,
+      created_by,
+      created_at
+    )
+    values (
+      v_mov_id,
+      null,
+      v_item.id,
+      'menu',
+      v_item.id,
+      v_item.name,
+      v_mov_type,
+      abs(v_delta),
+      v_delta,
+      coalesce(nullif(trim(v_item.unit), ''), 'pcs'),
+      v_before,
+      v_after,
+      coalesce(nullif(trim(p_reason), ''), 'Penyesuaian stok produk'),
+      nullif(trim(coalesce(p_reference_id, '')), ''),
+      v_actor,
+      now()
+    )
+    returning * into v_mov;
+  end if;
+
+  return jsonb_build_object(
+    'menu_item', to_jsonb(v_updated),
+    'movement', case when v_mov.id is not null then to_jsonb(v_mov) else null end,
+    'stock_before', v_before,
+    'stock_after', v_after,
+    'change_qty', v_delta
+  );
+end;
+$$;
+
+revoke execute on function public.adjust_menu_stock(text, integer, text, text, text, text, boolean, integer, integer) from PUBLIC;
+grant execute on function public.adjust_menu_stock(text, integer, text, text, text, text, boolean, integer, integer) to authenticated;
+
+-- RPC Atomik penyesuaian stok bahan baku & kemasan (inventory_items)
+create or replace function public.adjust_inventory_stock(
+  p_inventory_item_id text,
+  p_change_qty numeric default 0,
+  p_reason text default null,
+  p_reference_id text default null,
+  p_movement_type text default null,
+  p_actor text default null,
+  p_is_opname boolean default false,
+  p_new_stock numeric default null,
+  p_override_cost bigint default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_item public.inventory_items%rowtype;
+  v_updated public.inventory_items%rowtype;
+  v_mov public.stock_movements%rowtype;
+  v_before numeric(14,4) := 0;
+  v_after numeric(14,4) := 0;
+  v_delta numeric(14,4) := 0;
+  v_mov_type text;
+  v_mov_id text;
+  v_actor text;
+begin
+  if auth.uid() is not null and not private.is_active_store_member() then
+    raise exception 'Akses ditolak: akun tidak aktif.';
+  end if;
+
+  select *
+  into v_item
+  from public.inventory_items
+  where id = p_inventory_item_id
+  for update;
+
+  if not found then
+    raise exception 'Item inventaris % tidak ditemukan.', coalesce(p_inventory_item_id, '-');
+  end if;
+
+  v_before := greatest(0, coalesce(v_item.quantity, 0));
+  if coalesce(p_is_opname, false) then
+    v_after := round(greatest(0, coalesce(p_new_stock, 0)), 4);
+  else
+    v_after := round(greatest(0, v_before + coalesce(p_change_qty, 0)), 4);
+  end if;
+  v_delta := round(v_after - v_before, 4);
+
+  v_actor := coalesce(nullif(trim(p_actor), ''), 'Sistem');
+  v_mov_type := coalesce(
+    nullif(trim(p_movement_type), ''),
+    case
+      when coalesce(p_is_opname, false) then 'opname'
+      when v_delta >= 0 then 'in'
+      else 'out'
+    end
+  );
+
+  update public.inventory_items
+  set quantity = v_after,
+      cost_per_unit = case
+        when p_override_cost is not null and p_override_cost >= 0 then p_override_cost
+        else cost_per_unit
+      end,
+      updated_by = v_actor
+  where id = v_item.id
+  returning * into v_updated;
+
+  v_mov_id := 'STK-INV-' || to_char(now() at time zone 'Asia/Jakarta', 'YYYYMMDDHH24MISS') || '-' || substr(md5(random()::text), 1, 5);
+  insert into public.stock_movements (
+    id,
+    inventory_item_id,
+    menu_item_id,
+    item_type,
+    item_id,
+    item_name,
+    type,
+    quantity,
+    change_qty,
+    unit,
+    stock_before,
+    stock_after,
+    reason,
+    reference_id,
+    created_by,
+    created_at
+  )
+  values (
+    v_mov_id,
+    v_item.id,
+    null,
+    case when v_item.type = 'packaging' then 'packaging' else 'ingredient' end,
+    v_item.id,
+    v_item.name,
+    v_mov_type,
+    abs(v_delta),
+    v_delta,
+    coalesce(nullif(trim(v_item.unit), ''), 'unit'),
+    v_before,
+    v_after,
+    coalesce(nullif(trim(p_reason), ''), 'Penyesuaian stok inventaris'),
+    nullif(trim(coalesce(p_reference_id, '')), ''),
+    v_actor,
+    now()
+  )
+  returning * into v_mov;
+
+  return jsonb_build_object(
+    'inventory_item', to_jsonb(v_updated),
+    'movement', to_jsonb(v_mov),
+    'stock_before', v_before,
+    'stock_after', v_after,
+    'change_qty', v_delta
+  );
+end;
+$$;
+
+revoke execute on function public.adjust_inventory_stock(text, numeric, text, text, text, text, boolean, numeric, bigint) from PUBLIC;
+grant execute on function public.adjust_inventory_stock(text, numeric, text, text, text, text, boolean, numeric, bigint) to authenticated;
 
 -- ============================================================================
 -- 5. TRANSAKSI KASIR, KATEGORI & LACI KAS HARIAN
@@ -894,7 +1185,16 @@ declare
   v_expense_trx_count bigint := 0;
   v_pending_trx_count bigint := 0;
   v_total_trx_count bigint := 0;
+  v_total_units_sold bigint := 0;
   v_aov numeric := 0;
+
+  v_active_menu_count bigint := 0;
+  v_top_product_id text := null;
+  v_top_product jsonb := null;
+  v_lowest_product jsonb := null;
+  v_product_sales jsonb := '[]'::jsonb;
+  v_low_stock_count bigint := 0;
+  v_low_stock_items jsonb := '[]'::jsonb;
 
   v_prev_income numeric := 0;
   v_prev_expense numeric := 0;
@@ -978,14 +1278,16 @@ begin
     count(*) filter (where t.type = 'income'),
     count(*) filter (where t.type = 'expense'),
     count(*) filter (where t.type = 'income' and t.status = 'pending'),
-    count(*)
+    count(*),
+    coalesce(sum(case when t.type = 'income' then coalesce(nullif(t.qty, 0), 1) else 0 end), 0)
   into
     v_total_income,
     v_total_expense,
     v_income_trx_count,
     v_expense_trx_count,
     v_pending_trx_count,
-    v_total_trx_count
+    v_total_trx_count,
+    v_total_units_sold
   from public.transactions t
   where t.status <> 'cancelled'
     and coalesce(t.is_demo_seed, false) = false
@@ -1236,6 +1538,196 @@ begin
     from series s;
   end if;
 
+  -- Agregasi Sorotan Toko (penjualan per produk, stok menipis, aktivitas kasir)
+  select count(*)::bigint
+  into v_active_menu_count
+  from public.menu_items m
+  where coalesce(m.is_active, true) = true
+    and coalesce(m.sales_type, 'ready') <> 'inactive';
+
+  with scoped_income as (
+    select
+      t.id,
+      t.menu_item_id,
+      t.product_name,
+      t.category,
+      t.description,
+      coalesce(nullif(t.qty, 0), 1)::bigint as unit_qty,
+      coalesce(nullif(t.total_amount, 0), t.amount, 0)::numeric as line_amount
+    from public.transactions t
+    where t.status <> 'cancelled'
+      and coalesce(t.is_demo_seed, false) = false
+      and t.type = 'income'
+      and (v_kpi_start_ts is null or t.transaction_date >= v_kpi_start_ts)
+      and (v_kpi_end_ts is null or t.transaction_date < v_kpi_end_ts)
+  ),
+  matched_income as (
+    select
+      s.id as trx_id,
+      s.unit_qty,
+      s.line_amount,
+      mm.menu_id
+    from scoped_income s
+    left join lateral (
+      select m.id as menu_id
+      from public.menu_items m
+      where coalesce(m.is_active, true) = true
+        and coalesce(m.sales_type, 'ready') <> 'inactive'
+        and nullif(trim(coalesce(m.name, '')), '') is not null
+        and (
+          (s.menu_item_id is not null and s.menu_item_id = m.id)
+          or (
+            s.menu_item_id is null
+            and (
+              (
+                nullif(trim(coalesce(s.product_name, '')), '') is not null
+                and lower(trim(s.product_name)) = lower(trim(m.name))
+              )
+              or (
+                nullif(trim(coalesce(m.category, '')), '') is not null
+                and lower(trim(coalesce(s.category, ''))) = lower(trim(m.category))
+              )
+              or lower(trim(coalesce(s.category, ''))) = 'penjualan ' || lower(trim(m.name))
+              or (
+                nullif(trim(coalesce(s.product_name, '')), '') is not null
+                and lower(trim(s.product_name)) like '%' || lower(trim(m.name)) || '%'
+              )
+              or (
+                nullif(trim(coalesce(s.product_name, '')), '') is null
+                and (
+                  lower(coalesce(s.description, '')) like '%' || lower(trim(m.name)) || '%'
+                  or lower(coalesce(s.category, '')) like '%' || lower(trim(m.name)) || '%'
+                )
+              )
+            )
+          )
+        )
+      order by
+        case
+          when s.menu_item_id is not null and s.menu_item_id = m.id then 1
+          when nullif(trim(coalesce(s.product_name, '')), '') is not null
+               and lower(trim(s.product_name)) = lower(trim(m.name)) then 2
+          when (
+            nullif(trim(coalesce(m.category, '')), '') is not null
+            and lower(trim(coalesce(s.category, ''))) = lower(trim(m.category))
+          ) or lower(trim(coalesce(s.category, ''))) = 'penjualan ' || lower(trim(m.name)) then 3
+          when nullif(trim(coalesce(s.product_name, '')), '') is not null
+               and lower(trim(s.product_name)) like '%' || lower(trim(m.name)) || '%' then 4
+          else 5
+        end asc,
+        length(m.name) desc,
+        m.catalog_order asc
+      limit 1
+    ) mm on true
+  ),
+  per_menu as (
+    select
+      m.id,
+      m.name,
+      coalesce(m.selling_price, 0)::bigint as price,
+      coalesce(m.hpp, 0)::bigint as hpp,
+      m.catalog_order,
+      coalesce(sum(case when mi.trx_id is not null then mi.unit_qty else 0 end), 0)::bigint as total_qty,
+      count(mi.trx_id)::bigint as trx_count,
+      round(coalesce(sum(case when mi.trx_id is not null then mi.line_amount else 0 end), 0))::bigint as total_revenue
+    from public.menu_items m
+    left join matched_income mi on mi.menu_id = m.id
+    where coalesce(m.is_active, true) = true
+      and coalesce(m.sales_type, 'ready') <> 'inactive'
+    group by m.id, m.name, m.selling_price, m.hpp, m.catalog_order
+  )
+  select
+    coalesce(jsonb_agg(jsonb_build_object(
+      'id', pm.id,
+      'name', pm.name,
+      'price', pm.price,
+      'hpp', pm.hpp,
+      'total_qty', pm.total_qty,
+      'trx_count', pm.trx_count,
+      'total_revenue', pm.total_revenue
+    ) order by pm.total_qty desc, pm.total_revenue desc, pm.catalog_order asc, pm.name asc), '[]'::jsonb)
+  into v_product_sales
+  from per_menu pm;
+
+  if v_total_income > 0 and exists (
+    select 1
+    from jsonb_array_elements(v_product_sales) as elem
+    where coalesce((elem->>'total_qty')::bigint, 0) > 0
+  ) then
+    select
+      elem->>'id',
+      elem
+    into v_top_product_id, v_top_product
+    from jsonb_array_elements(v_product_sales) as elem
+    order by
+      coalesce((elem->>'total_qty')::bigint, 0) desc,
+      coalesce((elem->>'total_revenue')::bigint, 0) desc,
+      coalesce((elem->>'trx_count')::bigint, 0) desc
+    limit 1;
+
+    if v_active_menu_count > 1 then
+      select elem
+      into v_lowest_product
+      from jsonb_array_elements(v_product_sales) as elem
+      where elem->>'id' is distinct from v_top_product_id
+      order by
+        coalesce((elem->>'total_qty')::bigint, 0) asc,
+        coalesce((elem->>'total_revenue')::bigint, 0) asc,
+        coalesce((elem->>'trx_count')::bigint, 0) asc
+      limit 1;
+    else
+      v_lowest_product := v_top_product;
+    end if;
+  else
+    v_top_product := null;
+    v_lowest_product := null;
+  end if;
+
+  with stock_rows as (
+    select
+      i.name,
+      coalesce(i.quantity, 0)::numeric as stock,
+      coalesce(i.min_stock, 0)::numeric as min_stock,
+      coalesce(nullif(trim(i.unit), ''), 'unit') as unit
+    from public.inventory_items i
+    where coalesce(i.is_active, true) = true
+      and (
+        coalesce(i.quantity, 0) <= coalesce(i.min_stock, 0)
+        or coalesce(i.quantity, 0) <= 0
+      )
+    union all
+    select
+      m.name,
+      coalesce(m.stock, m.stock_qty, 0)::numeric as stock,
+      coalesce(m.min_stock, 10)::numeric as min_stock,
+      coalesce(nullif(trim(m.unit), ''), 'pcs') as unit
+    from public.menu_items m
+    where coalesce(m.is_active, true) = true
+      and coalesce(m.sales_type, 'ready') <> 'inactive'
+      and (
+        coalesce(m.stock, m.stock_qty, 0) <= coalesce(m.min_stock, 10)
+        or coalesce(m.stock, m.stock_qty, 0) <= 0
+      )
+  )
+  select
+    count(*)::bigint,
+    coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'name', c.name,
+        'stock', c.stock,
+        'min_stock', c.min_stock,
+        'unit', c.unit
+      ))
+      from (
+        select sr.name, sr.stock, sr.min_stock, sr.unit
+        from stock_rows sr
+        order by (sr.stock <= 0) desc, (sr.stock - sr.min_stock) asc, sr.stock asc, sr.name asc
+        limit 3
+      ) c
+    ), '[]'::jsonb)
+  into v_low_stock_count, v_low_stock_items
+  from stock_rows;
+
   return jsonb_build_object(
     'period', v_period,
     'chart_mode', v_mode,
@@ -1253,7 +1745,23 @@ begin
     ),
     'chart', v_chart_points,
     'chart_total_income', round(v_chart_total_income)::bigint,
-    'chart_total_profit', round(v_chart_total_profit)::bigint
+    'chart_total_profit', round(v_chart_total_profit)::bigint,
+    'highlights', jsonb_build_object(
+      'top_product', v_top_product,
+      'lowest_product', v_lowest_product,
+      'product_sales', v_product_sales,
+      'low_stock', jsonb_build_object(
+        'low_stock_count', v_low_stock_count,
+        'low_stock_items', v_low_stock_items,
+        'active_menu_count', v_active_menu_count
+      ),
+      'activity', jsonb_build_object(
+        'income_trx_count', v_income_trx_count,
+        'expense_trx_count', v_expense_trx_count,
+        'total_units_sold', v_total_units_sold,
+        'pending_count', v_pending_trx_count
+      )
+    )
   );
 end;
 $$;
@@ -1261,18 +1769,24 @@ $$;
 revoke execute on function public.get_dashboard_analytics(text, text) from PUBLIC;
 grant execute on function public.get_dashboard_analytics(text, text) to authenticated;
 
--- Aktifkan Supabase Realtime secara idempoten pada public.transactions
+-- Aktifkan Supabase Realtime secara idempoten pada public.transactions, public.inventory_items & public.menu_items
 do $$
+declare
+  rt_tbl text;
+  live_tables text[] := array['transactions', 'inventory_items', 'menu_items'];
 begin
-  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
-     and not exists (
-       select 1
-       from pg_publication_tables
-       where pubname = 'supabase_realtime'
-         and schemaname = 'public'
-         and tablename = 'transactions'
-     ) then
-    execute 'alter publication supabase_realtime add table public.transactions';
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    foreach rt_tbl in array live_tables loop
+      if not exists (
+        select 1
+        from pg_publication_tables
+        where pubname = 'supabase_realtime'
+          and schemaname = 'public'
+          and tablename = rt_tbl
+      ) then
+        execute format('alter publication supabase_realtime add table public.%I', rt_tbl);
+      end if;
+    end loop;
   end if;
 end;
 $$;
@@ -2038,11 +2552,8 @@ do $$
 declare
   tbl text;
   store_tables text[] := array[
-    'menu_items',
-    'inventory_items',
     'inventory_custom_categories',
     'recipes',
-    'stock_movements',
     'transaction_categories',
     'transactions',
     'cash_register_shifts',
@@ -2077,6 +2588,59 @@ begin
   end loop;
 end;
 $$;
+
+-- Policies khusus menu_items & inventory_items: semua anggota aktif boleh SELECT, Owner kelola CRUD; Kasir ubah stok via RPC SECURITY DEFINER
+do $$
+declare
+  catalog_tbl text;
+  catalog_tables text[] := array['menu_items', 'inventory_items'];
+begin
+  foreach catalog_tbl in array catalog_tables loop
+    execute format('drop policy if exists %I on public.%I', catalog_tbl || '_select_auth', catalog_tbl);
+    execute format('drop policy if exists %I on public.%I', catalog_tbl || '_insert_auth', catalog_tbl);
+    execute format('drop policy if exists %I on public.%I', catalog_tbl || '_update_auth', catalog_tbl);
+    execute format('drop policy if exists %I on public.%I', catalog_tbl || '_delete_auth', catalog_tbl);
+    execute format(
+      'create policy %I on public.%I for select to authenticated using ((select private.is_active_store_member()))',
+      catalog_tbl || '_select_auth', catalog_tbl
+    );
+    execute format(
+      'create policy %I on public.%I for insert to authenticated with check ((select public.is_admin_or_owner()))',
+      catalog_tbl || '_insert_auth', catalog_tbl
+    );
+    execute format(
+      'create policy %I on public.%I for update to authenticated using ((select public.is_admin_or_owner())) with check ((select public.is_admin_or_owner()))',
+      catalog_tbl || '_update_auth', catalog_tbl
+    );
+    execute format(
+      'create policy %I on public.%I for delete to authenticated using ((select public.is_admin_or_owner()))',
+      catalog_tbl || '_delete_auth', catalog_tbl
+    );
+  end loop;
+end;
+$$;
+
+-- Policies khusus stock_movements: semua anggota aktif boleh SELECT & INSERT log mutasi, Owner boleh UPDATE/DELETE
+drop policy if exists "stock_movements_select_auth" on public.stock_movements;
+create policy "stock_movements_select_auth" on public.stock_movements
+  for select to authenticated
+  using ((select private.is_active_store_member()));
+
+drop policy if exists "stock_movements_insert_auth" on public.stock_movements;
+create policy "stock_movements_insert_auth" on public.stock_movements
+  for insert to authenticated
+  with check ((select private.is_active_store_member()));
+
+drop policy if exists "stock_movements_update_auth" on public.stock_movements;
+create policy "stock_movements_update_auth" on public.stock_movements
+  for update to authenticated
+  using ((select public.is_admin_or_owner()))
+  with check ((select public.is_admin_or_owner()));
+
+drop policy if exists "stock_movements_delete_auth" on public.stock_movements;
+create policy "stock_movements_delete_auth" on public.stock_movements
+  for delete to authenticated
+  using ((select public.is_admin_or_owner()));
 
 -- ============================================================================
 -- 9. INISIALISASI 2 ROLE RBAC, STORE_SETTINGS TUNGGAL & SINKRONISASI PROFIL
@@ -2114,23 +2678,35 @@ begin
   values (1)
   on conflict (id) do nothing;
 
-  -- Upsert idempoten 5 produk utama asli PumpkinutFood (berdasarkan nama)
+  -- Upsert idempoten 5 produk utama asli PumpkinutFood (hanya isi HPP/stok bila masih 0)
   insert into public.menu_items (
-    id, name, type, category, category_id, selling_price, sales_type, is_active, catalog_order
+    id, name, type, category, category_id, selling_price, hpp, stock, stock_qty, min_stock, unit, track_stock, sales_type, is_active, catalog_order
   )
   values
-    ('AUTO', 'Brownies', 'menu', 'Penjualan Brownies', 'Penjualan Brownies', 18500, 'ready', true, 1),
-    ('AUTO', 'Eggroll', 'menu', 'Penjualan Eggroll', 'Penjualan Eggroll', 18000, 'ready', true, 2),
-    ('AUTO', 'Kecimpring', 'menu', 'Penjualan Kecimpring', 'Penjualan Kecimpring', 16500, 'ready', true, 3),
-    ('AUTO', 'Opak', 'menu', 'Penjualan Opak', 'Penjualan Opak', 13500, 'ready', true, 4),
-    ('AUTO', 'Stik', 'menu', 'Penjualan Stik', 'Penjualan Stik', 13500, 'ready', true, 5)
+    ('AUTO', 'Brownies', 'menu', 'Penjualan Brownies', 'Penjualan Brownies', 18500, 11100, 30, 30, 10, 'pcs', true, 'ready', true, 1),
+    ('AUTO', 'Eggroll', 'menu', 'Penjualan Eggroll', 'Penjualan Eggroll', 18000, 10800, 45, 45, 15, 'pcs', true, 'ready', true, 2),
+    ('AUTO', 'Kecimpring', 'menu', 'Penjualan Kecimpring', 'Penjualan Kecimpring', 16500, 9900, 25, 25, 10, 'pcs', true, 'ready', true, 3),
+    ('AUTO', 'Opak', 'menu', 'Penjualan Opak', 'Penjualan Opak', 13500, 8100, 20, 20, 10, 'pcs', true, 'ready', true, 4),
+    ('AUTO', 'Stik', 'menu', 'Penjualan Stik', 'Penjualan Stik', 13500, 8100, 25, 25, 10, 'pcs', true, 'ready', true, 5)
   on conflict (name) do update
     set type = 'menu',
         category = excluded.category,
         category_id = excluded.category_id,
         selling_price = excluded.selling_price,
+        hpp = case when coalesce(public.menu_items.hpp, 0) = 0 then excluded.hpp else public.menu_items.hpp end,
+        stock = case when coalesce(public.menu_items.stock, public.menu_items.stock_qty, 0) = 0 then excluded.stock else coalesce(public.menu_items.stock, public.menu_items.stock_qty, 0) end,
+        stock_qty = case when coalesce(public.menu_items.stock, public.menu_items.stock_qty, 0) = 0 then excluded.stock else coalesce(public.menu_items.stock, public.menu_items.stock_qty, 0) end,
+        min_stock = case when coalesce(public.menu_items.min_stock, 0) = 0 then excluded.min_stock else public.menu_items.min_stock end,
+        unit = coalesce(nullif(trim(public.menu_items.unit), ''), excluded.unit),
+        track_stock = true,
         is_active = true,
         catalog_order = excluded.catalog_order;
+
+  update public.stock_movements
+  set item_type = coalesce(nullif(trim(item_type), ''), case when menu_item_id is not null then 'menu' else 'ingredient' end),
+      item_id = coalesce(nullif(trim(item_id), ''), menu_item_id, inventory_item_id),
+      change_qty = case when change_qty = 0 and stock_after <> stock_before then (stock_after - stock_before) else change_qty end
+  where item_id is null or item_type is null or (change_qty = 0 and stock_after <> stock_before);
 
   -- Sinkronkan kategori transaksi resmi (5 Pemasukan & 6 Pengeluaran)
   insert into public.transaction_categories (id, type, label_id, label_en, badge_id, badge_en, icon, is_custom)

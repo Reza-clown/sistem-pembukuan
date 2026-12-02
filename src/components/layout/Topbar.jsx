@@ -386,36 +386,48 @@ export default function Topbar({
           </div>
 
           {/* Theme Toggle */}
-          <button
-            type="button"
-            onClick={() => setDarkMode(!darkMode)}
-            title={
-              darkMode
-                ? lang === 'ID'
-                  ? 'Mode Gelap aktif — Klik untuk Mode Terang'
-                  : 'Dark Mode active — Click for Light Mode'
-                : lang === 'ID'
-                  ? 'Mode Terang aktif — Klik untuk Mode Gelap'
-                  : 'Light Mode active — Click for Dark Mode'
-            }
-            aria-label={
-              darkMode
-                ? lang === 'ID'
-                  ? 'Aktifkan mode terang'
-                  : 'Switch to light mode'
-                : lang === 'ID'
-                  ? 'Aktifkan mode gelap'
-                  : 'Switch to dark mode'
-            }
-            aria-pressed={darkMode}
-            className="app-theme-btn focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
-          >
-            {darkMode ? (
-              <Moon className="h-[18px] w-[18px]" aria-hidden="true" />
-            ) : (
-              <Sun className="h-[18px] w-[18px]" aria-hidden="true" />
-            )}
-          </button>
+          {(() => {
+            const themeTooltipText = darkMode
+              ? lang === 'ID'
+                ? 'Mode Gelap aktif — Klik untuk Mode Terang'
+                : 'Dark Mode active — Click for Light Mode'
+              : lang === 'ID'
+                ? 'Mode Terang aktif — Klik untuk Mode Gelap'
+                : 'Light Mode active — Click for Dark Mode';
+            return (
+              <div className="group relative flex items-center">
+                <button
+                  type="button"
+                  onClick={() => setDarkMode(!darkMode)}
+                  aria-label={
+                    darkMode
+                      ? lang === 'ID'
+                        ? 'Aktifkan mode terang'
+                        : 'Switch to light mode'
+                      : lang === 'ID'
+                        ? 'Aktifkan mode gelap'
+                        : 'Switch to dark mode'
+                  }
+                  aria-pressed={darkMode}
+                  aria-describedby="topbar-theme-tooltip"
+                  className="app-theme-btn focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+                >
+                  {darkMode ? (
+                    <Moon className="h-[18px] w-[18px]" aria-hidden="true" />
+                  ) : (
+                    <Sun className="h-[18px] w-[18px]" aria-hidden="true" />
+                  )}
+                </button>
+                <span
+                  id="topbar-theme-tooltip"
+                  role="tooltip"
+                  className="pointer-events-none invisible absolute right-0 top-[calc(100%+8px)] z-50 w-max max-w-[min(240px,calc(100vw-24px))] rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-elevated)] px-2.5 py-1.5 text-[11px] font-semibold leading-snug text-[var(--app-text-primary)] opacity-0 shadow-lg transition-opacity duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
+                >
+                  {themeTooltipText}
+                </span>
+              </div>
+            );
+          })()}
 
           {/* Assistant Quick Drawer Trigger */}
           {(() => {

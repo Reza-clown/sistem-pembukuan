@@ -7,6 +7,10 @@ import {
   Tag,
   X,
 } from 'lucide-react';
+import {
+  CATEGORY_ICON_REGISTRY,
+  getCategoryIconKey,
+} from '../../utils/categoryIcons';
 
 export default function InventoryFilterBar({
   searchQuery,
@@ -25,6 +29,13 @@ export default function InventoryFilterBar({
   copy,
 }) {
   const isId = lang === 'ID';
+  const selectedCategoryOption = categoryOptions.find((cat) => cat.id === categoryFilter);
+  const CategoryFilterIcon =
+    categoryFilter === 'all'
+      ? Tag
+      : CATEGORY_ICON_REGISTRY[
+          getCategoryIconKey(selectedCategoryOption || categoryFilter)
+        ] || CATEGORY_ICON_REGISTRY.ShoppingBag;
 
   const statusOptions = [
     { id: 'all', label: `${copy.statusPrefix} ${copy.statusAll}` },
@@ -51,7 +62,7 @@ export default function InventoryFilterBar({
     { id: 'name_desc', label: isId ? 'Nama Z-A' : 'Name Z-A' },
     { id: 'hpp_asc', label: isId ? 'HPP / Biaya Terendah' : 'Lowest COGS / Cost' },
     { id: 'hpp_desc', label: isId ? 'HPP / Biaya Tertinggi' : 'Highest COGS / Cost' },
-    { id: 'stock_asc', label: isId ? 'Stok Terendah' : 'Lowest Stock' },
+    { id: 'stock_asc', label: isId ? 'Stok Paling Sedikit' : 'Lowest Stock' },
     { id: 'stock_desc', label: isId ? 'Stok Tertinggi' : 'Highest Stock' },
   ];
 
@@ -97,9 +108,13 @@ export default function InventoryFilterBar({
             <label htmlFor="inventory-category-select" className="sr-only">
               {isId ? 'Filter kategori' : 'Filter category'}
             </label>
-            <Tag
+            <CategoryFilterIcon
               aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--app-text-muted)]"
+              className={`pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${
+                categoryFilter === 'all'
+                  ? 'text-[var(--app-text-muted)]'
+                  : 'text-[var(--app-primary-accent)]'
+              }`}
             />
             <select
               id="inventory-category-select"

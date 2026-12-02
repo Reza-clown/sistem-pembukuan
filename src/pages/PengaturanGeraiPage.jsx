@@ -510,8 +510,16 @@ export default function PengaturanGeraiPage({
   };
 
   const handleApplyCepuBaseline = async () => {
-    setDraftSettings(INITIAL_OUTLET_SETTINGS);
-    setSavedSettings(INITIAL_OUTLET_SETTINGS);
+    const preservedBaseline = {
+      ...INITIAL_OUTLET_SETTINGS,
+      system: {
+        ...INITIAL_OUTLET_SETTINGS.system,
+        lang,
+        darkMode,
+      },
+    };
+    setDraftSettings(preservedBaseline);
+    setSavedSettings(preservedBaseline);
     setUiState('ready');
     showToast(
       isId

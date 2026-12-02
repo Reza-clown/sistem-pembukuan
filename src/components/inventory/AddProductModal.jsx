@@ -95,6 +95,10 @@ export default function AddProductModal({
       editingProduct?.isActive === false
         ? 'inactive'
         : editingProduct?.salesType || 'ready',
+    trackStock: editingProduct?.trackStock !== false,
+    stockQty: Number(editingProduct?.stock ?? editingProduct?.stockQty ?? 0),
+    minStock: Number(editingProduct?.minStock ?? 10),
+    unit: editingProduct?.unit || 'pcs',
     yieldQuantity: 1,
     yieldUnit: 'Porsi',
     recipeIngredients: [],
@@ -221,6 +225,11 @@ export default function AddProductModal({
       ...formData,
       sellingPrice: Number(formData.sellingPrice) || 0,
       hpp: computedHpp,
+      trackStock: true,
+      stock: Math.max(0, Math.round(Number(formData.stockQty) || 0)),
+      stockQty: Math.max(0, Math.round(Number(formData.stockQty) || 0)),
+      minStock: Math.max(0, Math.round(Number(formData.minStock) || 0)),
+      unit: String(formData.unit || 'pcs').trim() || 'pcs',
       lang,
     };
 
@@ -440,6 +449,96 @@ export default function AddProductModal({
               <option value="preorder">Pre-order</option>
               <option value="inactive">{isId ? 'Tidak Aktif (Arsip)' : 'Inactive (Archived)'}</option>
             </select>
+          </div>
+
+          <div className="sm:col-span-2 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3.5">
+            <div className="mb-2.5 flex items-center justify-between gap-3">
+              <div>
+                <span className="block text-xs font-bold text-[var(--app-text-primary)]">
+                  {isId ? 'Stok Produk Jadi Siap Jual' : 'Finished Product Stock'}
+                </span>
+                <span className="block text-[11px] text-[var(--app-text-secondary)]">
+                  {isId
+                    ? 'Stok produk otomatis berkurang per unit terjual dan terhubung ke indikator Dashboard.'
+                    : 'Product stock deducts automatically per sold unit and syncs with Dashboard highlights.'}
+                </span>
+              </div>
+              <span className="rounded-full border border-[var(--app-success-border)] bg-[var(--app-success-bg)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--app-success-text)]">
+                {isId ? 'Aktif Otomatis' : 'Always Active'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <label
+                  htmlFor="prd-stock-qty"
+                  className="mb-1 block text-[11px] font-bold text-[var(--app-text-secondary)]"
+                >
+                  {isId ? 'Stok Tersedia' : 'Available Stock'}
+                </label>
+                <input
+                  id="prd-stock-qty"
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={formData.stockQty}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      stockQty: Math.max(0, Math.round(Number(e.target.value) || 0)),
+                    }))
+                  }
+                  className="h-10 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-bold tabular-nums text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="prd-min-stock"
+                  className="mb-1 block text-[11px] font-bold text-[var(--app-text-secondary)]"
+                >
+                  {isId ? 'Batas Minimum Stok' : 'Minimum Stock Alert'}
+                </label>
+                <input
+                  id="prd-min-stock"
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={formData.minStock}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      minStock: Math.max(0, Math.round(Number(e.target.value) || 0)),
+                    }))
+                  }
+                  className="h-10 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-bold tabular-nums text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="prd-stock-unit"
+                  className="mb-1 block text-[11px] font-bold text-[var(--app-text-secondary)]"
+                >
+                  {isId ? 'Satuan Produk' : 'Display Unit'}
+                </label>
+                <select
+                  id="prd-stock-unit"
+                  value={formData.unit}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      unit: e.target.value,
+                    }))
+                  }
+                  className="h-10 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-bold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
+                >
+                  <option value="pcs">pcs</option>
+                  <option value="bks">bks</option>
+                  <option value="box">box</option>
+                  <option value="pack">pack</option>
+                  <option value="porsi">porsi</option>
+                </select>
+              </div>
+            </div>
           </div>
 
           <div className="sm:col-span-2">

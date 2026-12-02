@@ -38,10 +38,21 @@ export function invalidateDashboardAnalyticsCache() {
   inFlightAnalyticsMap.clear();
 }
 
+const CACHE_INVALIDATING_SCOPES = new Set([
+  'transactions',
+  'inventory',
+  'inventoryItems',
+  'products',
+  'recipes',
+  'stockMovements',
+  'storeSettings',
+  'reset',
+]);
+
 if (typeof window !== 'undefined') {
   window.addEventListener(DATA_SYNC_EVENT, (event) => {
     const scope = event?.detail?.scope;
-    if (scope === 'transactions' || scope === 'reset') {
+    if (CACHE_INVALIDATING_SCOPES.has(scope)) {
       invalidateDashboardAnalyticsCache();
     }
   });
@@ -89,6 +100,53 @@ function normalizeRpcAnalytics(raw, period, chartMode) {
   const fallbackIncome = points.reduce((acc, pt) => acc + pt.sales, 0);
   const fallbackProfit = points.reduce((acc, pt) => acc + pt.profit, 0);
 
+  const rawHighlights = raw?.highlights || null;
+  const normalizeHighlightProduct = (item) => {
+    if (!item || typeof item !== 'object') return null;
+    return {
+      id: item.id || null,
+      name: String(item.name || '-'),
+      price: Number(item.price) || 0,
+      hpp: Number(item.hpp) || 0,
+      totalQty: Number(item.total_qty) || 0,
+      trxCount: Number(item.trx_count) || 0,
+      totalRevenue: Number(item.total_revenue) || 0,
+    };
+  };
+
+  const rawLowStock = rawHighlights?.low_stock || {};
+  const rawActivity = rawHighlights?.activity || {};
+  const highlights = rawHighlights
+    ? {
+        topProduct: normalizeHighlightProduct(rawHighlights.top_product),
+        lowestProduct: normalizeHighlightProduct(rawHighlights.lowest_product),
+        productSales: Array.isArray(rawHighlights.product_sales)
+          ? rawHighlights.product_sales.map(normalizeHighlightProduct).filter(Boolean)
+          : [],
+        lowStock: {
+          lowStockCount: Number(rawLowStock.low_stock_count) || 0,
+          lowStockItems: Array.isArray(rawLowStock.low_stock_items)
+            ? rawLowStock.low_stock_items.map((item) => ({
+                name: String(item?.name || ''),
+                stock: Number(item?.stock) || 0,
+                minStock: Number(item?.min_stock) || 0,
+                unit: String(item?.unit || 'unit'),
+              }))
+            : [],
+          activeMenuCount: Number(rawLowStock.active_menu_count) || 0,
+        },
+        activity: {
+          incomeTrxCount:
+            Number(rawActivity.income_trx_count ?? kpiRaw.income_trx_count) || 0,
+          expenseTrxCount:
+            Number(rawActivity.expense_trx_count ?? kpiRaw.expense_trx_count) || 0,
+          totalUnitsSold: Number(rawActivity.total_units_sold) || 0,
+          pendingCount:
+            Number(rawActivity.pending_count ?? kpiRaw.pending_trx_count) || 0,
+        },
+      }
+    : null;
+
   return {
     sourceMode: 'supabase_rpc',
     period: raw?.period || period,
@@ -133,6 +191,7 @@ function normalizeRpcAnalytics(raw, period, chartMode) {
           : fallbackProfit,
       points,
     },
+    highlights,
   };
 }
 
@@ -667,7 +726,7 @@ export function exportDashboardCsv({
   const rows = [];
   const generatedAt = new Date().toLocaleString(lang === 'ID' ? 'id-ID' : 'en-US');
 
-  rows.push(['Pumpkinut Finance - Laporan Keuangan Gerai']);
+  rows.push(['Pumpkinut Finance - Laporan Keuangan Toko']);
   rows.push(['Periode Aktif', periodLabel]);
   rows.push(['Dibuat Pada', generatedAt]);
   rows.push([]);

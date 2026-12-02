@@ -15,6 +15,7 @@ import {
   mapSupportTicketFromDb,
   mapTransactionFromDb,
 } from './supabaseMappers';
+import { mergeWithBrowserThemePreference } from '../context/themeStore';
 
 export const DATA_SYNC_EVENT = 'pumpkinut:data-synced';
 
@@ -425,7 +426,9 @@ export async function hydrateWorkspaceData({
       }
 
       dbState.storeSettings = storeSettingsRes.data
-        ? mapStoreSettingsFromDb(storeSettingsRes.data)
+        ? mergeWithBrowserThemePreference(
+            mapStoreSettingsFromDb(storeSettingsRes.data),
+          )
         : null;
       if (dbState.storeSettings && typeof window !== 'undefined') {
         try {

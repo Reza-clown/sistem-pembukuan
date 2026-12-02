@@ -8,6 +8,7 @@ import {
   requireSupabaseClient,
   supabase,
 } from '../lib/supabaseClient';
+import { getCategoryIconName } from '../utils/categoryIcons';
 import {
   mapTransactionFromDb,
   mapTransactionToDb,
@@ -22,6 +23,7 @@ import {
   mapProductFromDb,
   mapStockMovementFromDb,
   mapStockMovementToDb,
+  mapStoreSettingsFromDb,
 } from '../lib/supabaseMappers';
 import { PRODUCTS_UPDATED_EVENT } from './productService';
 import { formatRupiah } from '../utils/currency';
@@ -113,7 +115,7 @@ export function addCustomCategory(type, labelId, labelEn = labelId) {
     labelEn: cleanEnLabel || cleanIdLabel,
     badgeId: cleanIdLabel.split(' ').slice(0, 2).join(' '),
     badgeEn: cleanEnLabel.split(' ').slice(0, 2).join(' '),
-    icon: type === 'income' ? 'Tag' : 'Receipt',
+    icon: getCategoryIconName(cleanIdLabel, type),
     isCustom: true,
   };
 
@@ -210,7 +212,10 @@ export async function fetchTransactionLedger(filters = {}) {
     labelEn: row.label_en,
     badgeId: row.badge_id,
     badgeEn: row.badge_en,
-    icon: row.icon || 'Tag',
+    icon: getCategoryIconName(
+      { id: row.id, labelId: row.label_id, labelEn: row.label_en, type: row.type },
+      row.type,
+    ),
     isCustom: row.is_custom !== false,
   }));
   emitDataSync('transactions');
@@ -258,7 +263,35 @@ export async function createTransaction(payload) {
       : 'Lunas'
     : 'Lunas';
 
-  const liveSettings = dbState.storeSettings;
+  let liveSettings = dbState.storeSettings;
+  if (!liveSettings) {
+    try {
+      const { data: settingsRow } = await client
+        .from('store_settings')
+        .select('*')
+        .eq('id', 1)
+        .maybeSingle();
+      if (settingsRow) {
+        liveSettings = mapStoreSettingsFromDb(settingsRow);
+        dbState.storeSettings = liveSettings;
+      }
+    } catch {
+      // Keep default settings fallback if lookup fails.
+    }
+  }
+  if (!Array.isArray(dbState.products) || dbState.products.length === 0) {
+    try {
+      const { data: prodRows } = await client
+        .from('menu_items')
+        .select('*')
+        .order('catalog_order', { ascending: true });
+      if (Array.isArray(prodRows)) {
+        dbState.products = prodRows.map(mapProductFromDb);
+      }
+    } catch {
+      // Ignore non-fatal product preload failure.
+    }
+  }
   const liveCashierName =
     dbState.profile?.full_name ||
     liveSettings?.owner?.name ||
@@ -357,132 +390,234 @@ export async function createTransaction(payload) {
 
   // Otomatis kurangi stok produk pada menu_items jika stok dilacak, serta catat mutasi stok
   let productStockMutation = null;
-  if (created.type === 'income' && created.status === 'completed') {
-    const soldLines =
-      Array.isArray(created.menuItems) && created.menuItems.length > 0
+  const productMutations = [];
+  const soldLines =
+    created.type === 'income' && created.status !== 'cancelled'
+      ? Array.isArray(created.menuItems) && created.menuItems.length > 0
         ? created.menuItems
-        : created.menuItemId
+        : created.menuItemId || created.productName
           ? [
               {
-                productId: created.menuItemId,
-                productName: created.productName,
+                productId: created.menuItemId || null,
+                productName: created.productName || null,
                 quantity: created.qty || 1,
               },
             ]
-          : [];
+          : []
+      : [];
 
+  if (soldLines.length > 0) {
     for (const line of soldLines) {
       const targetProd = (dbState.products || []).find(
         (p) =>
           (line.productId && p.id === line.productId) ||
           (line.productName &&
-            p.name?.toLowerCase() === String(line.productName).toLowerCase()),
+            p.name?.toLowerCase() === String(line.productName).trim().toLowerCase()),
       );
       const soldQty = Math.max(0, Math.round(Number(line.quantity) || 0));
       if (!targetProd || soldQty <= 0) continue;
 
-      const hasTrackedStock =
-        targetProd.trackStock ||
-        (targetProd.stockQty !== null && targetProd.stockQty !== undefined);
-      const nextMonthlySold = Math.max(0, Number(targetProd.monthlySold || 0) + soldQty);
-      const updatePatch = {
-        monthly_sold: nextMonthlySold,
-        updated_by: created.cashierName || 'Kasir',
-      };
+      let latestProd = targetProd;
+      try {
+        const { data: freshProdRow } = await client
+          .from('menu_items')
+          .select('*')
+          .eq('id', targetProd.id)
+          .maybeSingle();
+        if (freshProdRow) {
+          latestProd = mapProductFromDb(freshProdRow);
+        }
+      } catch {
+        // Fallback to cached product snapshot.
+      }
 
-      if (hasTrackedStock) {
-        const beforeStock = Math.max(0, Number(targetProd.stockQty || 0));
-        const safeDeduct = Math.min(beforeStock, soldQty);
-        const afterStock = Math.max(0, beforeStock - safeDeduct);
-        updatePatch.stock_qty = afterStock;
+      let safeDeduct = 0;
+      const docCode = created.invoiceNumber || created.transactionCode || created.receiptNumber || created.id;
+      const saleReason = `Penjualan #${docCode}`;
 
-        try {
-          const movPayload = mapStockMovementToDb({
-            id: `STK-PRD-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
-            inventoryItemId: null,
-            menuItemId: targetProd.id,
-            itemName: targetProd.name,
-            type: 'sale_out',
-            quantity: safeDeduct,
-            unit: 'pcs',
-            stockBefore: beforeStock,
-            stockAfter: afterStock,
-            reason: `Penjualan POS (${created.invoiceNumber || created.id})`,
-            referenceId: created.id,
-            createdBy: created.cashierName || 'Kasir',
-            createdAt: nowIso,
-          });
-          const { data: movRow } = await client
-            .from('stock_movements')
-            .insert(movPayload)
-            .select('*')
-            .maybeSingle();
-          if (movRow) {
-            const mappedMov = mapStockMovementFromDb(movRow);
-            dbState.stockMovements = [mappedMov, ...(dbState.stockMovements || [])];
-            emitDataSync('stockMovements');
-          }
+      // Gunakan RPC SECURITY DEFINER atomik agar aman untuk Owner maupun Kasir
+      const rpcRes = await client.rpc('adjust_menu_stock', {
+        p_menu_item_id: latestProd.id,
+        p_change_qty: -soldQty,
+        p_reason: saleReason,
+        p_reference_id: created.id,
+        p_movement_type: 'sale_out',
+        p_actor: created.cashierName || 'Kasir',
+        p_is_opname: false,
+        p_new_stock: null,
+        p_sold_delta: soldQty,
+      });
+
+      if (!rpcRes.error && rpcRes.data?.menu_item) {
+        const updatedProd = mapProductFromDb(rpcRes.data.menu_item);
+        const beforeStock = Math.max(0, Number(rpcRes.data.stock_before ?? 0));
+        const afterStock = Math.max(0, Number(rpcRes.data.stock_after ?? updatedProd.stock ?? 0));
+        safeDeduct = Math.abs(Number(rpcRes.data.change_qty ?? (beforeStock - afterStock)));
+        if (rpcRes.data.movement) {
+          const mappedMov = mapStockMovementFromDb(rpcRes.data.movement);
+          dbState.stockMovements = [mappedMov, ...(dbState.stockMovements || [])];
+          emitDataSync('stockMovements');
+        }
+        if (safeDeduct > 0) {
           productStockMutation = {
-            productId: targetProd.id,
-            productName: targetProd.name,
+            productId: updatedProd.id,
+            productName: updatedProd.name,
             beforeStock,
             afterStock,
             deducted: safeDeduct,
           };
+        }
+        dbState.products = (dbState.products || []).map((p) =>
+          p.id === updatedProd.id ? updatedProd : p,
+        );
+        emitDataSync('products');
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(
+            new CustomEvent(PRODUCTS_UPDATED_EVENT, { detail: dbState.products }),
+          );
+        }
+      } else {
+        // Fallback jika RPC belum dijalankan di SQL Editor
+        const hasTrackedStock =
+          latestProd.trackStock !== false ||
+          (latestProd.stock !== null && latestProd.stock !== undefined) ||
+          (latestProd.stockQty !== null && latestProd.stockQty !== undefined);
+        const nextMonthlySold = Math.max(0, Number(latestProd.monthlySold || 0) + soldQty);
+        const updatePatch = {
+          monthly_sold: nextMonthlySold,
+          updated_by: created.cashierName || 'Kasir',
+        };
+
+        if (hasTrackedStock) {
+          const beforeStock = Math.max(0, Number(latestProd.stock ?? latestProd.stockQty ?? 0));
+          safeDeduct = Math.min(beforeStock, soldQty);
+          const afterStock = Math.max(0, beforeStock - safeDeduct);
+          updatePatch.stock = afterStock;
+          updatePatch.stock_qty = afterStock;
+
+          try {
+            const movPayload = mapStockMovementToDb({
+              id: `STK-PRD-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+              inventoryItemId: null,
+              menuItemId: latestProd.id,
+              itemType: 'menu',
+              itemId: latestProd.id,
+              itemName: latestProd.name,
+              type: 'sale_out',
+              quantity: safeDeduct,
+              changeQty: -safeDeduct,
+              unit: latestProd.unit || 'pcs',
+              stockBefore: beforeStock,
+              stockAfter: afterStock,
+              reason: saleReason,
+              referenceId: created.id,
+              createdBy: created.cashierName || 'Kasir',
+              createdAt: nowIso,
+            });
+            const { data: movRow } = await client
+              .from('stock_movements')
+              .insert(movPayload)
+              .select('*')
+              .maybeSingle();
+            if (movRow) {
+              const mappedMov = mapStockMovementFromDb(movRow);
+              dbState.stockMovements = [mappedMov, ...(dbState.stockMovements || [])];
+              emitDataSync('stockMovements');
+            }
+            productStockMutation = {
+              productId: latestProd.id,
+              productName: latestProd.name,
+              beforeStock,
+              afterStock,
+              deducted: safeDeduct,
+            };
+          } catch {
+            // Keep product sale committed even if movement log insert fails.
+          }
+        }
+
+        try {
+          const { data: prodRow } = await client
+            .from('menu_items')
+            .update(updatePatch)
+            .eq('id', latestProd.id)
+            .select('*')
+            .maybeSingle();
+          if (prodRow) {
+            const updatedProd = mapProductFromDb(prodRow);
+            dbState.products = (dbState.products || []).map((p) =>
+              p.id === updatedProd.id ? updatedProd : p,
+            );
+            emitDataSync('products');
+            if (typeof window !== 'undefined') {
+              window.dispatchEvent(
+                new CustomEvent(PRODUCTS_UPDATED_EVENT, { detail: dbState.products }),
+              );
+            }
+          }
         } catch {
-          // Keep product sale committed even if movement log insert fails.
+          // Ignore non-fatal menu counter update errors.
         }
       }
 
-      try {
-        const { data: prodRow } = await client
-          .from('menu_items')
-          .update(updatePatch)
-          .eq('id', targetProd.id)
-          .select('*')
-          .maybeSingle();
-        if (prodRow) {
-          const updatedProd = mapProductFromDb(prodRow);
-          dbState.products = (dbState.products || []).map((p) =>
-            p.id === updatedProd.id ? updatedProd : p,
-          );
-          emitDataSync('products');
-          if (typeof window !== 'undefined') {
-            window.dispatchEvent(
-              new CustomEvent(PRODUCTS_UPDATED_EVENT, { detail: dbState.products }),
-            );
-          }
-        }
-      } catch {
-        // Ignore non-fatal menu counter update errors.
-      }
+      productMutations.push({
+        productId: latestProd.id,
+        productName: latestProd.name,
+        qtySold: soldQty,
+        stockDeducted: safeDeduct,
+      });
     }
   }
 
   let inventoryDeduction = { skipped: true };
   if (
-    created.menuItems.length > 0 &&
-    created.status === 'completed' &&
+    soldLines.length > 0 &&
+    created.status !== 'cancelled' &&
     liveSettings?.pos?.autoDeductRecipeStock !== false
   ) {
     try {
+      const txForRecipe =
+        Array.isArray(created.menuItems) && created.menuItems.length > 0
+          ? created
+          : { ...created, menuItems: soldLines };
       inventoryDeduction = await consumeInventoryForTransaction(
-        created,
+        txForRecipe,
         created.cashierName,
       );
-      if (!inventoryDeduction?.skipped && inventoryDeduction?.inventoryConsumed) {
-        const { data: updatedRow } = await client
-          .from('transactions')
-          .update({ inventory_consumed: inventoryDeduction.inventoryConsumed })
-          .eq('id', created.id)
-          .select('*')
-          .single();
-        if (updatedRow) {
-          created = mapTransactionFromDb(updatedRow);
-        }
-      }
     } catch {
       // Preserve saved ledger entry even if optional inventory deduction fails.
+    }
+  }
+
+  const combinedInventoryConsumed =
+    !inventoryDeduction?.skipped && inventoryDeduction?.inventoryConsumed
+      ? {
+          ...inventoryDeduction.inventoryConsumed,
+          productMutations,
+        }
+      : productMutations.length > 0
+        ? {
+            consumed: true,
+            reversed: false,
+            items: [],
+            productMutations,
+            consumedAt: nowIso,
+          }
+        : null;
+
+  if (combinedInventoryConsumed) {
+    try {
+      const { data: updatedRow } = await client
+        .from('transactions')
+        .update({ inventory_consumed: combinedInventoryConsumed })
+        .eq('id', created.id)
+        .select('*')
+        .single();
+      if (updatedRow) {
+        created = mapTransactionFromDb(updatedRow);
+      }
+    } catch {
+      // Keep saved transaction even if metadata backfill fails.
     }
   }
 
@@ -712,6 +847,12 @@ export async function voidTransaction(
     noteEn: `Voided: ${cleanReason}`,
   };
 
+  try {
+    await reverseInventoryForVoidedTransaction(trxId, actor);
+  } catch {
+    // Keep void status committed even if no linked recipe deductions existed.
+  }
+
   const nextConsumed = target.inventoryConsumed
     ? { ...target.inventoryConsumed, reversed: true, reversedAt: nowIso }
     : target.inventoryConsumed;
@@ -748,10 +889,152 @@ export async function voidTransaction(
   dbState.transactions = nextList;
   emitDataSync('transactions');
 
-  try {
-    await reverseInventoryForVoidedTransaction(trxId, actor);
-  } catch {
-    // Keep void status committed even if no linked recipe deductions existed.
+  // Kembalikan stok produk (menu_items.stock_qty) & kurangi monthly_sold jika transaksi penjualan dibatalkan
+  if (target.type === 'income') {
+    const productMutations = Array.isArray(target.inventoryConsumed?.productMutations)
+      ? target.inventoryConsumed.productMutations
+      : Array.isArray(target.menuItems) && target.menuItems.length > 0
+        ? target.menuItems.map((item) => ({
+            productId: item.productId || null,
+            productName: item.productName || null,
+            qtySold: Math.max(0, Math.round(Number(item.quantity) || 0)),
+            stockDeducted: 0,
+          }))
+        : target.menuItemId || target.productName
+          ? [
+              {
+                productId: target.menuItemId || null,
+                productName: target.productName || null,
+                qtySold: Math.max(0, Math.round(Number(target.qty) || 1)),
+                stockDeducted: 0,
+              },
+            ]
+          : [];
+
+    for (const mut of productMutations) {
+      const targetProd = (dbState.products || []).find(
+        (p) =>
+          (mut.productId && p.id === mut.productId) ||
+          (mut.productName &&
+            p.name?.toLowerCase() === String(mut.productName).trim().toLowerCase()),
+      );
+      const prodId = mut.productId || targetProd?.id;
+      if (!prodId) continue;
+
+      try {
+        const qtySold = Math.max(0, Math.round(Number(mut.qtySold) || 0));
+        const stockToRestore = Math.max(0, Math.round(Number(mut.stockDeducted) || 0));
+        const docCode = target.invoiceNumber || target.transactionCode || target.receiptNumber || trxId;
+        const voidReasonNote = `Pembatalan #${docCode}`;
+
+        const rpcRes = await client.rpc('adjust_menu_stock', {
+          p_menu_item_id: prodId,
+          p_change_qty: stockToRestore,
+          p_reason: voidReasonNote,
+          p_reference_id: trxId,
+          p_movement_type: 'void_reversal',
+          p_actor: actor,
+          p_is_opname: false,
+          p_new_stock: null,
+          p_sold_delta: -qtySold,
+        });
+
+        if (!rpcRes.error && rpcRes.data?.menu_item) {
+          const mappedProd = mapProductFromDb(rpcRes.data.menu_item);
+          if (rpcRes.data.movement) {
+            const mappedMov = mapStockMovementFromDb(rpcRes.data.movement);
+            dbState.stockMovements = [mappedMov, ...(dbState.stockMovements || [])];
+            emitDataSync('stockMovements');
+          }
+          dbState.products = (dbState.products || []).map((p) =>
+            p.id === mappedProd.id ? mappedProd : p,
+          );
+          emitDataSync('products');
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(
+              new CustomEvent(PRODUCTS_UPDATED_EVENT, { detail: dbState.products }),
+            );
+          }
+          continue;
+        }
+
+        const { data: freshProdRow } = await client
+          .from('menu_items')
+          .select('*')
+          .eq('id', prodId)
+          .maybeSingle();
+        if (!freshProdRow) continue;
+
+        const latestProd = mapProductFromDb(freshProdRow);
+        const hasTrackedStock =
+          latestProd.trackStock !== false ||
+          (latestProd.stock !== null && latestProd.stock !== undefined) ||
+          (latestProd.stockQty !== null && latestProd.stockQty !== undefined);
+
+        const updatePatch = {
+          monthly_sold: Math.max(0, Number(latestProd.monthlySold || 0) - qtySold),
+          updated_by: actor,
+        };
+
+        if (hasTrackedStock && stockToRestore > 0) {
+          const beforeStock = Math.max(0, Number(latestProd.stock ?? latestProd.stockQty ?? 0));
+          const afterStock = beforeStock + stockToRestore;
+          updatePatch.stock = afterStock;
+          updatePatch.stock_qty = afterStock;
+
+          const movPayload = mapStockMovementToDb({
+            id: `STK-PRD-REV-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+            inventoryItemId: null,
+            menuItemId: latestProd.id,
+            itemType: 'menu',
+            itemId: latestProd.id,
+            itemName: latestProd.name,
+            type: 'void_reversal',
+            quantity: stockToRestore,
+            changeQty: stockToRestore,
+            unit: latestProd.unit || 'pcs',
+            stockBefore: beforeStock,
+            stockAfter: afterStock,
+            reason: voidReasonNote,
+            referenceId: trxId,
+            createdBy: actor,
+            createdAt: nowIso,
+          });
+          const { data: movRow } = await client
+            .from('stock_movements')
+            .insert(movPayload)
+            .select('*')
+            .maybeSingle();
+          if (movRow) {
+            const mappedMov = mapStockMovementFromDb(movRow);
+            dbState.stockMovements = [mappedMov, ...(dbState.stockMovements || [])];
+            emitDataSync('stockMovements');
+          }
+        }
+
+        const { data: updatedProdRow } = await client
+          .from('menu_items')
+          .update(updatePatch)
+          .eq('id', latestProd.id)
+          .select('*')
+          .maybeSingle();
+
+        if (updatedProdRow) {
+          const mappedProd = mapProductFromDb(updatedProdRow);
+          dbState.products = (dbState.products || []).map((p) =>
+            p.id === mappedProd.id ? mappedProd : p,
+          );
+          emitDataSync('products');
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(
+              new CustomEvent(PRODUCTS_UPDATED_EVENT, { detail: dbState.products }),
+            );
+          }
+        }
+      } catch {
+        // Keep void status committed even if product counter reversal fails.
+      }
+    }
   }
 
   addSharedNotification({
@@ -770,6 +1053,62 @@ export async function voidTransaction(
     transaction: updated,
     transactions: nextList,
     endpoint: TRANSACTION_API_ENDPOINTS.VOID_TRANSACTION,
+  };
+}
+
+export async function confirmTransactionPaid(
+  trxId,
+  actor = dbState.profile?.full_name || OUTLET_CASHIER_SESSION.cashierName,
+) {
+  const client = requireSupabaseClient();
+  const currentList = getRecentTransactions();
+  const target = currentList.find((item) => item.id === trxId);
+  if (!target) {
+    throw new Error('Transaksi tidak ditemukan di buku kas.');
+  }
+
+  const nowIso = toWibIsoString();
+  const existingTrail = Array.isArray(target.auditTrail) ? target.auditTrail : [];
+  const auditEntry = {
+    action: 'completed',
+    actor,
+    at: nowIso,
+    noteId: 'Pembayaran dikonfirmasi lunas.',
+    noteEn: 'Payment confirmed as paid.',
+  };
+
+  const { data, error } = await client
+    .from('transactions')
+    .update({
+      status: 'completed',
+      payment_status: 'Lunas',
+      settlement_status: target.paymentMethod === 'Tunai' ? null : 'settled',
+      updated_by: actor,
+      audit_trail: [auditEntry, ...existingTrail],
+    })
+    .eq('id', trxId)
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal mengonfirmasi pelunasan transaksi di database.',
+        'Failed to confirm transaction payment in database.',
+      ),
+    );
+  }
+
+  const updated = mapTransactionFromDb(data);
+  const nextList = sortByNewest(
+    currentList.map((item) => (item.id === trxId ? updated : item)),
+  );
+  dbState.transactions = nextList;
+  emitDataSync('transactions');
+  return {
+    transaction: updated,
+    transactions: nextList,
   };
 }
 

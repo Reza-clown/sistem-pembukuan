@@ -23,7 +23,7 @@ export const TRANSACTION_CATEGORIES = {
       labelEn: 'Brownies Sales',
       badgeId: 'Penjualan Brownies',
       badgeEn: 'Brownies Sales',
-      icon: 'UtensilsCrossed',
+      icon: 'BrowniesIcon',
     },
     {
       id: 'Penjualan Eggroll',
@@ -33,7 +33,7 @@ export const TRANSACTION_CATEGORIES = {
       labelEn: 'Eggroll Sales',
       badgeId: 'Penjualan Eggroll',
       badgeEn: 'Eggroll Sales',
-      icon: 'Package',
+      icon: 'EggrollIcon',
     },
     {
       id: 'Penjualan Kecimpring',
@@ -43,7 +43,7 @@ export const TRANSACTION_CATEGORIES = {
       labelEn: 'Kecimpring Sales',
       badgeId: 'Penjualan Kecimpring',
       badgeEn: 'Kecimpring Sales',
-      icon: 'Store',
+      icon: 'KecimpringIcon',
     },
     {
       id: 'Penjualan Opak',
@@ -53,7 +53,7 @@ export const TRANSACTION_CATEGORIES = {
       labelEn: 'Opak Sales',
       badgeId: 'Penjualan Opak',
       badgeEn: 'Opak Sales',
-      icon: 'Coins',
+      icon: 'OpakIcon',
     },
     {
       id: 'Penjualan Stik',
@@ -63,7 +63,7 @@ export const TRANSACTION_CATEGORIES = {
       labelEn: 'Stik Sales',
       badgeId: 'Penjualan Stik',
       badgeEn: 'Stik Sales',
-      icon: 'Tag',
+      icon: 'StikIcon',
     },
   ],
   expense: [
@@ -73,7 +73,7 @@ export const TRANSACTION_CATEGORIES = {
       labelEn: 'Raw Materials',
       badgeId: 'Bahan Baku',
       badgeEn: 'Raw Materials',
-      icon: 'ShoppingCart',
+      icon: 'Wheat',
     },
     {
       id: 'Kemasan',
@@ -113,7 +113,7 @@ export const TRANSACTION_CATEGORIES = {
       labelEn: 'Miscellaneous',
       badgeId: 'Lain-lain',
       badgeEn: 'Miscellaneous',
-      icon: 'FileText',
+      icon: 'Receipt',
     },
   ],
 };

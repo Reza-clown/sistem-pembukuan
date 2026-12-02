@@ -416,62 +416,108 @@ export async function recordStockAdjustment(
   }
 
   const nowIso = toWibIsoString();
-  const updatePatch = {
-    quantity: computed.stockAfter,
-    updated_by: actor,
-    ...(adjustmentPayload.overrideCostPerUnit !== undefined &&
+  const isOpname = adjustmentPayload.type === 'opname';
+  const overrideCost =
+    adjustmentPayload.overrideCostPerUnit !== undefined &&
     Number(adjustmentPayload.overrideCostPerUnit) >= 0
-      ? { cost_per_unit: Math.round(Number(adjustmentPayload.overrideCostPerUnit)) }
-      : {}),
-  };
+      ? Math.round(Number(adjustmentPayload.overrideCostPerUnit))
+      : null;
 
-  const { data, error } = await client
-    .from('inventory_items')
-    .update(updatePatch)
-    .eq('id', itemId)
-    .select('*')
-    .single();
+  let updatedItem = null;
+  let mappedMovement = null;
 
-  if (error) {
-    throw new Error(
-      formatSupabaseError(
-        error,
-        'Gagal memperbarui jumlah stok di database.',
-        'Failed to update inventory stock quantity in database.',
-      ),
+  const rpcRes = await client.rpc('adjust_inventory_stock', {
+    p_inventory_item_id: itemId,
+    p_change_qty: isOpname ? 0 : computed.delta,
+    p_reason: String(adjustmentPayload.reason).trim(),
+    p_reference_id: String(adjustmentPayload.referenceId ?? '').trim() || null,
+    p_movement_type: adjustmentPayload.type,
+    p_actor: actor,
+    p_is_opname: isOpname,
+    p_new_stock: isOpname ? computed.stockAfter : null,
+    p_override_cost: overrideCost,
+  });
+
+  if (!rpcRes.error && rpcRes.data?.inventory_item) {
+    updatedItem = mapInventoryItemFromDb(rpcRes.data.inventory_item);
+    mappedMovement = rpcRes.data.movement
+      ? mapStockMovementFromDb(rpcRes.data.movement)
+      : null;
+  } else {
+    // Fallback for environments before adjust_inventory_stock RPC migration
+    const updatePatch = {
+      quantity: computed.stockAfter,
+      updated_by: actor,
+      ...(overrideCost !== null ? { cost_per_unit: overrideCost } : {}),
+    };
+
+    const { data, error } = await client
+      .from('inventory_items')
+      .update(updatePatch)
+      .eq('id', itemId)
+      .select('*')
+      .single();
+
+    if (error) {
+      throw new Error(
+        formatSupabaseError(
+          error,
+          'Gagal memperbarui jumlah stok di database.',
+          'Failed to update inventory stock quantity in database.',
+        ),
+      );
+    }
+
+    updatedItem = mapInventoryItemFromDb(data);
+    const movements = getStockMovements();
+    const fallbackMov = {
+      id: generateMovementId(movements, nowIso),
+      inventoryItemId: target.id,
+      itemType: target.type === 'packaging' ? 'packaging' : 'ingredient',
+      itemId: target.id,
+      itemName: target.name,
+      type: adjustmentPayload.type,
+      quantity: computed.convertedQty,
+      changeQty: computed.delta,
+      unit: target.unit,
+      stockBefore: target.quantity,
+      stockAfter: computed.stockAfter,
+      reason: String(adjustmentPayload.reason).trim(),
+      referenceId: String(adjustmentPayload.referenceId ?? '').trim() || '-',
+      createdBy: actor,
+      createdAt: nowIso,
+    };
+    const nextMovements = await appendStockMovementRecord(fallbackMov);
+    const nextItems = currentItems.map((item) =>
+      item.id === itemId ? updatedItem : item,
     );
+    dbState.inventoryItems = nextItems;
+    emitDataSync('inventoryItems');
+    return {
+      item: updatedItem,
+      items: nextItems,
+      movement: fallbackMov,
+      movements: nextMovements,
+      endpoint: INVENTORY_API_ENDPOINTS.ADJUST,
+    };
   }
 
-  const updatedItem = mapInventoryItemFromDb(data);
   const nextItems = currentItems.map((item) =>
     item.id === itemId ? updatedItem : item,
   );
   dbState.inventoryItems = nextItems;
   emitDataSync('inventoryItems');
 
-  const movements = getStockMovements();
-  const movement = {
-    id: generateMovementId(movements, nowIso),
-    inventoryItemId: target.id,
-    itemName: target.name,
-    type: adjustmentPayload.type,
-    quantity: computed.convertedQty,
-    unit: target.unit,
-    stockBefore: target.quantity,
-    stockAfter: computed.stockAfter,
-    reason: String(adjustmentPayload.reason).trim(),
-    referenceId: String(adjustmentPayload.referenceId ?? '').trim() || '-',
-    createdBy: actor,
-    createdAt: nowIso,
-  };
-
-  const nextMovements = await appendStockMovementRecord(movement);
-  // Peringatan stok menipis dipicu otomatis oleh trigger PostgreSQL store_notifications.
+  const nextMovements = mappedMovement
+    ? [mappedMovement, ...getStockMovements()]
+    : getStockMovements();
+  dbState.stockMovements = nextMovements;
+  emitDataSync('stockMovements');
 
   return {
     item: updatedItem,
     items: nextItems,
-    movement,
+    movement: mappedMovement,
     movements: nextMovements,
     endpoint: INVENTORY_API_ENDPOINTS.ADJUST,
   };
