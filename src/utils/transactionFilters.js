@@ -154,6 +154,33 @@ export function getPeriodBounds(
     };
   }
 
+  if (period === 'year_2026' || period === '2026') {
+    return {
+      startMs: toWibDayStartMs(2026, 1, 1),
+      endMs: toWibDayEndMs(2026, 12, 31),
+      prevStartMs: toWibDayStartMs(2025, 1, 1),
+      prevEndMs: toWibDayEndMs(2025, 12, 31),
+    };
+  }
+
+  if (period === 'year_2025' || period === '2025') {
+    return {
+      startMs: toWibDayStartMs(2025, 1, 1),
+      endMs: toWibDayEndMs(2025, 12, 31),
+      prevStartMs: null,
+      prevEndMs: null,
+    };
+  }
+
+  if (period === 'all') {
+    return {
+      startMs: Number.NEGATIVE_INFINITY,
+      endMs: Number.POSITIVE_INFINITY,
+      prevStartMs: null,
+      prevEndMs: null,
+    };
+  }
+
   if (period === 'custom') {
     const parsedStart = parseYmd(customStartDate);
     const parsedEnd = parseYmd(customEndDate);
@@ -211,7 +238,7 @@ export function getPeriodBounds(
 
 export function getPeriodDropdownOptions(lang = 'ID', referenceDate = new Date()) {
   const parts = getWibDateParts(referenceDate);
-  const year = Number.parseInt(parts.year, 10);
+  const year = Number.parseInt(parts.year, 10) || 2026;
   const month = Number.parseInt(parts.month, 10);
   const prevMonth = shiftMonth(year, month, -1);
   const monthNames = lang === 'ID' ? MONTHS_SHORT_ID : MONTHS_SHORT_EN;
@@ -219,8 +246,22 @@ export function getPeriodDropdownOptions(lang = 'ID', referenceDate = new Date()
   const currentMonthLabel = `${monthNames[month - 1]} ${year}`;
   const lastMonthLabel = `${monthNames[prevMonth.month - 1]} ${prevMonth.year}`;
 
+  const uniqueYears = Array.from(new Set([year, 2026, 2025])).sort((a, b) => b - a);
+  const yearOptionsId = uniqueYears.map((yr) => ({
+    id: `year_${yr}`,
+    label: `Tahun ${yr}`,
+    comparisonLabel: `tahun ${yr - 1}`,
+  }));
+  const yearOptionsEn = uniqueYears.map((yr) => ({
+    id: `year_${yr}`,
+    label: `Year ${yr}`,
+    comparisonLabel: `year ${yr - 1}`,
+  }));
+
   if (lang === 'ID') {
     return [
+      { id: 'all', label: 'Semua Periode', comparisonLabel: 'seluruh data' },
+      ...yearOptionsId,
       { id: 'today', label: 'Hari Ini', comparisonLabel: 'kemarin' },
       { id: '7d', label: '7 Hari Terakhir', comparisonLabel: '7 hari sebelumnya' },
       { id: '30d', label: '30 Hari Terakhir', comparisonLabel: '30 hari sebelumnya' },
@@ -235,11 +276,6 @@ export function getPeriodDropdownOptions(lang = 'ID', referenceDate = new Date()
         comparisonLabel: '2 bulan lalu',
       },
       {
-        id: 'year',
-        label: `Tahun Ini (${year})`,
-        comparisonLabel: `tahun ${year - 1}`,
-      },
-      {
         id: 'custom',
         label: 'Rentang Tanggal Kustom',
         comparisonLabel: 'periode sebelumnya',
@@ -248,6 +284,8 @@ export function getPeriodDropdownOptions(lang = 'ID', referenceDate = new Date()
   }
 
   return [
+    { id: 'all', label: 'All Periods', comparisonLabel: 'all records' },
+    ...yearOptionsEn,
     { id: 'today', label: 'Today', comparisonLabel: 'yesterday' },
     { id: '7d', label: 'Last 7 Days', comparisonLabel: 'prior 7 days' },
     { id: '30d', label: 'Last 30 Days', comparisonLabel: 'prior 30 days' },
@@ -262,11 +300,6 @@ export function getPeriodDropdownOptions(lang = 'ID', referenceDate = new Date()
       comparisonLabel: 'prior month',
     },
     {
-      id: 'year',
-      label: `This Year (${year})`,
-      comparisonLabel: `year ${year - 1}`,
-    },
-    {
       id: 'custom',
       label: 'Custom Date Range',
       comparisonLabel: 'prior period',
@@ -278,15 +311,23 @@ export function resolvePaymentMethodInfo(trx) {
   if (!trx) {
     return {
       filterKey: 'cash',
-      labelId: 'Tunai Laci Kasir',
+      labelId: 'Tunai (Laci Kasir)',
       labelEn: 'Cash Drawer',
     };
   }
-  if (trx.paymentMethod === 'cash') {
+  const methodRaw = String(trx.paymentMethod || '').trim().toLowerCase();
+  if (methodRaw === 'tunai' || methodRaw === 'cash' || methodRaw === 'tunai (laci kasir)') {
     return {
       filterKey: 'cash',
-      labelId: 'Tunai Laci Kasir',
+      labelId: 'Tunai (Laci Kasir)',
       labelEn: 'Cash Drawer',
+    };
+  }
+  if (methodRaw === 'shopeepay/transfer shopee' || methodRaw === 'shopee') {
+    return {
+      filterKey: 'shopee',
+      labelId: 'ShopeePay / Transfer Shopee',
+      labelEn: 'ShopeePay / Shopee Transfer',
     };
   }
   const paymentLabel = String(trx.paymentLabel || '');

@@ -34,6 +34,7 @@ import {
   INVENTORY_OUTLET_CONTEXT,
 } from '../constants/inventoryData';
 import {
+  addCustomInventoryCategory,
   createInventoryItem,
   exportInventoryCsv,
   fetchInventoryOverview,
@@ -46,12 +47,14 @@ import {
 } from '../services/inventoryService';
 import {
   createProduct,
+  deleteProduct,
   duplicateProduct,
   getProducts,
   PRODUCTS_UPDATED_EVENT,
   toggleProductStatus,
   updateProduct,
 } from '../services/productService';
+import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
 import {
   getRecipes,
   saveRecipe,
@@ -199,7 +202,7 @@ export default function MenuInventarisPage({
   const [stockMovements, setStockMovements] = useState(() =>
     getStockMovements(),
   );
-  const [categories] = useState(() => getAllInventoryCategories());
+  const [categories, setCategories] = useState(() => getAllInventoryCategories());
 
   // Tabs, search, filters, sorting, and pagination
   const [activeTab, setActiveTab] = useState('all');
@@ -261,18 +264,22 @@ export default function MenuInventarisPage({
     setInventoryItems(getInventoryItems());
     setRecipes(getRecipes());
     setStockMovements(getStockMovements());
+    setCategories(getAllInventoryCategories());
     setNotifications(getSharedNotifications());
   }, []);
 
   useEffect(() => {
     const syncProducts = (event) => {
       setProducts(Array.isArray(event?.detail) ? event.detail : getProducts());
+      setCategories(getAllInventoryCategories());
     };
     window.addEventListener(PRODUCTS_UPDATED_EVENT, syncProducts);
+    window.addEventListener(DATA_SYNC_EVENT, syncAllFromServices);
     return () => {
       window.removeEventListener(PRODUCTS_UPDATED_EVENT, syncProducts);
+      window.removeEventListener(DATA_SYNC_EVENT, syncAllFromServices);
     };
-  }, []);
+  }, [syncAllFromServices]);
 
   const reloadInventoryData = useCallback(async () => {
     setUiState('loading');
@@ -383,7 +390,6 @@ export default function MenuInventarisPage({
         description: p.description || '',
         monthlySold: p.monthlySold || 0,
         catalogOrder: p.catalogOrder ?? 999,
-        iconKey: p.iconKey || 'pie',
         raw: p,
       };
     });
@@ -438,7 +444,6 @@ export default function MenuInventarisPage({
         description: item.notes || '',
         monthlySold: 0,
         catalogOrder: item.catalogOrder ?? 999,
-        iconKey: item.iconKey || (isPkg ? 'packaging' : 'ingredient'),
         raw: item,
       };
     });
@@ -694,6 +699,24 @@ export default function MenuInventarisPage({
     }
   };
 
+  const handleDeleteProduct = async (prod) => {
+    try {
+      await deleteProduct(prod.id);
+      syncAllFromServices();
+      showToast(
+        isId
+          ? `Produk "${prod.name}" berhasil dihapus dari database.`
+          : `Product "${prod.name}" deleted from database.`,
+      );
+    } catch (err) {
+      showToast(
+        err?.message ||
+          (isId ? 'Gagal menghapus produk.' : 'Failed to delete product.'),
+        'error',
+      );
+    }
+  };
+
   const handleSubmitStockAdjustment = async (itemId, adjustmentPayload) => {
     const res = await recordStockAdjustment(
       itemId,
@@ -787,7 +810,6 @@ export default function MenuInventarisPage({
         id: p.id,
         name: p.name,
         price: p.sellingPrice,
-        iconKey: p.iconKey,
         rawProduct: p,
       })),
     [products],
@@ -1031,7 +1053,7 @@ export default function MenuInventarisPage({
         <InventoryPageSkeleton
           label={
             isId
-              ? 'Memuat data menu & inventaris gerai'
+              ? 'Memuat data menu & inventaris toko'
               : 'Loading menu and inventory data'
           }
         />
@@ -1167,6 +1189,7 @@ export default function MenuInventarisPage({
                 }}
                 onDuplicateProduct={handleDuplicateProduct}
                 onToggleStatus={handleToggleItemStatus}
+                onDeleteProduct={handleDeleteProduct}
                 onManageRecipe={(prod) => setRecipeModalProduct(prod)}
                 onSimulateHpp={(prod) => {
                   setSimulatedProductId(prod.id);
@@ -1259,6 +1282,11 @@ export default function MenuInventarisPage({
           existingProducts={products}
           inventoryItems={inventoryItems}
           categories={categories}
+          onAddCategory={(name) => {
+            const created = addCustomInventoryCategory('menu', name, name);
+            setCategories(getAllInventoryCategories());
+            return created;
+          }}
           onSave={handleSaveProduct}
           onClose={() => setProductModalState(null)}
           lang={lang}

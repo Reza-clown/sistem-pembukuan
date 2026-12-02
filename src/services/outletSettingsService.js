@@ -62,6 +62,46 @@ function mergeWithDefaults(stored) {
       'PumpkinutFood',
     );
   }
+  const rawDiscount = src.discount || {};
+  const discountEnabled =
+    rawDiscount.enabled !== undefined
+      ? rawDiscount.enabled !== false
+      : rawDiscount.discountEnabled !== undefined
+        ? rawDiscount.discountEnabled !== false
+        : src.discountEnabled !== undefined
+          ? src.discountEnabled !== false
+          : base.discount.enabled;
+  const discountDefaultType =
+    rawDiscount.defaultType === 'fixed' ? 'fixed' : 'percent';
+  const rawDefaultVal = Number(
+    rawDiscount.defaultValue ?? src.pos?.discountDefaultValue ?? base.discount.defaultValue ?? 0,
+  );
+  const discountDefaultValue = Number.isFinite(rawDefaultVal)
+    ? discountDefaultType === 'percent'
+      ? Math.max(0, Math.min(100, rawDefaultVal))
+      : Math.max(0, Math.round(rawDefaultVal))
+    : 0;
+  const allowCashierManualDiscount =
+    rawDiscount.allowCashierManual !== undefined
+      ? rawDiscount.allowCashierManual !== false
+      : rawDiscount.allowCashierManualDiscount !== undefined
+        ? rawDiscount.allowCashierManualDiscount !== false
+        : src.allowCashierManualDiscount !== undefined
+          ? src.allowCashierManualDiscount !== false
+          : base.discount.allowCashierManual;
+  const cashierMaxDiscountPercent = Math.max(
+    0,
+    Math.min(
+      100,
+      Number(
+        rawDiscount.cashierMaxPercent ??
+          rawDiscount.cashierMaxDiscountPercent ??
+          src.cashierMaxDiscountPercent ??
+          base.discount.cashierMaxPercent,
+      ),
+    ),
+  );
+
   return {
     ...base,
     ...src,
@@ -81,6 +121,24 @@ function mergeWithDefaults(stored) {
     notifications: { ...base.notifications, ...(src.notifications || {}) },
     owner: { ...base.owner, ...(src.owner || {}) },
     system: { ...base.system, ...(src.system || {}) },
+    discountEnabled,
+    allowCashierManualDiscount,
+    cashierMaxDiscountPercent,
+    discount: {
+      ...base.discount,
+      ...rawDiscount,
+      enabled: discountEnabled,
+      discountEnabled,
+      defaultType: discountDefaultType,
+      defaultValue: discountDefaultValue,
+      allowCashierManual: allowCashierManualDiscount,
+      allowCashierManualDiscount,
+      cashierMaxPercent: cashierMaxDiscountPercent,
+      cashierMaxDiscountPercent,
+      presets: Array.isArray(rawDiscount.presets)
+        ? rawDiscount.presets
+        : base.discount.presets,
+    },
   };
 }
 
@@ -88,8 +146,30 @@ function deriveInitials(name) {
   return deriveUserInitials(name);
 }
 
+function readCachedOutletSettings() {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(OUTLET_SETTINGS_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedOutletSettings(settings) {
+  if (typeof window === 'undefined' || !settings) return;
+  try {
+    window.localStorage.setItem(OUTLET_SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+  } catch {
+    // Ignore storage quota errors in restricted browser contexts.
+  }
+}
+
 function dispatchSettingsUpdated(settings) {
   dbState.storeSettings = settings;
+  writeCachedOutletSettings(settings);
   emitDataSync('storeSettings');
   if (typeof window === 'undefined') return;
   window.dispatchEvent(
@@ -98,7 +178,7 @@ function dispatchSettingsUpdated(settings) {
 }
 
 export function getOutletSettings() {
-  const stored = dbState.storeSettings;
+  const stored = dbState.storeSettings || readCachedOutletSettings();
   const merged = mergeWithDefaults(stored);
 
   if (!stored) {
@@ -275,11 +355,13 @@ export async function saveOutletProfileAndHours(
 }
 
 export async function savePosAndReceiptSettings(
-  { pos, receipt },
+  { pos, receipt, discount },
   actorName,
   lang = 'ID',
 ) {
-  const check = validatePosAndReceipt(pos, receipt, lang);
+  const current = getOutletSettings();
+  const effectiveDiscount = discount || current.discount;
+  const check = validatePosAndReceipt(pos, receipt, effectiveDiscount, lang);
   if (!check.isValid) {
     const firstMsg = Object.values(check.errors)[0];
     const err = new Error(firstMsg || 'Pengaturan kasir atau struk belum valid.');
@@ -287,7 +369,6 @@ export async function savePosAndReceiptSettings(
     throw err;
   }
 
-  const current = getOutletSettings();
   const actor = actorName || getActiveActorName();
   const cleanDrawers = Array.from(
     new Set(
@@ -297,6 +378,45 @@ export async function savePosAndReceiptSettings(
     ),
   );
   const cleanOpeningCash = Math.max(0, Math.round(Number(pos.defaultOpeningCash) || 0));
+  const discountEnabled =
+    effectiveDiscount?.enabled !== undefined
+      ? effectiveDiscount.enabled !== false
+      : effectiveDiscount?.discountEnabled !== false;
+  const allowCashierManualDiscount =
+    effectiveDiscount?.allowCashierManual !== undefined
+      ? effectiveDiscount.allowCashierManual !== false
+      : effectiveDiscount?.allowCashierManualDiscount !== false;
+  const cashierMaxDiscountPercent = Math.max(
+    0,
+    Math.min(
+      100,
+      Number(
+        effectiveDiscount?.cashierMaxPercent ??
+          effectiveDiscount?.cashierMaxDiscountPercent ??
+          20,
+      ),
+    ),
+  );
+  const discountDefaultType =
+    effectiveDiscount?.defaultType === 'fixed' ? 'fixed' : 'percent';
+  const rawDefaultVal = Number(effectiveDiscount?.defaultValue ?? 0);
+  const discountDefaultValue = Number.isFinite(rawDefaultVal)
+    ? discountDefaultType === 'percent'
+      ? Math.max(0, Math.min(100, rawDefaultVal))
+      : Math.max(0, Math.round(rawDefaultVal))
+    : 0;
+  const cleanDiscount = {
+    enabled: discountEnabled,
+    discountEnabled,
+    defaultType: discountDefaultType,
+    defaultValue: discountDefaultValue,
+    allowCashierManual: allowCashierManualDiscount,
+    allowCashierManualDiscount,
+    cashierMaxPercent: cashierMaxDiscountPercent,
+    cashierMaxDiscountPercent,
+    cashierMaxAmount: 0,
+    presets: [],
+  };
 
   const draft = {
     ...current,
@@ -316,6 +436,10 @@ export async function savePosAndReceiptSettings(
       headerNote: String(receipt.headerNote ?? '').trim(),
       footerNote: String(receipt.footerNote ?? '').trim(),
     },
+    discountEnabled,
+    allowCashierManualDiscount,
+    cashierMaxDiscountPercent,
+    discount: cleanDiscount,
     updatedAt: getCurrentIsoNowWib(),
     updatedBy: actor,
   };

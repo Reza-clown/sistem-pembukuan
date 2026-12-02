@@ -106,7 +106,8 @@ function isTabDirtyCheck(tabId, draftSettings, savedSettings) {
   if (tabId === 'pos_receipt') {
     return (
       JSON.stringify(draftSettings.pos) !== JSON.stringify(savedSettings.pos) ||
-      JSON.stringify(draftSettings.receipt) !== JSON.stringify(savedSettings.receipt)
+      JSON.stringify(draftSettings.receipt) !== JSON.stringify(savedSettings.receipt) ||
+      JSON.stringify(draftSettings.discount) !== JSON.stringify(savedSettings.discount)
     );
   }
   if (tabId === 'tax_finance') {
@@ -173,6 +174,7 @@ export default function PengaturanGeraiPage({
 
   const toastTimerRef = useRef(null);
   const errorSummaryRef = useRef(null);
+  const dirtyTabsRef = useRef({});
 
   const showToast = useCallback((message, variant = 'success') => {
     setToastState({ message, variant });
@@ -181,9 +183,16 @@ export default function PengaturanGeraiPage({
   }, []);
 
   useEffect(() => {
-    const syncFromDb = () => {
+    const syncFromDb = (event) => {
+      const scope = event?.detail?.scope;
       const nextSettings = getOutletSettings();
       setSavedSettings(nextSettings);
+      if (
+        (!scope || scope === 'all' || scope === 'storeSettings' || scope === 'reset') &&
+        !dirtyTabsRef.current[activeTab]
+      ) {
+        setDraftSettings(nextSettings);
+      }
       setAuditLogs(getOutletSettingsAuditLogs());
       setPosTransactions(getRecentTransactions());
       setNotifications(getSharedNotifications());
@@ -221,7 +230,7 @@ export default function PengaturanGeraiPage({
       window.removeEventListener(DATA_SYNC_EVENT, syncFromDb);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
-  }, [lang, showToast]);
+  }, [activeTab, lang, showToast]);
 
   const dirtyTabsMap = useMemo(() => {
     const map = {};
@@ -230,6 +239,10 @@ export default function PengaturanGeraiPage({
     }
     return map;
   }, [draftSettings, savedSettings]);
+
+  useEffect(() => {
+    dirtyTabsRef.current = dirtyTabsMap;
+  }, [dirtyTabsMap]);
 
   const isActiveTabDirty = Boolean(dirtyTabsMap[activeTab]);
 
@@ -248,7 +261,12 @@ export default function PengaturanGeraiPage({
         );
       }
       if (tabId === 'pos_receipt') {
-        return validatePosAndReceipt(currentDraft.pos, currentDraft.receipt, lang);
+        return validatePosAndReceipt(
+          currentDraft.pos,
+          currentDraft.receipt,
+          currentDraft.discount,
+          lang,
+        );
       }
       if (tabId === 'tax_finance') {
         return validateTaxAndBookkeeping(currentDraft.bookkeeping, lang);
@@ -309,7 +327,11 @@ export default function PengaturanGeraiPage({
         );
       } else if (tabToSave === 'pos_receipt') {
         res = await savePosAndReceiptSettings(
-          { pos: draftSettings.pos, receipt: draftSettings.receipt },
+          {
+            pos: draftSettings.pos,
+            receipt: draftSettings.receipt,
+            discount: draftSettings.discount,
+          },
           actor,
           lang,
         );
@@ -380,6 +402,7 @@ export default function PengaturanGeraiPage({
           ...prev,
           pos: { ...savedSettings.pos },
           receipt: { ...savedSettings.receipt },
+          discount: { ...savedSettings.discount },
         };
       }
       if (tabToReset === 'tax_finance') {
@@ -880,6 +903,7 @@ export default function PengaturanGeraiPage({
                   owner={draftSettings.owner}
                   pos={draftSettings.pos}
                   receipt={draftSettings.receipt}
+                  discount={draftSettings.discount}
                   errors={fieldErrors}
                   onChangePos={(patch) =>
                     setDraftSettings((prev) => ({
@@ -892,6 +916,19 @@ export default function PengaturanGeraiPage({
                       ...prev,
                       receipt: { ...prev.receipt, ...patch },
                     }))
+                  }
+                  onChangeDiscount={(patch) =>
+                    setDraftSettings((prev) => {
+                      const nextDiscount = { ...prev.discount, ...patch };
+                      return {
+                        ...prev,
+                        discountEnabled: nextDiscount.enabled !== false,
+                        allowCashierManualDiscount:
+                          nextDiscount.allowCashierManual !== false,
+                        cashierMaxDiscountPercent: nextDiscount.cashierMaxPercent,
+                        discount: nextDiscount,
+                      };
+                    })
                   }
                   onBlurValidate={handleBlurValidate}
                   lang={lang}

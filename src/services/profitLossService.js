@@ -83,11 +83,14 @@ export function getAccountSourceTransactions(
 
   const mappedCats = new Set(account.mappedCategories || []);
   const matchingTransactions = allTransactions.filter((trx) => {
+    if (account.id === 'ACC-001' && trx.type === 'income') {
+      return trx.channel !== 'Shopee' && trx.channel !== 'WhatsApp' && trx.paymentMethod !== 'ShopeePay/Transfer Shopee';
+    }
+    if (account.id === 'ACC-002' && trx.type === 'income') {
+      return trx.channel === 'Shopee' || trx.channel === 'WhatsApp' || trx.paymentMethod === 'ShopeePay/Transfer Shopee' || trx.category === 'package_sales' || trx.category === 'online_sales';
+    }
     if (mappedCats.size > 0 && mappedCats.has(trx.category)) {
       return true;
-    }
-    if (account.id === 'ACC-001' && trx.type === 'income' && !mappedCats.has(trx.category)) {
-      return trx.category !== 'package_sales' && trx.category !== 'online_sales';
     }
     return false;
   });

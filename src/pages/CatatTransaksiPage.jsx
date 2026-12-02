@@ -17,7 +17,11 @@ import CashRegisterSummary from '../components/transactions/CashRegisterSummary'
 import RecentTransactions from '../components/transactions/RecentTransactions';
 import ReceiptPreview from '../components/transactions/ReceiptPreview';
 import { DASHBOARD_COPY } from '../constants/dashboardData';
-import { getProducts, PRODUCTS_UPDATED_EVENT } from '../services/productService';
+import {
+  fetchProducts,
+  getProducts,
+  PRODUCTS_UPDATED_EVENT,
+} from '../services/productService';
 import {
   CASHIER_SOP_ITEMS,
   NON_CASH_ACCOUNTS,
@@ -43,6 +47,8 @@ import {
   updateOpeningCashBalance,
 } from '../services/cashRegisterService';
 import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
+import { useAuth } from '../context/authStore';
+import { normalizeRoleKey } from '../constants/permissions';
 import { useOutletSettings } from '../hooks/useOutletSettings';
 import { formatRupiah } from '../utils/currency';
 import { getCurrentWibDateTimeLocal } from '../utils/transactionValidation';
@@ -51,13 +57,21 @@ function createInitialFormState(initialType = 'income') {
   const isExpense = initialType === 'expense';
   return {
     type: isExpense ? 'expense' : 'income',
-    amount: isExpense ? 150000 : 350000,
+    amount: 0,
     transactionDate: getCurrentWibDateTimeLocal(),
-    category: isExpense ? 'raw_materials' : 'food_sales',
+    category: isExpense ? 'Bahan Baku' : 'Penjualan Brownies',
+    menuItemId: null,
+    productName: '',
+    qty: 1,
+    unitPrice: null,
+    discountAmount: 0,
+    discountLabel: '',
+    subtotalAmount: 0,
+    channel: isExpense ? null : 'Toko Fisik',
     description: '',
-    paymentMethod: 'cash',
+    paymentMethod: 'Tunai',
     paymentAccountId: null,
-    paymentStatus: 'confirmed',
+    paymentStatus: 'Lunas',
     paymentReference: '',
     receiptNumber: '',
     customerName: '',
@@ -67,22 +81,7 @@ function createInitialFormState(initialType = 'income') {
 }
 
 function createClearedFormState(flowType = 'income') {
-  const isExpense = flowType === 'expense';
-  return {
-    type: isExpense ? 'expense' : 'income',
-    amount: 0,
-    transactionDate: getCurrentWibDateTimeLocal(),
-    category: isExpense ? 'raw_materials' : 'food_sales',
-    description: '',
-    paymentMethod: 'cash',
-    paymentAccountId: null,
-    paymentStatus: 'confirmed',
-    paymentReference: '',
-    receiptNumber: '',
-    customerName: '',
-    notes: '',
-    menuItems: [],
-  };
+  return createInitialFormState(flowType);
 }
 
 function TransactionPageSkeleton() {
@@ -153,9 +152,13 @@ export default function CatatTransaksiPage({
 }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const { userIdentity, session } = useAuth();
+  const activeUserRole = normalizeRoleKey(
+    userIdentity?.roleId || session?.role || 'cashier',
+  );
   const shellCopy = DASHBOARD_COPY[lang] || DASHBOARD_COPY.ID;
   const copy = TRANSACTION_COPY[lang] || TRANSACTION_COPY.ID;
-  const { settings: liveSettings } = useOutletSettings({
+  const { settings: liveSettings, error: settingsError } = useOutletSettings({
     autoFetch: true,
   });
 
@@ -214,7 +217,11 @@ export default function CatatTransaksiPage({
     window.addEventListener(DATA_SYNC_EVENT, syncWorkspace);
 
     let active = true;
-    Promise.all([fetchTransactionLedger(), fetchCashRegisterData()])
+    Promise.all([
+      fetchProducts(),
+      fetchTransactionLedger(),
+      fetchCashRegisterData(),
+    ])
       .then(() => {
         if (active) syncWorkspace();
       })
@@ -248,23 +255,59 @@ export default function CatatTransaksiPage({
         id: p.id,
         name: p.name,
         price: p.sellingPrice,
-        iconKey: p.iconKey,
         rawProduct: p,
       })),
     [catalogProducts],
   );
 
+  const dynamicProductCategories = useMemo(() => {
+    const baseIncome = TRANSACTION_CATEGORIES.income || [];
+    const customIncome = customCategories.income || [];
+    const seen = new Set(
+      [...baseIncome, ...customIncome].map((c) => String(c.id).toLowerCase()),
+    );
+    const derived = [];
+
+    for (const prod of catalogProducts) {
+      if (prod.isActive === false) continue;
+      const catName = String(
+        prod.category || prod.categoryId || (prod.name ? `Penjualan ${prod.name}` : ''),
+      ).trim();
+      if (!catName || seen.has(catName.toLowerCase())) continue;
+      seen.add(catName.toLowerCase());
+      derived.push({
+        id: catName,
+        productName: prod.name,
+        defaultPrice: prod.sellingPrice,
+        labelId: catName,
+        labelEn: catName,
+        badgeId: catName,
+        badgeEn: catName,
+        icon: 'Tag',
+      });
+    }
+    return derived;
+  }, [catalogProducts, customCategories]);
+
   const activeCategories = useMemo(
-    () => [
-      ...(TRANSACTION_CATEGORIES[formData.type] || []),
-      ...(customCategories[formData.type] || []),
-    ],
-    [formData.type, customCategories],
+    () =>
+      formData.type === 'income'
+        ? [
+            ...(TRANSACTION_CATEGORIES.income || []),
+            ...dynamicProductCategories,
+            ...(customCategories.income || []),
+          ]
+        : [
+            ...(TRANSACTION_CATEGORIES.expense || []),
+            ...(customCategories.expense || []),
+          ],
+    [formData.type, dynamicProductCategories, customCategories],
   );
 
   const allCategoriesMap = useMemo(() => {
     const combined = [
       ...TRANSACTION_CATEGORIES.income,
+      ...dynamicProductCategories,
       ...(customCategories.income || []),
       ...TRANSACTION_CATEGORIES.expense,
       ...(customCategories.expense || []),
@@ -274,7 +317,7 @@ export default function CatatTransaksiPage({
       map[cat.id] = cat;
     }
     return map;
-  }, [customCategories]);
+  }, [dynamicProductCategories, customCategories]);
 
   const effectiveTransactions = useMemo(
     () => (uiState === 'empty' ? [] : transactions),
@@ -310,7 +353,9 @@ export default function CatatTransaksiPage({
   const isFormDirty = useMemo(
     () =>
       Boolean(
-        formData.description.trim() ||
+        formData.amount > 0 ||
+          formData.productName ||
+          formData.description.trim() ||
           formData.receiptNumber.trim() ||
           formData.customerName.trim() ||
           formData.notes.trim(),
@@ -325,10 +370,19 @@ export default function CatatTransaksiPage({
         const nextList = getCategoriesForType(patch.type);
         next.category = nextList[0]?.id || '';
         next.menuItems = [];
-        if (prev.amount === 350000 && patch.type === 'expense') {
-          next.amount = 150000;
-        } else if (prev.amount === 150000 && patch.type === 'income') {
-          next.amount = 350000;
+        next.menuItemId = null;
+        next.productName = '';
+        next.qty = 1;
+        next.unitPrice = null;
+        next.discountAmount = 0;
+        next.discountLabel = '';
+        next.subtotalAmount = 0;
+        next.amount = 0;
+        next.description = '';
+        next.channel = patch.type === 'income' ? 'Toko Fisik' : null;
+        if (patch.type === 'expense' && next.paymentMethod === 'ShopeePay/Transfer Shopee') {
+          next.paymentMethod = 'Tunai';
+          next.paymentAccountId = null;
         }
       }
       return next;
@@ -341,17 +395,50 @@ export default function CatatTransaksiPage({
     return created;
   };
 
-  const handleSubmitTransaction = async () => {
+  const handleSubmitTransaction = async ({ openReceiptOnSuccess = false } = {}) => {
     if (isSubmitting) return;
     setIsSubmitting(true);
     setSubmitError('');
 
     try {
+      const discountEnabled =
+        liveSettings?.discount?.enabled !== undefined
+          ? liveSettings.discount.enabled !== false
+          : liveSettings?.discountEnabled !== false;
+      const allowCashierManual =
+        liveSettings?.discount?.allowCashierManual !== undefined
+          ? liveSettings.discount.allowCashierManual !== false
+          : liveSettings?.allowCashierManualDiscount !== false;
+      const defaultDiscountValue = Number(liveSettings?.discount?.defaultValue ?? 0);
+      const hasAutoDiscount = discountEnabled && defaultDiscountValue > 0;
+      const canApplyDiscount =
+        formData.type === 'income' &&
+        discountEnabled &&
+        (activeUserRole === 'owner' || allowCashierManual || hasAutoDiscount);
+
+      const safeDiscountAmount = canApplyDiscount
+        ? Math.max(0, Math.round(Number(formData.discountAmount) || 0))
+        : 0;
+      const resolvedSubtotal =
+        Number(formData.subtotalAmount) > 0
+          ? Math.round(Number(formData.subtotalAmount))
+          : Math.round(Number(formData.amount) || 0) +
+            Math.max(0, Math.round(Number(formData.discountAmount) || 0));
+      const safeTotalAmount = canApplyDiscount
+        ? Math.max(0, Math.round(Number(formData.amount) || 0))
+        : resolvedSubtotal;
+
       const result = await createTransaction({
         ...formData,
+        amount: safeTotalAmount,
+        subtotalAmount: resolvedSubtotal,
+        discountAmount: safeDiscountAmount,
+        discountLabel: canApplyDiscount ? formData.discountLabel : '',
         transactionDate: getCurrentWibDateTimeLocal(),
       });
       setTransactions(result.transactions);
+      setCatalogProducts(getProducts());
+      setShiftConfig(getShiftConfig());
       setNotifications(getSharedNotifications());
       if (uiState === 'empty') {
         setUiState('ready');
@@ -380,6 +467,9 @@ export default function CatatTransaksiPage({
       );
 
       setFormData(createClearedFormState(saved.type));
+      if (openReceiptOnSuccess) {
+        handleOpenSavedReceipt(saved);
+      }
     } catch (err) {
       setSubmitError(
         err?.message ||
@@ -393,7 +483,7 @@ export default function CatatTransaksiPage({
   };
 
   const handleConfirmReset = () => {
-    setFormData(createClearedFormState());
+    setFormData((prev) => createClearedFormState(prev.type));
     setSubmitError('');
     setResetConfirmOpen(false);
     showToast(
@@ -460,16 +550,42 @@ export default function CatatTransaksiPage({
       (acc) => acc.id === formData.paymentAccountId,
     );
     const paymentLabel =
-      formData.paymentMethod === 'cash'
+      formData.paymentMethod === 'Tunai' || formData.paymentMethod === 'cash'
         ? lang === 'ID'
           ? 'Tunai (Laci Kasir)'
           : 'Cash (Drawer)'
-        : accountObj
-          ? accountObj.shortLabel
-          : 'Transfer Bank';
+        : formData.paymentMethod === 'ShopeePay/Transfer Shopee'
+          ? 'ShopeePay / Transfer Shopee'
+          : accountObj
+            ? accountObj.shortLabel
+            : 'Transfer Bank';
 
     const catObj = allCategoriesMap[formData.category];
-    const numericAmount = Math.max(0, Math.round(Number(formData.amount) || 0));
+    const discountEnabled =
+      liveSettings?.discount?.enabled !== undefined
+        ? liveSettings.discount.enabled !== false
+        : liveSettings?.discountEnabled !== false;
+    const allowCashierManual =
+      liveSettings?.discount?.allowCashierManual !== undefined
+        ? liveSettings.discount.allowCashierManual !== false
+        : liveSettings?.allowCashierManualDiscount !== false;
+    const defaultDiscountValue = Number(liveSettings?.discount?.defaultValue ?? 0);
+    const hasAutoDiscount = discountEnabled && defaultDiscountValue > 0;
+    const canApplyDiscount =
+      formData.type === 'income' &&
+      discountEnabled &&
+      (activeUserRole === 'owner' || allowCashierManual || hasAutoDiscount);
+
+    const rawDiscount = Math.max(0, Math.round(Number(formData.discountAmount) || 0));
+    const discountAmount = canApplyDiscount ? rawDiscount : 0;
+    const rawSubtotal = Math.max(
+      0,
+      Math.round(Number(formData.subtotalAmount) || Number(formData.amount) + rawDiscount),
+    );
+    const numericAmount = canApplyDiscount
+      ? Math.max(0, Math.round(Number(formData.amount) || 0))
+      : rawSubtotal;
+    const subtotalAmount = Math.max(numericAmount, rawSubtotal);
 
     setReceiptModalState({
       isDraft: true,
@@ -480,7 +596,9 @@ export default function CatatTransaksiPage({
         : '-',
       data: {
         ...formData,
-        subtotalAmount: numericAmount,
+        discountAmount,
+        discountLabel: discountAmount > 0 ? formData.discountLabel : '',
+        subtotalAmount,
         totalAmount: numericAmount,
         amount: numericAmount,
         transactionDate: getCurrentWibDateTimeLocal(),
@@ -718,11 +836,17 @@ export default function CatatTransaksiPage({
                 onAddCategory={handleAddCategory}
                 existingTransactions={effectiveTransactions}
                 onSubmitTransaction={handleSubmitTransaction}
+                onSaveAndPrint={() =>
+                  handleSubmitTransaction({ openReceiptOnSuccess: true })
+                }
                 onPreviewReceipt={handleOpenDraftReceipt}
                 onRequestReset={handleRequestReset}
+                onResetDirect={handleConfirmReset}
                 isSubmitting={isSubmitting}
-                submitError={submitError}
+                submitError={submitError || settingsError}
                 onClearSubmitError={() => setSubmitError('')}
+                discountSettings={liveSettings?.discount}
+                userRole={activeUserRole}
                 lang={lang}
                 copy={copy}
               />

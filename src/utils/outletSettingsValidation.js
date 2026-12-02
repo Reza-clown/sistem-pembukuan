@@ -77,7 +77,22 @@ export function validateProfileAndHours(profile = {}, operatingHours = {}, lang 
   };
 }
 
-export function validatePosAndReceipt(pos = {}, receipt = {}, lang = 'ID') {
+export function validatePosAndReceipt(
+  pos = {},
+  receipt = {},
+  langOrDiscount = 'ID',
+  maybeLang = null,
+) {
+  const discount =
+    typeof langOrDiscount === 'object' && langOrDiscount !== null
+      ? langOrDiscount
+      : {};
+  const lang =
+    typeof langOrDiscount === 'string'
+      ? langOrDiscount
+      : typeof maybeLang === 'string'
+        ? maybeLang
+        : 'ID';
   const isId = lang === 'ID';
   const errors = {};
 
@@ -95,6 +110,37 @@ export function validatePosAndReceipt(pos = {}, receipt = {}, lang = 'ID') {
     errors.posOpeningCash = isId
       ? 'Saldo awal kas default harus di antara Rp0 hingga Rp100.000.000.'
       : 'Default opening float must be between Rp0 and Rp100,000,000.';
+  }
+
+  if (discount && typeof discount === 'object' && Object.keys(discount).length > 0) {
+    const defType = discount.defaultType === 'fixed' ? 'fixed' : 'percent';
+    const rawDefVal = discount.defaultValue ?? 0;
+    const isEmptyDef = rawDefVal === '' || rawDefVal === null || rawDefVal === undefined;
+    const defVal = Number(rawDefVal);
+    if (
+      isEmptyDef ||
+      !Number.isFinite(defVal) ||
+      defVal < 0 ||
+      (defType === 'percent' && defVal > 100) ||
+      (defType === 'fixed' && defVal > 100000000)
+    ) {
+      errors.discountDefaultValue = isId
+        ? defType === 'percent'
+          ? 'Diskon otomatis (%) harus di antara 0% hingga 100%.'
+          : 'Diskon otomatis (Rp) harus bernilai Rp0 hingga Rp100.000.000.'
+        : defType === 'percent'
+          ? 'Auto discount (%) must be between 0% and 100%.'
+          : 'Auto discount (Rp) must be between Rp0 and Rp100,000,000.';
+    }
+
+    const rawMaxPct = discount.cashierMaxPercent ?? discount.cashierMaxDiscountPercent;
+    const isEmptyPct = rawMaxPct === '' || rawMaxPct === null || rawMaxPct === undefined;
+    const maxPct = Number(rawMaxPct);
+    if (isEmptyPct || !Number.isFinite(maxPct) || maxPct < 0 || maxPct > 100) {
+      errors.discountMaxPercent = isId
+        ? 'Maksimal diskon kasir (%) wajib diisi di antara 0% hingga 100%.'
+        : 'Cashier max discount (%) must be between 0% and 100%.';
+    }
   }
 
   const invPrefix = String(receipt.invoicePrefix ?? '').trim().toUpperCase();

@@ -15,8 +15,15 @@ import {
 import {
   dbState,
   emitDataSync,
+  fetchAllTransactionsFromSupabase,
   persistNotificationToDb,
 } from '../lib/workspaceSync';
+import {
+  mapProductFromDb,
+  mapStockMovementFromDb,
+  mapStockMovementToDb,
+} from '../lib/supabaseMappers';
+import { PRODUCTS_UPDATED_EVENT } from './productService';
 import { formatRupiah } from '../utils/currency';
 import {
   formatWibDateOnly,
@@ -53,9 +60,21 @@ export function getCustomCategories() {
   const list = Array.isArray(dbState.transactionCategories)
     ? dbState.transactionCategories
     : [];
+  const baseIncomeIds = new Set(TRANSACTION_CATEGORIES.income.map((c) => c.id.toLowerCase()));
+  const baseExpenseIds = new Set(TRANSACTION_CATEGORIES.expense.map((c) => c.id.toLowerCase()));
   return {
-    income: list.filter((c) => c.type === 'income'),
-    expense: list.filter((c) => c.type === 'expense'),
+    income: list.filter(
+      (c) =>
+        c.type === 'income' &&
+        c.isCustom !== false &&
+        !baseIncomeIds.has(String(c.id || '').toLowerCase()),
+    ),
+    expense: list.filter(
+      (c) =>
+        c.type === 'expense' &&
+        c.isCustom !== false &&
+        !baseExpenseIds.has(String(c.id || '').toLowerCase()),
+    ),
   };
 }
 
@@ -123,9 +142,25 @@ export function getRecentTransactions() {
 }
 
 function resolvePaymentLabel(paymentMethod, paymentAccountId) {
-  if (paymentMethod === 'cash') return 'Tunai Laci Kasir';
+  if (paymentMethod === 'Tunai' || paymentMethod === 'cash') {
+    return 'Tunai (Laci Kasir)';
+  }
+  if (paymentMethod === 'ShopeePay/Transfer Shopee') {
+    return 'ShopeePay / Transfer Shopee';
+  }
   const account = NON_CASH_ACCOUNTS.find((acc) => acc.id === paymentAccountId);
   return account ? account.shortLabel : 'Transfer Bank';
+}
+
+function normalizePaymentMethodCanonical(rawMethod) {
+  const val = String(rawMethod || '').trim().toLowerCase();
+  if (val === 'cash' || val === 'tunai' || val === 'tunai (laci kasir)') {
+    return 'Tunai';
+  }
+  if (val === 'shopeepay/transfer shopee' || val === 'shopee') {
+    return 'ShopeePay/Transfer Shopee';
+  }
+  return 'Transfer';
 }
 
 export function buildTransactionQueryParams(filters = {}) {
@@ -151,7 +186,7 @@ export async function fetchTransactionLedger(filters = {}) {
   const params = buildTransactionQueryParams(filters);
 
   const [trxRes, catRes] = await Promise.all([
-    client.from('transactions').select('*').order('transaction_date', { ascending: false }).limit(500),
+    fetchAllTransactionsFromSupabase(client),
     client.from('transaction_categories').select('*').order('created_at', { ascending: true }),
   ]);
 
@@ -167,6 +202,7 @@ export async function fetchTransactionLedger(filters = {}) {
   }
 
   dbState.transactions = sortByNewest((trxRes.data || []).map(mapTransactionFromDb));
+  dbState.allTransactionsHydrated = true;
   dbState.transactionCategories = (catRes.data || []).map((row) => ({
     id: row.id,
     type: row.type,
@@ -210,13 +246,17 @@ export async function createTransaction(payload) {
   const selectedCat = allCategories.find((cat) => cat.id === payload.category);
   const isoTransactionDate = toWibIsoString(payload.transactionDate);
   const nowIso = toWibIsoString();
-  const isNonCash = payload.paymentMethod === 'non_cash';
-  const nonCashMeta = isNonCash
+  const canonicalMethod = normalizePaymentMethodCanonical(payload.paymentMethod);
+  const isTransfer = canonicalMethod === 'Transfer';
+  const isCash = canonicalMethod === 'Tunai';
+  const nonCashMeta = isTransfer
     ? NON_CASH_ACCOUNTS.find((acc) => acc.id === payload.paymentAccountId)
     : null;
-  const digitalPaymentStatus = isNonCash
-    ? payload.paymentStatus || 'confirmed'
-    : 'confirmed';
+  const paymentStatusLabel = !isCash
+    ? payload.paymentStatus === 'pending' || payload.paymentStatus === 'Pending'
+      ? 'Pending'
+      : 'Lunas'
+    : 'Lunas';
 
   const liveSettings = dbState.storeSettings;
   const liveCashierName =
@@ -226,31 +266,53 @@ export async function createTransaction(payload) {
   const liveCashierId =
     dbState.profile?.id || OUTLET_CASHIER_SESSION.cashierId;
 
+  const isIncome = payload.type !== 'expense';
+  const discountAmount = Math.max(
+    0,
+    Math.round(Number(payload.discountAmount) || 0),
+  );
   const totalNumericAmount = Math.max(0, Math.round(Number(payload.amount) || 0));
+  const qty = isIncome && Number(payload.qty) > 0 ? Math.round(Number(payload.qty)) : null;
+  const unitPrice =
+    isIncome && Number(payload.unitPrice) > 0 ? Math.round(Number(payload.unitPrice)) : null;
+  const subtotalNumeric =
+    qty && unitPrice ? qty * unitPrice : totalNumericAmount + discountAmount;
+  const cleanRef = String(payload.paymentReference || payload.referenceCode || trimmedReceipt || '').trim() || null;
 
   const draft = {
     id: 'AUTO',
     userId: dbState.activeUserId || null,
+    createdBy: dbState.activeUserId || null,
     cashierId: liveCashierId,
     cashierName: liveCashierName,
     type: payload.type,
     category: payload.category,
     categoryBadgeId: selectedCat?.badgeId || payload.category,
     categoryBadgeEn: selectedCat?.badgeEn || payload.category,
+    menuItemId: isIncome ? payload.menuItemId || payload.menuItems?.[0]?.productId || null : null,
+    productName: isIncome ? payload.productName || payload.menuItems?.[0]?.productName || null : null,
+    qty,
+    unitPrice,
+    discountAmount,
+    discountLabel:
+      discountAmount > 0 && payload.discountLabel
+        ? String(payload.discountLabel).trim()
+        : '',
     amount: totalNumericAmount,
-    subtotalAmount: totalNumericAmount,
+    subtotalAmount: subtotalNumeric,
     totalAmount: totalNumericAmount,
-    paymentMethod: payload.paymentMethod,
-    paymentAccountId: isNonCash ? payload.paymentAccountId : null,
-    paymentChannelId: nonCashMeta?.paymentChannelId || null,
-    paymentReference: isNonCash
-      ? String(payload.paymentReference || trimmedReceipt || '').trim() || null
-      : null,
-    paymentStatus: isNonCash ? digitalPaymentStatus : 'paid',
-    settlementStatus: isNonCash ? 'settled' : null,
+    channel: isIncome ? payload.channel || 'Toko Fisik' : null,
+    paymentMethod: canonicalMethod,
+    bankAccount: isTransfer ? nonCashMeta?.bankCode || null : null,
+    paymentAccountId: isTransfer ? payload.paymentAccountId || null : null,
+    paymentChannelId: isTransfer ? nonCashMeta?.paymentChannelId || null : null,
+    paymentReference: !isCash ? cleanRef : null,
+    referenceCode: !isCash ? cleanRef : null,
+    paymentStatus: paymentStatusLabel,
+    settlementStatus: !isCash ? (paymentStatusLabel === 'Pending' ? 'pending' : 'settled') : null,
     paymentDestinationLabel: nonCashMeta?.destinationLabel || null,
     paymentLabel: resolvePaymentLabel(
-      payload.paymentMethod,
+      canonicalMethod,
       payload.paymentAccountId,
     ),
     transactionDate: isoTransactionDate,
@@ -261,7 +323,7 @@ export async function createTransaction(payload) {
     customerName: String(payload.customerName ?? '').trim(),
     notes: String(payload.notes ?? '').trim(),
     menuItems: Array.isArray(payload.menuItems) ? payload.menuItems : [],
-    status: digitalPaymentStatus === 'pending' ? 'pending' : 'completed',
+    status: paymentStatusLabel === 'Pending' ? 'pending' : 'completed',
     auditTrail: [
       {
         action: 'created',
@@ -272,6 +334,7 @@ export async function createTransaction(payload) {
       },
     ],
     isDemoSeed: false,
+    isHistoricalImport: false,
   };
 
   const { data, error } = await client
@@ -291,6 +354,110 @@ export async function createTransaction(payload) {
   }
 
   let created = mapTransactionFromDb(data);
+
+  // Otomatis kurangi stok produk pada menu_items jika stok dilacak, serta catat mutasi stok
+  let productStockMutation = null;
+  if (created.type === 'income' && created.status === 'completed') {
+    const soldLines =
+      Array.isArray(created.menuItems) && created.menuItems.length > 0
+        ? created.menuItems
+        : created.menuItemId
+          ? [
+              {
+                productId: created.menuItemId,
+                productName: created.productName,
+                quantity: created.qty || 1,
+              },
+            ]
+          : [];
+
+    for (const line of soldLines) {
+      const targetProd = (dbState.products || []).find(
+        (p) =>
+          (line.productId && p.id === line.productId) ||
+          (line.productName &&
+            p.name?.toLowerCase() === String(line.productName).toLowerCase()),
+      );
+      const soldQty = Math.max(0, Math.round(Number(line.quantity) || 0));
+      if (!targetProd || soldQty <= 0) continue;
+
+      const hasTrackedStock =
+        targetProd.trackStock ||
+        (targetProd.stockQty !== null && targetProd.stockQty !== undefined);
+      const nextMonthlySold = Math.max(0, Number(targetProd.monthlySold || 0) + soldQty);
+      const updatePatch = {
+        monthly_sold: nextMonthlySold,
+        updated_by: created.cashierName || 'Kasir',
+      };
+
+      if (hasTrackedStock) {
+        const beforeStock = Math.max(0, Number(targetProd.stockQty || 0));
+        const safeDeduct = Math.min(beforeStock, soldQty);
+        const afterStock = Math.max(0, beforeStock - safeDeduct);
+        updatePatch.stock_qty = afterStock;
+
+        try {
+          const movPayload = mapStockMovementToDb({
+            id: `STK-PRD-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+            inventoryItemId: null,
+            menuItemId: targetProd.id,
+            itemName: targetProd.name,
+            type: 'sale_out',
+            quantity: safeDeduct,
+            unit: 'pcs',
+            stockBefore: beforeStock,
+            stockAfter: afterStock,
+            reason: `Penjualan POS (${created.invoiceNumber || created.id})`,
+            referenceId: created.id,
+            createdBy: created.cashierName || 'Kasir',
+            createdAt: nowIso,
+          });
+          const { data: movRow } = await client
+            .from('stock_movements')
+            .insert(movPayload)
+            .select('*')
+            .maybeSingle();
+          if (movRow) {
+            const mappedMov = mapStockMovementFromDb(movRow);
+            dbState.stockMovements = [mappedMov, ...(dbState.stockMovements || [])];
+            emitDataSync('stockMovements');
+          }
+          productStockMutation = {
+            productId: targetProd.id,
+            productName: targetProd.name,
+            beforeStock,
+            afterStock,
+            deducted: safeDeduct,
+          };
+        } catch {
+          // Keep product sale committed even if movement log insert fails.
+        }
+      }
+
+      try {
+        const { data: prodRow } = await client
+          .from('menu_items')
+          .update(updatePatch)
+          .eq('id', targetProd.id)
+          .select('*')
+          .maybeSingle();
+        if (prodRow) {
+          const updatedProd = mapProductFromDb(prodRow);
+          dbState.products = (dbState.products || []).map((p) =>
+            p.id === updatedProd.id ? updatedProd : p,
+          );
+          emitDataSync('products');
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(
+              new CustomEvent(PRODUCTS_UPDATED_EVENT, { detail: dbState.products }),
+            );
+          }
+        }
+      } catch {
+        // Ignore non-fatal menu counter update errors.
+      }
+    }
+  }
 
   let inventoryDeduction = { skipped: true };
   if (
@@ -322,6 +489,7 @@ export async function createTransaction(payload) {
   const nextList = sortByNewest([created, ...currentList]);
   dbState.transactions = nextList;
   emitDataSync('transactions');
+  emitDataSync('cashRegister');
 
   // Notifikasi "Transaksi Tercatat" / "Menunggu Verifikasi" dipicu otomatis oleh trigger PostgreSQL store_notifications.
 
@@ -329,6 +497,7 @@ export async function createTransaction(payload) {
     transaction: created,
     transactions: nextList,
     inventoryDeduction,
+    productStockMutation,
     endpoint: TRANSACTION_API_ENDPOINTS.CREATE_TRANSACTION,
   };
 }
@@ -371,9 +540,11 @@ export async function updateTransaction(
   const isoTransactionDate = toWibIsoString(payload.transactionDate);
   const nowIso = toWibIsoString();
   const nextAmount = Math.round(Number(payload.amount));
-  const nextPaymentMethod = payload.paymentMethod || target.paymentMethod;
+  const nextPaymentMethod = normalizePaymentMethodCanonical(
+    payload.paymentMethod || target.paymentMethod,
+  );
   const nextPaymentAccountId =
-    nextPaymentMethod === 'non_cash' ? payload.paymentAccountId : null;
+    nextPaymentMethod === 'Transfer' ? payload.paymentAccountId : null;
   const nextPaymentLabel = resolvePaymentLabel(
     nextPaymentMethod,
     nextPaymentAccountId,

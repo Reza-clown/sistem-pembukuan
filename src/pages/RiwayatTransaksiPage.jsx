@@ -47,6 +47,8 @@ import {
   sortTransactions,
 } from '../utils/transactionFilters';
 import { getWibDateKey } from '../utils/transactionValidation';
+import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
+import { normalizeTransactionDiscount } from '../lib/supabaseMappers';
 
 function HistoryPageSkeleton({ label }) {
   return (
@@ -172,7 +174,7 @@ export default function RiwayatTransaksiPage({
   const [filterSearch, setFilterSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
-  const [period, setPeriod] = useState('month');
+  const [period, setPeriod] = useState('all');
   const [customStartDate, setCustomStartDate] = useState(() =>
     getWibDateKey(new Date()),
   );
@@ -203,7 +205,24 @@ export default function RiwayatTransaksiPage({
   }, []);
 
   useEffect(() => {
+    const syncLedger = (event) => {
+      const scope = event?.detail?.scope;
+      if (!scope || scope === 'transactions' || scope === 'all' || scope === 'reset') {
+        setTransactions(getRecentTransactions());
+        setNotifications(getSharedNotifications());
+      }
+    };
+    window.addEventListener(DATA_SYNC_EVENT, syncLedger);
+    void fetchTransactionLedger()
+      .then((res) => {
+        if (res?.transactions) {
+          setTransactions(res.transactions);
+        }
+      })
+      .catch(() => {});
+
     return () => {
+      window.removeEventListener(DATA_SYNC_EVENT, syncLedger);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
   }, []);
@@ -268,11 +287,14 @@ export default function RiwayatTransaksiPage({
   );
 
   const activePeriodMeta = useMemo(
-    () => periodOptions.find((opt) => opt.id === period) || periodOptions[3],
+    () => periodOptions.find((opt) => opt.id === period) || periodOptions[0],
     [periodOptions, period],
   );
 
   const periodShortLabel = useMemo(() => {
+    if (period === 'all') return isId ? 'SEMUA PERIODE' : 'ALL PERIODS';
+    if (period === 'year_2026') return isId ? 'TAHUN 2026' : 'YEAR 2026';
+    if (period === 'year_2025') return isId ? 'TAHUN 2025' : 'YEAR 2025';
     if (period === 'month') return isId ? 'BULAN INI' : 'THIS MONTH';
     if (period === 'last_month') return isId ? 'BULAN LALU' : 'LAST MONTH';
     if (period === 'today') return isId ? 'HARI INI' : 'TODAY';
@@ -344,7 +366,7 @@ export default function RiwayatTransaksiPage({
   const hasActiveFilters = Boolean(
     filterSearch.trim() ||
       typeFilter !== 'all' ||
-      period !== 'month' ||
+      period !== 'all' ||
       paymentFilter !== 'all' ||
       sortBy !== 'newest',
   );
@@ -353,7 +375,7 @@ export default function RiwayatTransaksiPage({
     setFilterSearch('');
     setDebouncedSearch('');
     setTypeFilter('all');
-    setPeriod('month');
+    setPeriod('all');
     setCustomStartDate(getWibDateKey(new Date()));
     setCustomEndDate(getWibDateKey(new Date()));
     setPaymentFilter('all');
@@ -432,8 +454,18 @@ export default function RiwayatTransaksiPage({
         ? trx.categoryBadgeId || trx.category
         : trx.categoryBadgeEn || trx.category;
 
+    const discountInfo = normalizeTransactionDiscount(trx);
+
     setReceiptModalState({
-      data: trx,
+      data: {
+        ...trx,
+        subtotalAmount: discountInfo.subtotal,
+        subtotal: discountInfo.subtotal,
+        discountAmount: discountInfo.discountAmount,
+        discountLabel: discountInfo.discountLabel || '',
+        totalAmount: discountInfo.finalAmount,
+        amount: discountInfo.finalAmount,
+      },
       categoryLabel,
     });
   };

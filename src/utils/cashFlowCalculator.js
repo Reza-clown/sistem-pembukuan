@@ -50,11 +50,12 @@ export function calculateCashFlowStatement({
   for (const trx of transactions) {
     if (trx.isDemoSeed || trx.status === 'cancelled') continue;
     const amt = Math.max(0, Math.round(Number(trx.amount) || 0));
+    const isCash = trx.paymentMethod === 'Tunai' || trx.paymentMethod === 'cash';
     if (trx.type === 'income') {
-      if (trx.paymentMethod === 'cash') liveCashIncome += amt;
+      if (isCash) liveCashIncome += amt;
       else liveNonCashIncome += amt;
     } else {
-      if (trx.paymentMethod === 'cash') liveCashExpense += amt;
+      if (isCash) liveCashExpense += amt;
       else liveNonCashExpense += amt;
     }
   }

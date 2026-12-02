@@ -15,10 +15,11 @@ import {
   RotateCcw,
   SearchX,
   SlidersHorizontal,
+  Trash2,
   UtensilsCrossed,
 } from 'lucide-react';
 import { formatRupiah } from '../../utils/currency';
-import { ProductThumbnail } from '../dashboard/CulinaryIcons';
+import { ItemInitialBadge } from '../dashboard/CulinaryIcons';
 
 function getPageNumbers(currentPage, totalPages) {
   if (totalPages <= 1) return [1];
@@ -98,6 +99,7 @@ export default function InventoryTable({
   onEditItem,
   onDuplicateProduct,
   onToggleStatus,
+  onDeleteProduct,
   onManageRecipe,
   onSimulateHpp,
   onAdjustStock,
@@ -314,7 +316,11 @@ export default function InventoryTable({
                           title={row.name}
                           className="flex w-full items-center gap-2.5 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                         >
-                          <ProductThumbnail iconKey={row.iconKey} size="sm" />
+                          <ItemInitialBadge
+                            name={row.name}
+                            tone={row.kind === 'menu' ? 'menu' : row.kind === 'packaging' ? 'packaging' : 'raw_material'}
+                            size="sm"
+                          />
                           <span className="truncate text-xs font-bold text-[var(--app-text-primary)] transition-colors group-hover:text-[var(--app-primary-accent)]">
                             {row.name}
                           </span>
@@ -450,7 +456,11 @@ export default function InventoryTable({
                       onClick={() => onViewDetail(row)}
                       className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                     >
-                      <ProductThumbnail iconKey={row.iconKey} size="sm" />
+                      <ItemInitialBadge
+                        name={row.name}
+                        tone={row.kind === 'menu' ? 'menu' : row.kind === 'packaging' ? 'packaging' : 'raw_material'}
+                        size="sm"
+                      />
                       <div className="min-w-0">
                         <p className="truncate text-sm font-extrabold text-[var(--app-text-primary)]">
                           {row.name}
@@ -719,6 +729,22 @@ export default function InventoryTable({
                           : 'Reactivate Item'}
                     </span>
                   </button>
+
+                  {openMenuState.row.kind === 'menu' && onDeleteProduct && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        const target = openMenuState.row.raw;
+                        setOpenMenuState(null);
+                        onDeleteProduct(target);
+                      }}
+                      className="mt-0.5 flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-[var(--app-danger-text)] transition-colors hover:bg-[var(--app-danger-bg)]"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      <span>{isId ? 'Hapus Permanen' : 'Delete Permanently'}</span>
+                    </button>
+                  )}
                 </div>
               )}
             </div>

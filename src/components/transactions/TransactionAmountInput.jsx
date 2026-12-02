@@ -6,6 +6,7 @@ import { formatThousandDots, parseRupiahInput } from '../../utils/currency';
 export default function TransactionAmountInput({
   amount,
   onChangeAmount,
+  onClearAmount,
   flowType,
   error,
   lang,
@@ -112,7 +113,7 @@ export default function TransactionAmountInput({
         {amount > 0 && (
           <button
             type="button"
-            onClick={() => onChangeAmount(0)}
+            onClick={() => (onClearAmount ? onClearAmount() : onChangeAmount(0))}
             aria-label={copy.clearAmountLabel}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--tx-border)] bg-[var(--tx-surface-secondary)] text-[var(--tx-text-secondary)] transition-colors hover:bg-[var(--tx-border)] hover:text-[var(--tx-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)]"
           >
@@ -131,19 +132,21 @@ export default function TransactionAmountInput({
         </p>
       )}
 
-      {/* Quick additive nominal buttons */}
-      <div className="mt-2.5 flex flex-wrap items-center gap-2">
-        {AMOUNT_PRESETS.additive.map((preset) => (
-          <button
-            key={preset.value}
-            type="button"
-            onClick={() => handleAddPreset(preset.value)}
-            className="min-h-[32px] rounded-xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)] px-3 py-1 text-xs font-semibold text-[var(--tx-text-primary)] transition-colors hover:border-[var(--tx-primary)] hover:text-[var(--tx-primary-accent)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] tabular-nums"
-          >
-            {lang === 'ID' ? preset.labelId : preset.labelEn}
-          </button>
-        ))}
-      </div>
+      {/* Quick additive nominal buttons (Expense mode / when enabled) */}
+      {!isIncome && (
+        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+          {AMOUNT_PRESETS.additive.map((preset) => (
+            <button
+              key={preset.value}
+              type="button"
+              onClick={() => handleAddPreset(preset.value)}
+              className="min-h-[32px] rounded-xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)] px-3 py-1 text-xs font-semibold text-[var(--tx-text-primary)] transition-colors hover:border-[var(--tx-primary)] hover:text-[var(--tx-primary-accent)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] tabular-nums"
+            >
+              {lang === 'ID' ? preset.labelId : preset.labelEn}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

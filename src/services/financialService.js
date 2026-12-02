@@ -52,7 +52,7 @@ export function getBaseFinancialAccounts() {
 }
 
 export async function fetchFinancialOverview(params = {}) {
-  await hydrateWorkspaceData({ force: true });
+  await hydrateWorkspaceData({ force: true, includeAllTransactions: true });
   return {
     sourceMode: 'supabase',
     endpoint: FINANCIAL_API_ENDPOINTS.SUMMARY,

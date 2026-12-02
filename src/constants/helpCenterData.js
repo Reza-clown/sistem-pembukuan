@@ -522,7 +522,7 @@ export const HELP_CENTER_COPY = {
     restoreViewBtn: 'Restore View',
     openTicketEmptyBtn: 'Create Ticket',
     footerBrand: 'Pumpkinutfood Finance',
-    footerCopyright: 'Â© 2026. Operations Help Center.',
+    footerCopyright: '© 2026. Operations Help Center.',
     footerUsage: 'Guide',
     footerPrivacy: 'Privacy',
     footerContact: 'Contact Admin',

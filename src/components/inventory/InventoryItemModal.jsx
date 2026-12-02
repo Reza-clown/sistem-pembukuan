@@ -14,7 +14,7 @@ import {
 } from '../../utils/inventoryCalculations';
 import { calculateLiveRecipeCost } from '../../services/recipeService';
 import { formatWibDateTimeDisplay, getWibDateKey } from '../../utils/transactionValidation';
-import { ProductThumbnail } from '../dashboard/CulinaryIcons';
+import { ItemInitialBadge } from '../dashboard/CulinaryIcons';
 import InventoryModalShell from './InventoryModalShell';
 
 const MOVEMENT_LABELS = {
@@ -345,8 +345,9 @@ export default function InventoryItemModal({
         {/* Top Summary Card */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4">
           <div className="flex items-center gap-3">
-            <ProductThumbnail
-              iconKey={selectedRow.iconKey}
+            <ItemInitialBadge
+              name={selectedRow.name}
+              tone={isMenu ? 'menu' : selectedRow.kind === 'packaging' ? 'packaging' : 'raw_material'}
               size={isMenu ? 'lg' : 'md'}
             />
             <div>

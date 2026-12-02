@@ -100,11 +100,13 @@ export async function createProduct(
       )
     : Math.max(0, Math.round(Number(payload.hpp) || 0));
 
+  const resolvedCat = String(payload.category || payload.categoryId || '').trim();
   const draft = {
     id: 'AUTO',
     name: String(payload.name).trim(),
     type: 'menu',
-    categoryId: payload.categoryId,
+    category: resolvedCat,
+    categoryId: resolvedCat,
     description: String(payload.description ?? '').trim(),
     sellingPrice: Math.max(0, Math.round(Number(payload.sellingPrice))),
     hpp: calculatedHpp,
@@ -113,9 +115,8 @@ export async function createProduct(
     isActive: payload.salesType !== 'inactive' && payload.isActive !== false,
     isNewThisMonth: true,
     monthlySold: 0,
-    catalogOrder: 1,
+    catalogOrder: Math.max(1, currentProducts.length + 1),
     recipeId: null,
-    iconKey: payload.iconKey || 'pie',
     createdBy: actor,
     history: [
       {
@@ -291,17 +292,18 @@ export async function updateProduct(
         : 'Menu product details updated.',
   };
 
+  const resolvedCat = String(merged.category || merged.categoryId || '').trim();
   const draft = {
     ...target,
     name: String(merged.name).trim(),
-    categoryId: merged.categoryId,
+    category: resolvedCat,
+    categoryId: resolvedCat,
     description: String(merged.description ?? '').trim(),
     sellingPrice: nextPrice,
     previousHpp: target.hpp !== nextHpp ? target.hpp : target.previousHpp,
     hpp: nextHpp,
     salesType: nextSalesType,
     isActive: nextIsActive,
-    iconKey: merged.iconKey || target.iconKey,
     updatedBy: actor,
     history: [historyEntry, ...(target.history || [])],
   };
@@ -504,6 +506,29 @@ export async function deleteProduct(productId) {
   const target = currentProducts.find((p) => p.id === productId);
   if (!target) {
     throw new Error('Produk menu tidak ditemukan.');
+  }
+
+  const protectedHistoricalNames = new Set([
+    'brownies',
+    'eggroll',
+    'kecimpring',
+    'opak',
+    'stik',
+  ]);
+  const isLinkedToTransactions = (dbState.transactions || []).some(
+    (trx) =>
+      trx.menuItemId === productId ||
+      (Array.isArray(trx.menuItems) &&
+        trx.menuItems.some((item) => item.productId === productId)),
+  );
+
+  if (
+    protectedHistoricalNames.has(String(target.name || '').trim().toLowerCase()) ||
+    isLinkedToTransactions
+  ) {
+    throw new Error(
+      `Produk "${target.name}" terhubung dengan histori transaksi database dan tidak boleh dihapus permanen. Gunakan Nonaktifkan / Arsip agar relasi data tetap utuh.`,
+    );
   }
 
   const { error } = await client

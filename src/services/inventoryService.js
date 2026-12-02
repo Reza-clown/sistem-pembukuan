@@ -52,7 +52,26 @@ export function getCustomInventoryCategories() {
 }
 
 export function getAllInventoryCategories() {
-  return [...INVENTORY_CATEGORIES, ...getCustomInventoryCategories()];
+  const baseAndCustom = [...INVENTORY_CATEGORIES, ...getCustomInventoryCategories()];
+  const seenIds = new Set(baseAndCustom.map((c) => String(c.id).toLowerCase()));
+  const dynamicFromProducts = [];
+
+  for (const prod of dbState.products || []) {
+    const rawCat = String(prod.category || prod.categoryId || '').trim();
+    if (!rawCat) continue;
+    const key = rawCat.toLowerCase();
+    if (seenIds.has(key)) continue;
+    seenIds.add(key);
+    dynamicFromProducts.push({
+      id: rawCat,
+      group: 'menu',
+      labelId: rawCat,
+      labelEn: rawCat,
+      isCustom: true,
+    });
+  }
+
+  return [...baseAndCustom, ...dynamicFromProducts];
 }
 
 export function addCustomInventoryCategory(group, labelId, labelEn = labelId) {

@@ -22,6 +22,7 @@ function createInitialDbState() {
   return {
     hydrated: false,
     hydrating: false,
+    allTransactionsHydrated: false,
     lastHydratedAt: null,
     lastError: null,
     activeUserId: null,
@@ -47,8 +48,66 @@ function createInitialDbState() {
     helpPreferences: { bookmarkedIds: [], feedbackVotes: {} },
     dailyChecklist: { date: '', completedIds: [] },
     notifications: [],
+    monthlySummary: [],
     auditLogs: [],
   };
+}
+
+export async function fetchRecentTransactionsFromSupabase(client, limit = 50) {
+  const res = await client
+    .from('transactions')
+    .select('*')
+    .order('transaction_date', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(limit);
+
+  if (res.error) {
+    return { data: null, error: res.error };
+  }
+
+  return { data: res.data || [], error: null };
+}
+
+export async function fetchAllTransactionsFromSupabase(client) {
+  const pageSize = 1000;
+  const firstRes = await client
+    .from('transactions')
+    .select('*', { count: 'exact' })
+    .order('transaction_date', { ascending: false })
+    .order('id', { ascending: false })
+    .range(0, pageSize - 1);
+
+  if (firstRes.error) {
+    return { data: null, error: firstRes.error };
+  }
+
+  const allRows = [...(firstRes.data || [])];
+  const totalCount = Number(firstRes.count ?? allRows.length);
+
+  if (totalCount > pageSize && allRows.length === pageSize) {
+    const pagePromises = [];
+    for (let from = pageSize; from < totalCount; from += pageSize) {
+      pagePromises.push(
+        client
+          .from('transactions')
+          .select('*')
+          .order('transaction_date', { ascending: false })
+          .order('id', { ascending: false })
+          .range(from, Math.min(totalCount - 1, from + pageSize - 1)),
+      );
+    }
+    const extraResults = await Promise.all(pagePromises);
+    for (const res of extraResults) {
+      if (res.error) {
+        return { data: null, error: res.error };
+      }
+      if (Array.isArray(res.data)) {
+        allRows.push(...res.data);
+      }
+    }
+  }
+
+  return { data: allRows, error: null };
 }
 
 export const dbState = createInitialDbState();
@@ -87,6 +146,13 @@ export function resetWorkspaceCache() {
     dbState[key] = fresh[key];
   });
   inFlightHydration = null;
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.removeItem('pumpkinut_outlet_settings_v1');
+    } catch {
+      // Ignore storage access errors.
+    }
+  }
   emitDataSync('reset');
 }
 
@@ -203,15 +269,21 @@ export async function persistNotificationToDb(notification) {
 export async function hydrateWorkspaceData({
   force = false,
   userId = null,
+  includeAllTransactions = false,
 } = {}) {
   if (!supabase) {
     return dbState;
   }
 
   const targetUserId = userId || dbState.activeUserId;
-  const requestKey = `${targetUserId || 'anon'}::single-store`;
+  const requestKey = `${targetUserId || 'anon'}::single-store::${includeAllTransactions ? 'full' : 'lite'}`;
 
-  if (!force && dbState.hydrated && !inFlightHydration) {
+  if (
+    !force &&
+    dbState.hydrated &&
+    (!includeAllTransactions || dbState.allTransactionsHydrated) &&
+    !inFlightHydration
+  ) {
     return dbState;
   }
   if (inFlightHydration && (!force || inFlightHydrationKey === requestKey)) {
@@ -247,6 +319,7 @@ export async function hydrateWorkspaceData({
         auditRes,
         profilesRes,
         accessAuditRes,
+        monthlySummaryRes,
       ] = await withSyncTimeout(
         Promise.all([
           client.from('store_settings').select('*').eq('id', 1).maybeSingle(),
@@ -273,11 +346,9 @@ export async function hydrateWorkspaceData({
             .from('transaction_categories')
             .select('*')
             .order('created_at', { ascending: true }),
-          client
-            .from('transactions')
-            .select('*')
-            .order('transaction_date', { ascending: false })
-            .limit(500),
+          includeAllTransactions
+            ? fetchAllTransactionsFromSupabase(client)
+            : fetchRecentTransactionsFromSupabase(client, 50),
           client.from('cash_register_shifts').select('*').limit(1).maybeSingle(),
           client
             .from('financial_adjustments')
@@ -324,8 +395,13 @@ export async function hydrateWorkspaceData({
             .order('created_at', { ascending: false })
             .limit(200)
             .then((res) => (res.error ? { data: [], error: null } : res)),
+          client
+            .from('monthly_finance_summary')
+            .select('*')
+            .order('periode', { ascending: true })
+            .then((res) => (res.error ? { data: [], error: null } : res)),
         ]),
-        15000,
+        30000,
         'memuat data workspace',
       );
 
@@ -351,6 +427,16 @@ export async function hydrateWorkspaceData({
       dbState.storeSettings = storeSettingsRes.data
         ? mapStoreSettingsFromDb(storeSettingsRes.data)
         : null;
+      if (dbState.storeSettings && typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem(
+            'pumpkinut_outlet_settings_v1',
+            JSON.stringify(dbState.storeSettings),
+          );
+        } catch {
+          // Ignore storage quota errors.
+        }
+      }
       dbState.roles = (rolesRes.data || [])
         .map(mapRoleFromDb)
         .filter((r) => r.id === 'owner' || r.id === 'cashier');
@@ -448,6 +534,9 @@ export async function hydrateWorkspaceData({
         : { date: todayIso, completedIds: [] };
 
       dbState.notifications = (notifRes.data || []).map(mapNotificationFromDb);
+      dbState.monthlySummary = Array.isArray(monthlySummaryRes?.data)
+        ? monthlySummaryRes.data
+        : [];
       dbState.auditLogs = (auditRes.data || []).map(mapAuditLogFromDb);
       dbState.profiles = Array.isArray(profilesRes?.data) ? profilesRes.data : [];
       dbState.accessAuditLogs = Array.isArray(accessAuditRes?.data)
@@ -464,6 +553,9 @@ export async function hydrateWorkspaceData({
         : [];
 
       dbState.hydrated = true;
+      if (includeAllTransactions) {
+        dbState.allTransactionsHydrated = true;
+      }
       dbState.lastHydratedAt = new Date().toISOString();
       emitDataSync('all');
       return dbState;

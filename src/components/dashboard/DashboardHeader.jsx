@@ -15,8 +15,11 @@ export default function DashboardHeader({
   const [periodMenuOpen, setPeriodMenuOpen] = useState(false);
   const dropdownRef = useRef(null);
 
+  const normalizedPeriodId = period === 'year' ? 'year_2026' : period;
   const selectedPeriod =
-    PERIOD_OPTIONS.find((item) => item.id === period) || PERIOD_OPTIONS[3];
+    PERIOD_OPTIONS.find((item) => item.id === normalizedPeriodId) ||
+    PERIOD_OPTIONS.find((item) => item.id === 'year_2026') ||
+    PERIOD_OPTIONS[0];
   const selectedLabel =
     lang === 'ID' ? selectedPeriod.labelId : selectedPeriod.labelEn;
 
@@ -47,7 +50,7 @@ export default function DashboardHeader({
       aria-label={lang === 'ID' ? 'Header Ringkasan' : 'Summary Header'}
       className="relative z-20 mb-7 flex flex-col gap-5 sm:mb-8 lg:flex-row lg:items-center lg:justify-between"
     >
-      <div className="min-w-0 bo-rise" style={{ '--i': 0 }}>
+      <div className="min-w-0 anim-fade-in">
         <h1 className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] sm:text-[28px]">
           {copy.greeting}
         </h1>
@@ -56,7 +59,7 @@ export default function DashboardHeader({
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 bo-rise" style={{ '--i': 1 }}>
+      <div className="flex flex-wrap items-center gap-3 anim-fade-in">
         <div ref={dropdownRef} className="relative">
           <button
             type="button"
@@ -91,7 +94,7 @@ export default function DashboardHeader({
             >
               {PERIOD_OPTIONS.map((option) => {
                 const label = lang === 'ID' ? option.labelId : option.labelEn;
-                const isSelected = option.id === period;
+                const isSelected = option.id === normalizedPeriodId;
                 return (
                   <li key={option.id} role="option" aria-selected={isSelected}>
                     <button

@@ -1,11 +1,17 @@
 import React from 'react';
 import { Building2 } from 'lucide-react';
-import { NON_CASH_ACCOUNTS, PAYMENT_METHODS } from '../../constants/transactionData';
+import {
+  NON_CASH_ACCOUNTS,
+  PAYMENT_METHODS,
+  SALES_CHANNELS,
+} from '../../constants/transactionData';
 
 export default function PaymentMethodSelector({
+  flowType = 'income',
+  channel = 'Toko Fisik',
   paymentMethod,
   paymentAccountId,
-  paymentStatus = 'confirmed',
+  paymentStatus = 'Lunas',
   paymentReference = '',
   onChangeMethod,
   onChangeAccount,
@@ -15,6 +21,22 @@ export default function PaymentMethodSelector({
   lang,
   copy,
 }) {
+  const isIncome = flowType === 'income';
+  const activeChannelMeta = SALES_CHANNELS.find((ch) => ch.id === channel);
+
+  const visibleMethods = PAYMENT_METHODS.filter((method) => {
+    if (!isIncome) {
+      return !method.incomeOnly;
+    }
+    if (activeChannelMeta?.allowedPaymentMethods?.length) {
+      return activeChannelMeta.allowedPaymentMethods.includes(method.id);
+    }
+    return true;
+  });
+
+  const isTransfer = paymentMethod === 'Transfer' || paymentMethod === 'non_cash';
+  const isShopee = paymentMethod === 'ShopeePay/Transfer Shopee';
+
   return (
     <div>
       <span
@@ -27,9 +49,15 @@ export default function PaymentMethodSelector({
       <div
         role="radiogroup"
         aria-labelledby="payment-method-group-label"
-        className="grid grid-cols-2 gap-2.5"
+        className={`grid gap-2.5 ${
+          visibleMethods.length === 1
+            ? 'grid-cols-1'
+            : visibleMethods.length === 2
+              ? 'grid-cols-2'
+              : 'grid-cols-1 sm:grid-cols-3'
+        }`}
       >
-        {PAYMENT_METHODS.map((method) => {
+        {visibleMethods.map((method) => {
           const isSelected = paymentMethod === method.id;
           const label = lang === 'ID' ? method.labelId : method.labelEn;
 
@@ -52,7 +80,7 @@ export default function PaymentMethodSelector({
         })}
       </div>
 
-      {paymentMethod === 'non_cash' && (
+      {isTransfer && (
         <div className="anim-pop-in mt-3 rounded-2xl border border-[var(--tx-info-border)] bg-[var(--tx-info-bg)] p-3.5">
           <label
             htmlFor="payment-account-select"
@@ -95,12 +123,12 @@ export default function PaymentMethodSelector({
                   </label>
                   <select
                     id="digital-payment-status-select"
-                    value={paymentStatus}
+                    value={paymentStatus === 'pending' || paymentStatus === 'Pending' ? 'pending' : 'Lunas'}
                     onChange={(e) => onChangePaymentStatus(e.target.value)}
                     className="min-h-[38px] w-full rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--tx-text-primary)] focus:border-[var(--tx-primary-accent)] focus:outline-none"
                   >
-                    <option value="confirmed">
-                      {lang === 'ID' ? 'Lunas' : 'Confirmed'}
+                    <option value="Lunas">
+                      {lang === 'ID' ? 'Lunas' : 'Paid'}
                     </option>
                     <option value="pending">
                       {lang === 'ID' ? 'Pending' : 'Pending'}
@@ -134,6 +162,34 @@ export default function PaymentMethodSelector({
             <p role="alert" className="mt-1.5 text-xs font-semibold text-[var(--tx-danger-text)]">
               {error}
             </p>
+          )}
+        </div>
+      )}
+
+      {isShopee && (
+        <div className="anim-pop-in mt-3 rounded-2xl border border-[var(--tx-primary-border)] bg-[var(--tx-primary-light)]/50 p-3 text-xs text-[var(--tx-text-primary)]">
+          <p className="font-bold">
+            {lang === 'ID'
+              ? 'Settlement otomatis melalui saldo penjual ShopeePay / Transfer Shopee.'
+              : 'Auto-settled via Shopee seller balance / ShopeePay transfer.'}
+          </p>
+          {onChangePaymentReference && (
+            <div className="mt-2">
+              <label
+                htmlFor="shopee-payment-ref-input"
+                className="mb-1 block text-[11px] font-bold text-[var(--tx-text-secondary)]"
+              >
+                {lang === 'ID' ? 'No. Pesanan Shopee (Opsional)' : 'Shopee Order Ref (Optional)'}
+              </label>
+              <input
+                id="shopee-payment-ref-input"
+                type="text"
+                value={paymentReference}
+                onChange={(e) => onChangePaymentReference(e.target.value)}
+                placeholder="SHP-261201-001"
+                className="min-h-[38px] w-full rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] focus:border-[var(--tx-primary-accent)] focus:outline-none"
+              />
+            </div>
           )}
         </div>
       )}

@@ -69,8 +69,24 @@ export function getFinancialPeriodOptions(lang = 'ID', referenceDate = new Date(
 
   const curMonthLabel = `${monthNames[month - 1]} ${year}`;
   const prevMonthLabel = `${monthNames[prevMonth - 1]} ${prevYear}`;
+  const uniqueYears = Array.from(new Set([year, 2026, 2025])).sort((a, b) => b - a);
+  const yearOptions = uniqueYears.map((yr) => ({
+    id: `year_${yr}`,
+    label: isId ? `Tahun ${yr}` : `Year ${yr}`,
+    shortLabel: `${yr}`,
+    comparisonLabel: `vs ${yr - 1}`,
+    periodCode: `${yr}`,
+  }));
 
   return [
+    {
+      id: 'all',
+      label: isId ? 'Semua Periode' : 'All Periods',
+      shortLabel: isId ? 'Semua' : 'All',
+      comparisonLabel: isId ? 'seluruh histori' : 'full history',
+      periodCode: '2025-2026',
+    },
+    ...yearOptions,
     {
       id: 'today',
       label: isId ? 'Hari Ini' : 'Today',
@@ -94,7 +110,7 @@ export function getFinancialPeriodOptions(lang = 'ID', referenceDate = new Date(
     },
     {
       id: 'month',
-      label: isId ? `Periode: ${curMonthLabel}` : `Period: ${curMonthLabel}`,
+      label: isId ? `Bulan Ini (${curMonthLabel})` : `This Month (${curMonthLabel})`,
       shortLabel: isId ? 'Bulan Ini' : 'This Month',
       comparisonLabel: isId ? 'vs bln lalu' : 'vs last mo',
       periodCode: `${year}-${pad2(month)}`,
@@ -112,13 +128,6 @@ export function getFinancialPeriodOptions(lang = 'ID', referenceDate = new Date(
       shortLabel: `Q${quarterNum} ${year}`,
       comparisonLabel: isId ? 'vs kuartal lalu' : 'vs last qtr',
       periodCode: `${year}-Q${quarterNum}`,
-    },
-    {
-      id: 'year',
-      label: isId ? `Tahun Ini (${year})` : `This Year (${year})`,
-      shortLabel: `${year}`,
-      comparisonLabel: isId ? `vs ${year - 1}` : `vs ${year - 1}`,
-      periodCode: `${year}`,
     },
     {
       id: 'custom',
@@ -144,12 +153,24 @@ function computeDeltaPercent(currentVal, previousVal) {
 function resolveAccountIdForLiveTransaction(trx) {
   if (!trx) return null;
   if (trx.type === 'income') {
-    if (trx.category === 'package_sales' || trx.category === 'online_sales') {
+    if (
+      trx.channel === 'Shopee' ||
+      trx.channel === 'WhatsApp' ||
+      trx.paymentMethod === 'ShopeePay/Transfer Shopee' ||
+      trx.category === 'package_sales' ||
+      trx.category === 'online_sales'
+    ) {
       return 'ACC-002';
     }
     return 'ACC-001';
   }
   const map = {
+    'Bahan Baku': 'ACC-004',
+    Kemasan: 'ACC-005',
+    'Upah Karyawan': 'ACC-006',
+    'Listrik & Gas': 'ACC-007',
+    'Ongkir & Biaya Platform': 'ACC-009',
+    'Lain-lain': 'ACC-014',
     raw_materials: 'ACC-004',
     packaging: 'ACC-005',
     staff_salary: 'ACC-006',

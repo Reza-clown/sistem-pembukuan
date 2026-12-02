@@ -1,8 +1,20 @@
 import {
   DASHBOARD_DATASETS,
   SALES_CHART_SERIES,
+  getDefaultChartModeForPeriod,
 } from '../constants/dashboardData';
-import { dbState, hydrateWorkspaceData } from '../lib/workspaceSync';
+import {
+  formatSupabaseError,
+  requireSupabaseClient,
+  supabase,
+} from '../lib/supabaseClient';
+import { mapTransactionFromDb } from '../lib/supabaseMappers';
+import {
+  DATA_SYNC_EVENT,
+  dbState,
+  fetchRecentTransactionsFromSupabase,
+  hydrateWorkspaceData,
+} from '../lib/workspaceSync';
 import { getPeriodBounds, getTransactionTimestampMs } from '../utils/transactionFilters';
 import { formatWibTimeOnly, getWibDateKey } from '../utils/transactionValidation';
 import { getRecentTransactions } from './transactionService';
@@ -12,7 +24,267 @@ export const API_ENDPOINTS = {
   SALES: '/api/v1/dashboard/sales',
   TOP_SELLING: '/api/v1/dashboard/top-selling',
   RECENT_TRANSACTIONS: '/api/v1/transactions/recent',
+  ANALYTICS_RPC: 'rpc/get_dashboard_analytics',
 };
+
+const DASHBOARD_CACHE_TTL_MS = 60_000;
+const dashboardAnalyticsCache = new Map();
+const inFlightAnalyticsMap = new Map();
+let analyticsCacheEpoch = 0;
+
+export function invalidateDashboardAnalyticsCache() {
+  analyticsCacheEpoch += 1;
+  dashboardAnalyticsCache.clear();
+  inFlightAnalyticsMap.clear();
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener(DATA_SYNC_EVENT, (event) => {
+    const scope = event?.detail?.scope;
+    if (scope === 'transactions' || scope === 'reset') {
+      invalidateDashboardAnalyticsCache();
+    }
+  });
+}
+
+function getAnalyticsCacheKey(period, chartMode) {
+  const p = period || 'year';
+  const m = chartMode || getDefaultChartModeForPeriod(p);
+  return `${p}::${m}`;
+}
+
+export function getCachedDashboardAnalytics(period = 'year', chartMode = null) {
+  const resolvedPeriod = period || 'year';
+  const resolvedMode = chartMode || getDefaultChartModeForPeriod(resolvedPeriod);
+  const key = getAnalyticsCacheKey(resolvedPeriod, resolvedMode);
+  const entry = dashboardAnalyticsCache.get(key);
+  if (!entry) return null;
+
+  const ageMs = Date.now() - entry.fetchedAt;
+  return {
+    data: entry.data,
+    fetchedAt: entry.fetchedAt,
+    isFresh: ageMs < DASHBOARD_CACHE_TTL_MS,
+    isStale: ageMs >= DASHBOARD_CACHE_TTL_MS,
+  };
+}
+
+function normalizeRpcAnalytics(raw, period, chartMode) {
+  const kpiRaw = raw?.kpi || {};
+  const prevRaw = kpiRaw.previous || null;
+  const rawPoints = Array.isArray(raw?.chart)
+    ? raw.chart
+    : Array.isArray(raw?.chart?.points)
+      ? raw.chart.points
+      : [];
+
+  const points = rawPoints.map((pt) => ({
+    label: String(pt?.label || pt?.period_key || ''),
+    periodKey: String(pt?.period_key || ''),
+    sales: Number(pt?.income) || 0,
+    expense: Number(pt?.expense) || 0,
+    profit: Number(pt?.net_profit) || 0,
+  }));
+
+  const fallbackIncome = points.reduce((acc, pt) => acc + pt.sales, 0);
+  const fallbackProfit = points.reduce((acc, pt) => acc + pt.profit, 0);
+
+  return {
+    sourceMode: 'supabase_rpc',
+    period: raw?.period || period,
+    chartMode: raw?.chart_mode || chartMode,
+    kpi: {
+      totalIncome: Number(kpiRaw.total_income) || 0,
+      totalExpense: Number(kpiRaw.total_expense) || 0,
+      netProfit: Number(kpiRaw.net_profit) || 0,
+      marginPercent: Number(kpiRaw.margin_percent) || 0,
+      incomeTrxCount: Number(kpiRaw.income_trx_count) || 0,
+      expenseTrxCount: Number(kpiRaw.expense_trx_count) || 0,
+      pendingTrxCount: Number(kpiRaw.pending_trx_count) || 0,
+      totalTrxCount: Number(kpiRaw.total_trx_count) || 0,
+      aov: Number(kpiRaw.aov) || 0,
+      previous: prevRaw
+        ? {
+            totalIncome: Number(prevRaw.total_income) || 0,
+            totalExpense: Number(prevRaw.total_expense) || 0,
+            netProfit: Number(prevRaw.net_profit) || 0,
+            incomeTrxCount: Number(prevRaw.income_trx_count) || 0,
+            totalTrxCount: Number(prevRaw.total_trx_count) || 0,
+            incomeChangePercent:
+              prevRaw.income_change_percent != null
+                ? Number(prevRaw.income_change_percent)
+                : null,
+            trxChangePercent:
+              prevRaw.trx_change_percent != null
+                ? Number(prevRaw.trx_change_percent)
+                : null,
+          }
+        : null,
+    },
+    chart: {
+      mode: raw?.chart_mode || chartMode,
+      totalIncome:
+        raw?.chart_total_income != null
+          ? Number(raw.chart_total_income) || 0
+          : fallbackIncome,
+      totalProfit:
+        raw?.chart_total_profit != null
+          ? Number(raw.chart_total_profit) || 0
+          : fallbackProfit,
+      points,
+    },
+  };
+}
+
+export async function fetchDashboardAnalytics({
+  period = 'year',
+  chartMode = null,
+  force = false,
+  signal = null,
+} = {}) {
+  const resolvedPeriod = period || 'year';
+  const resolvedMode = chartMode || getDefaultChartModeForPeriod(resolvedPeriod);
+  const cacheKey = getAnalyticsCacheKey(resolvedPeriod, resolvedMode);
+
+  if (!force) {
+    const cached = getCachedDashboardAnalytics(resolvedPeriod, resolvedMode);
+    if (cached?.isFresh) {
+      return cached.data;
+    }
+  }
+
+  const requestEpoch = analyticsCacheEpoch;
+  if (!force && !signal && inFlightAnalyticsMap.has(cacheKey)) {
+    return inFlightAnalyticsMap.get(cacheKey);
+  }
+
+  const client = requireSupabaseClient();
+  const promise = (async () => {
+    let query = client.rpc('get_dashboard_analytics', {
+      p_period: resolvedPeriod,
+      p_chart_mode: resolvedMode,
+    });
+    if (signal && typeof query?.abortSignal === 'function') {
+      query = query.abortSignal(signal);
+    }
+
+    const { data, error } = await query;
+    if (signal?.aborted) {
+      const abortErr = new Error('Permintaan analitik dashboard dibatalkan.');
+      abortErr.name = 'AbortError';
+      throw abortErr;
+    }
+    if (error) {
+      throw new Error(
+        formatSupabaseError(
+          error,
+          'Gagal memuat ringkasan analitik dashboard dari PostgreSQL.',
+          'Failed to load dashboard analytics from PostgreSQL.',
+        ),
+      );
+    }
+
+    const normalized = normalizeRpcAnalytics(data, resolvedPeriod, resolvedMode);
+    if (requestEpoch === analyticsCacheEpoch) {
+      dashboardAnalyticsCache.set(cacheKey, {
+        data: normalized,
+        fetchedAt: Date.now(),
+      });
+    }
+    return normalized;
+  })().finally(() => {
+    if (inFlightAnalyticsMap.get(cacheKey) === promise) {
+      inFlightAnalyticsMap.delete(cacheKey);
+    }
+  });
+
+  if (!signal) {
+    inFlightAnalyticsMap.set(cacheKey, promise);
+  }
+  return promise;
+}
+
+export async function fetchLatestDashboardTransactions(limit = 10) {
+  if (!supabase) return getRecentTransactions().slice(0, limit);
+  const { data, error } = await fetchRecentTransactionsFromSupabase(supabase, limit);
+  if (error || !Array.isArray(data)) {
+    return getRecentTransactions().slice(0, limit);
+  }
+  const mapped = data.map(mapTransactionFromDb);
+  const existingMap = new Map(
+    (Array.isArray(dbState.transactions) ? dbState.transactions : []).map((t) => [t.id, t]),
+  );
+  mapped.forEach((item) => existingMap.set(item.id, item));
+  dbState.transactions = Array.from(existingMap.values()).sort((a, b) => {
+    const tA = new Date(a.transactionDate || a.createdAt || 0).getTime();
+    const tB = new Date(b.transactionDate || b.createdAt || 0).getTime();
+    if (tB !== tA) return tB - tA;
+    return String(b.id).localeCompare(String(a.id));
+  });
+  return mapped;
+}
+
+export function buildKpiCardsForExport(analytics, lang = 'ID') {
+  if (!analytics?.kpi) return [];
+  const k = analytics.kpi;
+  const isId = lang === 'ID';
+  const expenseRatio =
+    k.totalIncome > 0 ? ((k.totalExpense / k.totalIncome) * 100).toFixed(1) : '0.0';
+  const trxDelta = k.previous?.trxChangePercent;
+  const trxDeltaText =
+    trxDelta != null
+      ? `${trxDelta > 0 ? '+' : ''}${String(trxDelta).replace('.', isId ? ',' : '.')}%`
+      : '0%';
+
+  return [
+    {
+      id: 'revenue',
+      titleId: 'Total Omzet',
+      titleEn: 'Total Revenue',
+      value: k.totalIncome,
+      format: 'currency',
+      change: `${k.incomeTrxCount} trx`,
+      changeEn: `${k.incomeTrxCount} trx`,
+      secondaryId: `Beban ${formatCompactRupiah(k.totalExpense)}`,
+      secondaryEn: `Exp ${formatCompactRupiah(k.totalExpense)}`,
+    },
+    {
+      id: 'net_profit',
+      titleId: 'Laba Bersih',
+      titleEn: 'Net Profit',
+      value: k.netProfit,
+      format: 'currency',
+      change: `${k.marginPercent.toFixed(1).replace('.', isId ? ',' : '.')}%`,
+      changeEn: `${k.marginPercent.toFixed(1)}%`,
+      secondaryId: 'Margin Laba',
+      secondaryEn: 'Profit Margin',
+    },
+    {
+      id: 'expense',
+      titleId: 'Total Pengeluaran',
+      titleEn: 'Total Expenses',
+      value: k.totalExpense,
+      format: 'currency',
+      change: `${isId ? expenseRatio.replace('.', ',') : expenseRatio}%`,
+      changeEn: `${expenseRatio}%`,
+      secondaryId: isId ? 'dari omzet' : 'of revenue',
+      secondaryEn: 'of revenue',
+    },
+    {
+      id: 'transactions',
+      titleId: 'Jumlah Transaksi',
+      titleEn: 'Transactions',
+      value: k.totalTrxCount,
+      format: 'orders',
+      unitId: 'Nota',
+      unitEn: 'Orders',
+      change: trxDeltaText,
+      changeEn: trxDeltaText,
+      secondaryId: k.previous ? 'vs periode lalu' : 'data periode terpilih',
+      secondaryEn: k.previous ? 'vs previous period' : 'selected period',
+    },
+  ];
+}
 
 const integerFormatter = new Intl.NumberFormat('id-ID');
 const decimalFormatterId = new Intl.NumberFormat('id-ID', {
@@ -25,23 +297,26 @@ const decimalFormatterEn = new Intl.NumberFormat('en-US', {
 });
 
 export function formatRupiah(value, withSpace = true) {
-  const numeric = Number(value) || 0;
-  const formatted = integerFormatter.format(Math.round(numeric));
-  return withSpace ? `Rp ${formatted}` : `Rp${formatted}`;
+  const numeric = Math.round(Number(value) || 0);
+  const absFormatted = integerFormatter.format(Math.abs(numeric));
+  const prefix = numeric < 0 ? '-' : '';
+  return withSpace ? `${prefix}Rp ${absFormatted}` : `${prefix}Rp${absFormatted}`;
 }
 
 export function formatCompactRupiah(value) {
   const numeric = Number(value) || 0;
   if (numeric === 0) return 'Rp 0';
-  if (numeric >= 1000000) {
-    const millions = numeric / 1000000;
+  const abs = Math.abs(numeric);
+  const sign = numeric < 0 ? '-' : '';
+  if (abs >= 1000000) {
+    const millions = abs / 1000000;
     const formatted = Number.isInteger(millions)
       ? millions.toString()
       : millions.toFixed(1).replace('.', ',');
-    return `Rp ${formatted}Jt`;
+    return `${sign}Rp ${formatted}Jt`;
   }
-  if (numeric >= 1000) {
-    return `Rp ${Math.round(numeric / 1000)}rb`;
+  if (abs >= 1000) {
+    return `${sign}Rp ${Math.round(abs / 1000)}rb`;
   }
   return formatRupiah(numeric);
 }
@@ -198,7 +473,12 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
   let points = [];
   if (chartRange === '12m') {
     const nowParts = getWibDateKey(new Date()).split('-');
-    const yearNum = Number.parseInt(nowParts[0], 10) || 2026;
+    const yearNum =
+      period === 'year_2025'
+        ? 2025
+        : period === 'year_2026'
+          ? 2026
+          : Number.parseInt(nowParts[0], 10) || 2026;
     const monthLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
     points = monthLabels.map((lbl, idx) => {
       const mKey = `${yearNum}-${String(idx + 1).padStart(2, '0')}`;
@@ -247,6 +527,19 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
     adjustedYMax,
   ];
 
+  const soldCountByProduct = new Map();
+  for (const trx of scopedTrx) {
+    if (trx.type !== 'income') continue;
+    const prodKey = String(
+      trx.menuItemId || trx.productName || trx.menuItems?.[0]?.productId || trx.menuItems?.[0]?.productName || '',
+    )
+      .trim()
+      .toLowerCase();
+    if (!prodKey) continue;
+    const trxQty = Math.max(1, Number(trx.qty || trx.menuItems?.[0]?.quantity || 1));
+    soldCountByProduct.set(prodKey, (soldCountByProduct.get(prodKey) || 0) + trxQty);
+  }
+
   const dbProducts = Array.isArray(dbState.products) ? dbState.products : [];
   const dbRecipes = Array.isArray(dbState.recipes) ? dbState.recipes : [];
   const dbInventory = Array.isArray(dbState.inventoryItems) ? dbState.inventoryItems : [];
@@ -254,9 +547,18 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
     dbProducts.length > 0
       ? [...dbProducts]
           .filter((p) => p.isActive !== false)
-          .sort((a, b) => (Number(b.monthlySold) || 0) - (Number(a.monthlySold) || 0))
+          .map((p) => {
+            const byId = soldCountByProduct.get(String(p.id || '').toLowerCase()) || 0;
+            const byName = soldCountByProduct.get(String(p.name || '').toLowerCase()) || 0;
+            const scopedSold = byId || byName;
+            return {
+              product: p,
+              soldQty: scopedSold > 0 ? scopedSold : Number(p.monthlySold) || 0,
+            };
+          })
+          .sort((a, b) => b.soldQty - a.soldQty)
           .slice(0, 6)
-          .map((p, idx) => {
+          .map(({ product: p, soldQty }, idx) => {
             const linkedRecipe = dbRecipes.find(
               (r) => r.id === p.recipeId || r.productId === p.id,
             );
@@ -278,13 +580,13 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
                   })
                 : false;
 
-            const soldQty = Number(p.monthlySold) || 0;
+            const displaySoldQty = soldQty;
             return {
               id: p.id,
               rank: idx + 1,
               name: p.name,
-              soldDisplay: String(soldQty),
-              soldCount: soldQty,
+              soldDisplay: String(displaySoldQty),
+              soldCount: displaySoldQty,
               unitId: 'Terjual',
               unitEn: 'Sold',
               price: Number(p.sellingPrice) || 0,
@@ -293,7 +595,6 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
               stockStatusEn: hasLowIngredient ? 'Low Stock' : 'In Stock',
               isLowStock: hasLowIngredient,
               highlightOrange: idx === 0,
-              iconKey: p.iconKey || 'pie',
               ingredients: recipeIngredients,
               catalogProduct: p,
             };
@@ -317,8 +618,7 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
       channel:
         trx.type === 'expense'
           ? `Beban Toko (${trx.categoryBadgeId || 'Operasional'})`
-          : 'Kasir POS',
-      iconKey: 'box',
+          : trx.channel || 'Kasir POS',
     };
   });
 

@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { Calculator, RefreshCw } from 'lucide-react';
 import { formatRupiah } from '../../utils/currency';
 import { calculateLiveRecipeCost } from '../../services/recipeService';
-import { ProductThumbnail } from '../dashboard/CulinaryIcons';
+import { ItemInitialBadge } from '../dashboard/CulinaryIcons';
 
 export default function RecipeSimulation({
   products,
@@ -111,9 +111,9 @@ export default function RecipeSimulation({
       <div className="mb-3 border-b border-[var(--app-divider)] pb-3">
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2.5">
-            <ProductThumbnail
-              iconKey={activeProduct.iconKey}
-              product={activeProduct}
+            <ItemInitialBadge
+              name={activeProduct.name}
+              tone="menu"
               size="sm"
             />
             <div className="min-w-0">

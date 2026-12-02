@@ -8,18 +8,14 @@ import {
   getCompatibleRecipeUnits,
 } from '../../utils/inventoryCalculations';
 import { validateProductForm } from '../../utils/stockValidation';
-import { ProductThumbnail } from '../dashboard/CulinaryIcons';
 import InventoryModalShell from './InventoryModalShell';
 
-const ICON_OPTIONS = [
-  { id: 'pie', labelId: 'Pie & Kue', labelEn: 'Pie & Cake' },
-  { id: 'latte', labelId: 'Minuman Panas/Es', labelEn: 'Latte / Drink' },
-  { id: 'rotiboy', labelId: 'Roti Panggang', labelEn: 'Baked Bread' },
-  { id: 'croissant', labelId: 'Pastry Lapis', labelEn: 'Pastry' },
-  { id: 'donut', labelId: 'Donat & Kue Basah', labelEn: 'Donut & Sweets' },
-  { id: 'chips', labelId: 'Snack & Keripik', labelEn: 'Crispy Snack' },
-  { id: 'box', labelId: 'Paket & Hamper', labelEn: 'Hamper Box' },
-  { id: 'coldbrew', labelId: 'Cold Brew', labelEn: 'Cold Brew' },
+const CORE_MENU_CATEGORIES = [
+  { id: 'Penjualan Brownies', group: 'menu', labelId: 'Penjualan Brownies', labelEn: 'Brownies Sales' },
+  { id: 'Penjualan Eggroll', group: 'menu', labelId: 'Penjualan Eggroll', labelEn: 'Eggroll Sales' },
+  { id: 'Penjualan Kecimpring', group: 'menu', labelId: 'Penjualan Kecimpring', labelEn: 'Kecimpring Sales' },
+  { id: 'Penjualan Opak', group: 'menu', labelId: 'Penjualan Opak', labelEn: 'Opak Sales' },
+  { id: 'Penjualan Stik', group: 'menu', labelId: 'Penjualan Stik', labelEn: 'Stik Sales' },
 ];
 
 export default function AddProductModal({
@@ -27,6 +23,7 @@ export default function AddProductModal({
   existingProducts = [],
   inventoryItems = [],
   categories = [],
+  onAddCategory,
   onSave,
   onClose,
   lang,
@@ -35,10 +32,38 @@ export default function AddProductModal({
   const isEdit = Boolean(editingProduct);
   const submitLockRef = useRef(false);
 
-  const menuCategories = useMemo(
-    () => categories.filter((c) => c.group === 'menu'),
-    [categories],
-  );
+  const [addedLocalCategories, setAddedLocalCategories] = useState([]);
+  const [newCatOpen, setNewCatOpen] = useState(false);
+  const [newCatInput, setNewCatInput] = useState('');
+  const [newCatError, setNewCatError] = useState('');
+
+  const menuCategories = useMemo(() => {
+    const merged = [...CORE_MENU_CATEGORIES];
+    const seen = new Set(merged.map((c) => c.id.toLowerCase()));
+
+    for (const c of categories) {
+      if (c.group !== 'menu') continue;
+      const cid = String(c.id || '').trim();
+      if (!cid || seen.has(cid.toLowerCase())) continue;
+      seen.add(cid.toLowerCase());
+      merged.push(c);
+    }
+
+    for (const prod of existingProducts) {
+      const rawCat = String(prod.category || prod.categoryId || '').trim();
+      if (!rawCat || seen.has(rawCat.toLowerCase())) continue;
+      seen.add(rawCat.toLowerCase());
+      merged.push({ id: rawCat, group: 'menu', labelId: rawCat, labelEn: rawCat });
+    }
+
+    for (const c of addedLocalCategories) {
+      if (!c?.id || seen.has(c.id.toLowerCase())) continue;
+      seen.add(c.id.toLowerCase());
+      merged.push(c);
+    }
+
+    return merged;
+  }, [categories, existingProducts, addedLocalCategories]);
 
   const activeInventory = useMemo(
     () => inventoryItems.filter((item) => item.isActive !== false),
@@ -49,15 +74,27 @@ export default function AddProductModal({
     [inventoryItems],
   );
 
+  const initialCategory =
+    editingProduct?.category ||
+    editingProduct?.categoryId ||
+    menuCategories[0]?.id ||
+    'Penjualan Brownies';
+
   const [formData, setFormData] = useState(() => ({
     id: editingProduct?.id || undefined,
     name: editingProduct?.name || '',
-    categoryId: editingProduct?.categoryId || menuCategories[0]?.id || 'kue_pastry',
+    category: initialCategory,
+    categoryId: initialCategory,
     description: editingProduct?.description || '',
-    sellingPrice: editingProduct?.sellingPrice || 35000,
+    sellingPrice:
+      editingProduct && Number(editingProduct.sellingPrice) > 0
+        ? Number(editingProduct.sellingPrice)
+        : '',
     hpp: editingProduct?.hpp || 0,
-    salesType: editingProduct?.salesType || 'ready',
-    iconKey: editingProduct?.iconKey || 'pie',
+    salesType:
+      editingProduct?.isActive === false
+        ? 'inactive'
+        : editingProduct?.salesType || 'ready',
     yieldQuantity: 1,
     yieldUnit: 'Porsi',
     recipeIngredients: [],
@@ -130,12 +167,59 @@ export default function AddProductModal({
     }));
   };
 
+  const handleAddInlineCategory = () => {
+    const cleanName = String(newCatInput || '').trim();
+    if (!cleanName) {
+      setNewCatError(
+        isId ? 'Nama kategori tidak boleh kosong.' : 'Category name is required.',
+      );
+      return;
+    }
+    const existingMatch = menuCategories.find(
+      (c) =>
+        c.id.toLowerCase() === cleanName.toLowerCase() ||
+        String(c.labelId || '').toLowerCase() === cleanName.toLowerCase(),
+    );
+    if (existingMatch) {
+      setFormData((prev) => ({
+        ...prev,
+        category: existingMatch.id,
+        categoryId: existingMatch.id,
+      }));
+      setNewCatInput('');
+      setNewCatOpen(false);
+      setNewCatError('');
+      return;
+    }
+
+    try {
+      const created = onAddCategory
+        ? onAddCategory(cleanName)
+        : { id: cleanName, group: 'menu', labelId: cleanName, labelEn: cleanName };
+      setAddedLocalCategories((prev) => [...prev, created]);
+      setFormData((prev) => ({
+        ...prev,
+        category: created.id,
+        categoryId: created.id,
+      }));
+      setNewCatInput('');
+      setNewCatOpen(false);
+      setNewCatError('');
+    } catch (err) {
+      setNewCatError(
+        err?.message ||
+          (isId ? 'Gagal menambahkan kategori.' : 'Failed to add category.'),
+      );
+    }
+  };
+
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (isSubmitting || submitLockRef.current) return;
 
     const payload = {
       ...formData,
+      sellingPrice: Number(formData.sellingPrice) || 0,
       hpp: computedHpp,
       lang,
     };
@@ -169,12 +253,6 @@ export default function AddProductModal({
     }
   };
 
-  const selectedIconLabel = useMemo(() => {
-    const found = ICON_OPTIONS.find((opt) => opt.id === formData.iconKey);
-    if (!found) return formData.iconKey;
-    return isId ? found.labelId : found.labelEn;
-  }, [formData.iconKey, isId]);
-
   return (
     <InventoryModalShell
       titleId="add-product-modal-title"
@@ -187,8 +265,8 @@ export default function AddProductModal({
       }
       subtitle={
         isId
-          ? 'Atur harga jual, jenis ketersediaan, dan komposisi resep HPP produk gerai.'
-          : 'Configure selling price, availability type, and recipe COGS for this outlet menu.'
+          ? 'Atur harga jual, kategori, ketersediaan, dan komposisi HPP produk toko.'
+          : 'Configure selling price, category, availability, and recipe COGS for this store product.'
       }
       onClose={onClose}
     >
@@ -220,8 +298,8 @@ export default function AddProductModal({
               }
               placeholder={
                 isId
-                  ? 'Contoh: Pie Labu Madu Special'
-                  : 'Example: Honey Pumpkin Pie Special'
+                  ? 'Contoh: Brownies, Eggroll, atau Stik'
+                  : 'Example: Brownies, Eggroll, or Stik'
               }
               className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3.5 text-sm font-semibold text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             />
@@ -233,17 +311,39 @@ export default function AddProductModal({
           </div>
 
           <div>
-            <label
-              htmlFor="prd-cat-select"
-              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
-            >
-              {isId ? 'Kategori' : 'Category'} *
-            </label>
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <label
+                htmlFor="prd-cat-select"
+                className="text-xs font-bold text-[var(--app-text-primary)]"
+              >
+                {isId ? 'Kategori' : 'Category'} *
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setNewCatOpen((prev) => !prev);
+                  setNewCatError('');
+                }}
+                className="text-[11px] font-bold text-[var(--app-primary-accent)] hover:underline"
+              >
+                {newCatOpen
+                  ? isId
+                    ? 'Tutup'
+                    : 'Close'
+                  : isId
+                    ? '+ Kategori Baru'
+                    : '+ New Category'}
+              </button>
+            </div>
             <select
               id="prd-cat-select"
               value={formData.categoryId}
               onChange={(e) =>
-                setFormData((prev) => ({ ...prev, categoryId: e.target.value }))
+                setFormData((prev) => ({
+                  ...prev,
+                  category: e.target.value,
+                  categoryId: e.target.value,
+                }))
               }
               className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-sm font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             >
@@ -253,6 +353,38 @@ export default function AddProductModal({
                 </option>
               ))}
             </select>
+            {newCatOpen && (
+              <div className="mt-2 flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={newCatInput}
+                  onChange={(e) => {
+                    setNewCatInput(e.target.value);
+                    setNewCatError('');
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddInlineCategory();
+                    }
+                  }}
+                  placeholder={isId ? 'Misal: Penjualan Kue Basah' : 'New category...'}
+                  className="h-9 min-w-0 flex-1 rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2.5 text-xs font-medium text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddInlineCategory}
+                  className="h-9 shrink-0 rounded-xl bg-[var(--app-primary)] px-3 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
+                >
+                  {isId ? 'Tambah' : 'Add'}
+                </button>
+              </div>
+            )}
+            {newCatError && (
+              <p className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]">
+                {newCatError}
+              </p>
+            )}
             {errors.categoryId && (
               <p className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]">
                 {errors.categoryId}
@@ -265,20 +397,22 @@ export default function AddProductModal({
               htmlFor="prd-price-input"
               className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
-              {isId ? 'Harga Jual Gerai (Rp)' : 'Selling Price (Rp)'} *
+              {isId ? 'Harga Jual (Rp)' : 'Selling Price (Rp)'} *
             </label>
             <input
               id="prd-price-input"
               type="text"
               inputMode="numeric"
               value={formData.sellingPrice ? String(formData.sellingPrice) : ''}
-              onChange={(e) =>
+              onChange={(e) => {
+                const parsed = parseRupiahInput(e.target.value);
                 setFormData((prev) => ({
                   ...prev,
-                  sellingPrice: parseRupiahInput(e.target.value),
-                }))
-              }
-              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3.5 text-sm font-extrabold tabular-nums text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
+                  sellingPrice: parsed > 0 ? parsed : '',
+                }));
+              }}
+              placeholder={isId ? 'Contoh: 18500' : 'Example: 18500'}
+              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3.5 text-sm font-extrabold tabular-nums text-[var(--app-text-primary)] placeholder:font-semibold placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             />
             {errors.sellingPrice && (
               <p className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]">
@@ -287,7 +421,7 @@ export default function AddProductModal({
             )}
           </div>
 
-          <div>
+          <div className="sm:col-span-2">
             <label
               htmlFor="prd-sales-type"
               className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
@@ -308,43 +442,6 @@ export default function AddProductModal({
             </select>
           </div>
 
-          <div>
-            <label
-              htmlFor="prd-icon-select"
-              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
-            >
-              {isId ? 'Ikon Tampilan Katalog' : 'Catalog Thumbnail Icon'}
-            </label>
-            <select
-              id="prd-icon-select"
-              value={formData.iconKey}
-              onChange={(e) =>
-                setFormData((prev) => ({ ...prev, iconKey: e.target.value }))
-              }
-              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-sm font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
-            >
-              {ICON_OPTIONS.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {isId ? opt.labelId : opt.labelEn}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex items-end">
-            <div className="flex h-11 w-full items-center gap-2.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3">
-              <ProductThumbnail iconKey={formData.iconKey} size="xs" />
-              <div className="min-w-0">
-                <p className="truncate text-xs font-bold text-[var(--app-text-primary)]">
-                  {selectedIconLabel}
-                </p>
-                <p className="truncate text-[10px] text-[var(--app-text-secondary)]">
-                  {isId ? 'Ikon tampilan katalog menu' : 'Catalog display icon'}
-                </p>
-              </div>
-            </div>
-          </div>
-
           <div className="sm:col-span-2">
             <label
               htmlFor="prd-desc-input"
@@ -361,8 +458,8 @@ export default function AddProductModal({
               }
               placeholder={
                 isId
-                  ? 'Catatan singkat rasa, ukuran porsi, atau kemasan produk...'
-                  : 'Short description of portion size, ingredients, or packaging...'
+                  ? 'Catatan singkat rasa, berat bersih, atau kemasan produk (misal: Kemasan 200gr)...'
+                  : 'Short description of flavor, net weight, or packaging (e.g., 200gr Pack)...'
               }
               className="w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] p-3 text-xs font-medium text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             />

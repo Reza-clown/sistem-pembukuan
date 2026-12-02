@@ -114,14 +114,22 @@ declare
   v_prefix text;
   v_period text;
   v_code text;
+  v_candidate text;
 begin
   v_prefix := case
     when lower(coalesce(new.type, 'income')) = 'expense' then 'EXP'
     else 'INV'
   end;
   v_period := to_char((coalesce(new.transaction_date, now()) at time zone 'Asia/Jakarta')::date, 'YYYYMMDD');
+  v_candidate := upper(trim(coalesce(nullif(new.invoice_number, ''), nullif(new.transaction_code, ''), new.id, '')));
 
-  if public.is_placeholder_document_code(new.id)
+  if coalesce(new.is_historical_import, false)
+     or v_candidate ~ '^TRX[0-9]+$' then
+    v_code := v_candidate;
+    if public.is_placeholder_document_code(new.id) then
+      new.id := v_code;
+    end if;
+  elsif public.is_placeholder_document_code(new.id)
      or upper(trim(coalesce(new.id, ''))) like 'TRX-%' then
     v_code := public.next_document_number(v_prefix, v_period, 4);
     new.id := v_code;
@@ -129,7 +137,7 @@ begin
     v_code := trim(new.id);
   end if;
 
-  new.receipt_number := v_code;
+  new.receipt_number := coalesce(nullif(trim(new.receipt_number), ''), v_code);
   new.transaction_code := v_code;
   new.invoice_number := v_code;
   return new;
@@ -197,10 +205,39 @@ create table if not exists public.store_settings (
   notifications jsonb not null default '{}'::jsonb,
   owner jsonb not null default '{}'::jsonb,
   system_prefs jsonb not null default '{}'::jsonb,
+  discount_enabled boolean not null default true,
+  discount_default_type text not null default 'fixed' check (discount_default_type in ('fixed', 'percent')),
+  allow_cashier_manual_discount boolean not null default true,
+  cashier_max_discount_percent numeric not null default 20 check (cashier_max_discount_percent >= 0 and cashier_max_discount_percent <= 100),
+  cashier_max_discount_amount numeric not null default 50000 check (cashier_max_discount_amount >= 0),
+  discount_presets jsonb not null default '[{"id":"disc-5pct","label":"Promo 5%","type":"percent","value":5},{"id":"disc-10pct","label":"Diskon 10%","type":"percent","value":10},{"id":"disc-2k","label":"Potongan Rp2.000","type":"fixed","value":2000},{"id":"disc-5k","label":"Potongan Rp5.000","type":"fixed","value":5000}]'::jsonb,
   updated_by text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.store_settings
+  add column if not exists discount_enabled boolean not null default true,
+  add column if not exists discount_default_type text not null default 'fixed',
+  add column if not exists allow_cashier_manual_discount boolean not null default true,
+  add column if not exists cashier_max_discount_percent numeric not null default 20,
+  add column if not exists cashier_max_discount_amount numeric not null default 50000,
+  add column if not exists discount_presets jsonb not null default '[{"id":"disc-5pct","label":"Promo 5%","type":"percent","value":5},{"id":"disc-10pct","label":"Diskon 10%","type":"percent","value":10},{"id":"disc-2k","label":"Potongan Rp2.000","type":"fixed","value":2000},{"id":"disc-5k","label":"Potongan Rp5.000","type":"fixed","value":5000}]'::jsonb;
+
+alter table public.store_settings
+  drop constraint if exists store_settings_discount_default_type_check,
+  add constraint store_settings_discount_default_type_check
+    check (discount_default_type in ('fixed', 'percent'));
+
+alter table public.store_settings
+  drop constraint if exists store_settings_cashier_max_discount_percent_check,
+  add constraint store_settings_cashier_max_discount_percent_check
+    check (cashier_max_discount_percent >= 0 and cashier_max_discount_percent <= 100);
+
+alter table public.store_settings
+  drop constraint if exists store_settings_cashier_max_discount_amount_check,
+  add constraint store_settings_cashier_max_discount_amount_check
+    check (cashier_max_discount_amount >= 0);
 
 drop trigger if exists trg_store_settings_updated_at on public.store_settings;
 create trigger trg_store_settings_updated_at
@@ -430,18 +467,20 @@ create table if not exists public.menu_items (
   id text primary key,
   name text not null,
   type text not null default 'menu',
+  category text,
   category_id text not null,
   description text,
   selling_price bigint not null default 0 check (selling_price >= 0),
   hpp bigint not null default 0 check (hpp >= 0),
   previous_hpp bigint not null default 0,
   sales_type text not null default 'ready',
+  stock_qty integer check (stock_qty is null or stock_qty >= 0),
+  track_stock boolean not null default false,
   is_active boolean not null default true,
   is_new_this_month boolean not null default false,
   monthly_sold integer not null default 0,
   catalog_order integer not null default 999,
   recipe_id text,
-  icon_key text not null default 'pie',
   history jsonb not null default '[]'::jsonb,
   created_by text,
   updated_by text,
@@ -449,7 +488,18 @@ create table if not exists public.menu_items (
   updated_at timestamptz not null default now()
 );
 
+alter table public.menu_items
+  drop constraint if exists menu_items_category_check,
+  drop constraint if exists menu_items_category_id_check,
+  drop column if exists icon,
+  drop column if exists catalog_icon,
+  drop column if exists icon_key,
+  add column if not exists category text,
+  add column if not exists stock_qty integer,
+  add column if not exists track_stock boolean not null default false;
+
 create index if not exists idx_menu_items_active on public.menu_items(is_active);
+create unique index if not exists idx_menu_items_name_unique on public.menu_items(name);
 
 drop trigger if exists trg_menu_items_updated_at on public.menu_items;
 create trigger trg_menu_items_updated_at
@@ -527,7 +577,8 @@ create trigger trg_recipes_updated_at
 
 create table if not exists public.stock_movements (
   id text primary key,
-  inventory_item_id text not null references public.inventory_items(id) on delete cascade,
+  inventory_item_id text references public.inventory_items(id) on delete cascade,
+  menu_item_id text references public.menu_items(id) on delete cascade,
   item_name text not null,
   type text not null,
   quantity numeric(14,4) not null,
@@ -540,7 +591,12 @@ create table if not exists public.stock_movements (
   created_at timestamptz not null default now()
 );
 
+alter table public.stock_movements
+  alter column inventory_item_id drop not null,
+  add column if not exists menu_item_id text references public.menu_items(id) on delete cascade;
+
 create index if not exists idx_stock_movements_item_date on public.stock_movements(inventory_item_id, created_at desc);
+create index if not exists idx_stock_movements_menu_date on public.stock_movements(menu_item_id, created_at desc);
 
 -- ============================================================================
 -- 5. TRANSAKSI KASIR, KATEGORI & LACI KAS HARIAN
@@ -560,18 +616,28 @@ create table if not exists public.transaction_categories (
 create table if not exists public.transactions (
   id text primary key,
   user_id uuid references auth.users(id) on delete set null,
+  created_by uuid references public.profiles(id) on delete set null,
   cashier_id text,
   cashier_name text,
   type text not null check (type in ('income', 'expense')),
   category text not null,
   category_badge_id text,
   category_badge_en text,
-  amount bigint not null check (amount >= 0),
-  payment_method text not null check (payment_method in ('cash', 'non_cash')),
+  menu_item_id text references public.menu_items(id) on delete set null,
+  product_name text,
+  qty integer check (qty is null or qty >= 0),
+  unit_price numeric check (unit_price is null or unit_price >= 0),
+  discount_amount numeric not null default 0 check (discount_amount >= 0),
+  discount_label text,
+  amount numeric not null check (amount >= 0),
+  channel text check (channel is null or channel in ('Toko Fisik', 'WhatsApp', 'Shopee')),
+  payment_method text not null constraint transactions_payment_method_check check (payment_method in ('Tunai', 'Transfer', 'ShopeePay/Transfer Shopee')),
+  bank_account text,
   payment_account_id text,
   payment_channel_id text,
   payment_reference text,
-  payment_status text default 'paid',
+  reference_code text,
+  payment_status text default 'Lunas',
   settlement_status text,
   payment_destination_label text,
   payment_label text,
@@ -590,39 +656,626 @@ create table if not exists public.transactions (
   audit_trail jsonb not null default '[]'::jsonb,
   inventory_consumed jsonb,
   is_demo_seed boolean not null default false,
+  is_historical_import boolean not null default false,
   updated_by text,
   subtotal_amount numeric not null default 0,
   total_amount numeric not null default 0,
+  tahun integer,
+  bulan integer,
+  periode text,
+  nama_hari text,
+  is_akhir_pekan boolean,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
 alter table public.transactions
+  drop constraint if exists transactions_payment_method_check;
+
+alter table public.transactions
+  add column if not exists created_by uuid references public.profiles(id) on delete set null,
+  add column if not exists menu_item_id text references public.menu_items(id) on delete set null,
+  add column if not exists product_name text,
+  add column if not exists qty integer,
+  add column if not exists unit_price numeric,
+  add column if not exists discount_amount numeric not null default 0,
+  add column if not exists discount_label text,
+  add column if not exists channel text,
+  add column if not exists bank_account text,
+  add column if not exists reference_code text,
   add column if not exists transaction_code text,
   add column if not exists invoice_number text,
   add column if not exists subtotal_amount numeric not null default 0,
-  add column if not exists total_amount numeric not null default 0;
+  add column if not exists total_amount numeric not null default 0,
+  add column if not exists is_historical_import boolean not null default false,
+  add column if not exists tahun integer,
+  add column if not exists bulan integer,
+  add column if not exists periode text,
+  add column if not exists nama_hari text,
+  add column if not exists is_akhir_pekan boolean;
+
+update public.transactions
+set payment_method = case
+  when lower(trim(coalesce(payment_method, ''))) in ('cash', 'tunai', 'tunai (laci kasir)') then 'Tunai'
+  when lower(trim(coalesce(payment_method, ''))) in ('shopeepay/transfer shopee', 'shopee') then 'ShopeePay/Transfer Shopee'
+  else 'Transfer'
+end
+where payment_method is distinct from 'Tunai'
+  and payment_method is distinct from 'Transfer'
+  and payment_method is distinct from 'ShopeePay/Transfer Shopee';
+
+alter table public.transactions
+  alter column payment_status set default 'Lunas',
+  add constraint transactions_payment_method_check
+    check (payment_method in ('Tunai', 'Transfer', 'ShopeePay/Transfer Shopee'));
+
+alter table public.transactions
+  drop constraint if exists transactions_channel_check,
+  add constraint transactions_channel_check
+    check (channel is null or channel in ('Toko Fisik', 'WhatsApp', 'Shopee'));
 
 create index if not exists idx_transactions_date on public.transactions(transaction_date desc);
+create index if not exists idx_transactions_date_type on public.transactions(transaction_date, type);
 create index if not exists idx_transactions_user_id on public.transactions(user_id);
 create index if not exists idx_transactions_type_status on public.transactions(type, status);
+create index if not exists idx_transactions_periode on public.transactions(periode);
+create index if not exists idx_transactions_tahun_bulan on public.transactions(tahun, bulan);
+create index if not exists idx_transactions_menu_item_id on public.transactions(menu_item_id);
 create index if not exists idx_transactions_receipt_number on public.transactions(receipt_number);
-create unique index if not exists idx_transactions_transaction_code_unique
-  on public.transactions(transaction_code)
-  where transaction_code is not null;
-create unique index if not exists idx_transactions_invoice_number_unique
-  on public.transactions(invoice_number)
-  where invoice_number is not null;
+drop index if exists public.idx_transactions_transaction_code_unique;
+create unique index idx_transactions_transaction_code_unique
+  on public.transactions(transaction_code);
+drop index if exists public.idx_transactions_invoice_number_unique;
+create unique index idx_transactions_invoice_number_unique
+  on public.transactions(invoice_number);
+
+create or replace function public.populate_transaction_calendar_fields()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_wib_date date;
+  v_dow integer;
+begin
+  v_wib_date := (coalesce(new.transaction_date, now()) at time zone 'Asia/Jakarta')::date;
+  v_dow := extract(isodow from v_wib_date)::integer;
+
+  new.tahun := extract(year from v_wib_date)::integer;
+  new.bulan := extract(month from v_wib_date)::integer;
+  new.periode := to_char(v_wib_date, 'YYYY-MM');
+  new.nama_hari := case v_dow
+    when 1 then 'Senin'
+    when 2 then 'Selasa'
+    when 3 then 'Rabu'
+    when 4 then 'Kamis'
+    when 5 then 'Jumat'
+    when 6 then 'Sabtu'
+    else 'Minggu'
+  end;
+  new.is_akhir_pekan := (v_dow in (6, 7));
+
+  if coalesce(new.total_amount, 0) = 0 and coalesce(new.amount, 0) > 0 then
+    new.total_amount := new.amount;
+  elsif coalesce(new.amount, 0) = 0 and coalesce(new.total_amount, 0) > 0 then
+    new.amount := new.total_amount;
+  end if;
+
+  if coalesce(new.subtotal_amount, 0) = 0 and coalesce(new.total_amount, 0) > 0 then
+    new.subtotal_amount := new.total_amount + coalesce(new.discount_amount, 0);
+  end if;
+
+  if new.reference_code is null and new.payment_reference is not null then
+    new.reference_code := new.payment_reference;
+  elsif new.payment_reference is null and new.reference_code is not null then
+    new.payment_reference := new.reference_code;
+  end if;
+
+  return new;
+end;
+$$;
 
 drop trigger if exists trg_transactions_assign_number on public.transactions;
 create trigger trg_transactions_assign_number
   before insert on public.transactions
   for each row execute function public.assign_transaction_document_number();
 
+drop trigger if exists trg_transactions_populate_calendar on public.transactions;
+create trigger trg_transactions_populate_calendar
+  before insert or update of transaction_date, amount, total_amount, discount_amount, payment_reference, reference_code
+  on public.transactions
+  for each row execute function public.populate_transaction_calendar_fields();
+
 drop trigger if exists trg_transactions_updated_at on public.transactions;
 create trigger trg_transactions_updated_at
   before update on public.transactions
   for each row execute function public.set_updated_at();
+
+create or replace view public.monthly_finance_summary
+with (security_invoker = true)
+as
+select
+  periode,
+  tahun,
+  bulan,
+  to_char(to_date(periode || '-01', 'YYYY-MM-DD'), 'Mon YYYY') as bulan_label,
+  coalesce(sum(case when type = 'income' and status <> 'cancelled' then coalesce(total_amount, amount, 0) else 0 end), 0)::numeric as total_pemasukan,
+  coalesce(sum(case when type = 'expense' and status <> 'cancelled' then coalesce(total_amount, amount, 0) else 0 end), 0)::numeric as total_pengeluaran,
+  (
+    coalesce(sum(case when type = 'income' and status <> 'cancelled' then coalesce(total_amount, amount, 0) else 0 end), 0)
+    - coalesce(sum(case when type = 'expense' and status <> 'cancelled' then coalesce(total_amount, amount, 0) else 0 end), 0)
+  )::numeric as laba_rugi,
+  coalesce(
+    round(
+      (
+        (
+          coalesce(sum(case when type = 'income' and status <> 'cancelled' then coalesce(total_amount, amount, 0) else 0 end), 0)
+          - coalesce(sum(case when type = 'expense' and status <> 'cancelled' then coalesce(total_amount, amount, 0) else 0 end), 0)
+        )::numeric
+        / nullif(sum(case when type = 'income' and status <> 'cancelled' then coalesce(total_amount, amount, 0) else 0 end), 0)::numeric
+      ) * 100,
+      2
+    ),
+    0
+  ) as profit_margin_persen,
+  count(*) filter (where type = 'income' and status <> 'cancelled')::integer as jumlah_transaksi_penjualan,
+  count(*) filter (where type = 'expense' and status <> 'cancelled')::integer as jumlah_transaksi_pengeluaran,
+  count(*) filter (where status <> 'cancelled')::integer as total_transaksi
+from public.transactions
+where periode is not null
+group by periode, tahun, bulan
+order by periode asc;
+
+create or replace function public.get_transactions_overview(p_year integer default null)
+returns table (
+  total_rows bigint,
+  total_income numeric,
+  total_expense numeric,
+  income_count bigint,
+  expense_count bigint,
+  qris_count bigint
+)
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select
+    count(*)::bigint as total_rows,
+    coalesce(sum(case when type = 'income' and status <> 'cancelled' then coalesce(total_amount, amount, 0) else 0 end), 0)::numeric as total_income,
+    coalesce(sum(case when type = 'expense' and status <> 'cancelled' then coalesce(total_amount, amount, 0) else 0 end), 0)::numeric as total_expense,
+    count(*) filter (where type = 'income' and status <> 'cancelled')::bigint as income_count,
+    count(*) filter (where type = 'expense' and status <> 'cancelled')::bigint as expense_count,
+    count(*) filter (where upper(trim(coalesce(payment_method, ''))) = 'QRIS')::bigint as qris_count
+  from public.transactions
+  where p_year is null or tahun = p_year;
+$$;
+
+revoke execute on function public.get_transactions_overview(integer) from PUBLIC;
+grant execute on function public.get_transactions_overview(integer) to authenticated;
+
+-- ============================================================================
+-- 5A. RPC ANALITIK DASHBOARD TERAGREGASI SERVER-SIDE (SINGLE-STORE)
+-- ============================================================================
+create or replace function public.get_dashboard_analytics(
+  p_period text default 'year',
+  p_chart_mode text default null
+)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_period text := lower(trim(coalesce(p_period, 'year')));
+  v_mode text := lower(trim(coalesce(p_chart_mode, '')));
+  v_wib_now timestamp := now() at time zone 'Asia/Jakarta';
+  v_wib_today date := v_wib_now::date;
+  v_curr_year integer := extract(year from v_wib_today)::integer;
+  v_month_start date := date_trunc('month', v_wib_today)::date;
+  v_month_end date := (v_month_start + interval '1 month - 1 day')::date;
+
+  v_kpi_start date := null;
+  v_kpi_end date := null;
+  v_prev_start date := null;
+  v_prev_end date := null;
+  v_kpi_start_ts timestamptz := null;
+  v_kpi_end_ts timestamptz := null;
+  v_prev_start_ts timestamptz := null;
+  v_prev_end_ts timestamptz := null;
+
+  v_total_income numeric := 0;
+  v_total_expense numeric := 0;
+  v_net_profit numeric := 0;
+  v_margin_percent numeric := 0;
+  v_income_trx_count bigint := 0;
+  v_expense_trx_count bigint := 0;
+  v_pending_trx_count bigint := 0;
+  v_total_trx_count bigint := 0;
+  v_aov numeric := 0;
+
+  v_prev_income numeric := 0;
+  v_prev_expense numeric := 0;
+  v_prev_profit numeric := 0;
+  v_prev_income_count bigint := 0;
+  v_prev_total_count bigint := 0;
+  v_income_change_pct numeric := null;
+  v_trx_change_pct numeric := null;
+  v_prev_json jsonb := null;
+
+  v_chart_start date;
+  v_chart_end date;
+  v_chart_start_ts timestamptz;
+  v_chart_end_ts timestamptz;
+  v_min_trx_date date;
+  v_max_trx_date date;
+  v_chart_year integer;
+  v_chart_points jsonb := '[]'::jsonb;
+  v_chart_total_income numeric := 0;
+  v_chart_total_profit numeric := 0;
+  v_month_names text[] := array['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+begin
+  if auth.uid() is not null and not private.is_active_store_member() then
+    raise exception 'Akses ditolak: akun tidak aktif.';
+  end if;
+
+  -- Normalisasi periode KPI utama
+  if v_period = 'all' then
+    v_kpi_start := null;
+    v_kpi_end := null;
+  elsif v_period in ('year_2026', '2026') then
+    v_kpi_start := date '2026-01-01';
+    v_kpi_end := date '2026-12-31';
+    v_prev_start := date '2025-01-01';
+    v_prev_end := date '2025-12-31';
+  elsif v_period in ('year_2025', '2025') then
+    v_kpi_start := date '2025-01-01';
+    v_kpi_end := date '2025-12-31';
+  elsif v_period = 'month' then
+    v_kpi_start := v_month_start;
+    v_kpi_end := v_month_end;
+    v_prev_start := (v_month_start - interval '1 month')::date;
+    v_prev_end := (v_month_start - interval '1 day')::date;
+  elsif v_period = 'last_month' then
+    v_kpi_start := (v_month_start - interval '1 month')::date;
+    v_kpi_end := (v_month_start - interval '1 day')::date;
+    v_prev_start := (v_month_start - interval '2 months')::date;
+    v_prev_end := ((v_month_start - interval '1 month') - interval '1 day')::date;
+  elsif v_period = '30d' then
+    v_kpi_start := v_wib_today - 29;
+    v_kpi_end := v_wib_today;
+    v_prev_start := v_wib_today - 59;
+    v_prev_end := v_wib_today - 30;
+  elsif v_period = '7d' then
+    v_kpi_start := v_wib_today - 6;
+    v_kpi_end := v_wib_today;
+    v_prev_start := v_wib_today - 13;
+    v_prev_end := v_wib_today - 7;
+  elsif v_period = 'today' then
+    v_kpi_start := v_wib_today;
+    v_kpi_end := v_wib_today;
+    v_prev_start := v_wib_today - 1;
+    v_prev_end := v_wib_today - 1;
+  else
+    v_period := 'year';
+    v_kpi_start := make_date(v_curr_year, 1, 1);
+    v_kpi_end := make_date(v_curr_year, 12, 31);
+    v_prev_start := make_date(v_curr_year - 1, 1, 1);
+    v_prev_end := make_date(v_curr_year - 1, 12, 31);
+  end if;
+
+  v_kpi_start_ts := case when v_kpi_start is not null then (v_kpi_start::timestamp at time zone 'Asia/Jakarta') else null end;
+  v_kpi_end_ts := case when v_kpi_end is not null then ((v_kpi_end + 1)::timestamp at time zone 'Asia/Jakarta') else null end;
+  v_prev_start_ts := case when v_prev_start is not null then (v_prev_start::timestamp at time zone 'Asia/Jakarta') else null end;
+  v_prev_end_ts := case when v_prev_end is not null then ((v_prev_end + 1)::timestamp at time zone 'Asia/Jakarta') else null end;
+
+  -- Agregasi KPI periode terpilih (memakai index idx_transactions_date_type)
+  select
+    coalesce(sum(case when t.type = 'income' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
+    coalesce(sum(case when t.type = 'expense' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
+    count(*) filter (where t.type = 'income'),
+    count(*) filter (where t.type = 'expense'),
+    count(*) filter (where t.type = 'income' and t.status = 'pending'),
+    count(*)
+  into
+    v_total_income,
+    v_total_expense,
+    v_income_trx_count,
+    v_expense_trx_count,
+    v_pending_trx_count,
+    v_total_trx_count
+  from public.transactions t
+  where t.status <> 'cancelled'
+    and coalesce(t.is_demo_seed, false) = false
+    and (v_kpi_start_ts is null or t.transaction_date >= v_kpi_start_ts)
+    and (v_kpi_end_ts is null or t.transaction_date < v_kpi_end_ts);
+
+  v_net_profit := v_total_income - v_total_expense;
+  v_margin_percent := case
+    when v_total_income > 0 then round((v_net_profit / v_total_income) * 100, 2)
+    else 0
+  end;
+  v_aov := case
+    when v_income_trx_count > 0 then round(v_total_income / v_income_trx_count)
+    else 0
+  end;
+
+  -- Agregasi pembanding periode sebelumnya (jika ada)
+  if v_prev_start_ts is not null and v_prev_end_ts is not null then
+    select
+      coalesce(sum(case when t.type = 'income' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
+      coalesce(sum(case when t.type = 'expense' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
+      count(*) filter (where t.type = 'income'),
+      count(*)
+    into
+      v_prev_income,
+      v_prev_expense,
+      v_prev_income_count,
+      v_prev_total_count
+    from public.transactions t
+    where t.status <> 'cancelled'
+      and coalesce(t.is_demo_seed, false) = false
+      and t.transaction_date >= v_prev_start_ts
+      and t.transaction_date < v_prev_end_ts;
+
+    v_prev_profit := v_prev_income - v_prev_expense;
+    v_income_change_pct := case
+      when v_prev_income > 0 then round(((v_total_income - v_prev_income) / v_prev_income) * 100, 1)
+      else null
+    end;
+    v_trx_change_pct := case
+      when v_prev_total_count > 0 then round(((v_total_trx_count - v_prev_total_count)::numeric / v_prev_total_count::numeric) * 100, 1)
+      else null
+    end;
+
+    v_prev_json := jsonb_build_object(
+      'total_income', round(v_prev_income)::bigint,
+      'total_expense', round(v_prev_expense)::bigint,
+      'net_profit', round(v_prev_profit)::bigint,
+      'income_trx_count', v_prev_income_count,
+      'total_trx_count', v_prev_total_count,
+      'income_change_percent', v_income_change_pct,
+      'trx_change_percent', v_trx_change_pct
+    );
+  end if;
+
+  -- Resolusi mode grafik otomatis jika NULL / kosong
+  if v_mode = '' then
+    v_mode := case
+      when v_period = 'all' then 'all_months'
+      when v_period in ('year_2025', '2025') then '12m_2025'
+      when v_period in ('year', 'year_2026', '2026') then '12m_2026'
+      when v_period in ('month', 'last_month') then 'daily_month'
+      when v_period = '30d' then '30d'
+      when v_period in ('7d', 'today') then '7d'
+      else '12m_2026'
+    end;
+  elsif v_mode = '12m' then
+    v_mode := case
+      when v_period in ('year_2025', '2025') then '12m_2025'
+      else '12m_2026'
+    end;
+  end if;
+
+  -- Pembentukan seri titik data grafik berurutan
+  if v_mode = 'all_months' then
+    select
+      min((t.transaction_date at time zone 'Asia/Jakarta')::date),
+      max((t.transaction_date at time zone 'Asia/Jakarta')::date)
+    into v_min_trx_date, v_max_trx_date
+    from public.transactions t
+    where t.status <> 'cancelled'
+      and coalesce(t.is_demo_seed, false) = false;
+
+    v_chart_start := date_trunc('month', least(coalesce(v_min_trx_date, date '2025-01-01'), date '2025-01-01'))::date;
+    v_chart_end := greatest(
+      date_trunc('month', coalesce(v_max_trx_date, v_wib_today))::date,
+      date_trunc('month', v_wib_today)::date
+    );
+    v_chart_start_ts := v_chart_start::timestamp at time zone 'Asia/Jakarta';
+    v_chart_end_ts := ((v_chart_end + interval '1 month')::date::timestamp at time zone 'Asia/Jakarta');
+
+    with buckets as (
+      select
+        gs::date as bucket_date,
+        to_char(gs::date, 'YYYY-MM') as period_key,
+        v_month_names[extract(month from gs)::integer] || ' ' || to_char(gs::date, 'YY') as label
+      from generate_series(v_chart_start, v_chart_end, interval '1 month') as gs
+    ),
+    agg as (
+      select
+        to_char((t.transaction_date at time zone 'Asia/Jakarta')::date, 'YYYY-MM') as period_key,
+        coalesce(sum(case when t.type = 'income' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0) as income,
+        coalesce(sum(case when t.type = 'expense' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0) as expense
+      from public.transactions t
+      where t.status <> 'cancelled'
+        and coalesce(t.is_demo_seed, false) = false
+        and t.transaction_date >= v_chart_start_ts
+        and t.transaction_date < v_chart_end_ts
+      group by 1
+    ),
+    series as (
+      select
+        b.label,
+        b.period_key,
+        round(coalesce(a.income, 0))::bigint as income,
+        round(coalesce(a.expense, 0))::bigint as expense,
+        round(coalesce(a.income, 0) - coalesce(a.expense, 0))::bigint as net_profit
+      from buckets b
+      left join agg a on a.period_key = b.period_key
+      order by b.bucket_date asc
+    )
+    select
+      coalesce(jsonb_agg(jsonb_build_object(
+        'label', s.label,
+        'period_key', s.period_key,
+        'income', s.income,
+        'expense', s.expense,
+        'net_profit', s.net_profit
+      ) order by s.period_key asc), '[]'::jsonb),
+      coalesce(sum(s.income), 0),
+      coalesce(sum(s.net_profit), 0)
+    into v_chart_points, v_chart_total_income, v_chart_total_profit
+    from series s;
+
+  elsif v_mode in ('12m_2025', '12m_2026') then
+    v_chart_year := case when v_mode = '12m_2025' then 2025 else 2026 end;
+    v_chart_start := make_date(v_chart_year, 1, 1);
+    v_chart_end := make_date(v_chart_year, 12, 1);
+    v_chart_start_ts := v_chart_start::timestamp at time zone 'Asia/Jakarta';
+    v_chart_end_ts := (make_date(v_chart_year + 1, 1, 1)::timestamp at time zone 'Asia/Jakarta');
+
+    with buckets as (
+      select
+        gs::date as bucket_date,
+        to_char(gs::date, 'YYYY-MM') as period_key,
+        v_month_names[extract(month from gs)::integer] as label
+      from generate_series(v_chart_start, v_chart_end, interval '1 month') as gs
+    ),
+    agg as (
+      select
+        to_char((t.transaction_date at time zone 'Asia/Jakarta')::date, 'YYYY-MM') as period_key,
+        coalesce(sum(case when t.type = 'income' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0) as income,
+        coalesce(sum(case when t.type = 'expense' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0) as expense
+      from public.transactions t
+      where t.status <> 'cancelled'
+        and coalesce(t.is_demo_seed, false) = false
+        and t.transaction_date >= v_chart_start_ts
+        and t.transaction_date < v_chart_end_ts
+      group by 1
+    ),
+    series as (
+      select
+        b.label,
+        b.period_key,
+        round(coalesce(a.income, 0))::bigint as income,
+        round(coalesce(a.expense, 0))::bigint as expense,
+        round(coalesce(a.income, 0) - coalesce(a.expense, 0))::bigint as net_profit
+      from buckets b
+      left join agg a on a.period_key = b.period_key
+      order by b.bucket_date asc
+    )
+    select
+      coalesce(jsonb_agg(jsonb_build_object(
+        'label', s.label,
+        'period_key', s.period_key,
+        'income', s.income,
+        'expense', s.expense,
+        'net_profit', s.net_profit
+      ) order by s.period_key asc), '[]'::jsonb),
+      coalesce(sum(s.income), 0),
+      coalesce(sum(s.net_profit), 0)
+    into v_chart_points, v_chart_total_income, v_chart_total_profit
+    from series s;
+
+  else
+    -- Mode harian: daily_month, 30d, atau 7d
+    if v_mode = 'daily_month' then
+      if v_period = 'last_month' then
+        v_chart_start := (v_month_start - interval '1 month')::date;
+        v_chart_end := (v_month_start - interval '1 day')::date;
+      else
+        v_chart_start := v_month_start;
+        v_chart_end := v_month_end;
+      end if;
+    elsif v_mode = '30d' then
+      v_chart_start := v_wib_today - 29;
+      v_chart_end := v_wib_today;
+    else
+      v_mode := '7d';
+      v_chart_start := v_wib_today - 6;
+      v_chart_end := v_wib_today;
+    end if;
+
+    v_chart_start_ts := v_chart_start::timestamp at time zone 'Asia/Jakarta';
+    v_chart_end_ts := ((v_chart_end + 1)::timestamp at time zone 'Asia/Jakarta');
+
+    with buckets as (
+      select
+        gs::date as bucket_date,
+        to_char(gs::date, 'YYYY-MM-DD') as period_key,
+        to_char(gs::date, 'DD') || ' ' || v_month_names[extract(month from gs)::integer] as label
+      from generate_series(v_chart_start, v_chart_end, interval '1 day') as gs
+    ),
+    agg as (
+      select
+        to_char((t.transaction_date at time zone 'Asia/Jakarta')::date, 'YYYY-MM-DD') as period_key,
+        coalesce(sum(case when t.type = 'income' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0) as income,
+        coalesce(sum(case when t.type = 'expense' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0) as expense
+      from public.transactions t
+      where t.status <> 'cancelled'
+        and coalesce(t.is_demo_seed, false) = false
+        and t.transaction_date >= v_chart_start_ts
+        and t.transaction_date < v_chart_end_ts
+      group by 1
+    ),
+    series as (
+      select
+        b.label,
+        b.period_key,
+        round(coalesce(a.income, 0))::bigint as income,
+        round(coalesce(a.expense, 0))::bigint as expense,
+        round(coalesce(a.income, 0) - coalesce(a.expense, 0))::bigint as net_profit
+      from buckets b
+      left join agg a on a.period_key = b.period_key
+      order by b.bucket_date asc
+    )
+    select
+      coalesce(jsonb_agg(jsonb_build_object(
+        'label', s.label,
+        'period_key', s.period_key,
+        'income', s.income,
+        'expense', s.expense,
+        'net_profit', s.net_profit
+      ) order by s.period_key asc), '[]'::jsonb),
+      coalesce(sum(s.income), 0),
+      coalesce(sum(s.net_profit), 0)
+    into v_chart_points, v_chart_total_income, v_chart_total_profit
+    from series s;
+  end if;
+
+  return jsonb_build_object(
+    'period', v_period,
+    'chart_mode', v_mode,
+    'kpi', jsonb_build_object(
+      'total_income', round(v_total_income)::bigint,
+      'total_expense', round(v_total_expense)::bigint,
+      'net_profit', round(v_net_profit)::bigint,
+      'margin_percent', v_margin_percent,
+      'income_trx_count', v_income_trx_count,
+      'expense_trx_count', v_expense_trx_count,
+      'pending_trx_count', v_pending_trx_count,
+      'total_trx_count', v_total_trx_count,
+      'aov', v_aov,
+      'previous', v_prev_json
+    ),
+    'chart', v_chart_points,
+    'chart_total_income', round(v_chart_total_income)::bigint,
+    'chart_total_profit', round(v_chart_total_profit)::bigint
+  );
+end;
+$$;
+
+revoke execute on function public.get_dashboard_analytics(text, text) from PUBLIC;
+grant execute on function public.get_dashboard_analytics(text, text) to authenticated;
+
+-- Aktifkan Supabase Realtime secara idempoten pada public.transactions
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (
+       select 1
+       from pg_publication_tables
+       where pubname = 'supabase_realtime'
+         and schemaname = 'public'
+         and tablename = 'transactions'
+     ) then
+    execute 'alter publication supabase_realtime add table public.transactions';
+  end if;
+end;
+$$;
 
 create table if not exists public.cash_register_shifts (
   id integer primary key default 1 check (id = 1),
@@ -847,7 +1500,7 @@ declare
   v_pay_label text;
   v_customer_or_desc text;
 begin
-  if coalesce(new.is_demo_seed, false) then
+  if coalesce(new.is_demo_seed, false) or coalesce(new.is_historical_import, false) then
     return new;
   end if;
 
@@ -865,15 +1518,19 @@ begin
     nullif(trim(new.receipt_number), ''),
     new.id
   );
-  v_amount_fmt := replace(trim(to_char(coalesce(new.amount, 0), 'FM999,999,999,999')), ',', '.');
+  v_amount_fmt := replace(trim(to_char(coalesce(new.total_amount, new.amount, 0), 'FM999,999,999,999')), ',', '.');
   v_pay_label := coalesce(
     nullif(trim(new.payment_label), ''),
-    case when new.payment_method = 'non_cash' then 'Non-Tunai / Transfer' else 'Tunai Kasir' end
+    case
+      when new.payment_method = 'ShopeePay/Transfer Shopee' then 'ShopeePay / Transfer Shopee'
+      when new.payment_method = 'Transfer' then 'Transfer Bank'
+      else 'Tunai (Laci Kasir)'
+    end
   );
   v_customer_or_desc := coalesce(nullif(trim(new.customer_name), ''), nullif(trim(new.description), ''), 'Pelanggan');
 
-  if (new.status = 'pending' or lower(coalesce(new.payment_status, 'paid')) in ('pending', 'unpaid', 'awaiting_verification'))
-     and (tg_op = 'INSERT' or (old.status is distinct from 'pending' and lower(coalesce(old.payment_status, 'paid')) not in ('pending', 'unpaid', 'awaiting_verification')))
+  if (new.status = 'pending' or lower(coalesce(new.payment_status, 'Lunas')) in ('pending', 'unpaid', 'awaiting_verification'))
+     and (tg_op = 'INSERT' or (old.status is distinct from 'pending' and lower(coalesce(old.payment_status, 'Lunas')) not in ('pending', 'unpaid', 'awaiting_verification')))
      and v_new_trx_enabled then
     insert into public.store_notifications (
       title,
@@ -897,9 +1554,9 @@ begin
 
   elsif new.type = 'income'
      and new.status = 'completed'
-     and lower(coalesce(new.payment_status, 'paid')) not in ('pending', 'unpaid', 'awaiting_verification')
+     and lower(coalesce(new.payment_status, 'Lunas')) not in ('pending', 'unpaid', 'awaiting_verification')
      and (tg_op = 'INSERT' or old.status is distinct from 'completed' or old.payment_status is distinct from new.payment_status)
-     and ((new.payment_method = 'non_cash' and v_bank_enabled) or (new.payment_method <> 'non_cash' and v_new_trx_enabled)) then
+     and ((new.payment_method <> 'Tunai' and v_bank_enabled) or (new.payment_method = 'Tunai' and v_new_trx_enabled)) then
     insert into public.store_notifications (
       title,
       message,
@@ -1111,11 +1768,11 @@ $$;
 revoke execute on function public.can_manage_staff_access() from PUBLIC;
 grant execute on function public.can_manage_staff_access() to authenticated;
 
--- Aktifkan Supabase Realtime secara idempoten pada tabel RBAC (profiles, roles)
+-- Aktifkan Supabase Realtime secara idempoten pada tabel RBAC & pengaturan toko
 do $$
 declare
   rt_tbl text;
-  rbac_tables text[] := array['profiles', 'roles'];
+  rbac_tables text[] := array['profiles', 'roles', 'store_settings'];
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
     foreach rt_tbl in array rbac_tables loop
@@ -1179,6 +1836,7 @@ alter table public.access_audit_logs enable row level security;
 -- Grant akses schema & tabel ke role authenticated (dan anon khusus insert support_tickets)
 grant usage on schema public to anon, authenticated;
 grant select, insert, update, delete on all tables in schema public to authenticated;
+grant select on public.monthly_finance_summary to authenticated;
 revoke all on all tables in schema public from anon;
 grant insert on public.support_tickets to anon;
 
@@ -1456,11 +2114,64 @@ begin
   values (1)
   on conflict (id) do nothing;
 
+  -- Upsert idempoten 5 produk utama asli PumpkinutFood (berdasarkan nama)
+  insert into public.menu_items (
+    id, name, type, category, category_id, selling_price, sales_type, is_active, catalog_order
+  )
+  values
+    ('AUTO', 'Brownies', 'menu', 'Penjualan Brownies', 'Penjualan Brownies', 18500, 'ready', true, 1),
+    ('AUTO', 'Eggroll', 'menu', 'Penjualan Eggroll', 'Penjualan Eggroll', 18000, 'ready', true, 2),
+    ('AUTO', 'Kecimpring', 'menu', 'Penjualan Kecimpring', 'Penjualan Kecimpring', 16500, 'ready', true, 3),
+    ('AUTO', 'Opak', 'menu', 'Penjualan Opak', 'Penjualan Opak', 13500, 'ready', true, 4),
+    ('AUTO', 'Stik', 'menu', 'Penjualan Stik', 'Penjualan Stik', 13500, 'ready', true, 5)
+  on conflict (name) do update
+    set type = 'menu',
+        category = excluded.category,
+        category_id = excluded.category_id,
+        selling_price = excluded.selling_price,
+        is_active = true,
+        catalog_order = excluded.catalog_order;
+
+  -- Sinkronkan kategori transaksi resmi (5 Pemasukan & 6 Pengeluaran)
+  insert into public.transaction_categories (id, type, label_id, label_en, badge_id, badge_en, icon, is_custom)
+  values
+    ('Penjualan Brownies', 'income', 'Penjualan Brownies', 'Brownies Sales', 'Penjualan Brownies', 'Brownies Sales', 'UtensilsCrossed', false),
+    ('Penjualan Eggroll', 'income', 'Penjualan Eggroll', 'Eggroll Sales', 'Penjualan Eggroll', 'Eggroll Sales', 'Package', false),
+    ('Penjualan Kecimpring', 'income', 'Penjualan Kecimpring', 'Kecimpring Sales', 'Penjualan Kecimpring', 'Kecimpring Sales', 'Store', false),
+    ('Penjualan Opak', 'income', 'Penjualan Opak', 'Opak Sales', 'Penjualan Opak', 'Opak Sales', 'Coins', false),
+    ('Penjualan Stik', 'income', 'Penjualan Stik', 'Stik Sales', 'Penjualan Stik', 'Stik Sales', 'Tag', false),
+    ('Bahan Baku', 'expense', 'Bahan Baku', 'Raw Materials', 'Bahan Baku', 'Raw Materials', 'ShoppingCart', false),
+    ('Kemasan', 'expense', 'Kemasan', 'Packaging', 'Kemasan', 'Packaging', 'Package', false),
+    ('Upah Karyawan', 'expense', 'Upah Karyawan', 'Employee Wages', 'Upah Karyawan', 'Employee Wages', 'Users', false),
+    ('Listrik & Gas', 'expense', 'Listrik & Gas', 'Electricity & Gas', 'Listrik & Gas', 'Electricity & Gas', 'Zap', false),
+    ('Ongkir & Biaya Platform', 'expense', 'Ongkir & Biaya Platform', 'Shipping & Platform Fees', 'Ongkir & Platform', 'Shipping & Platform', 'Truck', false),
+    ('Lain-lain', 'expense', 'Lain-lain', 'Miscellaneous', 'Lain-lain', 'Miscellaneous', 'FileText', false)
+  on conflict (id) do update
+    set type = excluded.type,
+        label_id = excluded.label_id,
+        label_en = excluded.label_en,
+        badge_id = excluded.badge_id,
+        badge_en = excluded.badge_en,
+        icon = excluded.icon,
+        is_custom = false;
+
   update public.transactions
-  set subtotal_amount = amount,
-      total_amount = amount
-  where coalesce(total_amount, 0) = 0
-    and amount > 0;
+  set subtotal_amount = case when coalesce(subtotal_amount, 0) = 0 then coalesce(total_amount, amount, 0) else subtotal_amount end,
+      total_amount = case when coalesce(total_amount, 0) = 0 then coalesce(amount, 0) else total_amount end,
+      tahun = extract(year from (transaction_date at time zone 'Asia/Jakarta')::date)::integer,
+      bulan = extract(month from (transaction_date at time zone 'Asia/Jakarta')::date)::integer,
+      periode = to_char((transaction_date at time zone 'Asia/Jakarta')::date, 'YYYY-MM'),
+      nama_hari = case extract(isodow from (transaction_date at time zone 'Asia/Jakarta')::date)::integer
+        when 1 then 'Senin'
+        when 2 then 'Selasa'
+        when 3 then 'Rabu'
+        when 4 then 'Kamis'
+        when 5 then 'Jumat'
+        when 6 then 'Sabtu'
+        else 'Minggu'
+      end,
+      is_akhir_pekan = (extract(isodow from (transaction_date at time zone 'Asia/Jakarta')::date)::integer in (6, 7))
+  where periode is null or coalesce(total_amount, 0) = 0;
 
   select exists (select 1 from public.profiles where role_id = 'owner') into v_has_owner;
 
@@ -1512,3 +2223,6 @@ begin
         end;
 end;
 $$;
+
+-- Segarkan schema cache PostgREST setelah migrasi kolom
+notify pgrst, 'reload schema';

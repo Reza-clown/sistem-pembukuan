@@ -22,6 +22,7 @@ import {
   TRANSACTION_CATEGORIES,
 } from '../../constants/transactionData';
 import { getCategoriesForType } from '../../services/transactionService';
+import { normalizeTransactionDiscount } from '../../lib/supabaseMappers';
 import {
   formatRupiah,
   formatSignedRupiah,
@@ -113,6 +114,19 @@ export function TransactionDetailModal({
   const isId = lang === 'ID';
   const isExpense = transaction.type === 'expense';
   const isCancelled = transaction.status === 'cancelled';
+  const {
+    discountAmount,
+    discountLabel,
+    subtotal,
+    finalAmount,
+  } = normalizeTransactionDiscount(transaction);
+  const detailDiscountLabel = discountLabel
+    ? /^(diskon|discount|potongan)/i.test(discountLabel)
+      ? discountLabel
+      : `${isId ? 'Diskon' : 'Discount'} (${discountLabel})`
+    : isId
+      ? 'Diskon'
+      : 'Discount';
 
   const catObj = categoriesMap[transaction.category];
   const categoryLabel = catObj
@@ -127,11 +141,15 @@ export function TransactionDetailModal({
   const accountObj = NON_CASH_ACCOUNTS.find(
     (acc) => acc.id === transaction.paymentAccountId,
   );
-  const paymentAccountDisplay =
-    transaction.paymentMethod === 'cash'
-      ? isId
-        ? 'Laci Kasir Fisik (Kas Toko)'
-        : 'Physical Cashier Drawer'
+  const isCash =
+    transaction.paymentMethod === 'Tunai' || transaction.paymentMethod === 'cash';
+  const isShopee = transaction.paymentMethod === 'ShopeePay/Transfer Shopee';
+  const paymentAccountDisplay = isCash
+    ? isId
+      ? 'Laci Kasir Fisik (Kas Toko)'
+      : 'Physical Cashier Drawer'
+    : isShopee
+      ? 'ShopeePay / Transfer Shopee'
       : accountObj
         ? isId
           ? accountObj.labelId
@@ -268,6 +286,27 @@ export function TransactionDetailModal({
           <p className="mt-2.5 text-xs font-semibold text-[var(--app-text-primary)]">
             {isId ? 'Kategori:' : 'Category:'} {categoryLabel}
           </p>
+
+          {!isExpense && discountAmount > 0 && (
+            <div className="mt-3 space-y-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)]/90 px-3.5 py-2.5 text-xs tabular-nums">
+              <div className="flex items-center justify-between gap-2 text-[var(--app-text-secondary)]">
+                <span>{isId ? 'Subtotal' : 'Subtotal'}</span>
+                <span className="font-semibold text-[var(--app-text-primary)]">
+                  {formatRupiah(subtotal, true)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 text-[var(--app-primary-accent)]">
+                <span className="min-w-0 truncate">{detailDiscountLabel}</span>
+                <span className="shrink-0 font-bold">
+                  -{formatRupiah(discountAmount, true)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 border-t border-[var(--app-divider)] pt-1.5 text-xs font-extrabold text-[var(--app-text-primary)]">
+                <span>{isId ? 'Total Bayar' : 'Total Paid'}</span>
+                <span className="shrink-0">{formatRupiah(finalAmount, true)}</span>
+              </div>
+            </div>
+          )}
         </section>
 
         {/* Section 1: Transaction Information */}
@@ -364,7 +403,8 @@ export function TransactionDetailModal({
                   {paymentAccountDisplay}
                 </dd>
               </div>
-              {transaction.paymentMethod === 'non_cash' && (
+              {transaction.paymentMethod !== 'Tunai' &&
+                transaction.paymentMethod !== 'cash' && (
                 <>
                   <div>
                     <dt className="text-[var(--app-text-secondary)]">
@@ -562,9 +602,9 @@ export function TransactionEditModal({
     type: transaction?.type || 'income',
     amount: Number(transaction?.amount) || 0,
     transactionDate: toWibDateTimeLocalValue(transaction?.transactionDate),
-    category: transaction?.category || 'food_sales',
+    category: transaction?.category || 'Penjualan Brownies',
     description: transaction?.description || '',
-    paymentMethod: transaction?.paymentMethod || 'cash',
+    paymentMethod: transaction?.paymentMethod || 'Tunai',
     paymentAccountId: transaction?.paymentAccountId || null,
     receiptNumber: transaction?.receiptNumber || '',
     customerName: transaction?.customerName || '',
@@ -796,22 +836,30 @@ export function TransactionEditModal({
             <select
               id="edit-trx-payment"
               value={
-                formState.paymentMethod === 'cash'
-                  ? 'cash'
-                  : formState.paymentAccountId || 'ACC-BCA-8821'
+                formState.paymentMethod === 'Tunai' || formState.paymentMethod === 'cash'
+                  ? 'Tunai'
+                  : formState.paymentMethod === 'ShopeePay/Transfer Shopee'
+                    ? 'ShopeePay/Transfer Shopee'
+                    : formState.paymentAccountId || 'ACC-BCA-8821'
               }
               onChange={(e) => {
                 const val = e.target.value;
-                if (val === 'cash') {
+                if (val === 'Tunai') {
                   setFormState((prev) => ({
                     ...prev,
-                    paymentMethod: 'cash',
+                    paymentMethod: 'Tunai',
+                    paymentAccountId: null,
+                  }));
+                } else if (val === 'ShopeePay/Transfer Shopee') {
+                  setFormState((prev) => ({
+                    ...prev,
+                    paymentMethod: 'ShopeePay/Transfer Shopee',
                     paymentAccountId: null,
                   }));
                 } else {
                   setFormState((prev) => ({
                     ...prev,
-                    paymentMethod: 'non_cash',
+                    paymentMethod: 'Transfer',
                     paymentAccountId: val,
                   }));
                 }
@@ -823,8 +871,11 @@ export function TransactionEditModal({
               }}
               className="h-[44px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             >
-              <option value="cash">
+              <option value="Tunai">
                 {isId ? 'Tunai (Laci Kasir)' : 'Cash (Cashier Drawer)'}
+              </option>
+              <option value="ShopeePay/Transfer Shopee">
+                ShopeePay / Transfer Shopee
               </option>
               {NON_CASH_ACCOUNTS.map((acc) => (
                 <option key={acc.id} value={acc.id}>

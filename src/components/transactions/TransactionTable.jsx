@@ -15,6 +15,7 @@ import {
   SearchX,
 } from 'lucide-react';
 import { formatRupiah } from '../../utils/currency';
+import { normalizeTransactionDiscount } from '../../lib/supabaseMappers';
 import { resolvePaymentMethodInfo } from '../../utils/transactionFilters';
 import {
   formatWibDateOnly,
@@ -255,6 +256,14 @@ export default function TransactionTable({
                   const cashierDisplay =
                     trx.cashierName ||
                     (isId ? 'Kasir Tidak Tercatat' : 'Unrecorded Cashier');
+                  const { discountAmount, discountLabel } =
+                    normalizeTransactionDiscount(trx);
+                  const compactDiscountText =
+                    discountAmount > 0
+                      ? discountLabel && discountLabel.toLowerCase() !== 'diskon'
+                        ? `${discountLabel} (-${formatRupiah(discountAmount, false)})`
+                        : `${isId ? 'Diskon' : 'Discount'} -${formatRupiah(discountAmount, false)}`
+                      : '';
 
                   return (
                     <tr
@@ -339,18 +348,25 @@ export default function TransactionTable({
 
                       {/* 6. Amount */}
                       <td className="whitespace-nowrap px-3 py-3.5 text-right align-middle">
-                        <span
-                          className={`text-xs font-extrabold tabular-nums ${
-                            isCancelled
-                              ? 'line-through text-[var(--app-text-muted)]'
-                              : isExpense
-                                ? 'text-[var(--app-danger-text)]'
-                                : 'text-[var(--app-success-text)]'
-                          }`}
-                        >
-                          {isExpense ? '-' : '+'}
-                          {formatRupiah(trx.amount, false)}
-                        </span>
+                        <div className="flex flex-col items-end gap-0.5">
+                          <span
+                            className={`text-xs font-extrabold tabular-nums ${
+                              isCancelled
+                                ? 'line-through text-[var(--app-text-muted)]'
+                                : isExpense
+                                  ? 'text-[var(--app-danger-text)]'
+                                  : 'text-[var(--app-success-text)]'
+                            }`}
+                          >
+                            {isExpense ? '-' : '+'}
+                            {formatRupiah(trx.amount, false)}
+                          </span>
+                          {compactDiscountText && (
+                            <span className="inline-flex items-center rounded-md border border-[var(--app-primary-border)]/70 bg-[var(--app-primary-light)]/80 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--app-primary-accent)] tabular-nums">
+                              {compactDiscountText}
+                            </span>
+                          )}
+                        </div>
                       </td>
 
                       {/* 7. Cashier */}
@@ -410,6 +426,14 @@ export default function TransactionTable({
               const cashierDisplay =
                 trx.cashierName ||
                 (isId ? 'Kasir Tidak Tercatat' : 'Unrecorded Cashier');
+              const { discountAmount, discountLabel } =
+                normalizeTransactionDiscount(trx);
+              const compactDiscountText =
+                discountAmount > 0
+                  ? discountLabel && discountLabel.toLowerCase() !== 'diskon'
+                    ? `${discountLabel} (-${formatRupiah(discountAmount, false)})`
+                    : `${isId ? 'Diskon' : 'Discount'} -${formatRupiah(discountAmount, false)}`
+                  : '';
 
               return (
                 <li key={trx.id} className="p-4">
@@ -446,18 +470,25 @@ export default function TransactionTable({
                       </p>
                     </div>
 
-                    <p
-                      className={`shrink-0 text-sm font-extrabold tabular-nums ${
-                        isCancelled
-                          ? 'line-through text-[var(--app-text-muted)]'
-                          : isExpense
-                            ? 'text-[var(--app-danger-text)]'
-                            : 'text-[var(--app-success-text)]'
-                      }`}
-                    >
-                      {isExpense ? '-' : '+'}
-                      {formatRupiah(trx.amount, false)}
-                    </p>
+                    <div className="shrink-0 text-right">
+                      <p
+                        className={`text-sm font-extrabold tabular-nums ${
+                          isCancelled
+                            ? 'line-through text-[var(--app-text-muted)]'
+                            : isExpense
+                              ? 'text-[var(--app-danger-text)]'
+                              : 'text-[var(--app-success-text)]'
+                        }`}
+                      >
+                        {isExpense ? '-' : '+'}
+                        {formatRupiah(trx.amount, false)}
+                      </p>
+                      {compactDiscountText && (
+                        <span className="mt-0.5 inline-flex items-center rounded-md border border-[var(--app-primary-border)]/70 bg-[var(--app-primary-light)]/80 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--app-primary-accent)] tabular-nums">
+                          {compactDiscountText}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <div className="mt-3 flex flex-wrap items-center gap-2">

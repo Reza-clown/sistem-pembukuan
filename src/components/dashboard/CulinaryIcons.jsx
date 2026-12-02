@@ -33,294 +33,72 @@ export function PumpkinBrandIcon({ className = 'w-5 h-5' }) {
   );
 }
 
-const THUMB_CONFIG = {
-  latte: {
-    bg: 'bg-[var(--app-warning-bg)] border-[var(--app-warning-border)]',
-    accent: 'text-[var(--app-warning-text)]',
-  },
-  rotiboy: {
-    bg: 'bg-[var(--app-primary-light)] border-[var(--app-primary-border)]',
-    accent: 'text-[var(--app-primary-accent)]',
-  },
-  pie: {
-    bg: 'bg-[var(--app-primary-light)] border-[var(--app-primary-border)]',
-    accent: 'text-[var(--app-primary-accent)]',
-  },
-  box: {
-    bg: 'bg-[var(--app-info-bg)] border-[var(--app-info-border)]',
-    accent: 'text-[var(--app-info-text)]',
-  },
-  coldbrew: {
-    bg: 'bg-[var(--app-info-bg)] border-[var(--app-info-border)]',
-    accent: 'text-[var(--app-info-text)]',
-  },
-  croissant: {
-    bg: 'bg-[var(--app-warning-bg)] border-[var(--app-warning-border)]',
-    accent: 'text-[var(--app-warning-text)]',
-  },
-  chips: {
-    bg: 'bg-[var(--app-primary-light)] border-[var(--app-primary-border)]',
-    accent: 'text-[var(--app-primary-accent)]',
-  },
-  donut: {
-    bg: 'bg-[var(--app-primary-light)] border-[var(--app-primary-border)]',
-    accent: 'text-[var(--app-primary-accent)]',
-  },
-  ingredient: {
-    bg: 'bg-[var(--app-danger-bg)] border-[var(--app-danger-border)]',
-    accent: 'text-[var(--app-danger-text)]',
-  },
-  dairy: {
-    bg: 'bg-[var(--app-warning-bg)] border-[var(--app-warning-border)]',
-    accent: 'text-[var(--app-warning-text)]',
-  },
-  packaging: {
-    bg: 'bg-[var(--app-info-bg)] border-[var(--app-info-border)]',
-    accent: 'text-[var(--app-info-text)]',
-  },
+function extractInitials(label = '') {
+  const words = String(label || '')
+    .trim()
+    .replace(/[^a-zA-Z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length === 0) return 'PF';
+  if (words.length === 1) {
+    return words[0].slice(0, 2).toUpperCase();
+  }
+  return `${words[0][0]}${words[1][0]}`.toUpperCase();
+}
+
+const BADGE_TONES = {
+  menu: 'bg-[var(--app-primary-light)] border-[var(--app-primary-border)] text-[var(--app-primary-accent)]',
+  income:
+    'bg-[var(--app-success-bg)] border-[var(--app-success-border)] text-[var(--app-success-text)]',
+  expense:
+    'bg-[var(--app-danger-bg)] border-[var(--app-danger-border)] text-[var(--app-danger-text)]',
+  raw_material:
+    'bg-[var(--app-warning-bg)] border-[var(--app-warning-border)] text-[var(--app-warning-text)]',
+  packaging:
+    'bg-[var(--app-info-bg)] border-[var(--app-info-border)] text-[var(--app-info-text)]',
 };
 
-const THUMB_SIZE_CONFIG = {
-  xs: { box: 'w-7 h-7 rounded-lg', svg: 'w-4 h-4', px: 28 },
-  sm: { box: 'w-9 h-9 rounded-xl', svg: 'w-5 h-5', px: 36 },
-  md: { box: 'w-11 h-11 rounded-xl', svg: 'w-6 h-6', px: 44 },
-  lg: { box: 'w-16 h-16 rounded-2xl', svg: 'w-8 h-8', px: 64 },
+const BADGE_SIZES = {
+  xs: 'w-7 h-7 rounded-lg text-[10px]',
+  sm: 'w-9 h-9 rounded-xl text-xs',
+  md: 'w-11 h-11 rounded-xl text-sm',
+  lg: 'w-14 h-14 rounded-2xl text-base',
 };
 
-export function ProductThumbnail({
-  iconKey = 'box',
-  size = 'md',
+export function ItemInitialBadge({
+  name = '',
+  tone = 'menu',
+  size = 'sm',
   className = '',
 }) {
-  const theme = THUMB_CONFIG[iconKey] || THUMB_CONFIG.box;
-  const dims = THUMB_SIZE_CONFIG[size] || THUMB_SIZE_CONFIG.md;
-  const sizeClass = dims.box;
-  const svgSize = dims.svg;
+  const initials = extractInitials(name);
+  const toneClass = BADGE_TONES[tone] || BADGE_TONES.menu;
+  const sizeClass = BADGE_SIZES[size] || BADGE_SIZES.sm;
 
   return (
     <div
-      className={`${sizeClass} ${theme.bg} ${theme.accent} border flex items-center justify-center shrink-0 ${className}`}
+      className={`${sizeClass} ${toneClass} border flex items-center justify-center shrink-0 font-extrabold tracking-tight select-none ${className}`}
       aria-hidden="true"
     >
-      {iconKey === 'latte' && (
-        <svg viewBox="0 0 24 24" fill="none" className={svgSize}>
-          <path
-            d="M6 10h10v6a4 4 0 0 1-4 4h-2a4 4 0 0 1-4-4v-6Z"
-            fill="currentColor"
-            fillOpacity="0.2"
-            stroke="currentColor"
-            strokeWidth="1.7"
-          />
-          <path
-            d="M16 11h1.5a2.5 2.5 0 0 1 0 5H16"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinecap="round"
-          />
-          <path
-            d="M7.5 10c0-2 1.8-3 3.5-3s3.5 1 3.5 3"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinecap="round"
-          />
-          <path
-            d="M13 7l2-3"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinecap="round"
-          />
-        </svg>
-      )}
-
-      {iconKey === 'rotiboy' && (
-        <svg viewBox="0 0 24 24" fill="none" className={svgSize}>
-          <path
-            d="M4.5 15.5C4.5 10.8 7.8 7.5 12 7.5s7.5 3.3 7.5 8c0 1.4-.9 2-2.2 2H6.7c-1.3 0-2.2-.6-2.2-2Z"
-            fill="currentColor"
-            fillOpacity="0.2"
-            stroke="currentColor"
-            strokeWidth="1.7"
-          />
-          <path
-            d="M9 12.2c1.2-.9 4.8-.9 6 0"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinecap="round"
-          />
-          <path
-            d="M10.5 14.8c.9-.5 2.1-.5 3 0"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-          />
-        </svg>
-      )}
-
-      {iconKey === 'pie' && (
-        <svg viewBox="0 0 24 24" fill="none" className={svgSize}>
-          <path
-            d="M4 13.5L18.5 7l1.5 5.5v4.5H4v-3.5Z"
-            fill="currentColor"
-            fillOpacity="0.2"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M4 13.5h16"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinecap="round"
-          />
-          <circle cx="11" cy="11" r="1" fill="currentColor" />
-        </svg>
-      )}
-
-      {(iconKey === 'box' || iconKey === 'packaging') && (
-        <svg viewBox="0 0 24 24" fill="none" className={svgSize}>
-          <rect
-            x="4.5"
-            y="8"
-            width="15"
-            height="11.5"
-            rx="2.5"
-            fill="currentColor"
-            fillOpacity="0.18"
-            stroke="currentColor"
-            strokeWidth="1.7"
-          />
-          <path
-            d="M12 8v11.5M4.5 12.5h15M9.5 8c-1.2-1.8.8-3.4 2.5-1.5 1.7-1.9 3.7-.3 2.5 1.5"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      )}
-
-      {iconKey === 'coldbrew' && (
-        <svg viewBox="0 0 24 24" fill="none" className={svgSize}>
-          <path
-            d="M7.5 8.5h9l-1.2 10.5a1.5 1.5 0 0 1-1.5 1.3h-3.6a1.5 1.5 0 0 1-1.5-1.3L7.5 8.5Z"
-            fill="currentColor"
-            fillOpacity="0.18"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M8.1 12.5h7.8M12 8.5l2-4.5h2"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-          />
-        </svg>
-      )}
-
-      {iconKey === 'croissant' && (
-        <svg viewBox="0 0 24 24" fill="none" className={svgSize}>
-          <path
-            d="M5 14.5c0-3.3 3.1-6 7-6s7 2.7 7 6c0 1.3-.9 2.3-2.2 2.3-.9 0-1.6-.4-2.1-.9-.7.6-1.6.9-2.7.9s-2-.3-2.7-.9c-.5.5-1.2.9-2.1.9-1.3 0-2.2-1-2.2-2.3Z"
-            fill="currentColor"
-            fillOpacity="0.2"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M9.5 9.2l-.7 6.6M14.5 9.2l.7 6.6"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-          />
-        </svg>
-      )}
-
-      {iconKey === 'chips' && (
-        <svg viewBox="0 0 24 24" fill="none" className={svgSize}>
-          <path
-            d="M7 7.5h10l1 12a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19.5l1-12Z"
-            fill="currentColor"
-            fillOpacity="0.18"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M8.5 7.5L7.5 4.5h9l-1 3M9.5 13.5c1.5-1.2 3.5-1.2 5 0"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-          />
-        </svg>
-      )}
-
-      {iconKey === 'donut' && (
-        <svg viewBox="0 0 24 24" fill="none" className={svgSize}>
-          <circle
-            cx="12"
-            cy="12"
-            r="7.5"
-            fill="currentColor"
-            fillOpacity="0.18"
-            stroke="currentColor"
-            strokeWidth="1.7"
-          />
-          <circle
-            cx="12"
-            cy="12"
-            r="2.6"
-            fill="var(--app-card-bg)"
-            stroke="currentColor"
-            strokeWidth="1.6"
-          />
-          <path
-            d="M7 10.5c1 .8 2.2.8 3.2 0M13.8 10.5c1 .8 2.2.8 3.2 0"
-            stroke="currentColor"
-            strokeWidth="1.4"
-            strokeLinecap="round"
-          />
-        </svg>
-      )}
-
-      {iconKey === 'ingredient' && (
-        <svg viewBox="0 0 24 24" fill="none" className={svgSize}>
-          <path
-            d="M5 7h2.5l1.6 7.5a1.5 1.5 0 0 0 1.5 1.2h5.9a1.5 1.5 0 0 0 1.4-1.1L19 9.5H8"
-            fill="currentColor"
-            fillOpacity="0.14"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <circle cx="10.5" cy="18.5" r="1.3" fill="currentColor" />
-          <circle cx="16.5" cy="18.5" r="1.3" fill="currentColor" />
-        </svg>
-      )}
-
-      {iconKey === 'dairy' && (
-        <svg viewBox="0 0 24 24" fill="none" className={svgSize}>
-          <rect
-            x="5"
-            y="6.5"
-            width="14"
-            height="12"
-            rx="2.5"
-            fill="currentColor"
-            fillOpacity="0.18"
-            stroke="currentColor"
-            strokeWidth="1.7"
-          />
-          <path
-            d="M8.5 11.5h7M8.5 14.5h4.5"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-          />
-        </svg>
-      )}
+      {initials}
     </div>
+  );
+}
+
+export function ProductThumbnail({
+  name,
+  product,
+  tone = 'menu',
+  size = 'md',
+  className = '',
+}) {
+  const displayName = name || product?.name || 'Produk';
+  return (
+    <ItemInitialBadge
+      name={displayName}
+      tone={tone}
+      size={size}
+      className={className}
+    />
   );
 }

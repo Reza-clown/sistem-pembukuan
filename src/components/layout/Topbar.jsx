@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
   Bell,
   Check,
@@ -10,11 +11,13 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  Sparkles,
   Sun,
   X,
 } from 'lucide-react';
 import { useAuth } from '../../context/authStore';
 import { useNotifications } from '../../context/notificationStore';
+import { useHelpAssistant } from '../../hooks/useHelpAssistant';
 import { canAccessMenu } from '../../constants/permissions';
 import { DATA_SYNC_EVENT } from '../../lib/workspaceSync';
 import { resolveActiveUserIdentity } from '../../utils/userIdentity';
@@ -129,6 +132,8 @@ export default function Topbar({
     markAllAsRead,
     openNotification,
   } = useNotifications();
+  const location = useLocation();
+  const { isDrawerOpen, toggleDrawer, focusMainInput } = useHelpAssistant();
   const safeMenus = useMemo(() => (Array.isArray(menus) ? menus : []), [menus]);
   const safeTransactions = useMemo(
     () => (Array.isArray(transactions) ? transactions : []),
@@ -325,11 +330,7 @@ export default function Topbar({
                           >
                             <div className="flex min-w-0 items-center gap-2.5">
                               <ProductThumbnail
-                                iconKey={
-                                  item.iconKey ||
-                                  item.rawProduct?.iconKey ||
-                                  'pie'
-                                }
+                                name={item.name}
                                 product={item.rawProduct || item}
                                 size="xs"
                               />
@@ -415,6 +416,44 @@ export default function Topbar({
               <Sun className="h-[18px] w-[18px]" aria-hidden="true" />
             )}
           </button>
+
+          {/* Assistant Quick Drawer Trigger */}
+          {(() => {
+            const isAssistantActive =
+              isDrawerOpen || location.pathname === '/pusat-bantuan';
+            return (
+              <button
+                type="button"
+                onClick={() => {
+                  setNotifOpen(false);
+                  setProfileOpen(false);
+                  if (location.pathname === '/pusat-bantuan') {
+                    focusMainInput();
+                    return;
+                  }
+                  toggleDrawer();
+                }}
+                title="Asisten PumpkinutFood"
+                aria-label="Asisten PumpkinutFood"
+                aria-expanded={isDrawerOpen}
+                aria-haspopup="dialog"
+                className={`app-ai-btn focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
+                  isAssistantActive ? 'is-active' : ''
+                }`}
+              >
+                <Sparkles
+                  className="app-ai-sparkle-icon h-[18px] w-[18px]"
+                  aria-hidden="true"
+                />
+                {isAssistantActive && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[var(--app-primary)]"
+                  />
+                )}
+              </button>
+            );
+          })()}
 
           {/* Notification Bell */}
           <div ref={notifWrapRef} className="relative">

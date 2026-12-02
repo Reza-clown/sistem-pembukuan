@@ -166,7 +166,8 @@ export function getCashRegisterSummary(
     if (trx.status === 'cancelled' || trx.excludeFromShiftDrawer) continue;
     const amount = Math.max(0, Math.round(Number(trx.amount) || 0));
 
-    if (trx.paymentMethod === 'cash') {
+    const isCash = trx.paymentMethod === 'Tunai' || trx.paymentMethod === 'cash';
+    if (isCash) {
       if (trx.type === 'income') {
         cashIncomeTotal += amount;
         cashIncomeCount += 1;

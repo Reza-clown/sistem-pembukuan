@@ -166,7 +166,7 @@ export default function LaporanKeuanganPage({
   const [activeViewMode, setActiveViewMode] = useState('ledger'); // 'ledger' | 'pnl_statement' | 'cash_flow'
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [period, setPeriod] = useState('month');
+  const [period, setPeriod] = useState('all');
   const [customStartDate, setCustomStartDate] = useState(() => getTodayWibKey());
   const [customEndDate, setCustomEndDate] = useState(() => getTodayWibKey());
   const [statusFilter, setStatusFilter] = useState('all');
@@ -361,7 +361,7 @@ export default function LaporanKeuanganPage({
   const hasActiveFilters = Boolean(
     searchQuery.trim() ||
       activeTab !== 'all' ||
-      period !== 'month' ||
+      period !== 'all' ||
       statusFilter !== 'all' ||
       sortBy !== 'highest',
   );
@@ -370,7 +370,7 @@ export default function LaporanKeuanganPage({
     setSearchQuery('');
     setDebouncedSearch('');
     setActiveTab('all');
-    setPeriod('month');
+    setPeriod('all');
     setCustomStartDate(getTodayWibKey());
     setCustomEndDate(getTodayWibKey());
     setStatusFilter('all');
@@ -378,8 +378,8 @@ export default function LaporanKeuanganPage({
     setPage(1);
     showToast(
       isId
-        ? 'Seluruh filter laporan dikembalikan ke periode Bulan Ini.'
-        : 'All report filters reset to This Month.',
+        ? 'Seluruh filter laporan dikembalikan ke Semua Periode (2025–2026).'
+        : 'All report filters reset to All Periods (2025–2026).',
     );
   };
 
