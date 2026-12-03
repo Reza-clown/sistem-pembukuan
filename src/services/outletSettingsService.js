@@ -340,7 +340,7 @@ export async function saveOutletProfileAndHours(
   const cleanDisplayName = String(profile.displayName).trim();
   const cleanShortName =
     String(profile.shortName ?? '').trim() ||
-    cleanName.replace(/^Gerai\s+Produksi\s+/i, '').trim() ||
+    cleanName.replace(/^(Gerai|Toko)\s+Produksi\s+/i, '').trim() ||
     cleanName;
 
   const draft = {

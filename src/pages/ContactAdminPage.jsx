@@ -138,14 +138,14 @@ export default function ContactAdminPage({
     terms: {
       title: isId ? 'Ketentuan Penggunaan Dukungan' : 'Support Terms of Use',
       body: isId
-        ? 'Laporan yang dikirim melalui halaman ini otomatis tercatat sebagai tiket resmi di menu Pusat Bantuan Toko PumpkinutFood Khas Cepu. Sertakan kronologi yang jelas dan hindari menuliskan kata sandi atau kredensial rahasia di dalam isi pesan.'
-        : 'Messages submitted here are logged as official tickets in the Khas Cepu Help Center. Include clear context and avoid sharing account passwords or credentials.',
+        ? 'Laporan yang dikirim melalui halaman ini otomatis tercatat sebagai pesan dukungan resmi untuk admin Toko PumpkinutFood Khas Cepu. Sertakan kronologi yang jelas dan hindari menuliskan kata sandi atau kredensial rahasia di dalam isi pesan.'
+        : 'Messages submitted here are logged as official support requests for the Khas Cepu store admin. Include clear context and avoid sharing account passwords or credentials.',
     },
     privacy: {
       title: isId ? 'Kebijakan Privasi Lokal' : 'Local Privacy Policy',
       body: isId
-        ? 'Nama, alamat email, dan rincian tiket disimpan di penyimpanan lokal aplikasi pada mode frontend ini untuk keperluan pelacakan oleh admin toko serta dapat dicadangkan lewat menu Pengaturan Toko.'
-        : 'Reporter name, email, and ticket details are stored locally in this frontend demo for store admin follow-up and backup export.',
+        ? 'Nama, alamat email, dan rincian pesan disimpan di penyimpanan lokal aplikasi pada mode frontend ini untuk keperluan tindak lanjut oleh admin toko serta dapat dicadangkan lewat menu Pengaturan Toko.'
+        : 'Reporter name, email, and message details are stored locally in this frontend demo for store admin follow-up and backup export.',
     },
   };
 
@@ -175,8 +175,8 @@ export default function ContactAdminPage({
           </h1>
           <p className="login-stagger login-stagger-3 mb-6 text-xs leading-relaxed text-[var(--login-muted)] sm:text-sm">
             {isId
-              ? 'Tulis pesan kepada admin Pumpkinutfood Finance. Pesan Anda langsung tercatat ke daftar tiket di Pusat Bantuan gerai.'
-              : 'Write a message to Pumpkinutfood Finance admin. Submissions are tracked directly in the outlet Help Center ticket list.'}
+              ? 'Tulis pesan kepada admin PumpkinutFood Finance untuk bantuan akses akun atau kendala operasional toko.'
+              : 'Write a message to PumpkinutFood Finance admin for account access help or store operational issues.'}
           </p>
 
           {!submittedTicketId ? (
@@ -212,8 +212,8 @@ export default function ContactAdminPage({
                     onChange={handleChange('nama')}
                     placeholder={
                       isId
-                        ? 'Nama lengkap penanggung jawab gerai'
-                        : 'Full name of outlet person in charge'
+                        ? 'Nama lengkap penanggung jawab toko'
+                        : 'Full name of store person in charge'
                     }
                     aria-invalid={Boolean(fieldErrors.nama)}
                     aria-describedby={
@@ -433,15 +433,15 @@ export default function ContactAdminPage({
               <p className="mb-5 text-xs leading-relaxed text-[var(--login-muted)]">
                 {isId ? (
                   <>
-                    Terima kasih, <strong>{contactForm.nama}</strong>. Tiket
-                    Anda sudah tercatat dan balasan akan diarahkan ke{' '}
-                    <strong>{contactForm.email}</strong>.
+                    Terima kasih, <strong>{contactForm.nama}</strong>. Pesan
+                    Anda telah diteruskan ke admin toko dan balasan akan
+                    diarahkan ke <strong>{contactForm.email}</strong>.
                   </>
                 ) : (
                   <>
-                    Thank you, <strong>{contactForm.nama}</strong>. Your ticket
-                    has been logged and replies will be sent to{' '}
-                    <strong>{contactForm.email}</strong>.
+                    Thank you, <strong>{contactForm.nama}</strong>. Your message
+                    has been forwarded to the store admin and replies will be
+                    sent to <strong>{contactForm.email}</strong>.
                   </>
                 )}
               </p>
@@ -454,10 +454,9 @@ export default function ContactAdminPage({
                 </Link>
                 <Link
                   to="/pusat-bantuan"
-                  state={{ initialTab: 'tickets' }}
                   className="inline-flex min-h-[42px] items-center rounded-xl border border-[var(--login-line)] bg-[var(--login-field)] px-5 py-2 text-xs font-semibold text-[var(--login-text)] transition-colors hover:border-[var(--login-brand)]"
                 >
-                  {isId ? 'Lihat di Pusat Bantuan' : 'View in Help Center'}
+                  {isId ? 'Buka Pusat Bantuan' : 'Open Help Center'}
                 </Link>
               </div>
             </div>

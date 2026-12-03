@@ -87,7 +87,7 @@ function FinancialSummaryCards({
       value: ob.utilities || 0,
     },
     {
-      label: isId ? 'Sewa Tempat Gerai' : 'Outlet Rent',
+      label: isId ? 'Sewa Tempat Toko' : 'Store Rent',
       value: ob.rent || 0,
     },
     {

@@ -179,7 +179,7 @@ function ProfitLossStatementView({ summary, onReturnToLedger, lang }) {
         </p>
         <p className="mt-0.5 text-[11px] text-[var(--app-text-secondary)] tabular-nums">
           {isId
-            ? `30% Cadangan Reinvestasi Gerai (${formatRupiah(summary.shuReserveAmount, true)}) • 70% Distribusi Bagi Hasil Owner & Mitra (${formatRupiah(summary.shuDistributionAmount, true)}). Tidak dicampur ke beban operasional.`
+            ? `30% Cadangan Reinvestasi Toko (${formatRupiah(summary.shuReserveAmount, true)}) • 70% Distribusi Bagi Hasil Owner & Mitra (${formatRupiah(summary.shuDistributionAmount, true)}). Tidak dicampur ke beban operasional.`
             : `30% Expansion Reserve (${formatRupiah(summary.shuReserveAmount, true)}) • 70% Owner & Partner Share (${formatRupiah(summary.shuDistributionAmount, true)}). Separated from OPEX.`}
         </p>
       </div>
@@ -305,7 +305,7 @@ function CashFlowStatementView({ cashFlow, onReturnToLedger, lang }) {
               </dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-[var(--app-text-secondary)]">{isId ? 'Renovasi Gerai' : 'Store Renovation'}</dt>
+              <dt className="text-[var(--app-text-secondary)]">{isId ? 'Renovasi Toko' : 'Store Renovation'}</dt>
               <dd className="font-bold text-[var(--app-danger-text)]">
                 -{formatRupiah(cf.investing.outletRenovation, true)}
               </dd>

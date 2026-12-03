@@ -812,8 +812,8 @@ export default function CatatTransaksiPage({
           </h2>
           <p className="mt-1 max-w-md text-xs text-[var(--tx-text-secondary)]">
             {lang === 'ID'
-              ? 'Koneksi ke buku kas gerai terganggu sementara. Muat ulang untuk melanjutkan pencatatan transaksi.'
-              : 'Temporary connection issue with the outlet ledger. Retry to continue recording transactions.'}
+              ? 'Koneksi ke buku kas toko terganggu sementara. Muat ulang untuk melanjutkan pencatatan transaksi.'
+              : 'Temporary connection issue with the store ledger. Retry to continue recording transactions.'}
           </p>
           <button
             type="button"

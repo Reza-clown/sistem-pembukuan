@@ -4,7 +4,7 @@ export const SLIDES = [
     revenue: 'Rp 4.250.000',
     title: 'Kelola Pembukuan & Kasir Jadi Lebih Mudah',
     subtitle:
-      'Sistem pembukuan digital dan rekapitulasi laporan keuangan gerai kuliner Pumpkinutfood.',
+      'Sistem pembukuan digital dan rekapitulasi laporan keuangan toko kuliner PumpkinutFood.',
     titleEn: 'Bookkeeping & POS Made Easier',
     subtitleEn:
       'Digital bookkeeping and financial reporting for the Pumpkinutfood culinary shop.',

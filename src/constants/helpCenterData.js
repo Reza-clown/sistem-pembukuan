@@ -226,7 +226,7 @@ export const HELP_GUIDES = [
     stepsEn: [
       'Open Store Settings -> Account, UI & Backup and scroll to Local Backup & Restore (JSON).',
       'Click Download Full Backup (.json) to archive all pumpkinut_ modules stored in this browser.',
-      'To restore on another terminal, click Restore from File (.json), inspect the outlet summary in the confirmation modal, and confirm.',
+      'To restore on another terminal, click Restore from File (.json), inspect the store summary in the confirmation modal, and confirm.',
       'Store weekly backup files outside browser storage (such as an external folder or internal drive).',
     ],
     noteId: 'File JSON backup mengecualikan kredensial rahasia dan password mentah agar aman dibagikan ke tim admin.',

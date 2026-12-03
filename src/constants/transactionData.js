@@ -445,7 +445,7 @@ export const TRANSACTION_COPY = {
   EN: {
     pageTitle: 'Record New Transaction',
     pageSubtitle:
-      'Daily sales entry and outlet operational expense recording form.',
+      'Daily sales entry and store operational expense recording form.',
     cancelBtn: 'Cancel',
     viewHistoryBtn: 'View History',
     cashFlowTypeLabel: 'Flow Type',
@@ -590,7 +590,7 @@ export const TRANSACTION_HISTORY_COPY = {
     sectionTransactionInfo: 'Informasi Transaksi',
     sectionFinancialInfo: 'Rincian Keuangan',
     sectionPaymentInfo: 'Informasi Pembayaran',
-    sectionCashierOutlet: 'Informasi Kasir & Outlet',
+    sectionCashierOutlet: 'Informasi Kasir & Toko',
     sectionAuditTrail: 'Riwayat Perubahan',
     closeBtn: 'Tutup',
     saveChangesBtn: 'Simpan Perubahan',
@@ -665,7 +665,7 @@ export const TRANSACTION_HISTORY_COPY = {
     sectionTransactionInfo: 'Transaction Information',
     sectionFinancialInfo: 'Financial Breakdown',
     sectionPaymentInfo: 'Payment Information',
-    sectionCashierOutlet: 'Cashier & Outlet Info',
+    sectionCashierOutlet: 'Cashier & Store Info',
     sectionAuditTrail: 'Audit Trail',
     closeBtn: 'Close',
     saveChangesBtn: 'Save Changes',

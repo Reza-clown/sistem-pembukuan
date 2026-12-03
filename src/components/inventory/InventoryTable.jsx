@@ -262,7 +262,7 @@ export default function InventoryTable({
           </h3>
           <p className="mt-1 max-w-md text-xs text-[var(--app-text-secondary)]">
             {isId
-              ? 'Tambahkan menu produk, bahan baku dapur, atau kemasan gerai untuk mulai menghitung HPP dan memantau stok.'
+              ? 'Tambahkan menu produk, bahan baku dapur, atau kemasan toko untuk mulai menghitung HPP dan memantau stok.'
               : 'Add menu products, kitchen ingredients, or packaging supplies to calculate COGS and track stock.'}
           </p>
           <button

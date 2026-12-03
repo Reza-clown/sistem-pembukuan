@@ -12,8 +12,8 @@ export function validateProfileAndHours(profile = {}, operatingHours = {}, lang 
   const name = String(profile.name ?? '').trim();
   if (name.length < 3) {
     errors.profileName = isId
-      ? 'Nama resmi gerai wajib diisi minimal 3 karakter.'
-      : 'Outlet legal name must be at least 3 characters.';
+      ? 'Nama resmi toko wajib diisi minimal 3 karakter.'
+      : 'Store legal name must be at least 3 characters.';
   }
 
   const displayName = String(profile.displayName ?? '').trim();
@@ -26,30 +26,30 @@ export function validateProfileAndHours(profile = {}, operatingHours = {}, lang 
   const code = String(profile.code ?? '').trim().toUpperCase();
   if (!/^[A-Z0-9-]{3,12}$/.test(code)) {
     errors.profileCode = isId
-      ? 'Kode gerai wajib 3-12 karakter huruf kapital, angka, atau tanda hubung (contoh: CPU-01).'
-      : 'Outlet code must be 3-12 uppercase alphanumeric characters or hyphens (e.g. CPU-01).';
+      ? 'Kode toko wajib 3-12 karakter huruf kapital, angka, atau tanda hubung (contoh: CPU-01).'
+      : 'Store code must be 3-12 uppercase alphanumeric characters or hyphens (e.g. CPU-01).';
   }
 
   const phone = String(profile.phone ?? '').trim();
   const digits = phone.replace(/\D/g, '');
   if (digits.length < 9 || digits.length > 15) {
     errors.profilePhone = isId
-      ? 'Nomor telepon atau WhatsApp gerai harus berisi 9 hingga 15 digit angka.'
-      : 'Outlet phone or WhatsApp number must contain 9 to 15 digits.';
+      ? 'Nomor telepon atau WhatsApp toko harus berisi 9 hingga 15 digit angka.'
+      : 'Store phone or WhatsApp number must contain 9 to 15 digits.';
   }
 
   const email = String(profile.email ?? '').trim();
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     errors.profileEmail = isId
-      ? 'Format email gerai tidak valid.'
-      : 'Outlet email format is invalid.';
+      ? 'Format email toko tidak valid.'
+      : 'Store email format is invalid.';
   }
 
   const address = String(profile.address ?? '').trim();
   if (address.length < 10) {
     errors.profileAddress = isId
-      ? 'Alamat lengkap gerai wajib diisi minimal 10 karakter agar valid di struk transaksi.'
-      : 'Full outlet address must be at least 10 characters for receipt printing.';
+      ? 'Alamat lengkap toko wajib diisi minimal 10 karakter agar valid di struk transaksi.'
+      : 'Full store address must be at least 10 characters for receipt printing.';
   }
 
   const postalCode = String(profile.postalCode ?? '').trim();
@@ -101,8 +101,8 @@ export function validatePosAndReceipt(
     : [];
   if (drawers.length === 0) {
     errors.posDrawers = isId
-      ? 'Gerai harus memiliki minimal 1 laci kasir aktif.'
-      : 'Outlet must have at least 1 active cash drawer.';
+      ? 'Toko harus memiliki minimal 1 laci kasir aktif.'
+      : 'Store must have at least 1 active cash drawer.';
   }
 
   const openingCash = Number(pos.defaultOpeningCash);
@@ -263,7 +263,7 @@ export function validateOwnerAndSystem(owner = {}, lang = 'ID') {
   const ownerName = String(owner.name ?? '').trim();
   if (ownerName.length < 2) {
     errors.ownerName = isId
-      ? 'Nama pemilik atau penanggung jawab gerai wajib minimal 2 karakter.'
+      ? 'Nama pemilik atau penanggung jawab toko wajib minimal 2 karakter.'
       : 'Owner display name must be at least 2 characters.';
   }
 
@@ -324,7 +324,7 @@ export function validateBackupPayload(rawJson, lang = 'ID') {
     summary: {
       keyCount: validKeys.length,
       exportedAt: rawJson.exportedAt || null,
-      outletName: rawJson.outletName || 'Gerai Produksi Khas Cepu',
+      outletName: rawJson.outletName || 'Toko Produksi Khas Cepu',
     },
   };
 }

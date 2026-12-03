@@ -530,8 +530,8 @@ export default function PengaturanGeraiPage({
     setUiState('ready');
     showToast(
       isId
-        ? 'Konfigurasi standar Gerai Produksi Khas Cepu diterapkan.'
-        : 'Khas Cepu Production Outlet baseline applied.',
+        ? 'Konfigurasi standar Toko Produksi Khas Cepu diterapkan.'
+        : 'Khas Cepu Production Store baseline applied.',
     );
   };
 

@@ -173,7 +173,7 @@ export default function InventoryItemModal({
         }
         subtitle={
           isId
-            ? 'Audit lengkap stok masuk, pemakaian produksi, retur, waste, dan stok opname gerai.'
+            ? 'Audit lengkap stok masuk, pemakaian produksi, retur, waste, dan stok opname toko.'
             : 'Full audit trail across stock receipts, production usage, waste, returns, and opname counts.'
         }
         maxWidthClass="max-w-4xl"

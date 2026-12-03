@@ -717,7 +717,7 @@ export default function PosReceiptSection({
                   />
                   <SettingsToggleSwitch
                     id="settings-receipt-show-address"
-                    label={isId ? 'Alamat & WhatsApp gerai' : 'Outlet address & phone'}
+                    label={isId ? 'Alamat & WhatsApp toko' : 'Store address & phone'}
                     checked={receipt.showAddressAndPhone}
                     onChange={(val) => onChangeReceipt({ showAddressAndPhone: val })}
                   />

@@ -212,7 +212,7 @@ export default function OutletProfileSection({
                 htmlFor="settings-profile-address"
                 className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
               >
-                {isId ? 'Alamat Gerai' : 'Outlet Address'}{' '}
+                {isId ? 'Alamat Toko' : 'Store Address'}{' '}
                 <span className="text-[var(--app-danger-text)]">*</span>
               </label>
               <textarea
@@ -239,8 +239,8 @@ export default function OutletProfileSection({
             id="accordion-profile-extra"
             title={
               isId
-                ? 'Detail Cabang, Sosial Media & Zona Waktu'
-                : 'Branch Code, Social Media & Timezone'
+                ? 'Detail Toko, Sosial Media & Zona Waktu'
+                : 'Store Code, Social Media & Timezone'
             }
             hasError={Boolean(
               errors.profileCode || errors.profileEmail || errors.profilePostalCode,
@@ -252,7 +252,7 @@ export default function OutletProfileSection({
                   htmlFor="settings-profile-code"
                   className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
                 >
-                  {isId ? 'Kode Gerai' : 'Outlet Code'}{' '}
+                  {isId ? 'Kode Toko' : 'Store Code'}{' '}
                   <span className="text-[var(--app-danger-text)]">*</span>
                 </label>
                 <input
@@ -295,7 +295,7 @@ export default function OutletProfileSection({
                   htmlFor="settings-profile-email"
                   className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]"
                 >
-                  {isId ? 'Email Gerai' : 'Outlet Email'}
+                  {isId ? 'Email Toko' : 'Store Email'}
                 </label>
                 <input
                   id="settings-profile-email"
@@ -523,7 +523,7 @@ export default function OutletProfileSection({
             id="settings-hours-weekend-helper"
             label={
               isId
-                ? 'Tampilkan status buka gerai di header'
+                ? 'Tampilkan status buka toko di header'
                 : 'Show live open status in header'
             }
             checked={profile.operationalStatus === 'open'}

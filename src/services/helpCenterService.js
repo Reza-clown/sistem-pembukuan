@@ -680,7 +680,7 @@ export function runOutletDiagnostics(lang = 'ID') {
     checks,
     environment: {
       outletCode: settings.profile.code || 'CPU-01',
-      outletName: settings.profile.displayName || 'Gerai Produksi Khas Cepu',
+      outletName: settings.profile.displayName || 'Toko Produksi Khas Cepu',
       lang: settings.system.lang || lang,
       darkMode: Boolean(settings.system.darkMode),
       moduleCount: 36,

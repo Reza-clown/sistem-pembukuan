@@ -148,8 +148,8 @@ export function formatDiagnosticPlainText(report, lang = 'ID') {
   const env = report.environment || {};
   const lines = [
     isId
-      ? `Diagnostik Gerai Pumpkinut (${env.outletCode || 'CPU-01'}) - ${report.checkedAt || '-'}`
-      : `Pumpkinut Outlet Diagnostics (${env.outletCode || 'CPU-01'}) - ${report.checkedAt || '-'}`,
+      ? `Diagnostik Toko Pumpkinut (${env.outletCode || 'CPU-01'}) - ${report.checkedAt || '-'}`
+      : `Pumpkinut Store Diagnostics (${env.outletCode || 'CPU-01'}) - ${report.checkedAt || '-'}`,
     isId
       ? `Ringkasan: ${report.summary?.okCount || 0} Normal, ${report.summary?.warnCount || 0} Perhatian, ${report.summary?.errorCount || 0} Gangguan`
       : `Summary: ${report.summary?.okCount || 0} Healthy, ${report.summary?.warnCount || 0} Attention, ${report.summary?.errorCount || 0} Error`,

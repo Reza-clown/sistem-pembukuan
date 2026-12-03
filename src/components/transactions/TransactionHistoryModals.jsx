@@ -172,7 +172,7 @@ export function TransactionDetailModal({
             action: 'created',
             actor:
               transaction.cashierName ||
-              (isId ? 'Kasir Gerai' : 'Outlet Cashier'),
+              (isId ? 'Kasir Toko' : 'Store Cashier'),
             at: transaction.createdAt || transaction.transactionDate,
             noteId: 'Transaksi dicatat pada buku kas.',
             noteEn: 'Transaction recorded in ledger.',

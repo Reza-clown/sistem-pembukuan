@@ -330,9 +330,9 @@ export const DASHBOARD_DATASETS = {
         secondaryEn: 'COGS ↑',
         tone: 'rose',
         tooltipId:
-          'Persentase laba bersih setelah dikurangi HPP bahan baku dapur dan beban operasional gerai.',
+          'Persentase laba bersih setelah dikurangi HPP bahan baku dapur dan beban operasional toko.',
         tooltipEn:
-          'Net profit percentage after deducting kitchen COGS and outlet operating expenses.',
+          'Net profit percentage after deducting kitchen COGS and store operating expenses.',
       },
     ],
     incentive: {
@@ -355,8 +355,8 @@ export const DASHBOARD_DATASETS = {
         secondaryEn: '(+Rp 5.0M)',
         tone: 'orange',
         tooltipId:
-          'Total pemasukan penjualan gerai sepanjang bulan berjalan.',
-        tooltipEn: 'Total outlet sales revenue for the current month.',
+          'Total pemasukan penjualan toko sepanjang bulan berjalan.',
+        tooltipEn: 'Total store sales revenue for the current month.',
       },
       {
         id: 'new_customers',
@@ -387,7 +387,7 @@ export const DASHBOARD_DATASETS = {
         secondaryId: '(+4,55%)',
         secondaryEn: '(+4.55%)',
         tone: 'sky',
-        tooltipId: 'Tingkat pembelian ulang pelanggan member gerai bulan ini.',
+        tooltipId: 'Tingkat pembelian ulang pelanggan member toko bulan ini.',
         tooltipEn: 'Returning customer order rate for the current month.',
       },
       {
@@ -417,8 +417,8 @@ export const DASHBOARD_DATASETS = {
         secondaryId: 'Efisiensi Kas ↑',
         secondaryEn: 'Cost Control ↑',
         tone: 'rose',
-        tooltipId: 'Rasio laba bersih gerai pada bulan berjalan.',
-        tooltipEn: 'Outlet net profit margin for the current month.',
+        tooltipId: 'Rasio laba bersih toko pada bulan berjalan.',
+        tooltipEn: 'Store net profit margin for the current month.',
       },
     ],
     incentive: {
@@ -440,8 +440,8 @@ export const DASHBOARD_DATASETS = {
         secondaryId: '(+Rp 1,1jt)',
         secondaryEn: '(+Rp 1.1M)',
         tone: 'orange',
-        tooltipId: 'Total pendapatan kotor gerai dalam 7 hari terakhir.',
-        tooltipEn: 'Total gross outlet revenue over the last 7 days.',
+        tooltipId: 'Total pendapatan kotor toko dalam 7 hari terakhir.',
+        tooltipEn: 'Total gross store revenue over the last 7 days.',
       },
       {
         id: 'new_customers',
@@ -525,8 +525,8 @@ export const DASHBOARD_DATASETS = {
         secondaryId: 'Kasir Toko',
         secondaryEn: 'Store POS',
         tone: 'orange',
-        tooltipId: 'Total omzet kasir gerai yang tercatat hari ini.',
-        tooltipEn: 'Total outlet cashier revenue recorded today.',
+        tooltipId: 'Total omzet kasir toko yang tercatat hari ini.',
+        tooltipEn: 'Total store cashier revenue recorded today.',
       },
       {
         id: 'new_customers',
@@ -660,7 +660,7 @@ export const MODULE_CONTEXT_INFO = {
     descId:
       'Gunakan form cepat kasir untuk mencatat pesanan baru dan langsung menyinkronkan ke buku besar.',
     descEn:
-      'Use the quick POS entry drawer to record a new order directly into the outlet ledger.',
+      'Use the quick POS entry drawer to record a new order directly into the store ledger.',
   },
   transactions: {
     titleId: 'Riwayat Transaksi Lengkap',

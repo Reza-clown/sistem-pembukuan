@@ -527,7 +527,7 @@ export default function SystemBackupSection({
             </p>
             <dl className="space-y-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3">
               <div className="flex justify-between gap-2">
-                <dt className="text-[var(--app-text-muted)]">{isId ? 'Gerai' : 'Outlet'}</dt>
+                <dt className="text-[var(--app-text-muted)]">{isId ? 'Toko' : 'Store'}</dt>
                 <dd className="font-bold text-[var(--app-text-primary)]">
                   {pendingBackup.summary.outletName}
                 </dd>
@@ -586,8 +586,8 @@ export default function SystemBackupSection({
           <div className="space-y-4 text-xs text-[var(--app-text-secondary)]">
             <p className="leading-relaxed">
               {isId
-                ? 'Profil gerai, jam buka, struk, pajak PB1, dan perangkat akan dikembalikan ke standar awal.'
-                : 'Outlet profile, hours, receipt, PB1 tax, and hardware will return to defaults.'}
+                ? 'Profil toko, jam buka, struk, dan perangkat akan dikembalikan ke standar awal.'
+                : 'Store profile, hours, receipt, and hardware will return to defaults.'}
             </p>
             <p className="rounded-xl border border-[var(--app-success-border)] bg-[var(--app-success-bg)] p-3 font-semibold text-[var(--app-success-text)]">
               {isId

@@ -11,7 +11,7 @@ import {
 const COPY = {
   ID: {
     title: 'Selamat datang',
-    subtitle: 'Masuk untuk mengelola pembukuan dan laporan keuangan gerai Anda.',
+    subtitle: 'Masuk untuk mengelola pembukuan dan laporan keuangan toko Anda.',
     emailLabel: 'Email',
     emailPlaceholder: 'nama@pumpkinutfood.id',
     passwordLabel: 'Kata sandi',
@@ -32,7 +32,7 @@ const COPY = {
   EN: {
     title: 'Welcome back',
     subtitle:
-      'Sign in to manage your outlet bookkeeping and financial reports.',
+      'Sign in to manage your store bookkeeping and financial reports.',
     emailLabel: 'Email',
     emailPlaceholder: 'name@pumpkinutfood.id',
     passwordLabel: 'Password',
