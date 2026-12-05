@@ -13,6 +13,9 @@ import DashboardHeader from '../components/dashboard/DashboardHeader';
 import StatCard from '../components/dashboard/StatCard';
 import SalesChart from '../components/dashboard/SalesChart';
 import TopSellingMenu from '../components/dashboard/TopSellingMenu';
+import SmartSummary from '../components/dashboard/SmartSummary';
+import DemandForecast from '../components/dashboard/DemandForecast';
+import SentimentChecker from '../components/dashboard/SentimentChecker';
 import RecentTransactions from '../components/dashboard/RecentTransactions';
 import {
   RecipeModal,
@@ -234,6 +237,7 @@ export default function DashboardPage({
   const requestIdRef = useRef(0);
   const abortControllerRef = useRef(null);
   const realtimeDebounceRef = useRef(null);
+  const [forecastRefreshKey, setForecastRefreshKey] = useState(0);
   const hasRefreshedRecentRef = useRef(false);
   const activeFilterRef = useRef({ period, chartRange });
 
@@ -352,6 +356,7 @@ export default function DashboardPage({
       }
       realtimeDebounceRef.current = setTimeout(() => {
         invalidateDashboardAnalyticsCache();
+        setForecastRefreshKey((n) => n + 1);
         const { period: currentPeriod, chartRange: currentMode } =
           activeFilterRef.current;
         void runAnalyticsQuery({
@@ -1139,6 +1144,21 @@ export default function DashboardPage({
               onNavigateInventory={() => navigate('/menu-inventaris')}
               onNavigateHistory={() => navigate('/riwayat-transaksi')}
             />
+          </div>
+
+          {/* SECTION 3a: Gemini Smart Summary via FastAPI (api/main.py) */}
+          <div className="anim-stagger-2">
+            <SmartSummary lang={lang} />
+          </div>
+
+          {/* SECTION 3b: TensorFlow.js demand forecast (model from ml/modelling.ipynb) */}
+          <div className="anim-stagger-2">
+            <DemandForecast lang={lang} refreshKey={forecastRefreshKey} />
+          </div>
+
+          {/* SECTION 3c: TensorFlow.js review sentiment (model from sentimen.ipynb) */}
+          <div className="anim-stagger-2">
+            <SentimentChecker lang={lang} />
           </div>
 
           {/* SECTION 4: Recent Activities */}

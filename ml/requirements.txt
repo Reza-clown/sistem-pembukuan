@@ -1,0 +1,8 @@
+# Python 3.10–3.12 (TensorFlow has no wheels for newer Python yet)
+tensorflow
+tf-keras
+pandas
+scikit-learn
+matplotlib
+tabulate
+ipykernel

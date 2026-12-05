@@ -25,3 +25,13 @@ dist-ssr
 .env
 .vercel
 .env*
+!.env.example
+
+# Python (ml/ notebooks)
+.venv
+__pycache__/
+
+# Supabase CLI cache
+supabase/.temp/
+.pytest_cache/
+.ipynb_checkpoints/
