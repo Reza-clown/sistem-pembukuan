@@ -52,7 +52,6 @@ import { getWibDateKey } from '../utils/transactionValidation';
 import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
 import { normalizeTransactionDiscount } from '../lib/supabaseMappers';
 import {
-  fetchDashboardAnalytics,
   getCachedDashboardAnalytics,
   invalidateDashboardAnalyticsCache,
 } from '../services/dashboardService';
@@ -200,18 +199,31 @@ export default function RiwayatTransaksiPage({
   const [serverKpis, setServerKpis] = useState(() => {
     const cachedDash = getCachedDashboardAnalytics('all')?.data?.kpi;
     if (cachedDash) {
+      const incomeTotal = Math.round(Number(cachedDash.totalIncome) || 0);
+      const expenseTotal = Math.round(Number(cachedDash.totalExpense) || 0);
+      const netSurplus = incomeTotal - expenseTotal;
+      const incomeCount = Number(cachedDash.incomeTrxCount) || 0;
+      const expenseCount = Number(cachedDash.expenseTrxCount) || 0;
+      const activeCount = Number(cachedDash.totalTrxCount) || incomeCount + expenseCount;
       return {
-        totalIncome: cachedDash.totalIncome || 0,
-        totalExpense: cachedDash.totalExpense || 0,
-        netCashFlow: (cachedDash.totalIncome || 0) - (cachedDash.totalExpense || 0),
-        totalCount: cachedDash.totalTrxCount || 0,
-        completedCount:
-          (cachedDash.totalTrxCount || 0) - (cachedDash.pendingTrxCount || 0),
+        totalRows: activeCount,
+        activeCount,
+        totalCount: activeCount,
+        completedCount: activeCount,
         voidCount: 0,
-        incomeCount: cachedDash.incomeTrxCount || 0,
-        expenseCount: cachedDash.expenseTrxCount || 0,
-        incomeDeltaPct: cachedDash.previous?.incomeChangePercent ?? null,
-        expenseDeltaPct: null,
+        incomeCount,
+        expenseCount,
+        incomeTotal,
+        expenseTotal,
+        netSurplus,
+        avgIncome: incomeCount > 0 ? Math.round(incomeTotal / incomeCount) : 0,
+        expenseRatioPct:
+          incomeTotal > 0 ? Math.round((expenseTotal / incomeTotal) * 1000) / 10 : 0,
+        marginPercent:
+          incomeTotal > 0 ? Math.round((netSurplus / incomeTotal) * 1000) / 10 : 0,
+        totalIncome: incomeTotal,
+        totalExpense: expenseTotal,
+        netCashFlow: netSurplus,
       };
     }
     return null;
@@ -276,40 +288,14 @@ export default function RiwayatTransaksiPage({
     ],
   );
 
-  // Server-side paginated fetch + KPI sync (no full 4000-row download)
+  // Server-side paginated fetch + full-table RPC KPI aggregation across all active filters
   useEffect(() => {
     let active = true;
     const reqId = ++pageReqIdRef.current;
 
-    const canUseRpcKpi =
-      !debouncedSearch.trim() &&
-      typeFilter === 'all' &&
-      paymentFilter === 'all' &&
-      period !== 'custom';
-
-    const kpiPromise = canUseRpcKpi
-      ? fetchDashboardAnalytics({ period }).then((analytics) => {
-          const k = analytics?.kpi;
-          if (!k) return null;
-          return {
-            totalIncome: k.totalIncome || 0,
-            totalExpense: k.totalExpense || 0,
-            netCashFlow: (k.totalIncome || 0) - (k.totalExpense || 0),
-            totalCount: k.totalTrxCount || 0,
-            completedCount:
-              (k.totalTrxCount || 0) - (k.pendingTrxCount || 0),
-            voidCount: 0,
-            incomeCount: k.incomeTrxCount || 0,
-            expenseCount: k.expenseTrxCount || 0,
-            incomeDeltaPct: k.previous?.incomeChangePercent ?? null,
-            expenseDeltaPct: null,
-          };
-        })
-      : fetchFilteredTransactionKpis(activeFilters);
-
     Promise.all([
       fetchPaginatedTransactions({ ...activeFilters, page, pageSize }),
-      kpiPromise.catch(() => null),
+      fetchFilteredTransactionKpis(activeFilters).catch(() => null),
     ])
       .then(([pageRes, kpiRes]) => {
         if (!active || reqId !== pageReqIdRef.current) return;
@@ -328,16 +314,7 @@ export default function RiwayatTransaksiPage({
     return () => {
       active = false;
     };
-  }, [
-    activeFilters,
-    debouncedSearch,
-    typeFilter,
-    paymentFilter,
-    period,
-    page,
-    pageSize,
-    refreshTick,
-  ]);
+  }, [activeFilters, page, pageSize, refreshTick]);
 
   useEffect(() => {
     const syncLedger = (event) => {
@@ -369,32 +346,9 @@ export default function RiwayatTransaksiPage({
     invalidateTransactionPageCache();
     setUiState('loading');
     try {
-      const canUseRpcKpi =
-        !debouncedSearch.trim() &&
-        typeFilter === 'all' &&
-        paymentFilter === 'all' &&
-        period !== 'custom';
       const [pageRes, kpiRes] = await Promise.all([
         fetchPaginatedTransactions({ ...activeFilters, page, pageSize }, { force: true }),
-        canUseRpcKpi
-          ? fetchDashboardAnalytics({ period, force: true }).then((analytics) => {
-              const k = analytics?.kpi;
-              if (!k) return null;
-              return {
-                totalIncome: k.totalIncome || 0,
-                totalExpense: k.totalExpense || 0,
-                netCashFlow: (k.totalIncome || 0) - (k.totalExpense || 0),
-                totalCount: k.totalTrxCount || 0,
-                completedCount:
-                  (k.totalTrxCount || 0) - (k.pendingTrxCount || 0),
-                voidCount: 0,
-                incomeCount: k.incomeTrxCount || 0,
-                expenseCount: k.expenseTrxCount || 0,
-                incomeDeltaPct: k.previous?.incomeChangePercent ?? null,
-                expenseDeltaPct: null,
-              };
-            })
-          : fetchFilteredTransactionKpis(activeFilters, { force: true }),
+        fetchFilteredTransactionKpis(activeFilters, { force: true }),
       ]);
       setTransactions(pageRes.rows || []);
       setTotalServerEntries(Number(pageRes.totalCount ?? 0));
@@ -403,15 +357,7 @@ export default function RiwayatTransaksiPage({
     } catch {
       setUiState('error');
     }
-  }, [
-    activeFilters,
-    debouncedSearch,
-    typeFilter,
-    paymentFilter,
-    period,
-    page,
-    pageSize,
-  ]);
+  }, [activeFilters, page, pageSize]);
 
   const categoriesMap = useMemo(() => {
     const combined = [
@@ -465,15 +411,46 @@ export default function RiwayatTransaksiPage({
 
   const kpis = useMemo(() => {
     if (uiState === 'empty') {
-      return calculateTransactionKpis([], activeFilters, categoriesMap, referenceDate);
+      return {
+        totalRows: 0,
+        activeCount: 0,
+        totalCount: 0,
+        completedCount: 0,
+        voidCount: 0,
+        incomeCount: 0,
+        expenseCount: 0,
+        incomeTotal: 0,
+        expenseTotal: 0,
+        netSurplus: 0,
+        avgIncome: 0,
+        expenseRatioPct: 0,
+        marginPercent: 0,
+      };
     }
     if (serverKpis) return serverKpis;
-    return calculateTransactionKpis(
+    const local = calculateTransactionKpis(
       effectiveTransactions,
       activeFilters,
       categoriesMap,
       referenceDate,
     );
+    const activeRows = effectiveTransactions.filter((t) => t.status !== 'cancelled');
+    const incomeCount = activeRows.filter((t) => t.type !== 'expense').length;
+    const expenseCount = activeRows.filter((t) => t.type === 'expense').length;
+    const voidCount = effectiveTransactions.length - activeRows.length;
+    return {
+      ...local,
+      totalRows: effectiveTransactions.length,
+      activeCount: activeRows.length,
+      voidCount,
+      incomeCount,
+      expenseCount,
+      avgIncome: incomeCount > 0 ? Math.round(local.incomeTotal / incomeCount) : 0,
+      expenseRatioPct:
+        local.incomeTotal > 0
+          ? Math.round((local.expenseTotal / local.incomeTotal) * 1000) / 10
+          : 0,
+    };
   }, [
     uiState,
     serverKpis,
@@ -904,6 +881,8 @@ export default function RiwayatTransaksiPage({
             transactions={paginatedTransactions}
             allTransactionsCount={effectiveTotalEntries}
             totalEntries={effectiveTotalEntries}
+            activeEntriesCount={kpis.activeCount ?? effectiveTotalEntries}
+            voidEntriesCount={kpis.voidCount ?? 0}
             page={safePage}
             pageSize={pageSize}
             totalPages={totalPages}

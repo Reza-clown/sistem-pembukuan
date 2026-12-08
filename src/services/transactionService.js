@@ -270,6 +270,57 @@ export async function fetchPaginatedTransactions(
   return result;
 }
 
+function normalizeHistoryKpis(raw = {}) {
+  const activeCount = Number(raw.active_count ?? raw.activeCount ?? raw.completedCount ?? 0) || 0;
+  const voidCount = Number(raw.void_count ?? raw.voidCount ?? 0) || 0;
+  const totalRows = Number(raw.total_rows ?? raw.totalRows ?? activeCount + voidCount) || 0;
+  const incomeCount = Number(raw.income_count ?? raw.incomeCount ?? 0) || 0;
+  const expenseCount = Number(raw.expense_count ?? raw.expenseCount ?? 0) || 0;
+  const incomeTotal = Math.round(Number(raw.income_total ?? raw.incomeTotal ?? raw.totalIncome ?? 0) || 0);
+  const expenseTotal = Math.round(Number(raw.expense_total ?? raw.expenseTotal ?? raw.totalExpense ?? 0) || 0);
+  const netSurplus = Math.round(
+    Number(raw.net_surplus ?? raw.netSurplus ?? raw.netCashFlow ?? incomeTotal - expenseTotal) || 0,
+  );
+  const avgIncome =
+    raw.avg_income != null || raw.avgIncome != null
+      ? Math.round(Number(raw.avg_income ?? raw.avgIncome) || 0)
+      : incomeCount > 0
+        ? Math.round(incomeTotal / incomeCount)
+        : 0;
+  const expenseRatioPct =
+    raw.expense_ratio_pct != null || raw.expenseRatioPct != null
+      ? Number(raw.expense_ratio_pct ?? raw.expenseRatioPct) || 0
+      : incomeTotal > 0
+        ? Math.round((expenseTotal / incomeTotal) * 1000) / 10
+        : 0;
+  const marginPercent =
+    raw.margin_percent != null || raw.marginPercent != null
+      ? Number(raw.margin_percent ?? raw.marginPercent) || 0
+      : incomeTotal > 0
+        ? Math.round((netSurplus / incomeTotal) * 1000) / 10
+        : 0;
+
+  return {
+    totalRows,
+    activeCount,
+    totalCount: activeCount,
+    completedCount: activeCount,
+    voidCount,
+    incomeCount,
+    expenseCount,
+    incomeTotal,
+    expenseTotal,
+    netSurplus,
+    avgIncome,
+    expenseRatioPct,
+    marginPercent,
+    // Legacy aliases preserved for compatibility
+    totalIncome: incomeTotal,
+    totalExpense: expenseTotal,
+    netCashFlow: netSurplus,
+  };
+}
+
 export async function fetchFilteredTransactionKpis(filters = {}, { force = false } = {}) {
   const sig = JSON.stringify({
     searchQuery: String(filters.searchQuery || '').trim().toLowerCase(),
@@ -285,56 +336,92 @@ export async function fetchFilteredTransactionKpis(filters = {}, { force = false
   }
 
   const client = requireSupabaseClient();
-  const baseQuery = applyServerTransactionFilters(
-    client.from('transactions').select('type,amount,status'),
-    filters,
+  const period = filters.period || 'all';
+  const rawSearch = String(filters.searchQuery || '').trim();
+
+  // 1. Primary path: server-side PostgreSQL RPC aggregating 100% of matching rows
+  const { data: rpcData, error: rpcError } = await client.rpc(
+    'get_transaction_history_kpis',
+    {
+      p_period: period,
+      p_start_date: period === 'custom' && filters.customStartDate ? filters.customStartDate : null,
+      p_end_date: period === 'custom' && filters.customEndDate ? filters.customEndDate : null,
+      p_type: filters.typeFilter || 'all',
+      p_payment: filters.paymentFilter || 'all',
+      p_search: rawSearch || null,
+    },
   );
-  const { data, error } = await baseQuery.limit(5000);
-  if (error) {
-    throw new Error(
-      formatSupabaseError(
-        error,
-        'Gagal menghitung ringkasan transaksi dari database.',
-        'Failed to summarize transactions from database.',
-      ),
-    );
+
+  if (!rpcError && rpcData && typeof rpcData === 'object') {
+    const kpis = normalizeHistoryKpis(rpcData);
+    summaryKpiCache.set(sig, { kpis, fetchedAt: Date.now() });
+    return kpis;
   }
 
-  let totalIncome = 0;
-  let totalExpense = 0;
+  // 2. Resilient fallback if RPC is not yet deployed: paginate in 1,000-row chunks (no PostgREST truncation)
+  const chunkSize = 1000;
+  const maxChunks = 25;
+  let incomeTotal = 0;
+  let expenseTotal = 0;
   let incomeCount = 0;
   let expenseCount = 0;
-  let completedCount = 0;
+  let activeCount = 0;
   let voidCount = 0;
 
-  for (const row of data || []) {
-    if (row.status === 'cancelled') {
-      voidCount += 1;
-      continue;
+  for (let chunk = 0; chunk < maxChunks; chunk += 1) {
+    const from = chunk * chunkSize;
+    const to = from + chunkSize - 1;
+    const baseQuery = applyServerTransactionFilters(
+      client
+        .from('transactions')
+        .select('type,amount,total_amount,status')
+        .order('transaction_date', { ascending: false })
+        .order('id', { ascending: false }),
+      filters,
+    );
+    const { data, error } = await baseQuery.range(from, to);
+    if (error) {
+      throw new Error(
+        formatSupabaseError(
+          error,
+          'Gagal menghitung ringkasan transaksi dari database.',
+          'Failed to summarize transactions from database.',
+        ),
+      );
     }
-    completedCount += 1;
-    const amt = Math.round(Number(row.amount) || 0);
-    if (row.type === 'expense') {
-      totalExpense += amt;
-      expenseCount += 1;
-    } else {
-      totalIncome += amt;
-      incomeCount += 1;
+
+    const batch = Array.isArray(data) ? data : [];
+    for (const row of batch) {
+      if (row.status === 'cancelled') {
+        voidCount += 1;
+        continue;
+      }
+      activeCount += 1;
+      const amt = Math.round(Number(row.total_amount) || Number(row.amount) || 0);
+      if (row.type === 'expense') {
+        expenseTotal += amt;
+        expenseCount += 1;
+      } else {
+        incomeTotal += amt;
+        incomeCount += 1;
+      }
+    }
+
+    if (batch.length < chunkSize) {
+      break;
     }
   }
 
-  const kpis = {
-    totalIncome,
-    totalExpense,
-    netCashFlow: totalIncome - totalExpense,
-    totalCount: (data || []).length,
-    completedCount,
+  const kpis = normalizeHistoryKpis({
+    totalRows: activeCount + voidCount,
+    activeCount,
     voidCount,
     incomeCount,
     expenseCount,
-    incomeDeltaPct: null,
-    expenseDeltaPct: null,
-  };
+    incomeTotal,
+    expenseTotal,
+    netSurplus: incomeTotal - expenseTotal,
+  });
 
   summaryKpiCache.set(sig, { kpis, fetchedAt: Date.now() });
   return kpis;

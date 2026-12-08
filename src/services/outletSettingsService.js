@@ -80,6 +80,12 @@ function mergeWithDefaults(stored) {
   const src = stored && typeof stored === 'object' ? stored : {};
   const mergedProfile = { ...base.profile, ...(src.profile || {}) };
   if (
+    typeof mergedProfile.name === 'string' &&
+    mergedProfile.name.trim().toLowerCase() === 'gerai produksi khas cepu'
+  ) {
+    mergedProfile.name = 'PumpkinutFood Khas Cepu';
+  }
+  if (
     typeof mergedProfile.displayName === 'string' &&
     /pumpkinitufood/i.test(mergedProfile.displayName)
   ) {

@@ -2,13 +2,22 @@ import React from 'react';
 import { Store } from 'lucide-react';
 import { formatRupiah } from '../../utils/currency';
 
-function CashReconciliationCard({
-  cashierShift,
-  lang,
-  copy,
-}) {
+function CashReconciliationCard({ cashierShift, lang, copy }) {
   const isId = lang === 'ID';
   const isOpened = Boolean(cashierShift?.isShiftOpened);
+  const fmtInt = (val) =>
+    new Intl.NumberFormat(isId ? 'id-ID' : 'en-US').format(
+      Math.max(0, Math.round(Number(val) || 0)),
+    );
+
+  const transferIncome = Math.round(
+    Number(
+      cashierShift?.transferIncomeTotal ??
+        cashierShift?.nonCashIncomeTotal ??
+        0,
+    ),
+  );
+  const shopeeIncome = Math.round(Number(cashierShift?.shopeeIncomeTotal ?? 0));
 
   return (
     <section
@@ -17,7 +26,7 @@ function CashReconciliationCard({
     >
       {/* Header */}
       <div className="mb-4 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex min-w-0 items-center gap-2">
           <div
             aria-hidden="true"
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
@@ -45,11 +54,19 @@ function CashReconciliationCard({
               isOpened ? 'bg-[var(--app-success)]' : 'bg-[var(--app-warning)]'
             }`}
           />
-          <span>{isOpened ? (isId ? 'Aktif' : 'Active') : (isId ? 'Belum Buka' : 'Closed')}</span>
+          <span>
+            {isOpened
+              ? isId
+                ? 'Laci Aktif'
+                : 'Drawer Open'
+              : isId
+                ? 'Belum Buka'
+                : 'Closed'}
+          </span>
         </span>
       </div>
 
-      {/* Key Cash Drawer Metrics */}
+      {/* Key Cash & Bank Metrics (100% from Full Period Database Aggregation) */}
       <dl className="space-y-2.5 text-xs">
         <div className="flex items-center justify-between gap-2">
           <dt className="text-[var(--app-text-secondary)]">
@@ -85,32 +102,41 @@ function CashReconciliationCard({
             {isId ? 'Saldo Kas Fisik' : 'Physical Cash Balance'}
           </dt>
           <dd className="font-extrabold text-[var(--app-text-primary)] tabular-nums">
-            {isOpened
-              ? formatRupiah(cashierShift?.physicalCashBalance || 0, true)
-              : '-'}
+            {formatRupiah(cashierShift?.physicalCashBalance || 0, true)}
           </dd>
         </div>
 
         <div className="flex items-center justify-between gap-2">
           <dt className="text-[var(--app-text-secondary)]">
-            {isId ? 'Total Transaksi' : 'Transactions'}
+            {isId ? 'Transaksi Aktif' : 'Active Transactions'}
           </dt>
           <dd className="font-semibold text-[var(--app-text-primary)] tabular-nums">
-            {cashierShift?.totalTransactionCount || 0}{' '}
+            {fmtInt(cashierShift?.totalTransactionCount || 0)}{' '}
             {isId ? 'nota' : 'receipts'}
           </dd>
         </div>
       </dl>
 
-      <div className="mt-3 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3 text-xs">
+      <div className="mt-3 space-y-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3 text-xs">
         <div className="flex items-center justify-between gap-2">
           <span className="font-medium text-[var(--app-text-secondary)]">
             {isId ? 'Masuk Transfer Bank' : 'Bank Transfer Inflow'}
           </span>
           <span className="font-extrabold text-[var(--app-primary-accent)] tabular-nums">
-            {formatRupiah(cashierShift?.nonCashIncomeTotal || 0, true)}
+            {formatRupiah(transferIncome, true)}
           </span>
         </div>
+
+        {shopeeIncome > 0 && (
+          <div className="flex items-center justify-between gap-2 border-t border-[var(--app-divider)] pt-2">
+            <span className="font-medium text-[var(--app-text-secondary)]">
+              ShopeePay / Transfer Shopee
+            </span>
+            <span className="font-extrabold text-[var(--app-info-text)] tabular-nums">
+              {formatRupiah(shopeeIncome, true)}
+            </span>
+          </div>
+        )}
       </div>
     </section>
   );

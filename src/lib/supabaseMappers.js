@@ -45,14 +45,20 @@ export function mapStoreSettingsFromDb(row) {
     row.profile && typeof row.profile === 'object' ? row.profile : {};
   const rawPos = row.pos && typeof row.pos === 'object' ? row.pos : {};
 
+  const rawOfficialName =
+    rawProfile.name ||
+    row.store_name ||
+    row.display_name ||
+    'PumpkinutFood Khas Cepu';
+  const normalizedOfficialName =
+    String(rawOfficialName).trim().toLowerCase() === 'gerai produksi khas cepu'
+      ? 'PumpkinutFood Khas Cepu'
+      : rawOfficialName;
+
   const mergedProfile = {
     ...rawProfile,
     code: rawProfile.code || row.store_code || 'CPU-01',
-    name:
-      rawProfile.name ||
-      row.store_name ||
-      row.display_name ||
-      'PumpkinutFood Khas Cepu',
+    name: normalizedOfficialName,
     displayName:
       rawProfile.displayName ||
       row.display_name ||
@@ -65,7 +71,7 @@ export function mapStoreSettingsFromDb(row) {
     phone: rawProfile.phone ?? row.phone ?? '',
     email: rawProfile.email ?? row.email ?? '',
     instagram: rawProfile.instagram ?? row.instagram ?? '',
-    category: rawProfile.category || row.category || 'bakery_coffee',
+    category: rawProfile.category || row.category || 'traditional_snacks',
     operationalStatus:
       rawProfile.operationalStatus || row.operational_status || 'open',
     timezone: rawProfile.timezone || row.timezone || 'Asia/Jakarta',
@@ -278,7 +284,7 @@ export function mapStoreSettingsToDb(settings) {
     phone: String(profile.phone || '').trim() || null,
     email: String(profile.email || '').trim() || null,
     instagram: String(profile.instagram || '').trim() || null,
-    category: profile.category || 'bakery_coffee',
+    category: profile.category || 'traditional_snacks',
     operational_status: profile.operationalStatus || 'open',
     timezone: profile.timezone || 'Asia/Jakarta',
     drawers,

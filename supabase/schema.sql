@@ -187,7 +187,7 @@ create table if not exists public.store_settings (
   phone text,
   email text,
   instagram text,
-  category text not null default 'bakery_coffee',
+  category text not null default 'traditional_snacks',
   operational_status text not null default 'open',
   timezone text not null default 'Asia/Jakarta',
   drawers jsonb not null default '["Laci #01", "Laci #02"]'::jsonb,
@@ -1768,6 +1768,459 @@ $$;
 
 revoke execute on function public.get_dashboard_analytics(text, text) from PUBLIC;
 grant execute on function public.get_dashboard_analytics(text, text) to authenticated;
+
+-- ============================================================================
+-- 5B. RPC RINGKASAN LAPORAN KEUANGAN PENUH SERVER-SIDE (TANPA BATAS PAGINASI)
+-- ============================================================================
+create or replace function public.get_financial_report_summary(
+  p_period text default 'all',
+  p_start_date text default null,
+  p_end_date text default null
+)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_period text := lower(trim(coalesce(p_period, 'all')));
+  v_wib_now timestamp := now() at time zone 'Asia/Jakarta';
+  v_wib_today date := v_wib_now::date;
+  v_curr_year integer := extract(year from v_wib_today)::integer;
+  v_month_start date := date_trunc('month', v_wib_today)::date;
+  v_month_end date := (v_month_start + interval '1 month - 1 day')::date;
+  v_q_start date := date_trunc('quarter', v_wib_today)::date;
+  v_q_end date := (v_q_start + interval '3 months - 1 day')::date;
+
+  v_start_date date := null;
+  v_end_date date := null;
+  v_prev_start date := null;
+  v_prev_end date := null;
+  v_start_ts timestamptz := null;
+  v_end_ts timestamptz := null;
+  v_prev_start_ts timestamptz := null;
+  v_prev_end_ts timestamptz := null;
+
+  v_total_income numeric := 0;
+  v_total_expense numeric := 0;
+  v_total_cogs numeric := 0;
+  v_total_opex numeric := 0;
+  v_gross_profit numeric := 0;
+  v_net_profit numeric := 0;
+  v_gross_margin_pct numeric := 0;
+  v_net_margin_pct numeric := 0;
+  v_cost_ratio_pct numeric := 0;
+  v_income_count bigint := 0;
+  v_expense_count bigint := 0;
+  v_total_active_count bigint := 0;
+  v_voided_count bigint := 0;
+  v_voided_amount numeric := 0;
+  v_total_discount numeric := 0;
+  v_prev_income numeric := 0;
+  v_revenue_delta_pct numeric := null;
+
+  v_cash_income numeric := 0;
+  v_cash_expense numeric := 0;
+  v_cash_trx_count bigint := 0;
+  v_transfer_income numeric := 0;
+  v_transfer_expense numeric := 0;
+  v_transfer_bca numeric := 0;
+  v_transfer_mandiri numeric := 0;
+  v_shopee_income numeric := 0;
+  v_non_cash_income numeric := 0;
+  v_non_cash_expense numeric := 0;
+  v_opening_cash numeric := null;
+  v_shift_opened boolean := false;
+
+  v_categories jsonb := '[]'::jsonb;
+begin
+  if auth.uid() is not null and not private.is_active_store_member() then
+    raise exception 'Akses ditolak: akun tidak aktif.';
+  end if;
+
+  if v_period = 'all' then
+    v_start_date := null;
+    v_end_date := null;
+  elsif v_period = 'custom' and p_start_date ~ '^\d{4}-\d{2}-\d{2}$' and p_end_date ~ '^\d{4}-\d{2}-\d{2}$' then
+    v_start_date := p_start_date::date;
+    v_end_date := p_end_date::date;
+    if v_end_date < v_start_date then
+      v_end_date := v_start_date;
+    end if;
+    v_prev_end := v_start_date - 1;
+    v_prev_start := v_prev_end - (v_end_date - v_start_date);
+  elsif v_period ~ '^(year_)?\d{4}$' then
+    v_curr_year := regexp_replace(v_period, '^year_', '')::integer;
+    v_start_date := make_date(v_curr_year, 1, 1);
+    v_end_date := make_date(v_curr_year, 12, 31);
+    v_prev_start := make_date(v_curr_year - 1, 1, 1);
+    v_prev_end := make_date(v_curr_year - 1, 12, 31);
+  elsif v_period = 'quarter' then
+    v_start_date := v_q_start;
+    v_end_date := v_q_end;
+    v_prev_start := (v_q_start - interval '3 months')::date;
+    v_prev_end := (v_q_start - interval '1 day')::date;
+  elsif v_period = 'month' then
+    v_start_date := v_month_start;
+    v_end_date := v_month_end;
+    v_prev_start := (v_month_start - interval '1 month')::date;
+    v_prev_end := (v_month_start - interval '1 day')::date;
+  elsif v_period = 'last_month' then
+    v_start_date := (v_month_start - interval '1 month')::date;
+    v_end_date := (v_month_start - interval '1 day')::date;
+    v_prev_start := (v_month_start - interval '2 months')::date;
+    v_prev_end := ((v_month_start - interval '1 month') - interval '1 day')::date;
+  elsif v_period = '30d' then
+    v_start_date := v_wib_today - 29;
+    v_end_date := v_wib_today;
+    v_prev_start := v_wib_today - 59;
+    v_prev_end := v_wib_today - 30;
+  elsif v_period = '7d' then
+    v_start_date := v_wib_today - 6;
+    v_end_date := v_wib_today;
+    v_prev_start := v_wib_today - 13;
+    v_prev_end := v_wib_today - 7;
+  elsif v_period = 'today' then
+    v_start_date := v_wib_today;
+    v_end_date := v_wib_today;
+    v_prev_start := v_wib_today - 1;
+    v_prev_end := v_wib_today - 1;
+  elsif v_period = 'year' then
+    v_start_date := make_date(v_curr_year, 1, 1);
+    v_end_date := make_date(v_curr_year, 12, 31);
+    v_prev_start := make_date(v_curr_year - 1, 1, 1);
+    v_prev_end := make_date(v_curr_year - 1, 12, 31);
+  end if;
+
+  v_start_ts := case when v_start_date is not null then (v_start_date::timestamp at time zone 'Asia/Jakarta') else null end;
+  v_end_ts := case when v_end_date is not null then ((v_end_date + 1)::timestamp at time zone 'Asia/Jakarta') else null end;
+  v_prev_start_ts := case when v_prev_start is not null then (v_prev_start::timestamp at time zone 'Asia/Jakarta') else null end;
+  v_prev_end_ts := case when v_prev_end is not null then ((v_prev_end + 1)::timestamp at time zone 'Asia/Jakarta') else null end;
+
+  -- Agregasi penuh seluruh baris transaksi aktif (status != 'cancelled') + perhitungan void
+  select
+    coalesce(sum(case when t.status <> 'cancelled' and t.type = 'income' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
+    coalesce(sum(case when t.status <> 'cancelled' and t.type = 'expense' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
+    coalesce(sum(case
+      when t.status <> 'cancelled' and t.type = 'expense'
+        and lower(trim(coalesce(t.category, ''))) in ('bahan baku', 'kemasan', 'raw_materials', 'packaging')
+      then coalesce(nullif(t.total_amount, 0), t.amount, 0)
+      else 0
+    end), 0),
+    count(*) filter (where t.status <> 'cancelled' and t.type = 'income'),
+    count(*) filter (where t.status <> 'cancelled' and t.type = 'expense'),
+    count(*) filter (where t.status <> 'cancelled'),
+    count(*) filter (where t.status = 'cancelled'),
+    coalesce(sum(case when t.status = 'cancelled' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
+    coalesce(sum(case when t.status <> 'cancelled' and t.type = 'income' then coalesce(t.discount_amount, 0) else 0 end), 0),
+    coalesce(sum(case when t.status <> 'cancelled' and t.type = 'income' and lower(trim(coalesce(t.payment_method, ''))) in ('tunai', 'cash', 'tunai (laci kasir)') then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
+    coalesce(sum(case when t.status <> 'cancelled' and t.type = 'expense' and lower(trim(coalesce(t.payment_method, ''))) in ('tunai', 'cash', 'tunai (laci kasir)') then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
+    count(*) filter (where t.status <> 'cancelled' and lower(trim(coalesce(t.payment_method, ''))) in ('tunai', 'cash', 'tunai (laci kasir)')),
+    coalesce(sum(case when t.status <> 'cancelled' and t.type = 'income' and lower(trim(coalesce(t.payment_method, ''))) not in ('tunai', 'cash', 'tunai (laci kasir)', 'shopeepay/transfer shopee', 'shopee') then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
+    coalesce(sum(case when t.status <> 'cancelled' and t.type = 'expense' and lower(trim(coalesce(t.payment_method, ''))) not in ('tunai', 'cash', 'tunai (laci kasir)') then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
+    coalesce(sum(case when t.status <> 'cancelled' and t.type = 'income' and (lower(coalesce(t.bank_account, '')) like '%bca%' or lower(coalesce(t.payment_account_id, '')) like '%bca%') then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
+    coalesce(sum(case when t.status <> 'cancelled' and t.type = 'income' and (lower(coalesce(t.bank_account, '')) like '%mandiri%' or lower(coalesce(t.payment_account_id, '')) like '%mdr%') then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
+    coalesce(sum(case when t.status <> 'cancelled' and t.type = 'income' and lower(trim(coalesce(t.payment_method, ''))) in ('shopeepay/transfer shopee', 'shopee') then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0)
+  into
+    v_total_income,
+    v_total_expense,
+    v_total_cogs,
+    v_income_count,
+    v_expense_count,
+    v_total_active_count,
+    v_voided_count,
+    v_voided_amount,
+    v_total_discount,
+    v_cash_income,
+    v_cash_expense,
+    v_cash_trx_count,
+    v_transfer_income,
+    v_transfer_expense,
+    v_transfer_bca,
+    v_transfer_mandiri,
+    v_shopee_income
+  from public.transactions t
+  where coalesce(t.is_demo_seed, false) = false
+    and (v_start_ts is null or t.transaction_date >= v_start_ts)
+    and (v_end_ts is null or t.transaction_date < v_end_ts);
+
+  v_total_opex := greatest(0, v_total_expense - v_total_cogs);
+  v_gross_profit := v_total_income - v_total_cogs;
+  v_net_profit := v_total_income - v_total_expense;
+  v_non_cash_income := v_transfer_income + v_shopee_income;
+  v_non_cash_expense := v_transfer_expense;
+
+  v_gross_margin_pct := case when v_total_income > 0 then round((v_gross_profit / v_total_income) * 100, 1) else 0 end;
+  v_net_margin_pct := case when v_total_income > 0 then round((v_net_profit / v_total_income) * 100, 2) else 0 end;
+  v_cost_ratio_pct := case when v_total_income > 0 then round((v_total_expense / v_total_income) * 100, 1) else 0 end;
+
+  -- Pembanding periode sebelumnya
+  if v_prev_start_ts is not null and v_prev_end_ts is not null then
+    select
+      coalesce(sum(case when t.type = 'income' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0)
+    into v_prev_income
+    from public.transactions t
+    where t.status <> 'cancelled'
+      and coalesce(t.is_demo_seed, false) = false
+      and t.transaction_date >= v_prev_start_ts
+      and t.transaction_date < v_prev_end_ts;
+
+    v_revenue_delta_pct := case
+      when v_prev_income > 0 then round(((v_total_income - v_prev_income) / v_prev_income) * 100, 1)
+      else null
+    end;
+  end if;
+
+  -- Saldo awal laci kasir aktif (jika sudah dibuka)
+  select
+    cs.opening_cash_balance,
+    (cs.opening_cash_balance is not null)
+  into v_opening_cash, v_shift_opened
+  from public.cash_register_shifts cs
+  order by cs.updated_at desc
+  limit 1;
+
+  -- Pengelompokan 100% dinamis dari kategori transaksi riil
+  with grouped as (
+    select
+      t.type,
+      coalesce(nullif(trim(t.category), ''), case when t.type = 'income' then 'Pemasukan Lainnya' else 'Lain-lain' end) as category_name,
+      round(coalesce(sum(coalesce(nullif(t.total_amount, 0), t.amount, 0)), 0))::bigint as total_amount,
+      count(*)::bigint as trx_count,
+      coalesce(sum(coalesce(nullif(t.qty, 0), 1)), 0)::bigint as total_qty,
+      round(coalesce(sum(case when lower(trim(coalesce(t.payment_method, ''))) in ('tunai', 'cash', 'tunai (laci kasir)') then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0))::bigint as cash_amount,
+      round(coalesce(sum(case when lower(trim(coalesce(t.payment_method, ''))) not in ('tunai', 'cash', 'tunai (laci kasir)') then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0))::bigint as non_cash_amount,
+      coalesce(
+        array_agg(distinct nullif(trim(t.channel), '')) filter (where nullif(trim(t.channel), '') is not null),
+        array[]::text[]
+      ) as channels
+    from public.transactions t
+    where t.status <> 'cancelled'
+      and coalesce(t.is_demo_seed, false) = false
+      and (v_start_ts is null or t.transaction_date >= v_start_ts)
+      and (v_end_ts is null or t.transaction_date < v_end_ts)
+    group by 1, 2
+  )
+  select coalesce(
+    jsonb_agg(
+      jsonb_build_object(
+        'type', g.type,
+        'category', g.category_name,
+        'total_amount', g.total_amount,
+        'trx_count', g.trx_count,
+        'total_qty', g.total_qty,
+        'cash_amount', g.cash_amount,
+        'non_cash_amount', g.non_cash_amount,
+        'channels', to_jsonb(g.channels),
+        'share_pct', case
+          when g.type = 'income' and v_total_income > 0 then round((g.total_amount::numeric / v_total_income) * 100, 1)
+          when g.type = 'expense' and v_total_expense > 0 then round((g.total_amount::numeric / v_total_expense) * 100, 1)
+          else 0
+        end,
+        'revenue_ratio_pct', case
+          when v_total_income > 0 then round((g.total_amount::numeric / v_total_income) * 100, 1)
+          else 0
+        end
+      )
+      order by g.total_amount desc, g.trx_count desc, g.category_name asc
+    ),
+    '[]'::jsonb
+  )
+  into v_categories
+  from grouped g;
+
+  return jsonb_build_object(
+    'period', v_period,
+    'kpi', jsonb_build_object(
+      'total_income', round(v_total_income)::bigint,
+      'total_expense', round(v_total_expense)::bigint,
+      'total_cogs', round(v_total_cogs)::bigint,
+      'total_opex', round(v_total_opex)::bigint,
+      'gross_profit', round(v_gross_profit)::bigint,
+      'gross_margin_pct', v_gross_margin_pct,
+      'net_profit', round(v_net_profit)::bigint,
+      'net_margin_pct', v_net_margin_pct,
+      'cost_ratio_pct', v_cost_ratio_pct,
+      'income_count', v_income_count,
+      'expense_count', v_expense_count,
+      'total_active_count', v_total_active_count,
+      'voided_count', v_voided_count,
+      'voided_amount', round(v_voided_amount)::bigint,
+      'total_discount', round(v_total_discount)::bigint,
+      'previous_income', round(v_prev_income)::bigint,
+      'revenue_delta_pct', v_revenue_delta_pct
+    ),
+    'cash_bank', jsonb_build_object(
+      'is_shift_opened', coalesce(v_shift_opened, false),
+      'opening_cash_balance', v_opening_cash,
+      'cash_income_total', round(v_cash_income)::bigint,
+      'cash_expense_total', round(v_cash_expense)::bigint,
+      'cash_net_total', round(v_cash_income - v_cash_expense)::bigint,
+      'cash_trx_count', v_cash_trx_count,
+      'transfer_income_total', round(v_transfer_income)::bigint,
+      'transfer_expense_total', round(v_transfer_expense)::bigint,
+      'transfer_bca_total', round(v_transfer_bca)::bigint,
+      'transfer_mandiri_total', round(v_transfer_mandiri)::bigint,
+      'shopee_income_total', round(v_shopee_income)::bigint,
+      'non_cash_income_total', round(v_non_cash_income)::bigint,
+      'non_cash_expense_total', round(v_non_cash_expense)::bigint,
+      'total_transaction_count', v_total_active_count
+    ),
+    'categories', v_categories
+  );
+end;
+$$;
+
+revoke execute on function public.get_financial_report_summary(text, text, text) from PUBLIC;
+grant execute on function public.get_financial_report_summary(text, text, text) to authenticated;
+
+-- ============================================================================
+-- 5C. RPC AGREGASI KPI RIWAYAT TRANSAKSI SERVER-SIDE (MENDUKUNG SEMUA FILTER)
+-- ============================================================================
+create or replace function public.get_transaction_history_kpis(
+  p_period text default 'all',
+  p_start_date text default null,
+  p_end_date text default null,
+  p_type text default 'all',
+  p_payment text default 'all',
+  p_search text default null
+)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_period text := lower(trim(coalesce(p_period, 'all')));
+  v_type text := lower(trim(coalesce(p_type, 'all')));
+  v_payment text := lower(trim(coalesce(p_payment, 'all')));
+  v_search text := trim(coalesce(p_search, ''));
+  v_wib_today date := (now() at time zone 'Asia/Jakarta')::date;
+  v_curr_year integer := extract(year from v_wib_today)::integer;
+  v_month_start date := date_trunc('month', v_wib_today)::date;
+  v_month_end date := (v_month_start + interval '1 month - 1 day')::date;
+
+  v_start_date date := null;
+  v_end_date date := null;
+  v_start_ts timestamptz := null;
+  v_end_ts timestamptz := null;
+
+  v_total_rows bigint := 0;
+  v_active_count bigint := 0;
+  v_void_count bigint := 0;
+  v_income_count bigint := 0;
+  v_expense_count bigint := 0;
+  v_income_total numeric := 0;
+  v_expense_total numeric := 0;
+  v_net_surplus numeric := 0;
+  v_avg_income numeric := 0;
+  v_expense_ratio_pct numeric := 0;
+  v_margin_percent numeric := 0;
+begin
+  if auth.uid() is not null and not private.is_active_store_member() then
+    raise exception 'Akses ditolak: akun tidak aktif.';
+  end if;
+
+  if v_period = 'all' then
+    v_start_date := null;
+    v_end_date := null;
+  elsif v_period = 'custom' and p_start_date ~ '^\d{4}-\d{2}-\d{2}$' and p_end_date ~ '^\d{4}-\d{2}-\d{2}$' then
+    v_start_date := p_start_date::date;
+    v_end_date := p_end_date::date;
+    if v_end_date < v_start_date then
+      v_end_date := v_start_date;
+    end if;
+  elsif v_period ~ '^(year_)?\d{4}$' then
+    v_curr_year := regexp_replace(v_period, '^year_', '')::integer;
+    v_start_date := make_date(v_curr_year, 1, 1);
+    v_end_date := make_date(v_curr_year, 12, 31);
+  elsif v_period = 'month' then
+    v_start_date := v_month_start;
+    v_end_date := v_month_end;
+  elsif v_period = 'last_month' then
+    v_start_date := (v_month_start - interval '1 month')::date;
+    v_end_date := (v_month_start - interval '1 day')::date;
+  elsif v_period = '30d' then
+    v_start_date := v_wib_today - 29;
+    v_end_date := v_wib_today;
+  elsif v_period = '7d' then
+    v_start_date := v_wib_today - 6;
+    v_end_date := v_wib_today;
+  elsif v_period = 'today' then
+    v_start_date := v_wib_today;
+    v_end_date := v_wib_today;
+  elsif v_period = 'year' then
+    v_start_date := make_date(v_curr_year, 1, 1);
+    v_end_date := make_date(v_curr_year, 12, 31);
+  end if;
+
+  v_start_ts := case when v_start_date is not null then (v_start_date::timestamp at time zone 'Asia/Jakarta') else null end;
+  v_end_ts := case when v_end_date is not null then ((v_end_date + 1)::timestamp at time zone 'Asia/Jakarta') else null end;
+
+  select
+    count(*)::bigint,
+    count(*) filter (where t.status <> 'cancelled')::bigint,
+    count(*) filter (where t.status = 'cancelled')::bigint,
+    count(*) filter (where t.status <> 'cancelled' and t.type = 'income')::bigint,
+    count(*) filter (where t.status <> 'cancelled' and t.type = 'expense')::bigint,
+    coalesce(sum(case when t.status <> 'cancelled' and t.type = 'income' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
+    coalesce(sum(case when t.status <> 'cancelled' and t.type = 'expense' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0)
+  into
+    v_total_rows,
+    v_active_count,
+    v_void_count,
+    v_income_count,
+    v_expense_count,
+    v_income_total,
+    v_expense_total
+  from public.transactions t
+  where coalesce(t.is_demo_seed, false) = false
+    and (v_start_ts is null or t.transaction_date >= v_start_ts)
+    and (v_end_ts is null or t.transaction_date < v_end_ts)
+    and (v_type = 'all' or t.type = v_type)
+    and (
+      v_payment = 'all'
+      or (v_payment = 'cash' and lower(trim(coalesce(t.payment_method, ''))) in ('tunai', 'cash', 'tunai (laci kasir)'))
+      or (v_payment = 'shopee' and lower(trim(coalesce(t.payment_method, ''))) in ('shopeepay/transfer shopee', 'shopee'))
+      or (v_payment = 'transfer' and lower(trim(coalesce(t.payment_method, ''))) not in ('tunai', 'cash', 'tunai (laci kasir)', 'shopeepay/transfer shopee', 'shopee'))
+    )
+    and (
+      v_search = ''
+      or t.description ilike '%' || v_search || '%'
+      or coalesce(t.product_name, '') ilike '%' || v_search || '%'
+      or coalesce(t.category, '') ilike '%' || v_search || '%'
+      or coalesce(t.customer_name, '') ilike '%' || v_search || '%'
+      or coalesce(t.invoice_number, '') ilike '%' || v_search || '%'
+      or coalesce(t.receipt_number, '') ilike '%' || v_search || '%'
+      or coalesce(t.transaction_code, '') ilike '%' || v_search || '%'
+      or coalesce(t.cashier_name, '') ilike '%' || v_search || '%'
+    );
+
+  v_net_surplus := v_income_total - v_expense_total;
+  v_avg_income := case when v_income_count > 0 then round(v_income_total / v_income_count) else 0 end;
+  v_expense_ratio_pct := case when v_income_total > 0 then round((v_expense_total / v_income_total) * 100, 1) else 0 end;
+  v_margin_percent := case when v_income_total > 0 then round((v_net_surplus / v_income_total) * 100, 1) else 0 end;
+
+  return jsonb_build_object(
+    'total_rows', v_total_rows,
+    'active_count', v_active_count,
+    'void_count', v_void_count,
+    'income_count', v_income_count,
+    'expense_count', v_expense_count,
+    'income_total', round(v_income_total)::bigint,
+    'expense_total', round(v_expense_total)::bigint,
+    'net_surplus', round(v_net_surplus)::bigint,
+    'avg_income', round(v_avg_income)::bigint,
+    'expense_ratio_pct', v_expense_ratio_pct,
+    'margin_percent', v_margin_percent
+  );
+end;
+$$;
+
+revoke execute on function public.get_transaction_history_kpis(text, text, text, text, text, text) from PUBLIC;
+grant execute on function public.get_transaction_history_kpis(text, text, text, text, text, text) to authenticated;
 
 -- Aktifkan Supabase Realtime secara idempoten pada public.transactions, public.inventory_items & public.menu_items
 do $$

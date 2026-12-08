@@ -1,13 +1,9 @@
 import React, { useState } from 'react';
 import {
-  ArrowDownLeft,
-  ArrowUpRight,
-  Banknote,
   ChevronDown,
   ChevronUp,
   HelpCircle,
   Info,
-  Landmark,
   ReceiptText,
   TrendingDown,
   TrendingUp,
@@ -47,10 +43,9 @@ function TermTooltip({ label, explanation }) {
 
 function FinancialSummaryCards({
   summary,
-  cashFlowStatement,
+  expenseAccounts = [],
   periodShortLabel,
   comparisonLabel,
-  onOpenCashFlow,
   lang,
 }) {
   const isId = lang === 'ID';
@@ -63,64 +58,23 @@ function FinancialSummaryCards({
       maximumFractionDigits: decimals,
     }).format(Number(num) || 0);
 
+  const fmtCount = (num) =>
+    new Intl.NumberFormat(isId ? 'id-ID' : 'en-US').format(
+      Math.max(0, Math.round(Number(num) || 0)),
+    );
+
   const revDelta = summary.revenueDeltaPct;
-  const isRevUp = revDelta === null || revDelta >= 0;
-
-  const ob = summary.opexBreakdown || {};
-  const otherOpex =
-    (ob.maintenance || 0) +
-    (ob.marketing || 0) +
-    (ob.supplies || 0) +
-    (ob.other || 0);
-
-  const costBreakdownRows = [
-    {
-      label: isId ? 'Harga Pokok Bahan (HPP Terpakai)' : 'Cost of Goods Sold (COGS)',
-      value: summary.totalCogs,
-    },
-    {
-      label: isId ? 'Gaji dan Insentif Tim' : 'Payroll & Incentives',
-      value: ob.payroll || 0,
-    },
-    {
-      label: isId ? 'Listrik, Air & Gas Oven' : 'Utilities & Gas',
-      value: ob.utilities || 0,
-    },
-    {
-      label: isId ? 'Sewa Tempat Toko' : 'Store Rent',
-      value: ob.rent || 0,
-    },
-    {
-      label: isId ? 'Transportasi & Kurir' : 'Transport & Logistics',
-      value: ob.transport || 0,
-    },
-    {
-      label: isId ? 'Biaya Administrasi & Bank' : 'Bank & Admin Fees',
-      value: ob.admin || 0,
-    },
-    {
-      label: isId ? 'Pemeliharaan, Promosi & Lainnya' : 'Maintenance, Promo & Other',
-      value: otherOpex,
-    },
-  ];
-
-  const cf = cashFlowStatement || null;
-  const totalInflow = cf?.totalCashInflow ?? summary.netRevenue ?? 0;
-  const totalOutflow = cf?.totalCashOutflow ?? summary.totalCogsAndOpex ?? 0;
-  const physicalCash = cf?.channels?.physicalDrawerCash ?? 0;
-  const bankTransferTotal =
-    (cf?.channels?.bankBca ?? 0) + (cf?.channels?.bankMandiri ?? 0);
-  const flowSum = Math.max(1, totalInflow + totalOutflow);
-  const inflowSharePct = Math.round((totalInflow / flowSum) * 100);
+  const hasRevDelta = revDelta !== null && revDelta !== undefined && Number.isFinite(Number(revDelta));
+  const isRevUp = !hasRevDelta || Number(revDelta) >= 0;
 
   return (
     <section
       aria-label={isId ? 'Ringkasan Laporan Keuangan' : 'Financial Summary'}
       className="space-y-4"
     >
-      {/* Hierarchy 1-4: Pendapatan, Total Beban, Laba Bersih, Pajak */}
+      {/* 4 Core KPI Cards: Total Pendapatan, Total Beban, Laba Bersih, Laba Kotor */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {/* 1. Total Pendapatan (Uang Masuk Penjualan) */}
+        {/* 1. Total Pendapatan */}
         <article className="surface-card-interactive flex flex-col justify-between rounded-2xl p-5">
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-1.5">
@@ -138,8 +92,8 @@ function FinancialSummaryCards({
               label={isId ? 'Penjelasan Total Pendapatan' : 'About Total Revenue'}
               explanation={
                 isId
-                  ? 'Uang masuk penjualan bersih dari kasir toko dan pesanan online setelah diskon atau batal.'
-                  : 'Net sales inflow from POS and online orders after discounts and voids.'
+                  ? 'Total pemasukan dari seluruh transaksi aktif (tidak dibatalkan) pada periode terpilih.'
+                  : 'Total revenue from all active (non-cancelled) sales transactions in the selected period.'
               }
             />
           </div>
@@ -149,36 +103,40 @@ function FinancialSummaryCards({
               {formatRupiah(summary.netRevenue, true)}
             </p>
             <p className="mt-1 text-xs font-medium text-[var(--app-text-secondary)] tabular-nums">
-              {summary.completedOrdersCount}{' '}
+              {fmtCount(summary.completedOrdersCount)}{' '}
               {isId ? 'transaksi' : 'orders'} • {periodShortLabel}
             </p>
 
             <div className="mt-2.5 flex items-center gap-2">
-              <span
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums ${
-                  isRevUp
-                    ? 'bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
-                    : 'bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
-                }`}
-              >
-                {isRevUp ? (
-                  <TrendingUp className="h-3 w-3" aria-hidden="true" />
-                ) : (
-                  <TrendingDown className="h-3 w-3" aria-hidden="true" />
-                )}
-                <span>
-                  {revDelta === null
-                    ? isId
-                      ? 'Periode Baru'
-                      : 'New Period'
-                    : `${revDelta >= 0 ? '+' : ''}${fmtPct(revDelta, 1)}% ${comparisonLabel}`}
+              {hasRevDelta ? (
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums ${
+                    isRevUp
+                      ? 'bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
+                      : 'bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
+                  }`}
+                >
+                  {isRevUp ? (
+                    <TrendingUp className="h-3 w-3" aria-hidden="true" />
+                  ) : (
+                    <TrendingDown className="h-3 w-3" aria-hidden="true" />
+                  )}
+                  <span>
+                    {`${Number(revDelta) >= 0 ? '+' : ''}${fmtPct(revDelta, 1)}% ${comparisonLabel}`}
+                  </span>
                 </span>
-              </span>
+              ) : (
+                <span className="inline-flex items-center rounded-full bg-[var(--app-success-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--app-success-text)] tabular-nums">
+                  {isId
+                    ? `${fmtCount(summary.totalActiveCount || summary.completedOrdersCount)} transaksi aktif`
+                    : `${fmtCount(summary.totalActiveCount || summary.completedOrdersCount)} active entries`}
+                </span>
+              )}
             </div>
           </div>
         </article>
 
-        {/* 2. Total Beban (HPP + Beban Operasional) */}
+        {/* 2. Total Beban */}
         <article className="surface-card-interactive flex flex-col justify-between rounded-2xl p-5">
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-1.5">
@@ -193,11 +151,11 @@ function FinancialSummaryCards({
               </h2>
             </div>
             <TermTooltip
-              label={isId ? 'Penjelasan HPP & Beban Operasional' : 'About COGS & OPEX'}
+              label={isId ? 'Penjelasan Total Beban' : 'About Total Expenses'}
               explanation={
                 isId
-                  ? 'Gabungan modal bahan baku terpakai (HPP) dan biaya operasional harian toko (gaji, listrik, gas, sewa).'
-                  : 'Combined cost of ingredients consumed (COGS) plus store operating expenses (payroll, utilities, rent).'
+                  ? 'Seluruh pengeluaran tercatat meliputi bahan baku & kemasan (HPP) serta biaya operasional toko.'
+                  : 'All recorded expenses including raw materials & packaging (COGS) and operating expenses.'
               }
             />
           </div>
@@ -208,7 +166,7 @@ function FinancialSummaryCards({
             </p>
             <p className="mt-1 text-[11px] font-medium text-[var(--app-text-secondary)] tabular-nums">
               {isId
-                ? `HPP ${formatRupiah(summary.totalCogs, false)} • Ops ${formatRupiah(summary.totalOpex, false)}`
+                ? `Bahan ${formatRupiah(summary.totalCogs, false)} • Ops ${formatRupiah(summary.totalOpex, false)}`
                 : `COGS ${formatRupiah(summary.totalCogs, false)} • OPEX ${formatRupiah(summary.totalOpex, false)}`}
             </p>
 
@@ -217,17 +175,19 @@ function FinancialSummaryCards({
                 type="button"
                 onClick={() => setShowCostBreakdown((p) => !p)}
                 aria-expanded={showCostBreakdown}
-                className="inline-flex items-center gap-1 rounded-full bg-[var(--app-surface-secondary)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--app-text-primary)] tabular-nums transition-colors hover:bg-[var(--app-primary-light)] hover:text-[var(--app-primary-accent)]"
+                disabled={expenseAccounts.length === 0}
+                className="inline-flex items-center gap-1 rounded-full bg-[var(--app-surface-secondary)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--app-text-primary)] tabular-nums transition-colors hover:bg-[var(--app-primary-light)] hover:text-[var(--app-primary-accent)] disabled:opacity-60"
               >
                 <span>
                   {fmtPct(summary.costToRevenueRatioPct, 1)}%{' '}
                   {isId ? 'dari omzet' : 'of revenue'}
                 </span>
-                {showCostBreakdown ? (
-                  <ChevronUp className="h-3 w-3" aria-hidden="true" />
-                ) : (
-                  <ChevronDown className="h-3 w-3" aria-hidden="true" />
-                )}
+                {expenseAccounts.length > 0 &&
+                  (showCostBreakdown ? (
+                    <ChevronUp className="h-3 w-3" aria-hidden="true" />
+                  ) : (
+                    <ChevronDown className="h-3 w-3" aria-hidden="true" />
+                  ))}
               </button>
             </div>
           </div>
@@ -251,15 +211,23 @@ function FinancialSummaryCards({
               label={isId ? 'Penjelasan Laba Bersih' : 'About Net Profit'}
               explanation={
                 isId
-                  ? 'Keuntungan bersih akhir milik toko setelah pendapatan dikurangi modal bahan (HPP) dan beban operasional.'
-                  : 'Final bottom-line profit after subtracting COGS and operating expenses from net revenue.'
+                  ? 'Total pendapatan dikurangi seluruh beban (bahan baku, kemasan, dan operasional) pada periode terpilih.'
+                  : 'Total revenue minus all recorded expenses (materials, packaging, and operations) in the selected period.'
               }
             />
           </div>
 
           <div className="mt-3">
-            <p className="text-2xl font-extrabold tracking-tight text-[var(--app-success-text)] tabular-nums">
-              {formatRupiah(summary.netProfitAfterTax, true)}
+            <p
+              className={`text-2xl font-extrabold tracking-tight tabular-nums ${
+                summary.netProfitAfterTax < 0
+                  ? 'text-[var(--app-danger-text)]'
+                  : 'text-[var(--app-success-text)]'
+              }`}
+            >
+              {summary.netProfitAfterTax < 0
+                ? `-${formatRupiah(Math.abs(summary.netProfitAfterTax), true)}`
+                : formatRupiah(summary.netProfitAfterTax, true)}
             </p>
             <p className="mt-1 text-[11px] font-medium text-[var(--app-text-secondary)] tabular-nums">
               {isId
@@ -285,7 +253,7 @@ function FinancialSummaryCards({
           </div>
         </article>
 
-        {/* 4. Laba Kotor (Gross Profit) */}
+        {/* 4. Laba Kotor */}
         <article className="surface-card-interactive flex flex-col justify-between rounded-2xl p-5">
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-1.5">
@@ -303,8 +271,8 @@ function FinancialSummaryCards({
               label={isId ? 'Penjelasan Laba Kotor' : 'About Gross Profit'}
               explanation={
                 isId
-                  ? 'Pendapatan bersih dikurangi modal bahan baku resep (HPP) sebelum biaya operasional.'
-                  : 'Net revenue minus recipe ingredient cost (COGS) before operating expenses.'
+                  ? 'Total pendapatan dikurangi pengeluaran bahan baku & kemasan sebelum biaya operasional lainnya.'
+                  : 'Total revenue minus raw materials & packaging expenses before other operating costs.'
               }
             />
           </div>
@@ -315,8 +283,8 @@ function FinancialSummaryCards({
             </p>
             <p className="mt-1 text-xs font-medium text-[var(--app-text-secondary)] tabular-nums">
               {isId
-                ? `HPP Bahan: ${formatRupiah(summary.totalCogs, true)}`
-                : `COGS: ${formatRupiah(summary.totalCogs, true)}`}
+                ? `Bahan & Kemasan: ${formatRupiah(summary.totalCogs, true)}`
+                : `Materials & Pack: ${formatRupiah(summary.totalCogs, true)}`}
             </p>
 
             <div className="mt-2.5 flex items-center gap-2">
@@ -328,116 +296,22 @@ function FinancialSummaryCards({
         </article>
       </div>
 
-      {/* Rincian Arus Kas & Kanal Pembayaran Sederhana */}
-      {cf && (
-        <div className="surface-card rounded-2xl p-4 sm:p-5">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2">
-              <h3 className="text-xs font-bold text-[var(--app-text-primary)] sm:text-sm">
-                {isId
-                  ? 'Arus Kas & Saldo'
-                  : 'Cash Flow & Balances'}
-              </h3>
-              <TermTooltip
-                label={isId ? 'Perbedaan Kas Fisik & Transfer' : 'Cash vs Bank Balances'}
-                explanation={
-                  isId
-                    ? 'Memisahkan uang tunai di laci kasir dari saldo rekening bank agar pencatatan kas toko tetap rapi.'
-                    : 'Separates physical drawer cash from bank transfer balances for cleaner store bookkeeping.'
-                }
-              />
-            </div>
-
-            {onOpenCashFlow && (
-              <button
-                type="button"
-                onClick={onOpenCashFlow}
-                className="inline-flex items-center gap-1 self-start text-xs font-bold text-[var(--app-primary-accent)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] sm:self-auto"
-              >
-                <span>
-                  {isId ? 'Lihat Rincian' : 'View Details'}
-                </span>
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            )}
-          </div>
-
-          {/* Simple Visual Proportion Bar: Uang Masuk vs Uang Keluar */}
-          <div className="mt-3">
-            <div
-              aria-hidden="true"
-              className="flex h-2 w-full overflow-hidden rounded-full bg-[var(--app-surface-secondary)]"
-            >
-              <div
-                className="bg-[var(--chart-profit)] transition-[width]"
-                style={{ width: `${inflowSharePct}%` }}
-              />
-              <div
-                className="bg-[var(--app-danger)] transition-[width]"
-                style={{ width: `${Math.max(0, 100 - inflowSharePct)}%` }}
-              />
-            </div>
-          </div>
-
-          <div className="mt-3.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-xl border border-[var(--app-success-border)] bg-[var(--app-success-bg)] px-3.5 py-2.5">
-              <p className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--app-success-text)]">
-                <ArrowDownLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{isId ? 'Uang Masuk' : 'Cash Inflow'}</span>
-              </p>
-              <p className="mt-1 text-sm font-extrabold text-[var(--app-text-primary)] tabular-nums">
-                +{formatRupiah(totalInflow, true)}
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-3.5 py-2.5">
-              <p className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--app-danger-text)]">
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{isId ? 'Uang Keluar' : 'Cash Outflow'}</span>
-              </p>
-              <p className="mt-1 text-sm font-extrabold text-[var(--app-text-primary)] tabular-nums">
-                -{formatRupiah(totalOutflow, true)}
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3.5 py-2.5">
-              <p className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--app-text-secondary)]">
-                <Banknote className="h-3.5 w-3.5 text-[var(--app-primary-accent)]" aria-hidden="true" />
-                <span>{isId ? 'Kas Fisik' : 'Physical Cash'}</span>
-              </p>
-              <p className="mt-1 text-sm font-extrabold text-[var(--app-text-primary)] tabular-nums">
-                {formatRupiah(physicalCash, true)}
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-[var(--app-info-border)] bg-[var(--app-info-bg)] px-3.5 py-2.5">
-              <p className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--app-info-text)]">
-                <Landmark className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{isId ? 'Transfer Bank' : 'Bank Accounts'}</span>
-              </p>
-              <p className="mt-1 text-sm font-extrabold text-[var(--app-text-primary)] tabular-nums">
-                {formatRupiah(bankTransferTotal, true)}
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Expandable Operating Profit & Net Profit Calculation Note */}
+      {/* Expandable Profit Formula Note */}
       {showProfitNote && (
         <div className="flex flex-col gap-2 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 py-3 text-xs text-[var(--app-text-primary)] sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-2.5">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--app-primary-accent)]" aria-hidden="true" />
+            <Info
+              className="mt-0.5 h-4 w-4 shrink-0 text-[var(--app-primary-accent)]"
+              aria-hidden="true"
+            />
             <div className="space-y-0.5">
               <p className="font-bold text-[var(--app-text-primary)]">
-                {isId
-                  ? 'Cara Hitung Laba Kotor, Laba Operasional & Laba Bersih:'
-                  : 'How Gross, Operating & Net Profit Are Calculated:'}
+                {isId ? 'Ringkasan Perhitungan Laba:' : 'Profit Calculation Summary:'}
               </p>
               <p className="text-[11px] leading-relaxed text-[var(--app-text-secondary)] tabular-nums">
                 {isId
-                  ? `Pendapatan Bersih ${formatRupiah(summary.netRevenue, true)} dikurangi Modal Bahan (HPP) ${formatRupiah(summary.totalCogs, true)} = Laba Kotor ${formatRupiah(summary.grossProfit, true)} (${fmtPct(summary.grossMarginPct, 1)}%). Dikurangi Beban Operasional ${formatRupiah(summary.totalOpex, true)} = Laba Bersih ${formatRupiah(summary.netProfitAfterTax, true)} (${fmtPct(summary.netProfitMarginPct, 2)}%).`
-                  : `Net Revenue ${formatRupiah(summary.netRevenue, true)} minus COGS ${formatRupiah(summary.totalCogs, true)} = Gross Profit ${formatRupiah(summary.grossProfit, true)}. Minus OPEX ${formatRupiah(summary.totalOpex, true)} = Net Profit ${formatRupiah(summary.netProfitAfterTax, true)}.`}
+                  ? `Pendapatan ${formatRupiah(summary.netRevenue, true)} dikurangi Bahan & Kemasan ${formatRupiah(summary.totalCogs, true)} = Laba Kotor ${formatRupiah(summary.grossProfit, true)} (${fmtPct(summary.grossMarginPct, 1)}%). Dikurangi Beban Operasional ${formatRupiah(summary.totalOpex, true)} = Laba Bersih ${formatRupiah(summary.netProfitAfterTax, true)} (${fmtPct(summary.netProfitMarginPct, 2)}%).`
+                  : `Revenue ${formatRupiah(summary.netRevenue, true)} minus Materials ${formatRupiah(summary.totalCogs, true)} = Gross Profit ${formatRupiah(summary.grossProfit, true)}. Minus OPEX ${formatRupiah(summary.totalOpex, true)} = Net Profit ${formatRupiah(summary.netProfitAfterTax, true)}.`}
               </p>
             </div>
           </div>
@@ -451,20 +325,18 @@ function FinancialSummaryCards({
         </div>
       )}
 
-      {/* Expandable 7-Part Cost & COGS Breakdown Drawer */}
-      {showCostBreakdown && (
+      {/* Expandable Real Expense Category Breakdown */}
+      {showCostBreakdown && expenseAccounts.length > 0 && (
         <div className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]">
-                {isId
-                  ? 'Rincian Modal Bahan (HPP) & Beban Operasional Toko'
-                  : 'COGS & Operating Expense Breakdown'}
+                {isId ? 'Rincian Beban per Kategori Riil' : 'Actual Expense Breakdown'}
               </h3>
               <p className="text-[11px] text-[var(--app-text-secondary)]">
                 {isId
-                  ? `HPP hanya menghitung bahan terpakai (${formatRupiah(summary.totalCogs, true)}). Stok bahan yang belum dipakai (${formatRupiah(summary.unusedStockValue, true)}) tetap tercatat sebagai persediaan gudang.`
-                  : `COGS counts only consumed materials (${formatRupiah(summary.totalCogs, true)}). Unused purchased stock (${formatRupiah(summary.unusedStockValue, true)}) stays as inventory asset.`}
+                  ? `Total ${formatRupiah(summary.totalCogsAndOpex, true)} dari ${expenseAccounts.length} kategori pengeluaran tercatat.`
+                  : `Total ${formatRupiah(summary.totalCogsAndOpex, true)} across ${expenseAccounts.length} recorded expense categories.`}
               </p>
             </div>
             <button
@@ -476,16 +348,16 @@ function FinancialSummaryCards({
             </button>
           </div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            {costBreakdownRows.map((item) => (
+            {expenseAccounts.map((item) => (
               <div
-                key={item.label}
+                key={item.id}
                 className="rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 py-2.5"
               >
-                <p className="text-[11px] font-medium text-[var(--app-text-secondary)]">
-                  {item.label}
+                <p className="truncate text-[11px] font-medium text-[var(--app-text-secondary)]">
+                  {isId ? item.nameId : item.nameEn}
                 </p>
                 <p className="mt-1 text-xs font-extrabold text-[var(--app-text-primary)] tabular-nums">
-                  {formatRupiah(item.value, true)}
+                  {formatRupiah(item.amount, true)}
                 </p>
               </div>
             ))}

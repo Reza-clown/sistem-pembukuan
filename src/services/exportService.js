@@ -373,8 +373,6 @@ function buildSectionRows({
     [isId ? '5. Laba Kotor (Gross Profit)' : '5. Gross Profit', summary.grossProfit, `Gross Margin ${summary.grossMarginPct}%`],
     [isId ? '6. Beban Operasional (OPEX)' : '6. Operating Expenses (OPEX)', -summary.totalOpex, `${((summary.totalOpex / (summary.netRevenue || 1)) * 100).toFixed(1)}%`],
     [isId ? '7. Laba Bersih Toko' : '7. Store Net Profit', summary.netProfitAfterTax, `Net Margin ${summary.netProfitMarginPct}%`],
-    [],
-    [isId ? 'ALOKASI SHU (TERPISAH DARI BEBAN)' : 'SHU APPROPRIATION', summary.shuAllocationsTotal, isId ? '30% Cadangan / 70% Bagi Hasil' : '30% Reserve / 70% Distribution'],
   ];
 
   const buildCashFlowRows = () => [

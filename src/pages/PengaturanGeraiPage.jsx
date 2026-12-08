@@ -16,7 +16,6 @@ import {
   X,
 } from 'lucide-react';
 import DashboardLayout from '../components/layout/DashboardLayout';
-import SingleOutletBadge from '../components/layout/SingleOutletBadge';
 import InventoryModalShell from '../components/inventory/InventoryModalShell';
 import OutletProfileSection from '../components/settings/OutletProfileSection';
 import PosReceiptSection from '../components/settings/PosReceiptSection';
@@ -530,8 +529,8 @@ export default function PengaturanGeraiPage({
     setUiState('ready');
     showToast(
       isId
-        ? 'Konfigurasi standar Toko Produksi Khas Cepu diterapkan.'
-        : 'Khas Cepu Production Store baseline applied.',
+        ? 'Konfigurasi standar PumpkinutFood Khas Cepu diterapkan.'
+        : 'PumpkinutFood Khas Cepu baseline applied.',
     );
   };
 
@@ -722,7 +721,6 @@ export default function PengaturanGeraiPage({
                 {scheduleSummary.statusBadge}: {scheduleSummary.detailText}
               </span>
             </span>
-            <SingleOutletBadge lang={lang} />
           </div>
 
           <p className="mt-1.5 max-w-3xl text-sm text-[var(--app-text-secondary)]">

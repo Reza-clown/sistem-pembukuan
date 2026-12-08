@@ -75,8 +75,9 @@ export const OPERATIONAL_STATUS_OPTIONS = [
 ];
 
 export const BUSINESS_CATEGORY_OPTIONS = [
-  { id: 'bakery_coffee', labelId: 'Bakery, Pastry & Kedai Kopi', labelEn: 'Bakery, Pastry & Coffee Shop' },
+  { id: 'traditional_snacks', labelId: 'Camilan Tradisional & Kue Kering', labelEn: 'Traditional Snacks & Cookies' },
   { id: 'culinary_store', labelId: 'Pusat Oleh-Oleh Kuliner', labelEn: 'Culinary Souvenir Store' },
+  { id: 'bakery_coffee', labelId: 'Bakery, Pastry & Kedai Kopi', labelEn: 'Bakery, Pastry & Coffee Shop' },
   { id: 'cafe_resto', labelId: 'Kafe & Restoran Kasual', labelEn: 'Casual Cafe & Restaurant' },
   { id: 'central_kitchen', labelId: 'Dapur Produksi & Catering B2B', labelEn: 'Central Kitchen & B2B Catering' },
 ];
@@ -172,7 +173,7 @@ export const INITIAL_OUTLET_SETTINGS = {
     name: 'PumpkinutFood Khas Cepu',
     displayName: 'PumpkinutFood Khas Cepu',
     shortName: 'Khas Cepu',
-    category: 'bakery_coffee',
+    category: 'traditional_snacks',
     operationalStatus: 'open',
     phone: '0812-8899-2341',
     email: 'kasir.cepu@pumpkinutfood.id',
@@ -224,7 +225,7 @@ export const INITIAL_OUTLET_SETTINGS = {
     showAddressAndPhone: true,
     showCashierName: true,
     showSocialHandle: true,
-    headerNote: 'Oleh-Oleh Labu Madu & Kopi Khas Cepu',
+    headerNote: 'Camilan Tradisional & Kue Kering Khas Cepu',
     footerNote:
       'Terima kasih telah berkunjung ke Pumpkinut Khas Cepu. Simpan struk ini sebagai bukti transaksi.',
   },

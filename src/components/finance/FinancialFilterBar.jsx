@@ -1,16 +1,6 @@
 import React from 'react';
-import {
-  ArrowUpDown,
-  Calendar,
-  Filter,
-  RotateCcw,
-  Search,
-  X,
-} from 'lucide-react';
-import {
-  FINANCIAL_SORT_OPTIONS,
-  FINANCIAL_STATUS_OPTIONS,
-} from '../../constants/financialData';
+import { ArrowUpDown, Calendar, RotateCcw, Search, X } from 'lucide-react';
+import { FINANCIAL_SORT_OPTIONS } from '../../constants/financialData';
 
 export default function FinancialFilterBar({
   searchQuery,
@@ -22,8 +12,6 @@ export default function FinancialFilterBar({
   onChangeCustomStartDate,
   customEndDate,
   onChangeCustomEndDate,
-  statusFilter,
-  onChangeStatusFilter,
   sortBy,
   onChangeSortBy,
   onResetFilters,
@@ -41,7 +29,7 @@ export default function FinancialFilterBar({
     >
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         {/* Search Input */}
-        <div className="relative flex-1 min-w-0 xl:max-w-lg">
+        <div className="relative min-w-0 flex-1 xl:max-w-lg">
           <label htmlFor="financial-search-input" className="sr-only">
             {copy.searchPlaceholder}
           </label>
@@ -61,7 +49,7 @@ export default function FinancialFilterBar({
             <button
               type="button"
               onClick={() => onChangeSearch('')}
-              aria-label={isId ? 'Hapus pencarian akun' : 'Clear account search'}
+              aria-label={isId ? 'Hapus pencarian kategori' : 'Clear category search'}
               className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-[var(--app-text-muted)] hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)]"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -84,34 +72,11 @@ export default function FinancialFilterBar({
               id="financial-period-select"
               value={period}
               onChange={(e) => onChangePeriod(e.target.value)}
-              className="h-11 w-full min-w-[175px] rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] pl-9 pr-7 text-xs font-semibold text-[var(--app-text-primary)] transition-colors hover:border-[var(--app-primary-border)] focus:border-[var(--app-primary-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--app-primary-accent)]/15"
+              className="h-11 w-full min-w-[180px] rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] pl-9 pr-7 text-xs font-semibold text-[var(--app-text-primary)] transition-colors hover:border-[var(--app-primary-border)] focus:border-[var(--app-primary-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--app-primary-accent)]/15"
             >
               {periodOptions.map((opt) => (
                 <option key={opt.id} value={opt.id}>
                   {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Status Filter */}
-          <div className="relative flex-1 sm:flex-initial">
-            <label htmlFor="financial-status-select" className="sr-only">
-              {isId ? 'Filter status rekonsiliasi' : 'Filter reconciliation status'}
-            </label>
-            <Filter
-              aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--app-text-muted)]"
-            />
-            <select
-              id="financial-status-select"
-              value={statusFilter}
-              onChange={(e) => onChangeStatusFilter(e.target.value)}
-              className="h-11 w-full min-w-[175px] rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] pl-9 pr-7 text-xs font-semibold text-[var(--app-text-primary)] transition-colors hover:border-[var(--app-primary-border)] focus:border-[var(--app-primary-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--app-primary-accent)]/15"
-            >
-              {FINANCIAL_STATUS_OPTIONS.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {isId ? opt.labelId : opt.labelEn}
                 </option>
               ))}
             </select>

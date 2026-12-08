@@ -6,20 +6,21 @@ export default function FinancialCategoryTabs({
   activeTab,
   onSelectTab,
   tabCounts,
-  activeViewMode, // 'ledger' | 'pnl_statement' | 'cash_flow'
+  activeViewMode,
   onChangeViewMode,
   onOpenAdjustmentModal,
   canAdjust,
+  hasAccounts = false,
   lang,
 }) {
   const isId = lang === 'ID';
 
   return (
     <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-      {/* 5 Account Category Tabs */}
+      {/* 3 Real Category Tabs: Semua, Pemasukan, Pengeluaran */}
       <div
         role="tablist"
-        aria-label={isId ? 'Kategori Akun Keuangan' : 'Financial Account Categories'}
+        aria-label={isId ? 'Filter Kategori Pos Keuangan' : 'Financial Category Filter'}
         className="flex flex-wrap items-center gap-2"
       >
         {FINANCIAL_CATEGORY_TABS.map((tab) => {
@@ -50,12 +51,14 @@ export default function FinancialCategoryTabs({
         })}
       </div>
 
-      {/* Statement Mode Switchers + Audit Journal Action */}
-      <div className="flex flex-wrap items-center gap-2 shrink-0">
+      {/* Statement Mode Switchers + Adjustment Action */}
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={() =>
-            onChangeViewMode(activeViewMode === 'pnl_statement' ? 'ledger' : 'pnl_statement')
+            onChangeViewMode(
+              activeViewMode === 'pnl_statement' ? 'ledger' : 'pnl_statement',
+            )
           }
           aria-pressed={activeViewMode === 'pnl_statement'}
           className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
@@ -71,7 +74,9 @@ export default function FinancialCategoryTabs({
         <button
           type="button"
           onClick={() =>
-            onChangeViewMode(activeViewMode === 'cash_flow' ? 'ledger' : 'cash_flow')
+            onChangeViewMode(
+              activeViewMode === 'cash_flow' ? 'ledger' : 'cash_flow',
+            )
           }
           aria-pressed={activeViewMode === 'cash_flow'}
           className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
@@ -84,7 +89,7 @@ export default function FinancialCategoryTabs({
           <span>{isId ? 'Arus Kas' : 'Cash Flow'}</span>
         </button>
 
-        {canAdjust && (
+        {canAdjust && hasAccounts && (
           <button
             type="button"
             onClick={onOpenAdjustmentModal}

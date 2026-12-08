@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   BookOpenCheck,
@@ -16,7 +16,10 @@ import {
   parseRupiahInput,
 } from '../../utils/currency';
 import { formatWibDate } from '../../utils/dateFormatter';
-import { getFinancialAuditLogs } from '../../services/financialService';
+import {
+  fetchTransactionsForCategoryAccount,
+  getFinancialAuditLogs,
+} from '../../services/financialService';
 import { getAccountSourceTransactions } from '../../services/profitLossService';
 
 const ACCOUNT_OPTGROUPS = [
@@ -29,45 +32,18 @@ const ACCOUNT_OPTGROUPS = [
   },
   {
     key: '5',
-    labelId: 'Bahan Baku & Kemasan',
-    labelEn: 'Ingredients & Packaging',
-    shortId: 'Bahan Baku & Kemasan',
-    shortEn: 'Ingredients & Packaging',
-  },
-  {
-    key: '6',
-    labelId: 'Biaya Operasional Toko',
-    labelEn: 'Store Operating Expenses',
-    shortId: 'Biaya Operasional Toko',
-    shortEn: 'Store Operating Expenses',
-  },
-  {
-    key: '8',
-    labelId: 'Laba & Cadangan Kas',
-    labelEn: 'Profit & Cash Reserves',
-    shortId: 'Laba & Cadangan Kas',
-    shortEn: 'Profit & Cash Reserves',
+    labelId: 'Pengeluaran & Beban Toko',
+    labelEn: 'Store Expenses',
+    shortId: 'Pengeluaran',
+    shortEn: 'Expenses',
   },
 ];
 
 function resolveAccountGroupKey(account) {
-  const firstDigit = String(account?.code ?? '').trim().charAt(0);
-  if (['4', '5', '6', '8'].includes(firstDigit)) {
-    return firstDigit;
-  }
-  if (account?.categoryGroup === 'revenue' || account?.accountType === 'income') {
+  if (account?.categoryGroup === 'income' || account?.accountType === 'income') {
     return '4';
   }
-  if (account?.categoryGroup === 'cogs') {
-    return '5';
-  }
-  if (account?.categoryGroup === 'opex') {
-    return '6';
-  }
-  if (account?.accountType === 'shu' || account?.categoryGroup === 'shu') {
-    return '8';
-  }
-  return 'other';
+  return '5';
 }
 
 export function AdjustingJournalModal({
@@ -321,6 +297,9 @@ export function AdjustingJournalModal({
 export default function FinancialDetailDrawer({
   account,
   initialTab = 'overview',
+  period = 'all',
+  customStartDate = '',
+  customEndDate = '',
   periodLabel,
   allTransactions,
   stockMovements,
@@ -340,15 +319,43 @@ export default function FinancialDetailDrawer({
     isId ? account?.subCategoryLabelId || '' : account?.subCategoryLabelEn || '',
   );
   const [savingMeta, setSavingMeta] = useState(false);
+  const [liveCategoryTransactions, setLiveCategoryTransactions] = useState(null);
+
+  useEffect(() => {
+    if (!account) return undefined;
+    let active = true;
+    fetchTransactionsForCategoryAccount(account, {
+      period,
+      customStartDate,
+      customEndDate,
+      limit: 50,
+    })
+      .then((rows) => {
+        if (active) setLiveCategoryTransactions(rows);
+      })
+      .catch(() => {
+        if (active) setLiveCategoryTransactions([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [account, period, customStartDate, customEndDate]);
 
   if (!account) return null;
 
-  const sourceData = getAccountSourceTransactions(
+  const fallbackSourceData = getAccountSourceTransactions(
     account,
     allTransactions,
     stockMovements,
     adjustments,
   );
+  const sourceData = {
+    ...fallbackSourceData,
+    transactions:
+      liveCategoryTransactions !== null
+        ? liveCategoryTransactions
+        : fallbackSourceData.transactions,
+  };
   const auditLogs = getFinancialAuditLogs(account.id);
   const isIncome = account.accountType === 'income';
 

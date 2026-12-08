@@ -14,6 +14,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { formatRupiah } from '../../utils/currency';
+import { getCategoryIcon } from '../../utils/categoryIcons';
 
 const AVATAR_STYLES = {
   amber: 'border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]',
@@ -25,10 +26,11 @@ const AVATAR_STYLES = {
 };
 
 const TAG_STYLES = {
+  income: 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]',
   revenue: 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]',
-  cogs: 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]',
+  expense: 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]',
+  cogs: 'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]',
   opex: 'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]',
-  shu: 'border-[var(--app-info-border)] bg-[var(--app-info-bg)] text-[var(--app-info-text)]',
 };
 
 function getPageNumbers(currentPage, totalPages) {
@@ -94,10 +96,10 @@ function ProfitLossStatementView({ summary, onReturnToLedger, lang }) {
     },
     {
       step: 'F',
-      label: isId ? 'Total Beban Operasional Toko (9 Pos Akun)' : 'Total Operating Expenses (9 Accounts)',
+      label: isId ? 'Total Beban Operasional Toko' : 'Total Store Operating Expenses',
       value: -summary.totalOpex,
       isIncome: false,
-      note: isId ? 'Gaji, listrik, sewa, logistik, admin' : 'Payroll, utilities, rent, logistics, admin',
+      note: isId ? 'Upah karyawan, listrik & gas, ongkir, dll.' : 'Payroll, utilities, shipping, and other OPEX',
     },
     {
       step: 'G',
@@ -170,19 +172,6 @@ function ProfitLossStatementView({ summary, onReturnToLedger, lang }) {
           </div>
         ))}
       </div>
-
-      {/* Post-tax SHU note separated from expenses */}
-      <div className="rounded-xl border border-[var(--app-info-border)] bg-[var(--app-info-bg)] px-4 py-3 text-xs">
-        <p className="font-bold text-[var(--app-text-primary)]">
-          {isId ? 'Pembagian Hasil Usaha (SHU) Setelah Pajak:' : 'Post-Tax SHU Appropriation:'}{' '}
-          <span className="tabular-nums">{formatRupiah(summary.shuAllocationsTotal, true)}</span>
-        </p>
-        <p className="mt-0.5 text-[11px] text-[var(--app-text-secondary)] tabular-nums">
-          {isId
-            ? `30% Cadangan Reinvestasi Toko (${formatRupiah(summary.shuReserveAmount, true)}) • 70% Distribusi Bagi Hasil Owner & Mitra (${formatRupiah(summary.shuDistributionAmount, true)}). Tidak dicampur ke beban operasional.`
-            : `30% Expansion Reserve (${formatRupiah(summary.shuReserveAmount, true)}) • 70% Owner & Partner Share (${formatRupiah(summary.shuDistributionAmount, true)}). Separated from OPEX.`}
-        </p>
-      </div>
     </div>
   );
 }
@@ -213,7 +202,7 @@ function CashFlowStatementView({ cashFlow, onReturnToLedger, lang }) {
           onClick={onReturnToLedger}
           className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 py-1.5 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-card-bg)]"
         >
-          {isId ? 'Kembali ke Tabel 18 Akun' : 'Back to 18 Accounts Table'}
+          {isId ? 'Kembali ke Rincian Pos Keuangan' : 'Back to Category Breakdown'}
         </button>
       </div>
 
@@ -360,12 +349,22 @@ function CashFlowStatementView({ cashFlow, onReturnToLedger, lang }) {
       </div>
 
       {/* Separated Balances + Weekly Cash Visualization */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div
+        className={`grid grid-cols-1 gap-4 ${
+          (cf.weeklyTrend || []).length > 0 ? 'lg:grid-cols-2' : ''
+        }`}
+      >
         <div className="rounded-2xl border border-[var(--app-border)] p-4">
           <h4 className="mb-3 text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]">
             {isId ? 'Pemisahan Saldo per Kanal Kas' : 'Separated Channel Balances'}
           </h4>
-          <div className="grid grid-cols-1 gap-2.5 text-xs tabular-nums sm:grid-cols-3">
+          <div
+            className={`grid grid-cols-1 gap-2.5 text-xs tabular-nums ${
+              (cf.channels?.shopeeBalance || 0) > 0
+                ? 'sm:grid-cols-2 xl:grid-cols-4'
+                : 'sm:grid-cols-3'
+            }`}
+          >
             <div className="rounded-xl bg-[var(--app-surface-secondary)] p-2.5">
               <p className="text-[10px] font-bold text-[var(--app-text-secondary)]">{isId ? 'Kas Fisik Laci' : 'Physical Cash'}</p>
               <p className="mt-1 font-extrabold text-[var(--app-text-primary)]">
@@ -384,40 +383,52 @@ function CashFlowStatementView({ cashFlow, onReturnToLedger, lang }) {
                 {formatRupiah(cf.channels.bankMandiri, true)}
               </p>
             </div>
+            {(cf.channels?.shopeeBalance || 0) > 0 && (
+              <div className="rounded-xl bg-[var(--app-surface-secondary)] p-2.5">
+                <p className="text-[10px] font-bold text-[var(--app-text-secondary)]">
+                  ShopeePay / Transfer Shopee
+                </p>
+                <p className="mt-1 font-extrabold text-[var(--app-text-primary)]">
+                  {formatRupiah(cf.channels.shopeeBalance, true)}
+                </p>
+              </div>
+            )}
           </div>
         </div>
 
-        <div className="rounded-2xl border border-[var(--app-border)] p-4">
-          <h4 className="mb-3 text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]">
-            {isId ? 'Visualisasi Arus Kas Mingguan (Masuk vs Keluar)' : 'Weekly Cash Flow (Inflow vs Outflow)'}
-          </h4>
-          <div className="space-y-2.5">
-            {(cf.weeklyTrend || []).map((w) => (
-              <div key={w.labelId} className="space-y-1 text-[11px] tabular-nums">
-                <div className="flex justify-between font-semibold text-[var(--app-text-secondary)]">
-                  <span>{isId ? w.labelId : w.labelEn}</span>
-                  <span>
-                    +{formatRupiah(w.inflow, false)} / -{formatRupiah(w.outflow, false)}
-                  </span>
-                </div>
-                <div className="flex gap-1.5">
-                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--app-surface-secondary)]">
-                    <div
-                      className="h-full rounded-full bg-[var(--chart-profit)]"
-                      style={{ width: `${Math.round((w.inflow / maxBar) * 100)}%` }}
-                    />
+        {(cf.weeklyTrend || []).length > 0 && (
+          <div className="rounded-2xl border border-[var(--app-border)] p-4">
+            <h4 className="mb-3 text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]">
+              {isId ? 'Visualisasi Arus Kas Mingguan (Masuk vs Keluar)' : 'Weekly Cash Flow (Inflow vs Outflow)'}
+            </h4>
+            <div className="space-y-2.5">
+              {(cf.weeklyTrend || []).map((w) => (
+                <div key={w.labelId} className="space-y-1 text-[11px] tabular-nums">
+                  <div className="flex justify-between font-semibold text-[var(--app-text-secondary)]">
+                    <span>{isId ? w.labelId : w.labelEn}</span>
+                    <span>
+                      +{formatRupiah(w.inflow, false)} / -{formatRupiah(w.outflow, false)}
+                    </span>
                   </div>
-                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--app-surface-secondary)]">
-                    <div
-                      className="h-full rounded-full bg-[var(--app-danger)]"
-                      style={{ width: `${Math.round((w.outflow / maxBar) * 100)}%` }}
-                    />
+                  <div className="flex gap-1.5">
+                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--app-surface-secondary)]">
+                      <div
+                        className="h-full rounded-full bg-[var(--chart-profit)]"
+                        style={{ width: `${Math.round((w.inflow / maxBar) * 100)}%` }}
+                      />
+                    </div>
+                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--app-surface-secondary)]">
+                      <div
+                        className="h-full rounded-full bg-[var(--app-danger)]"
+                        style={{ width: `${Math.round((w.outflow / maxBar) * 100)}%` }}
+                      />
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );
@@ -601,8 +612,9 @@ function ProfitLossTable({
               <tbody className="divide-y divide-[var(--app-divider)]">
                 {rows.map((acc) => {
                   const avatarCls = AVATAR_STYLES[acc.avatarTone] || AVATAR_STYLES.slate;
-                  const tagCls = TAG_STYLES[acc.categoryGroup] || TAG_STYLES.opex;
+                  const tagCls = TAG_STYLES[acc.categoryGroup] || TAG_STYLES.expense;
                   const isIncome = acc.accountType === 'income';
+                  const RowIcon = getCategoryIcon(acc.nameId || acc.categoryName, acc.accountType);
                   const formattedValue = `${isIncome ? '+ ' : '- '}${formatRupiah(
                     acc.amount,
                     true,
@@ -622,9 +634,9 @@ function ProfitLossTable({
                         >
                           <div
                             aria-hidden="true"
-                            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-extrabold ${avatarCls}`}
+                            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold ${avatarCls}`}
                           >
-                            {acc.initials}
+                            <RowIcon className="h-4 w-4" aria-hidden="true" />
                           </div>
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-1.5">

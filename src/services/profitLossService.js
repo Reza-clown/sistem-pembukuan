@@ -81,30 +81,27 @@ export function getAccountSourceTransactions(
     };
   }
 
-  const mappedCats = new Set(account.mappedCategories || []);
+  const targetCategory = String(account.categoryName || account.nameId || '')
+    .trim()
+    .toLowerCase();
+  const mappedCats = new Set(
+    (account.mappedCategories || []).map((c) => String(c || '').trim().toLowerCase()),
+  );
   const matchingTransactions = allTransactions.filter((trx) => {
-    if (account.id === 'ACC-001' && trx.type === 'income') {
-      return trx.channel !== 'Shopee' && trx.channel !== 'WhatsApp' && trx.paymentMethod !== 'ShopeePay/Transfer Shopee';
-    }
-    if (account.id === 'ACC-002' && trx.type === 'income') {
-      return trx.channel === 'Shopee' || trx.channel === 'WhatsApp' || trx.paymentMethod === 'ShopeePay/Transfer Shopee' || trx.category === 'package_sales' || trx.category === 'online_sales';
-    }
-    if (mappedCats.size > 0 && mappedCats.has(trx.category)) {
-      return true;
-    }
+    if (trx.status === 'cancelled') return false;
+    if (account.accountType === 'income' && trx.type !== 'income') return false;
+    if (account.accountType === 'expense' && trx.type !== 'expense') return false;
+    const trxCat = String(trx.category || '').trim().toLowerCase();
+    if (targetCategory && trxCat === targetCategory) return true;
+    if (mappedCats.size > 0 && mappedCats.has(trxCat)) return true;
     return false;
   });
-
-  const mappedInv = new Set(account.mappedInventoryIds || []);
-  const matchingMovements = stockMovements.filter(
-    (mov) => mappedInv.has(mov.inventoryItemId) && (mov.type === 'production_out' || mov.type === 'out'),
-  );
 
   const matchingAdjustments = adjustments.filter((adj) => adj.accountId === account.id);
 
   return {
     transactions: matchingTransactions,
-    stockMovements: matchingMovements,
+    stockMovements: [],
     adjustments: matchingAdjustments,
   };
 }

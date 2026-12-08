@@ -6,19 +6,20 @@ import {
   BookOpen,
   CheckCircle2,
   Lock,
-  TrendingDown,
-  TrendingUp,
 } from 'lucide-react';
 import { formatRupiah } from '../../utils/currency';
 
-function formatPctDisplay(value, lang = 'ID') {
-  const absVal = Math.abs(Number(value) || 0);
-  const formatted = new Intl.NumberFormat(lang === 'ID' ? 'id-ID' : 'en-US', {
-    minimumFractionDigits: absVal % 1 === 0 ? 0 : 1,
+function formatNumber(value, lang = 'ID') {
+  return new Intl.NumberFormat(lang === 'ID' ? 'id-ID' : 'en-US').format(
+    Math.round(Number(value) || 0),
+  );
+}
+
+function formatPercent(value, lang = 'ID') {
+  return new Intl.NumberFormat(lang === 'ID' ? 'id-ID' : 'en-US', {
+    minimumFractionDigits: 1,
     maximumFractionDigits: 1,
-  }).format(absVal);
-  const sign = value > 0 ? '+' : value < 0 ? '-' : '';
-  return `${sign}${formatted}%`;
+  }).format(Number(value) || 0);
 }
 
 function formatSurplusCurrency(value) {
@@ -31,35 +32,52 @@ function formatSurplusCurrency(value) {
 
 export default function TransactionSummaryCards({
   kpis,
-  periodShortLabel,
-  comparisonLabel,
   lang,
   copy,
 }) {
   const isId = lang === 'ID';
-  const countDelta = kpis.countChangePct;
-  const incomeDelta = kpis.incomeChangePct;
-  const expenseDelta = kpis.expenseChangePct;
+  const activeCount = Number(kpis.activeCount ?? kpis.totalCount ?? 0) || 0;
+  const incomeCount = Number(kpis.incomeCount ?? 0) || 0;
+  const expenseCount = Number(kpis.expenseCount ?? 0) || 0;
+  const incomeTotal = Number(kpis.incomeTotal ?? kpis.totalIncome ?? 0) || 0;
+  const expenseTotal = Number(kpis.expenseTotal ?? kpis.totalExpense ?? 0) || 0;
+  const netSurplus = Number(kpis.netSurplus ?? kpis.netCashFlow ?? incomeTotal - expenseTotal) || 0;
+  const avgIncome =
+    kpis.avgIncome != null
+      ? Math.round(Number(kpis.avgIncome) || 0)
+      : incomeCount > 0
+        ? Math.round(incomeTotal / incomeCount)
+        : 0;
+  const expenseRatioPct =
+    kpis.expenseRatioPct != null
+      ? Number(kpis.expenseRatioPct) || 0
+      : incomeTotal > 0
+        ? Math.round((expenseTotal / incomeTotal) * 1000) / 10
+        : 0;
+  const marginPercent =
+    kpis.marginPercent != null
+      ? Number(kpis.marginPercent) || 0
+      : incomeTotal > 0
+        ? Math.round((netSurplus / incomeTotal) * 1000) / 10
+        : 0;
 
-  const formattedMargin = new Intl.NumberFormat(isId ? 'id-ID' : 'en-US', {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  }).format(kpis.incomeTotal > 0 ? kpis.marginPercent : 0);
+  const formattedMargin = formatPercent(incomeTotal > 0 ? marginPercent : 0, lang);
+  const formattedExpenseRatio = formatPercent(incomeTotal > 0 ? expenseRatioPct : 0, lang);
 
   const surplusHealth =
-    kpis.netSurplus < 0
+    netSurplus < 0
       ? {
           label: isId ? 'Defisit' : 'Deficit',
           color: 'text-[var(--app-danger-text)]',
           Icon: AlertTriangle,
         }
-      : kpis.incomeTotal === 0
+      : incomeTotal === 0
         ? {
             label: isId ? 'Netral' : 'Neutral',
             color: 'text-[var(--app-text-secondary)]',
             Icon: CheckCircle2,
           }
-        : kpis.marginPercent < 20
+        : marginPercent < 20
           ? {
               label: isId ? 'Perlu Pantau' : 'Watch Margin',
               color: 'text-[var(--app-warning-text)]',
@@ -94,36 +112,14 @@ export default function TransactionSummaryCards({
 
         <div className="mt-3">
           <p className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] tabular-nums">
-            {kpis.totalCount} {copy.transactionsUnit}
+            {formatNumber(activeCount, lang)} {copy.transactionsUnit}
           </p>
 
-          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-            {countDelta !== null ? (
-              <span
-                className={`inline-flex items-center gap-1 font-semibold ${
-                  countDelta >= 0
-                    ? 'text-[var(--app-success-text)]'
-                    : 'text-[var(--app-danger-text)]'
-                }`}
-              >
-                {countDelta >= 0 ? (
-                  <TrendingUp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                ) : (
-                  <TrendingDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                )}
-                <span className="tabular-nums">
-                  {formatPctDisplay(countDelta, lang)}
-                </span>
-                <span className="font-medium text-[var(--app-text-secondary)]">
-                  vs {comparisonLabel}
-                </span>
-              </span>
-            ) : (
-              <span className="font-medium text-[var(--app-text-muted)]">
-                {isId ? 'Periode baru' : 'New period'}
-              </span>
-            )}
-          </div>
+          <p className="mt-2 text-xs font-medium text-[var(--app-text-secondary)] tabular-nums">
+            {isId
+              ? `${formatNumber(incomeCount, lang)} pemasukan • ${formatNumber(expenseCount, lang)} pengeluaran`
+              : `${formatNumber(incomeCount, lang)} income • ${formatNumber(expenseCount, lang)} expense`}
+          </p>
         </div>
       </article>
 
@@ -144,41 +140,13 @@ export default function TransactionSummaryCards({
         <div className="mt-3">
           <p className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] tabular-nums">
             <span className="text-[var(--app-success-text)]">+</span>
-            {formatRupiah(kpis.incomeTotal, true)}
+            {formatRupiah(incomeTotal, true)}
           </p>
 
-          <p className="mt-2 flex items-center gap-1.5 text-xs">
-            {incomeDelta !== null ? (
-              <>
-                {incomeDelta >= 0 ? (
-                  <TrendingUp
-                    className="h-3.5 w-3.5 shrink-0 text-[var(--app-success-text)]"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <TrendingDown
-                    className="h-3.5 w-3.5 shrink-0 text-[var(--app-danger-text)]"
-                    aria-hidden="true"
-                  />
-                )}
-                <span
-                  className={`font-semibold tabular-nums ${
-                    incomeDelta >= 0
-                      ? 'text-[var(--app-success-text)]'
-                      : 'text-[var(--app-danger-text)]'
-                  }`}
-                >
-                  {formatPctDisplay(incomeDelta, lang)}
-                </span>
-                <span className="font-medium text-[var(--app-text-secondary)]">
-                  vs {comparisonLabel}
-                </span>
-              </>
-            ) : (
-              <span className="font-medium text-[var(--app-text-muted)]">
-                {periodShortLabel}
-              </span>
-            )}
+          <p className="mt-2 text-xs font-medium text-[var(--app-text-secondary)] tabular-nums">
+            {isId
+              ? `Rata-rata ${formatRupiah(avgIncome, true)}/nota`
+              : `Avg ${formatRupiah(avgIncome, true)}/order`}
           </p>
         </div>
       </article>
@@ -200,41 +168,13 @@ export default function TransactionSummaryCards({
         <div className="mt-3">
           <p className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] tabular-nums">
             <span className="text-[var(--app-danger-text)]">-</span>
-            {formatRupiah(kpis.expenseTotal, true)}
+            {formatRupiah(expenseTotal, true)}
           </p>
 
-          <p className="mt-2 flex items-center gap-1.5 text-xs">
-            {expenseDelta !== null ? (
-              <>
-                {expenseDelta > 0 ? (
-                  <TrendingUp
-                    className="h-3.5 w-3.5 shrink-0 text-[var(--app-danger-text)]"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <TrendingDown
-                    className="h-3.5 w-3.5 shrink-0 text-[var(--app-success-text)]"
-                    aria-hidden="true"
-                  />
-                )}
-                <span
-                  className={`font-semibold tabular-nums ${
-                    expenseDelta > 0
-                      ? 'text-[var(--app-danger-text)]'
-                      : 'text-[var(--app-success-text)]'
-                  }`}
-                >
-                  {formatPctDisplay(expenseDelta, lang)}
-                </span>
-                <span className="font-medium text-[var(--app-text-secondary)]">
-                  vs {comparisonLabel}
-                </span>
-              </>
-            ) : (
-              <span className="font-medium text-[var(--app-text-muted)]">
-                {periodShortLabel}
-              </span>
-            )}
+          <p className="mt-2 text-xs font-medium text-[var(--app-text-secondary)] tabular-nums">
+            {isId
+              ? `${formattedExpenseRatio}% dari arus masuk`
+              : `${formattedExpenseRatio}% of cash inflow`}
           </p>
         </div>
       </article>
@@ -256,12 +196,12 @@ export default function TransactionSummaryCards({
         <div className="mt-3">
           <p
             className={`text-2xl font-extrabold tracking-tight tabular-nums ${
-              kpis.netSurplus < 0
+              netSurplus < 0
                 ? 'text-[var(--app-danger-text)]'
                 : 'text-[var(--app-text-primary)]'
             }`}
           >
-            {formatSurplusCurrency(kpis.netSurplus)}
+            {formatSurplusCurrency(netSurplus)}
           </p>
 
           <p className="mt-2 flex items-center gap-1.5 text-xs">
@@ -276,7 +216,7 @@ export default function TransactionSummaryCards({
               •
             </span>
             <span className="font-medium text-[var(--app-text-secondary)] tabular-nums">
-              margin {formattedMargin}%
+              Margin {formattedMargin}%
             </span>
           </p>
         </div>
