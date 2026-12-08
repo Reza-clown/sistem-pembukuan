@@ -261,7 +261,7 @@ export function mapStoreSettingsToDb(settings) {
             label:
               discountDefaultType === 'percent'
                 ? `Diskon ${discountDefaultValue}%`
-                : `Potongan Rp${discountDefaultValue}`,
+                : `Potongan Rp ${discountDefaultValue}`,
             type: discountDefaultType,
             value: discountDefaultValue,
           },

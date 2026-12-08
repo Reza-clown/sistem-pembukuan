@@ -46,20 +46,20 @@ export default function DashboardHeader({
   }, [periodMenuOpen]);
 
   return (
-    <section
+    <header
       aria-label={lang === 'ID' ? 'Header Ringkasan' : 'Summary Header'}
-      className="relative z-20 mb-7 flex flex-col gap-5 sm:mb-8 lg:flex-row lg:items-center lg:justify-between"
+      className="relative z-20 mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between"
     >
       <div className="min-w-0 anim-fade-in">
         <h1 className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] sm:text-[28px]">
           {copy.greeting}
         </h1>
-        <p className="mt-1.5 text-sm text-[var(--app-text-secondary)]">
+        <p className="mt-1 text-sm text-[var(--app-text-secondary)]">
           {copy.greetingSub}
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 anim-fade-in">
+      <div className="flex shrink-0 flex-wrap items-center gap-2.5 anim-fade-in">
         <div ref={dropdownRef} className="relative">
           <button
             type="button"
@@ -71,7 +71,7 @@ export default function DashboardHeader({
                 ? `Filter periode: ${selectedLabel}`
                 : `Period filter: ${selectedLabel}`
             }
-            className="btn-press flex h-11 items-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3.5 text-sm font-semibold text-[var(--app-text-primary)] shadow-2xs transition-colors hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+            className="btn-press inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3.5 py-2 text-xs font-bold text-[var(--app-text-primary)] shadow-2xs transition-colors hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             <Calendar
               className="h-4 w-4 text-[var(--app-text-muted)]"
@@ -125,7 +125,7 @@ export default function DashboardHeader({
           <button
             type="button"
             onClick={onDownloadReport}
-            className="btn-press flex h-11 items-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 text-sm font-semibold text-[var(--app-text-primary)] shadow-2xs transition-colors hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+            className="btn-press inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] shadow-2xs transition-colors hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             <Download className="h-4 w-4 text-[var(--app-text-secondary)]" aria-hidden="true" />
             <span>{copy.downloadReportBtn}</span>
@@ -136,13 +136,13 @@ export default function DashboardHeader({
           <button
             type="button"
             onClick={onOpenRecordSale}
-            className="btn-press flex h-11 items-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 text-sm font-semibold text-white shadow-[0_4px_14px_-3px_rgba(242,92,16,0.32)] transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] dark:shadow-[0_6px_20px_-4px_rgba(242,92,16,0.44)]"
+            className="btn-press inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span>{copy.recordSaleBtn}</span>
           </button>
         )}
       </div>
-    </section>
+    </header>
   );
 }

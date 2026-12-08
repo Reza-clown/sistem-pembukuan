@@ -261,10 +261,10 @@ export default function TransactionTable({
                   <th scope="col" className="px-3 py-3.5">
                     {copy.colMethod}
                   </th>
-                  <th scope="col" className="px-3 py-3.5 text-right">
+                  <th scope="col" className="py-3.5 pl-3 pr-6 text-right">
                     {copy.colAmount}
                   </th>
-                  <th scope="col" className="px-3 py-3.5">
+                  <th scope="col" className="py-3.5 pl-4 pr-3">
                     {copy.colCashier}
                   </th>
                   <th scope="col" className="py-3.5 pl-3 pr-5 text-right">
@@ -378,7 +378,7 @@ export default function TransactionTable({
                       </td>
 
                       {/* 6. Amount */}
-                      <td className="whitespace-nowrap px-3 py-3.5 text-right align-middle">
+                      <td className="whitespace-nowrap py-3.5 pl-3 pr-6 text-right align-middle">
                         <div className="flex flex-col items-end gap-0.5">
                           <span
                             className={`text-xs font-extrabold tabular-nums ${
@@ -390,7 +390,7 @@ export default function TransactionTable({
                             }`}
                           >
                             {isExpense ? '-' : '+'}
-                            {formatRupiah(trx.amount, false)}
+                            {formatRupiah(trx.amount)}
                           </span>
                           {compactDiscountText && (
                             <span className="inline-flex items-center rounded-md border border-[var(--app-primary-border)]/70 bg-[var(--app-primary-light)]/80 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--app-primary-accent)] tabular-nums">
@@ -401,7 +401,7 @@ export default function TransactionTable({
                       </td>
 
                       {/* 7. Cashier */}
-                      <td className="whitespace-nowrap px-3 py-3.5 align-middle">
+                      <td className="whitespace-nowrap py-3.5 pl-4 pr-3 align-middle">
                         <span
                           className={`text-xs font-medium ${
                             cashierMeta.isMuted

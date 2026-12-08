@@ -73,20 +73,16 @@ const TAB_ICON_MAP = {
 
 function SettingsPageSkeleton({ label }) {
   return (
-    <div
-      aria-busy="true"
-      aria-label={label}
-      className="grid grid-cols-1 gap-6 lg:grid-cols-12"
-    >
-      <div className="space-y-2 lg:col-span-3">
+    <div aria-busy="true" aria-label={label} className="space-y-5">
+      <div className="flex flex-wrap gap-2 rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-2">
         {Array.from({ length: 5 }).map((_, idx) => (
           <div
             key={idx}
-            className="h-16 animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-3.5"
+            className="h-10 w-36 animate-pulse rounded-xl bg-[var(--app-surface-secondary)]"
           />
         ))}
       </div>
-      <div className="space-y-6 lg:col-span-9">
+      <div className="space-y-5">
         <div className="h-[360px] animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-6" />
         <div className="h-[260px] animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-6" />
       </div>
@@ -723,7 +719,7 @@ export default function PengaturanGeraiPage({
             </span>
           </div>
 
-          <p className="mt-1.5 max-w-3xl text-sm text-[var(--app-text-secondary)]">
+          <p className="mt-1 text-sm text-[var(--app-text-secondary)]">
             {copy.pageSubtitle}
           </p>
         </div>
@@ -806,73 +802,62 @@ export default function PengaturanGeraiPage({
       )}
 
       {uiState === 'ready' && (
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-          {/* Left Rail Vertical Settings Navigation (Mobile: Horizontal Scrollable Tabs) */}
-          <aside className="lg:col-span-3 lg:sticky lg:top-6">
-            <nav
-              aria-label={isId ? 'Kategori Pengaturan Toko' : 'Store Settings Categories'}
-              role="tablist"
-              className="surface-card flex gap-1.5 overflow-x-auto rounded-2xl p-2 lg:flex-col lg:overflow-visible"
-            >
-              {OUTLET_SETTINGS_TABS.map((tab, idx) => {
-                const IconComp = TAB_ICON_MAP[tab.icon] || Store;
-                const isActive = activeTab === tab.id;
-                const isTabDirty = Boolean(dirtyTabsMap[tab.id]);
+        <div className="space-y-5">
+          {/* Full-Width Horizontal Settings Navigation Bar (Consistent with Reports & Inventory Tabs) */}
+          <nav
+            aria-label={isId ? 'Kategori Pengaturan Toko' : 'Store Settings Categories'}
+            role="tablist"
+            className="surface-card flex flex-nowrap items-center gap-1.5 overflow-x-auto rounded-2xl p-1.5"
+          >
+            {OUTLET_SETTINGS_TABS.map((tab) => {
+              const IconComp = TAB_ICON_MAP[tab.icon] || Store;
+              const isActive = activeTab === tab.id;
+              const isTabDirty = Boolean(dirtyTabsMap[tab.id]);
 
-                return (
-                  <React.Fragment key={tab.id}>
-                    {idx === 3 && (
-                      <div
-                        aria-hidden="true"
-                        className="my-1 hidden border-t border-[var(--app-divider)] lg:block"
-                      />
-                    )}
-                    <button
-                      id={`settings-tab-${tab.id}`}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      aria-controls={`settings-panel-${tab.id}`}
-                      onClick={() => handleRequestTabSwitch(tab.id)}
-                      className={`btn-press flex min-h-[42px] shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] lg:w-full ${
-                        isActive
-                          ? 'bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]'
-                          : 'text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)]'
+              return (
+                <button
+                  key={tab.id}
+                  id={`settings-tab-${tab.id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  aria-controls={`settings-panel-${tab.id}`}
+                  onClick={() => handleRequestTabSwitch(tab.id)}
+                  className={`btn-press inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] ${
+                    isActive
+                      ? 'bg-[var(--app-primary)] text-white shadow-xs'
+                      : 'text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)]'
+                  }`}
+                >
+                  <IconComp
+                    className={`h-4 w-4 shrink-0 ${
+                      isActive ? 'text-white' : 'text-[var(--app-text-muted)]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span className="whitespace-nowrap">
+                    {isId ? tab.labelId : tab.labelEn}
+                  </span>
+                  {isTabDirty && (
+                    <span
+                      title={isId ? 'Ada perubahan belum disimpan' : 'Unsaved changes'}
+                      aria-label={isId ? 'Belum disimpan' : 'Unsaved'}
+                      className={`h-2 w-2 shrink-0 rounded-full ${
+                        isActive ? 'bg-white' : 'bg-[var(--app-warning)]'
                       }`}
-                    >
-                      <div
-                        aria-hidden="true"
-                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
-                          isActive
-                            ? 'bg-[var(--app-primary)] text-white'
-                            : 'bg-[var(--app-surface-secondary)] text-[var(--app-text-muted)]'
-                        }`}
-                      >
-                        <IconComp className="h-3.5 w-3.5" />
-                      </div>
-                      <span className="flex-1 truncate text-xs font-bold">
-                        {isId ? tab.labelId : tab.labelEn}
-                      </span>
-                      {isTabDirty && (
-                        <span
-                          title={isId ? 'Ada perubahan belum disimpan' : 'Unsaved changes'}
-                          aria-label={isId ? 'Belum disimpan' : 'Unsaved'}
-                          className="h-2 w-2 shrink-0 rounded-full bg-[var(--app-warning)]"
-                        />
-                      )}
-                    </button>
-                  </React.Fragment>
-                );
-              })}
-            </nav>
-          </aside>
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
 
-          {/* Right Settings Content Canvas */}
+          {/* Full-Width Settings Content Canvas */}
           <div
             id={`settings-panel-${activeTab}`}
             role="tabpanel"
             aria-labelledby={`settings-tab-${activeTab}`}
-            className="min-w-0 lg:col-span-9"
+            className="w-full min-w-0"
           >
             <SettingsErrorSummary
               summaryRef={errorSummaryRef}

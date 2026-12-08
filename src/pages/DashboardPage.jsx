@@ -3,14 +3,18 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowLeft,
+  BookOpen,
   CheckCircle2,
   FolderOpen,
+  ReceiptText,
   RefreshCw,
+  TrendingUp,
+  Wallet,
   X,
 } from 'lucide-react';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import DashboardHeader from '../components/dashboard/DashboardHeader';
-import StatCard from '../components/dashboard/StatCard';
+import KpiCard from '../components/ui/KpiCard';
 import SalesChart from '../components/dashboard/SalesChart';
 import TopSellingMenu from '../components/dashboard/TopSellingMenu';
 import RecentTransactions from '../components/dashboard/RecentTransactions';
@@ -229,6 +233,7 @@ export default function DashboardPage({
   const [recordSaleOpen, setRecordSaleOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
   const [dbErrorMsg, setDbErrorMsg] = useState('');
+  const [referenceDate] = useState(() => new Date());
 
   const toastTimerRef = useRef(null);
   const requestIdRef = useRef(0);
@@ -515,25 +520,84 @@ export default function DashboardPage({
     const netProfit = Number(k?.netProfit || 0);
     const marginVal = Number(k?.marginPercent || 0);
     const incomeTrxCount = Number(k?.incomeTrxCount || 0);
+    const expenseTrxCount = Number(k?.expenseTrxCount || 0);
     const totalTransactionsCount = Number(k?.totalTrxCount || 0);
 
-    const expenseRatioPct =
-      revenueVal > 0 ? ((totalExpenses / revenueVal) * 100).toFixed(1) : '0.0';
+    const expenseRatioNum =
+      revenueVal > 0 ? Math.round((totalExpenses / revenueVal) * 1000) / 10 : 0;
+    const expenseRatioPct = expenseRatioNum.toFixed(1);
     const marginPercentText = `${marginVal.toFixed(1).replace('.', lang === 'ID' ? ',' : '.')}%`;
+
+    const revDeltaRaw = k?.previous?.incomeChangePercent;
+    const hasRevDelta =
+      k?.previous != null &&
+      revDeltaRaw !== null &&
+      revDeltaRaw !== undefined &&
+      Number.isFinite(Number(revDeltaRaw));
+    const revDeltaText = hasRevDelta
+      ? `${Number(revDeltaRaw) > 0 ? '+' : ''}${String(Number(revDeltaRaw).toFixed(1)).replace('.', lang === 'ID' ? ',' : '.')}%`
+      : null;
 
     const trxDeltaRaw = k?.previous?.trxChangePercent;
     const hasPrevComparison = k?.previous != null && trxDeltaRaw != null;
     const trxDeltaText = hasPrevComparison
       ? `${trxDeltaRaw > 0 ? '+' : ''}${String(trxDeltaRaw).replace('.', lang === 'ID' ? ',' : '.')}%`
-      : '0%';
+      : null;
     const trxDeltaPositive = hasPrevComparison ? trxDeltaRaw >= 0 : true;
+
+    // Factual average revenue per period unit (replaces unrealistic static daily target)
+    const activeChartBuckets = Array.isArray(analytics?.chart?.points)
+      ? analytics.chart.points.filter((pt) => Number(pt?.income || 0) > 0).length
+      : 0;
+    let revenueAverageLabel = '';
+    if (period === 'today') {
+      const avgOrder =
+        incomeTrxCount > 0 ? Math.round(revenueVal / incomeTrxCount) : 0;
+      revenueAverageLabel =
+        lang === 'ID'
+          ? `Rata-rata ${formatRupiah(avgOrder)}/nota`
+          : `Avg ${formatRupiah(avgOrder)}/order`;
+    } else if (
+      period === '7d' ||
+      period === '30d' ||
+      period === 'month' ||
+      period === 'last_month'
+    ) {
+      const dayDivisor =
+        period === '7d'
+          ? 7
+          : period === '30d'
+            ? 30
+            : period === 'month'
+              ? Math.max(1, referenceDate.getDate())
+              : Math.max(
+                  1,
+                  new Date(
+                    referenceDate.getFullYear(),
+                    referenceDate.getMonth(),
+                    0,
+                  ).getDate(),
+                );
+      const avgDaily = Math.round(revenueVal / dayDivisor);
+      revenueAverageLabel =
+        lang === 'ID'
+          ? `Rata-rata ${formatRupiah(avgDaily)}/hr`
+          : `Avg ${formatRupiah(avgDaily)}/day`;
+    } else {
+      const monthDivisor = Math.max(1, activeChartBuckets || 12);
+      const avgMonthly = Math.round(revenueVal / monthDivisor);
+      revenueAverageLabel =
+        lang === 'ID'
+          ? `Rata-rata ${formatRupiah(avgMonthly)}/bln`
+          : `Avg ${formatRupiah(avgMonthly)}/mo`;
+    }
 
     const dailyRevenueTarget = Math.max(
       0,
       Number(
         liveSettings?.dailyRevenueTarget ??
           liveSettings?.bookkeeping?.dailyRevenueTarget ??
-          8000000,
+          0,
       ) || 0,
     );
     const netMarginTargetPct = Math.max(
@@ -554,10 +618,16 @@ export default function DashboardPage({
       netProfit,
       marginVal,
       incomeTrxCount,
+      expenseTrxCount,
       totalTransactionsCount,
+      expenseRatioNum,
       expenseRatioPct:
         lang === 'ID' ? expenseRatioPct.replace('.', ',') : expenseRatioPct,
       marginPercentText,
+      hasRevDelta,
+      revDeltaText,
+      revDeltaPositive: hasRevDelta ? Number(revDeltaRaw) >= 0 : true,
+      revenueAverageLabel,
       trxDeltaText,
       trxDeltaPositive,
       hasPrevComparison,
@@ -568,7 +638,7 @@ export default function DashboardPage({
       dailyRevenueTarget,
       netMarginTargetPct,
     };
-  }, [analytics, lang, liveSettings]);
+  }, [analytics, lang, liveSettings, period, referenceDate]);
 
   const filteredTransactions = useMemo(() => {
     const combinedQuery = searchQuery.trim().toLowerCase();
@@ -1008,105 +1078,139 @@ export default function DashboardPage({
 
       {uiState === 'ready' && (
         <div className="space-y-6 sm:space-y-7">
-          {/* SECTION 1: Business Overview (4 Essential Owner KPIs) */}
+          {/* SECTION 1: Business Overview (4 Unified Owner KPIs) */}
           <section
             aria-label={isId ? 'Ringkasan Bisnis Utama' : 'Business Overview'}
             className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
           >
-            <StatCard
-              lang={lang}
-              variant="hero"
+            <KpiCard
+              label={isId ? 'Total Omzet' : 'Total Revenue'}
+              icon={Wallet}
+              iconTone="primary"
               isLoading={isAnalyticsLoading && !analytics}
               countTriggerKey={`${period}-${lang}`}
               numericValue={ownerKpiSummary.revenueVal}
-              formatNumericValue={(val) => formatRpcRupiah(val, false)}
-              overrideTitle={isId ? 'Total Omzet' : 'Total Revenue'}
-              overrideBadgeText={`${ownerKpiSummary.incomeTrxCount} trx`}
-              overrideBadgePositive={ownerKpiSummary.revenueVal >= 0}
-              overrideSecondary={
-                ownerKpiSummary.dailyRevenueTarget > 0
-                  ? isId
-                    ? `Target ${formatRupiah(ownerKpiSummary.dailyRevenueTarget)}/hr`
-                    : `Target ${formatRupiah(ownerKpiSummary.dailyRevenueTarget)}/day`
-                  : isId
-                    ? 'vs periode lalu'
-                    : 'vs previous period'
+              formatNumericValue={(val) => formatRpcRupiah(val)}
+              badgeText={
+                ownerKpiSummary.hasRevDelta
+                  ? ownerKpiSummary.revDeltaText
+                  : null
               }
-              overrideTooltip={
+              badgeTone={
+                ownerKpiSummary.hasRevDelta
+                  ? ownerKpiSummary.revDeltaPositive
+                    ? 'positive'
+                    : 'negative'
+                  : 'neutral'
+              }
+              badgeTrend={
+                ownerKpiSummary.hasRevDelta
+                  ? ownerKpiSummary.revDeltaPositive
+                    ? 'up'
+                    : 'down'
+                  : null
+              }
+              footerText={ownerKpiSummary.revenueAverageLabel}
+              tooltip={
                 isId
-                  ? `Total uang masuk toko pada periode terpilih (Target Harian Toko: ${formatRupiah(ownerKpiSummary.dailyRevenueTarget)}).`
-                  : `Total store sales revenue (Daily Target: ${formatRupiah(ownerKpiSummary.dailyRevenueTarget)}).`
+                  ? 'Total uang masuk toko dari seluruh transaksi aktif pada periode terpilih.'
+                  : 'Total store sales revenue from all active transactions in the selected period.'
               }
             />
 
-            <StatCard
-              lang={lang}
+            <KpiCard
+              label={isId ? 'Laba Bersih' : 'Net Profit'}
+              icon={TrendingUp}
+              iconTone={ownerKpiSummary.netProfit < 0 ? 'negative' : 'positive'}
               isLoading={isAnalyticsLoading && !analytics}
               countTriggerKey={`${period}-${lang}`}
               numericValue={ownerKpiSummary.netProfit}
-              formatNumericValue={(val) => formatRpcRupiah(val, false)}
-              overrideTitle={isId ? 'Laba Bersih' : 'Net Profit'}
-              overrideBadgeText={
+              formatNumericValue={(val) => formatRpcRupiah(val)}
+              valueTone={ownerKpiSummary.netProfit < 0 ? 'negative' : 'default'}
+              badgeText={
                 isId
                   ? `Margin ${ownerKpiSummary.marginPercentText}`
                   : `${ownerKpiSummary.marginPercentText} margin`
               }
-              overrideBadgePositive={
-                ownerKpiSummary.marginVal >= ownerKpiSummary.netMarginTargetPct
+              badgeTone={
+                ownerKpiSummary.netProfit < 0
+                  ? 'negative'
+                  : ownerKpiSummary.marginVal >= ownerKpiSummary.netMarginTargetPct &&
+                      ownerKpiSummary.revenueVal > 0
+                    ? 'positive'
+                    : 'warning'
               }
-              overrideSecondary={`Target ${ownerKpiSummary.netMarginTargetPct}%`}
-              overrideTooltip={
+              footerText={`Target ${ownerKpiSummary.netMarginTargetPct}%`}
+              tooltip={
                 isId
-                  ? 'Perkiraan keuntungan bersih setelah dikurangi modal bahan baku dan biaya operasional toko.'
-                  : 'Estimated net profit after deducting ingredient costs and store operating expenses.'
+                  ? 'Keuntungan bersih setelah dikurangi modal bahan baku dan biaya operasional toko.'
+                  : 'Net profit after deducting ingredient costs and store operating expenses.'
               }
             />
 
-            <StatCard
-              lang={lang}
+            <KpiCard
+              label={isId ? 'Total Pengeluaran' : 'Total Expenses'}
+              icon={ReceiptText}
+              iconTone="muted"
               isLoading={isAnalyticsLoading && !analytics}
               countTriggerKey={`${period}-${lang}`}
               numericValue={ownerKpiSummary.totalExpenses}
-              formatNumericValue={(val) => formatRpcRupiah(val, false)}
-              overrideTitle={isId ? 'Total Pengeluaran' : 'Total Expenses'}
-              overrideBadgeText={`${ownerKpiSummary.expenseRatioPct}%`}
-              overrideBadgePositive={
-                ownerKpiSummary.totalExpenses <= ownerKpiSummary.revenueVal * 0.7
+              formatNumericValue={(val) => formatRpcRupiah(val)}
+              badgeText={`${ownerKpiSummary.expenseRatioPct}%`}
+              badgeTone={
+                ownerKpiSummary.expenseRatioNum >= 80 ? 'warning' : 'neutral'
               }
-              overrideSecondary={isId ? 'dari omzet' : 'of revenue'}
-              overrideTooltip={
+              footerText={isId ? 'dari omzet' : 'of revenue'}
+              tooltip={
                 isId
-                  ? 'Gabungan modal bahan baku terpakai (HPP) dan seluruh pengeluaran operasional toko.'
-                  : 'Combined cost of ingredients used (COGS) and store operating expenses.'
+                  ? 'Gabungan pembelian bahan baku, kemasan, dan seluruh biaya operasional toko.'
+                  : 'Combined raw materials, packaging, and store operating expenses.'
               }
             />
 
-            <StatCard
-              lang={lang}
+            <KpiCard
+              label={isId ? 'Jumlah Transaksi' : 'Transactions'}
+              icon={BookOpen}
+              iconTone="muted"
               isLoading={isAnalyticsLoading && !analytics}
               countTriggerKey={`${period}-${lang}`}
               numericValue={ownerKpiSummary.totalTransactionsCount}
               formatNumericValue={(val) =>
-                `${val.toLocaleString(isId ? 'id-ID' : 'en-US')} ${
-                  isId ? 'Nota' : 'Orders'
-                }`
+                val.toLocaleString(isId ? 'id-ID' : 'en-US')
               }
-              overrideTitle={isId ? 'Jumlah Transaksi' : 'Transactions'}
-              overrideBadgeText={ownerKpiSummary.trxDeltaText}
-              overrideBadgePositive={ownerKpiSummary.trxDeltaPositive}
-              overrideSecondary={
+              valueSuffix={isId ? 'Nota' : 'Orders'}
+              badgeText={
+                ownerKpiSummary.hasPrevComparison
+                  ? ownerKpiSummary.trxDeltaText
+                  : null
+              }
+              badgeTone={
+                ownerKpiSummary.hasPrevComparison
+                  ? ownerKpiSummary.trxDeltaPositive
+                    ? 'positive'
+                    : 'negative'
+                  : 'neutral'
+              }
+              badgeTrend={
+                ownerKpiSummary.hasPrevComparison
+                  ? ownerKpiSummary.trxDeltaPositive
+                    ? 'up'
+                    : 'down'
+                  : null
+              }
+              footerText={
                 ownerKpiSummary.hasPrevComparison
                   ? isId
                     ? 'vs periode lalu'
                     : 'vs previous period'
                   : isId
-                    ? 'total nota periode ini'
-                    : 'total receipts'
+                    ? `${ownerKpiSummary.incomeTrxCount.toLocaleString('id-ID')} masuk • ${ownerKpiSummary.expenseTrxCount.toLocaleString('id-ID')} keluar`
+                    : `${ownerKpiSummary.incomeTrxCount.toLocaleString('en-US')} in • ${ownerKpiSummary.expenseTrxCount.toLocaleString('en-US')} out`
               }
-              overrideTooltip={
+              tooltip={
                 isId
-                  ? 'Jumlah nota transaksi penjualan dan pencatatan kas pada periode ini.'
-                  : 'Total number of recorded sales receipts and register entries in this period.'
+                  ? 'Total nota transaksi aktif (pemasukan dan pengeluaran) pada periode terpilih.'
+                  : 'Total active sales and expense entries in the selected period.'
               }
             />
           </section>

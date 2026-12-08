@@ -405,11 +405,11 @@ const decimalFormatterEn = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 2,
 });
 
-export function formatRupiah(value, withSpace = true) {
+export function formatRupiah(value) {
   const numeric = Math.round(Number(value) || 0);
   const absFormatted = integerFormatter.format(Math.abs(numeric));
   const prefix = numeric < 0 ? '-' : '';
-  return withSpace ? `${prefix}Rp ${absFormatted}` : `${prefix}Rp${absFormatted}`;
+  return `${prefix}Rp ${absFormatted}`;
 }
 
 export function formatCompactRupiah(value) {

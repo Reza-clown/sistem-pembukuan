@@ -14,9 +14,9 @@ function formatShortRupiah(amount) {
           minimumFractionDigits: 0,
           maximumFractionDigits: 2,
         });
-    return `Rp${formatted}rb`;
+    return `Rp ${formatted} rb`;
   }
-  return `Rp${num}`;
+  return `Rp ${num}`;
 }
 
 export default function PosProductCatalog({
