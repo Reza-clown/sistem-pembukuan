@@ -575,12 +575,12 @@ export async function fetchTransactionLedger(filters = {}) {
   };
 }
 
-export async function createTransaction(payload) {
+export async function createTransaction(payload, options = {}) {
   const client = requireSupabaseClient();
   const currentList = getRecentTransactions();
   const trimmedReceipt = String(payload.receiptNumber ?? '').trim();
 
-  if (trimmedReceipt) {
+  if (trimmedReceipt && !options.allowBatchReceiptReuse) {
     const duplicate = currentList.some(
       (trx) =>
         trx.receiptNumber &&

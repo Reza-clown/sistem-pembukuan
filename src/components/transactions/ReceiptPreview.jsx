@@ -191,6 +191,14 @@ export default function ReceiptPreview({
               </dt>
               <dd className="text-right font-semibold">{categoryLabel || '-'}</dd>
             </div>
+            {!isExpense && receiptData.channel && (
+              <div className="flex justify-between gap-3">
+                <dt className="text-[var(--app-text-secondary)]">
+                  {lang === 'ID' ? 'Channel' : 'Channel'}
+                </dt>
+                <dd className="text-right font-semibold">{receiptData.channel}</dd>
+              </div>
+            )}
             <div className="flex justify-between gap-3">
               <dt className="text-[var(--app-text-secondary)]">
                 {lang === 'ID' ? 'Metode Bayar' : 'Payment Method'}
@@ -223,29 +231,64 @@ export default function ReceiptPreview({
             )}
           </dl>
 
-          <div className="border-b border-dashed border-[var(--app-border)] pb-3.5 text-xs">
-            <p className="text-[var(--app-text-secondary)]">
-              {lang === 'ID' ? 'Deskripsi' : 'Description'}
-            </p>
-            <p className="mt-1 font-semibold leading-snug">
-              {receiptData.description?.trim() ||
-                (lang === 'ID' ? '(Belum diisi)' : '(Not entered yet)')}
-            </p>
-            {receiptData.notes?.trim() && (
-              <p className="mt-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-card-bg)] p-2 text-[11px] text-[var(--app-text-secondary)]">
-                {receiptData.notes.trim()}
-              </p>
-            )}
-          </div>
-
           {(() => {
             const {
               discountAmount: discountAmt,
               discountLabel: rawDiscountLabel,
-              subtotal: subtotalAmt,
+              subtotal: normalizedSubtotal,
               finalAmount: finalAmt,
             } = normalizeTransactionDiscount(receiptData);
-            const hasDiscountBreakdown = !isExpense && discountAmt > 0;
+
+            const rawLines =
+              !isExpense && Array.isArray(receiptData.menuItems) && receiptData.menuItems.length > 0
+                ? receiptData.menuItems
+                : !isExpense && receiptData.productName && Number(receiptData.qty) > 0
+                  ? [
+                      {
+                        productId: receiptData.menuItemId || receiptData.productName,
+                        productName: receiptData.productName,
+                        quantity: Number(receiptData.qty) || 1,
+                        unitPrice:
+                          Number(receiptData.unitPrice) > 0
+                            ? Number(receiptData.unitPrice)
+                            : Math.round(
+                                normalizedSubtotal / Math.max(1, Number(receiptData.qty) || 1),
+                              ),
+                      },
+                    ]
+                  : [];
+
+            const itemizedLines = rawLines
+              .map((line) => {
+                const quantity = Math.max(1, Math.round(Number(line.quantity ?? line.qty) || 1));
+                const unitPrice = Math.max(0, Math.round(Number(line.unitPrice ?? line.price) || 0));
+                const lineSubtotal =
+                  Number(line.lineSubtotal) > 0
+                    ? Math.round(Number(line.lineSubtotal))
+                    : unitPrice * quantity;
+                return {
+                  key: `${line.productId || line.productName}-${quantity}`,
+                  productName: line.productName || '-',
+                  quantity,
+                  unitPrice,
+                  lineSubtotal,
+                };
+              })
+              .filter((line) => line.productName && line.lineSubtotal >= 0);
+
+            const computedLinesSubtotal = itemizedLines.reduce(
+              (acc, line) => acc + line.lineSubtotal,
+              0,
+            );
+            const subtotalAmt =
+              !isExpense && computedLinesSubtotal > 0
+                ? computedLinesSubtotal
+                : normalizedSubtotal;
+
+            const showIncomeSubtotalRow =
+              !isExpense && (itemizedLines.length > 0 || discountAmt > 0);
+            const hasDiscountRow = !isExpense && discountAmt > 0;
+
             const receiptDiscountLabel = rawDiscountLabel
               ? /^(diskon|discount|potongan)/i.test(rawDiscountLabel)
                 ? rawDiscountLabel
@@ -256,24 +299,69 @@ export default function ReceiptPreview({
 
             return (
               <>
-                {hasDiscountBreakdown && (
+                {itemizedLines.length > 0 ? (
+                  <div className="border-b border-dashed border-[var(--app-border)] pb-3.5 text-xs">
+                    <p className="mb-2 text-[11px] font-bold text-[var(--app-text-secondary)]">
+                      {lang === 'ID' ? 'Rincian Item' : 'Order Items'}
+                    </p>
+                    <div className="space-y-2 font-mono tabular-nums">
+                      {itemizedLines.map((line, idx) => (
+                        <div key={`${line.key}-${idx}`}>
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span className="min-w-0 truncate font-sans text-xs font-bold text-[var(--app-text-primary)]">
+                              {line.productName}
+                            </span>
+                            <span className="shrink-0 text-xs font-semibold text-[var(--app-text-primary)]">
+                              {formatRupiah(line.lineSubtotal, false)}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-[11px] text-[var(--app-text-secondary)]">
+                            {line.quantity} x {formatRupiah(line.unitPrice, false)}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                    {receiptData.notes?.trim() && (
+                      <p className="mt-2.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-card-bg)] p-2 text-[11px] text-[var(--app-text-secondary)]">
+                        {receiptData.notes.trim()}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="border-b border-dashed border-[var(--app-border)] pb-3.5 text-xs">
+                    <p className="text-[var(--app-text-secondary)]">
+                      {lang === 'ID' ? 'Deskripsi' : 'Description'}
+                    </p>
+                    <p className="mt-1 font-semibold leading-snug">
+                      {receiptData.description?.trim() ||
+                        (lang === 'ID' ? '(Belum diisi)' : '(Not entered yet)')}
+                    </p>
+                    {receiptData.notes?.trim() && (
+                      <p className="mt-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-card-bg)] p-2 text-[11px] text-[var(--app-text-secondary)]">
+                        {receiptData.notes.trim()}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {showIncomeSubtotalRow && (
                   <div className="mt-3 space-y-1.5 border-b border-dashed border-[var(--app-border)] pb-3 font-mono text-xs tabular-nums">
                     <div className="flex items-baseline justify-between gap-2 text-[var(--app-text-secondary)]">
-                      <span className="shrink-0">
-                        {lang === 'ID' ? 'Subtotal' : 'Subtotal'}
-                      </span>
+                      <span className="shrink-0">Subtotal</span>
                       <span className="shrink-0 font-semibold text-[var(--app-text-primary)]">
                         {formatRupiah(subtotalAmt, false)}
                       </span>
                     </div>
-                    <div className="flex items-baseline justify-between gap-2 text-[var(--app-primary-accent)]">
-                      <span className="min-w-0 truncate" title={receiptDiscountLabel}>
-                        {receiptDiscountLabel}
-                      </span>
-                      <span className="shrink-0 font-bold">
-                        -{formatRupiah(discountAmt, false)}
-                      </span>
-                    </div>
+                    {hasDiscountRow && (
+                      <div className="flex items-baseline justify-between gap-2 text-[var(--app-primary-accent)]">
+                        <span className="min-w-0 truncate" title={receiptDiscountLabel}>
+                          {receiptDiscountLabel}
+                        </span>
+                        <span className="shrink-0 font-bold">
+                          -{formatRupiah(discountAmt, false)}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 )}
 

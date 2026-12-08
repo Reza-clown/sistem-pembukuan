@@ -92,6 +92,7 @@ export default function TransactionForm({
   onClearSubmitError,
   discountSettings = null,
   userRole = 'cashier',
+  hideFlowHeader = false,
   lang,
   copy,
 }) {
@@ -956,31 +957,63 @@ export default function TransactionForm({
       )}
 
       <div className="space-y-4">
-        {/* Top Row: Flow Type Pill + Automatic WIB Clock Indicator (Read-only) */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <TransactionTypeSelector
-            value={formData.type}
-            onChange={handleFlowTypeChange}
-            copy={copy}
-          />
-
-          <div
-            aria-label={
-              isId
-                ? `Penanda waktu otomatis WIB: ${compactDateLabel}`
-                : `Automatic WIB timestamp: ${compactDateLabel}`
-            }
-            title={
-              isId
-                ? 'Waktu Indonesia Barat (WIB • otomatis)'
-                : 'Western Indonesian Time (WIB • automatic)'
-            }
-            className="inline-flex min-h-[38px] cursor-default select-none items-center gap-2 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-surface-secondary)] px-3 py-1.5 text-xs font-semibold text-[var(--tx-text-primary)] tabular-nums"
-          >
-            <Calendar className="h-3.5 w-3.5 text-[var(--tx-text-secondary)]" aria-hidden="true" />
-            <span>{compactDateLabel}</span>
+        {/* Top Row: Flow Type Pill + Automatic WIB Clock Indicator (or Expense Section Title when lifted to page header) */}
+        {hideFlowHeader ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--tx-divider)] pb-3">
+            <div>
+              <h2 className="text-base font-extrabold tracking-tight text-[var(--tx-text-primary)]">
+                {formData.type === 'expense'
+                  ? isId
+                    ? 'Catat Pengeluaran'
+                    : 'Record Store Expense'
+                  : isId
+                    ? 'Catat Pemasukan'
+                    : 'Record Store Income'}
+              </h2>
+              <p className="mt-0.5 text-xs text-[var(--tx-text-secondary)]">
+                {formData.type === 'expense'
+                  ? isId
+                    ? 'Catat belanja bahan baku, kemasan, utilitas, atau beban operasional toko.'
+                    : 'Record raw ingredients, packaging, utilities, or operational expenses.'
+                  : copy.pageSubtitle}
+              </p>
+            </div>
+            <span
+              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                formData.type === 'expense'
+                  ? 'border-[var(--tx-danger-border)] bg-[var(--tx-danger-bg)] text-[var(--tx-danger-text)]'
+                  : 'border-[var(--tx-success-border)] bg-[var(--tx-success-bg)] text-[var(--tx-success-text)]'
+              }`}
+            >
+              {formData.type === 'expense' ? copy.cashOutBadge : copy.cashInBadge}
+            </span>
           </div>
-        </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <TransactionTypeSelector
+              value={formData.type}
+              onChange={handleFlowTypeChange}
+              copy={copy}
+            />
+
+            <div
+              aria-label={
+                isId
+                  ? `Penanda waktu otomatis WIB: ${compactDateLabel}`
+                  : `Automatic WIB timestamp: ${compactDateLabel}`
+              }
+              title={
+                isId
+                  ? 'Waktu Indonesia Barat (WIB • otomatis)'
+                  : 'Western Indonesian Time (WIB • automatic)'
+              }
+              className="inline-flex min-h-[38px] cursor-default select-none items-center gap-2 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-surface-secondary)] px-3 py-1.5 text-xs font-semibold text-[var(--tx-text-primary)] tabular-nums"
+            >
+              <Calendar className="h-3.5 w-3.5 text-[var(--tx-text-secondary)]" aria-hidden="true" />
+              <span>{compactDateLabel}</span>
+            </div>
+          </div>
+        )}
 
         {/* Isi Cepat Row (Income mode only, directly below Pemasukan / Pengeluaran switch) */}
         {showCatalogPicker && resolvedIncomePresets.length > 0 && (
