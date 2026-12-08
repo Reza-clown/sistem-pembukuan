@@ -39,8 +39,13 @@ export default function ReceiptPreview({
   );
   const receiptCfg = outletSettings?.receipt || {};
   const profileCfg = outletSettings?.profile || {};
-  const posCfg = outletSettings?.pos || {};
   const isNarrow58 = receiptCfg.paperWidth === '58mm';
+  const storeDisplayName =
+    String(profileCfg.name || profileCfg.displayName || '').trim() ||
+    OUTLET_CASHIER_SESSION.outletName;
+  const storeAddress = String(profileCfg.address || '').trim();
+  const storePhone = String(profileCfg.phone || '').trim();
+  const storeInstagram = String(profileCfg.instagram || '').trim();
 
   const handlePrint = () => {
     window.print();
@@ -111,40 +116,24 @@ export default function ReceiptPreview({
           </div>
 
           <div className="border-b border-dashed border-[var(--app-border)] pb-3.5 text-center">
-            {receiptCfg.showLogo && (
-              <BrandLogoMark
-                size="md"
-                animated={false}
-                className="mx-auto mb-2 shadow-none"
-              />
-            )}
-            <p className="text-sm font-extrabold tracking-tight">
-              {profileCfg.displayName || OUTLET_CASHIER_SESSION.outletName}
+            <BrandLogoMark
+              size="md"
+              animated={false}
+              className="mx-auto mb-2 shadow-none"
+            />
+            <p className="break-words text-sm font-extrabold tracking-tight">
+              {storeDisplayName}
             </p>
-            {receiptCfg.headerNote && (
-              <p className="mt-0.5 text-[10px] font-semibold text-[var(--app-primary-accent)]">
-                {receiptCfg.headerNote}
+            {storeAddress && (
+              <p className="mt-0.5 break-words text-[10px] leading-snug text-[var(--app-text-secondary)]">
+                {storeAddress}
               </p>
             )}
-            {receiptCfg.showAddressAndPhone !== false && (
-              <>
-                <p className="mt-0.5 text-[10px] leading-snug text-[var(--app-text-secondary)]">
-                  {profileCfg.address || OUTLET_CASHIER_SESSION.outletAddress}
-                </p>
-                {profileCfg.phone && (
-                  <p className="mt-0.5 text-[10px] text-[var(--app-text-secondary)]">
-                    Telp/WA: {profileCfg.phone}
-                  </p>
-                )}
-              </>
+            {storePhone && (
+              <p className="mt-0.5 text-[10px] text-[var(--app-text-secondary)]">
+                Telp/WA: {storePhone}
+              </p>
             )}
-            <p className="mt-0.5 text-[11px] text-[var(--app-text-secondary)]">
-              PumpkinutFood Finance (
-              {lang === 'ID'
-                ? posCfg.stationBadgeId || OUTLET_CASHIER_SESSION.cashierStationBadgeId
-                : posCfg.stationBadgeEn || OUTLET_CASHIER_SESSION.cashierStationBadgeEn}
-              )
-            </p>
             <p className="mt-1 text-[11px] font-medium text-[var(--app-text-secondary)] tabular-nums">
               {formattedDate}
             </p>
@@ -207,18 +196,16 @@ export default function ReceiptPreview({
                 {receiptData.paymentLabel || '-'}
               </dd>
             </div>
-            {receiptCfg.showCashierName !== false && (
-              <div className="flex justify-between gap-3">
-                <dt className="text-[var(--app-text-secondary)]">
-                  {lang === 'ID' ? 'Kasir' : 'Cashier'}
-                </dt>
-                <dd className="text-right font-semibold">
-                  {receiptData.cashierName ||
-                    outletSettings?.owner?.name ||
-                    OUTLET_CASHIER_SESSION.cashierName}
-                </dd>
-              </div>
-            )}
+            <div className="flex justify-between gap-3">
+              <dt className="text-[var(--app-text-secondary)]">
+                {lang === 'ID' ? 'Kasir' : 'Cashier'}
+              </dt>
+              <dd className="text-right font-semibold">
+                {receiptData.cashierName ||
+                  outletSettings?.owner?.name ||
+                  OUTLET_CASHIER_SESSION.cashierName}
+              </dd>
+            </div>
             {receiptData.customerName && (
               <div className="flex justify-between gap-3">
                 <dt className="text-[var(--app-text-secondary)]">
@@ -402,9 +389,9 @@ export default function ReceiptPreview({
                   : 'Thank you. Recorded via PumpkinutFood Finance.')}
             </p>
           )}
-          {receiptCfg.showSocialHandle && profileCfg.instagram && (
-            <p className="mt-1 text-center text-[10px] font-bold text-[var(--app-text-secondary)]">
-              IG: {profileCfg.instagram}
+          {storeInstagram && (
+            <p className="mt-1 break-words text-center text-[10px] font-bold text-[var(--app-text-secondary)]">
+              IG: {storeInstagram}
             </p>
           )}
         </div>

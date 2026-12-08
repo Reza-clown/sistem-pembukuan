@@ -569,6 +569,7 @@ export default function CatatTransaksiPage({
         unit: liveProd?.unit || entry.unit || 'pcs',
         qty: Math.max(1, Math.min(999, Math.round(Number(entry.qty) || 1))),
         availableStock,
+        imageUrl: liveProd ? liveProd.imageUrl || null : entry.imageUrl || null,
       };
     });
   }, [cartItems, catalogProducts, resolveProductCategoryId]);
@@ -580,13 +581,6 @@ export default function CatatTransaksiPage({
       discCfg?.enabled !== undefined
         ? discCfg.enabled !== false
         : liveSettings?.discountEnabled !== false;
-    const defaultType = discCfg?.defaultType === 'fixed' ? 'fixed' : 'percent';
-    const rawDefVal = Number(discCfg?.defaultValue ?? 0);
-    const defaultValue = Number.isFinite(rawDefVal)
-      ? defaultType === 'percent'
-        ? Math.max(0, Math.min(100, rawDefVal))
-        : Math.max(0, Math.round(rawDefVal))
-      : 0;
     const allowCashierManual =
       discCfg?.allowCashierManual !== undefined
         ? discCfg.allowCashierManual !== false
@@ -605,59 +599,23 @@ export default function CatatTransaksiPage({
     );
 
     const isCashierRole = activeUserRole !== 'owner';
-    const hasAutoDiscount = enabled && defaultValue > 0;
+    const hasAutoDiscount = false;
     const canManualEditDiscount =
       enabled && (!isCashierRole || allowCashierManual);
-    const canUseDiscount = canManualEditDiscount || hasAutoDiscount;
+    const canUseDiscount = canManualEditDiscount;
 
     const subtotal = resolvedCartItems.reduce(
       (sum, item) => sum + item.unitPrice * item.qty,
       0,
     );
 
-    const useAutoDefault =
-      canUseDiscount &&
-      hasAutoDiscount &&
-      (!canManualEditDiscount || !posDiscountState.touchedManually);
-
-    let activeMode = posDiscountState.mode || defaultType;
-    let displayInputValue = posDiscountState.rawValue;
+    const activeMode = posDiscountState.mode || 'percent';
+    const displayInputValue = posDiscountState.rawValue;
     let discountAmount = 0;
     let discountLabel = '';
     let hasDiscountLimitError = false;
 
-    if (!canUseDiscount) {
-      discountAmount = 0;
-      discountLabel = '';
-    } else if (useAutoDefault) {
-      activeMode = defaultType;
-      displayInputValue = String(defaultValue);
-      if (subtotal > 0) {
-        if (defaultType === 'percent') {
-          discountAmount = Math.min(
-            subtotal,
-            Math.round((subtotal * defaultValue) / 100),
-          );
-          discountLabel =
-            discountAmount > 0
-              ? isId
-                ? `Diskon ${defaultValue}%`
-                : `${defaultValue}% Discount`
-              : '';
-        } else {
-          discountAmount = Math.min(subtotal, Math.round(defaultValue));
-          discountLabel =
-            discountAmount > 0
-              ? isId
-                ? `Potongan ${formatRupiah(discountAmount, false)}`
-                : `${formatRupiah(discountAmount, false)} Off`
-              : '';
-        }
-      }
-    } else if (canManualEditDiscount) {
-      activeMode = posDiscountState.mode || defaultType;
-      displayInputValue = posDiscountState.rawValue;
-
+    if (canManualEditDiscount) {
       if (activeMode === 'percent') {
         const parsedPct =
           posDiscountState.rawValue !== ''
@@ -831,6 +789,7 @@ export default function CatatTransaksiPage({
               0,
               Math.round(Number(product.stock ?? product.stockQty ?? 0) || 0),
             ),
+            imageUrl: product.imageUrl || null,
           },
         ];
       });
@@ -916,6 +875,7 @@ export default function CatatTransaksiPage({
                   Math.round(Number(prod.stock ?? prod.stockQty ?? 0) || 0),
                 )
               : 0,
+            imageUrl: prod?.imageUrl || null,
           },
         ];
       });
@@ -1559,18 +1519,11 @@ export default function CatatTransaksiPage({
         {/* Compact Page Header: Title + Station Badge, Flow Switch + WIB Timestamp, & Quick Drawer / Recent Popovers */}
         <header className="mb-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            {/* Title & Active Cashier Badge */}
-            <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+            {/* Page Title */}
+            <div className="min-w-0">
               <h1 className="text-xl font-extrabold tracking-tight text-[var(--tx-text-primary)] sm:text-2xl">
                 {copy.pageTitle}
               </h1>
-              <span className="inline-flex items-center rounded-full border border-[var(--tx-success-border)] bg-[var(--tx-success-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--tx-success-text)]">
-                {isId
-                  ? liveSettings?.pos?.stationBadgeId ||
-                    OUTLET_CASHIER_SESSION.cashierStationBadgeId
-                  : liveSettings?.pos?.stationBadgeEn ||
-                    OUTLET_CASHIER_SESSION.cashierStationBadgeEn}
-              </span>
             </div>
 
             {/* Right Status & Utility Bar */}

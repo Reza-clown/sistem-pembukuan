@@ -94,6 +94,15 @@ function mergeWithDefaults(stored) {
       'PumpkinutFood',
     );
   }
+  const unifiedName =
+    String(mergedProfile.name || mergedProfile.displayName || base.profile.name).trim() ||
+    base.profile.name;
+  mergedProfile.name = unifiedName;
+  mergedProfile.displayName = unifiedName;
+  mergedProfile.openingHoursText =
+    src.profile?.openingHoursText !== undefined
+      ? String(src.profile.openingHoursText)
+      : mergedProfile.openingHoursText ?? '';
   const rawDiscount = src.discount || {};
   const discountEnabled =
     rawDiscount.enabled !== undefined
@@ -103,16 +112,8 @@ function mergeWithDefaults(stored) {
         : src.discountEnabled !== undefined
           ? src.discountEnabled !== false
           : base.discount.enabled;
-  const discountDefaultType =
-    rawDiscount.defaultType === 'fixed' ? 'fixed' : 'percent';
-  const rawDefaultVal = Number(
-    rawDiscount.defaultValue ?? src.pos?.discountDefaultValue ?? base.discount.defaultValue ?? 0,
-  );
-  const discountDefaultValue = Number.isFinite(rawDefaultVal)
-    ? discountDefaultType === 'percent'
-      ? Math.max(0, Math.min(100, rawDefaultVal))
-      : Math.max(0, Math.round(rawDefaultVal))
-    : 0;
+  const discountDefaultType = 'percent';
+  const discountDefaultValue = 0;
   const allowCashierManualDiscount =
     rawDiscount.allowCashierManual !== undefined
       ? rawDiscount.allowCashierManual !== false
@@ -134,9 +135,34 @@ function mergeWithDefaults(stored) {
     ),
   );
 
+  const mergedOwner = { ...base.owner, ...(src.owner || {}) };
+  if (
+    !mergedOwner.roleId ||
+    String(mergedOwner.roleId).trim().toLowerCase() === 'owner gerai'
+  ) {
+    mergedOwner.roleId = 'Pemilik Toko';
+  }
+
+  const resolvedMonthlyTarget = Number(
+    src.bookkeeping?.monthlyRevenueTarget ??
+      src.bookkeeping?.dailyRevenueTarget ??
+      src.monthlyRevenueTarget ??
+      src.dailyRevenueTarget ??
+      base.bookkeeping.monthlyRevenueTarget ??
+      8000000,
+  );
+  const normalizedBookkeeping = {
+    ...base.bookkeeping,
+    ...(src.bookkeeping || {}),
+    monthlyRevenueTarget: resolvedMonthlyTarget,
+    dailyRevenueTarget: resolvedMonthlyTarget,
+  };
+
   return {
     ...base,
     ...src,
+    monthlyRevenueTarget: resolvedMonthlyTarget,
+    dailyRevenueTarget: resolvedMonthlyTarget,
     profile: mergedProfile,
     operatingHours: { ...base.operatingHours, ...(src.operatingHours || {}) },
     pos: {
@@ -148,10 +174,10 @@ function mergeWithDefaults(stored) {
           : base.pos.drawers,
     },
     receipt: { ...base.receipt, ...(src.receipt || {}) },
-    bookkeeping: { ...base.bookkeeping, ...(src.bookkeeping || {}) },
+    bookkeeping: normalizedBookkeeping,
     hardware: { ...base.hardware, ...(src.hardware || {}) },
     notifications: { ...base.notifications, ...(src.notifications || {}) },
-    owner: { ...base.owner, ...(src.owner || {}) },
+    owner: mergedOwner,
     system: { ...base.system, ...(src.system || {}) },
     discountEnabled,
     allowCashierManualDiscount,
@@ -214,7 +240,13 @@ export function getOutletSettings() {
   const merged = mergeWithBrowserThemePreference(mergeWithDefaults(stored));
 
   try {
-    merged.dailyRevenueTarget = Number(merged.bookkeeping?.dailyRevenueTarget ?? 8000000);
+    const resolvedTarget = Number(
+      merged.bookkeeping?.monthlyRevenueTarget ??
+        merged.bookkeeping?.dailyRevenueTarget ??
+        8000000,
+    );
+    merged.monthlyRevenueTarget = resolvedTarget;
+    merged.dailyRevenueTarget = resolvedTarget;
     merged.netMarginTarget = Number(merged.bookkeeping?.netMarginTargetPct ?? 32);
     merged.bookClosingDay = Number(merged.bookkeeping?.closingDayOfMonth ?? 28);
     merged.lowStockThreshold = Number(merged.bookkeeping?.lowStockThresholdPct ?? 10);
@@ -331,21 +363,19 @@ export async function saveOutletProfileAndHours(
   actorName,
   lang = 'ID',
 ) {
-  const check = validateProfileAndHours(profile, operatingHours, lang);
+  const check = validateProfileAndHours(profile, lang);
   if (!check.isValid) {
     const firstMsg = Object.values(check.errors)[0];
-    const err = new Error(firstMsg || 'Data profil atau jam operasional belum valid.');
+    const err = new Error(firstMsg || 'Data profil toko belum valid.');
     err.fieldErrors = check.errors;
     throw err;
   }
 
   const current = getOutletSettings();
   const actor = actorName || getActiveActorName();
-  const cleanCode = String(profile.code).trim().toUpperCase();
-  const cleanName = String(profile.name).trim();
-  const cleanDisplayName = String(profile.displayName).trim();
+  const cleanName = String(profile.name ?? profile.displayName ?? '').trim();
   const cleanShortName =
-    String(profile.shortName ?? '').trim() ||
+    String(profile.shortName ?? current.profile.shortName ?? '').trim() ||
     cleanName.replace(/^(Gerai|Toko)\s+Produksi\s+/i, '').trim() ||
     cleanName;
 
@@ -354,18 +384,18 @@ export async function saveOutletProfileAndHours(
     profile: {
       ...current.profile,
       ...profile,
-      code: cleanCode,
+      code: String(profile.code ?? current.profile.code ?? '').trim(),
       name: cleanName,
-      displayName: cleanDisplayName,
+      displayName: cleanName,
       shortName: cleanShortName,
       phone: String(profile.phone ?? '').trim(),
-      email: String(profile.email ?? '').trim().toLowerCase(),
       instagram: String(profile.instagram ?? '').trim(),
+      openingHoursText: String(profile.openingHoursText ?? '').trim(),
       address: String(profile.address ?? '').trim(),
-      city: String(profile.city ?? '').trim(),
-      postalCode: String(profile.postalCode ?? '').trim(),
+      timezone: current.profile.timezone || 'Asia/Jakarta',
+      operationalStatus: 'open',
     },
-    operatingHours: { ...operatingHours },
+    operatingHours: operatingHours ? { ...operatingHours } : { ...current.operatingHours },
     updatedAt: getCurrentIsoNowWib(),
     updatedBy: actor,
   };
@@ -375,8 +405,8 @@ export async function saveOutletProfileAndHours(
   const auditLogs = await appendSettingsAudit({
     section: 'profile',
     actor,
-    summaryId: `Profil & jam operasional "${cleanName}" (${cleanCode}) diperbarui.`,
-    summaryEn: `Profile & schedule for "${cleanName}" (${cleanCode}) updated.`,
+    summaryId: `Profil toko "${cleanName}" diperbarui.`,
+    summaryEn: `Store profile "${cleanName}" updated.`,
   });
 
   dispatchSettingsUpdated(nextSettings);
@@ -403,13 +433,14 @@ export async function savePosAndReceiptSettings(
   }
 
   const actor = actorName || getActiveActorName();
-  const cleanDrawers = Array.from(
+  const rawDrawers = Array.from(
     new Set(
-      (pos.drawers || [])
+      (pos.drawers || current.pos?.drawers || ['Laci #01'])
         .map((d) => String(d ?? '').trim())
         .filter(Boolean),
     ),
   );
+  const cleanDrawers = rawDrawers.length > 0 ? rawDrawers : ['Laci #01'];
   const cleanOpeningCash = Math.max(0, Math.round(Number(pos.defaultOpeningCash) || 0));
   const discountEnabled =
     effectiveDiscount?.enabled !== undefined
@@ -430,19 +461,11 @@ export async function savePosAndReceiptSettings(
       ),
     ),
   );
-  const discountDefaultType =
-    effectiveDiscount?.defaultType === 'fixed' ? 'fixed' : 'percent';
-  const rawDefaultVal = Number(effectiveDiscount?.defaultValue ?? 0);
-  const discountDefaultValue = Number.isFinite(rawDefaultVal)
-    ? discountDefaultType === 'percent'
-      ? Math.max(0, Math.min(100, rawDefaultVal))
-      : Math.max(0, Math.round(rawDefaultVal))
-    : 0;
   const cleanDiscount = {
     enabled: discountEnabled,
     discountEnabled,
-    defaultType: discountDefaultType,
-    defaultValue: discountDefaultValue,
+    defaultType: 'percent',
+    defaultValue: 0,
     allowCashierManual: allowCashierManualDiscount,
     allowCashierManualDiscount,
     cashierMaxPercent: cashierMaxDiscountPercent,
@@ -458,15 +481,22 @@ export async function savePosAndReceiptSettings(
       ...pos,
       drawers: cleanDrawers,
       defaultOpeningCash: cleanOpeningCash,
-      stationBadgeId: String(pos.stationBadgeId || current.pos.stationBadgeId).trim(),
-      stationBadgeEn: String(pos.stationBadgeEn || current.pos.stationBadgeEn).trim(),
+      autoDeductRecipeStock: pos.autoDeductRecipeStock !== false,
+      stationBadgeId: current.pos?.stationBadgeId || 'KASIR AKTIF #01',
+      stationBadgeEn: current.pos?.stationBadgeEn || 'ACTIVE CASHIER #01',
     },
     receipt: {
       ...current.receipt,
       ...receipt,
-      invoicePrefix: String(receipt.invoicePrefix).trim().toUpperCase(),
-      expensePrefix: String(receipt.expensePrefix).trim().toUpperCase(),
-      headerNote: String(receipt.headerNote ?? '').trim(),
+      paperWidth: receipt.paperWidth === '58mm' ? '58mm' : '80mm',
+      autoPrintOnSave: Boolean(receipt.autoPrintOnSave),
+      invoicePrefix: 'INV',
+      expensePrefix: 'EXP',
+      headerNote: '',
+      showLogo: true,
+      showAddressAndPhone: true,
+      showCashierName: true,
+      showSocialHandle: true,
       footerNote: String(receipt.footerNote ?? '').trim(),
     },
     discountEnabled,
@@ -514,31 +544,53 @@ export async function saveTaxAndBookkeepingSettings(
   const current = getOutletSettings();
   const actor = actorName || getActiveActorName();
 
-  const resolvedDailyTarget = Math.max(
+  const resolvedMonthlyTarget = Math.max(
     0,
-    Math.round(Number(bookkeeping?.dailyRevenueTarget) || 0),
+    Math.round(
+      Number(
+        bookkeeping?.monthlyRevenueTarget ?? bookkeeping?.dailyRevenueTarget,
+      ) || 0,
+    ),
   );
   const resolvedMarginTarget = Math.max(
-    0,
-    Math.min(100, Number(bookkeeping?.netMarginTargetPct) || 0),
+    1,
+    Math.min(100, Number(bookkeeping?.netMarginTargetPct) || 32),
   );
   const resolvedLowStock = Math.max(
     1,
-    Math.min(100, Math.round(Number(bookkeeping?.lowStockThresholdPct) || 10)),
+    Math.min(
+      100,
+      Number.parseInt(
+        bookkeeping?.lowStockThresholdPct ?? current.bookkeeping?.lowStockThresholdPct,
+        10,
+      ) || 10,
+    ),
   );
   const resolvedClosingDay = Math.max(
     1,
-    Math.min(28, Number.parseInt(bookkeeping?.closingDayOfMonth, 10) || 28),
+    Math.min(
+      28,
+      Number.parseInt(
+        bookkeeping?.closingDayOfMonth ?? current.bookkeeping?.closingDayOfMonth,
+        10,
+      ) || 28,
+    ),
   );
   const resolvedShuReserve = Math.max(
     0,
-    Math.min(100, Math.round(Number(bookkeeping?.shuReservePct) || 30)),
+    Math.min(
+      100,
+      Math.round(
+        Number(bookkeeping?.shuReservePct ?? current.bookkeeping?.shuReservePct) || 30,
+      ),
+    ),
   );
   const resolvedShuDistribution = 100 - resolvedShuReserve;
 
   const draft = {
     ...current,
-    dailyRevenueTarget: resolvedDailyTarget,
+    monthlyRevenueTarget: resolvedMonthlyTarget,
+    dailyRevenueTarget: resolvedMonthlyTarget,
     netMarginTarget: resolvedMarginTarget,
     bookClosingDay: resolvedClosingDay,
     lowStockThreshold: resolvedLowStock,
@@ -548,7 +600,8 @@ export async function saveTaxAndBookkeepingSettings(
     },
     bookkeeping: {
       ...current.bookkeeping,
-      dailyRevenueTarget: resolvedDailyTarget,
+      monthlyRevenueTarget: resolvedMonthlyTarget,
+      dailyRevenueTarget: resolvedMonthlyTarget,
       netMarginTargetPct: resolvedMarginTarget,
       lowStockThresholdPct: resolvedLowStock,
       closingDayOfMonth: resolvedClosingDay,
@@ -561,8 +614,8 @@ export async function saveTaxAndBookkeepingSettings(
 
   const nextSettings = await persistSettingsToDb(draft);
 
-  const summaryId = `Target Omzet Rp ${resolvedDailyTarget.toLocaleString('id-ID')}/hr & Margin ${resolvedMarginTarget}% disimpan.`;
-  const summaryEn = `Daily revenue target & ${resolvedMarginTarget}% margin target saved.`;
+  const summaryId = `Target Omzet Rp ${resolvedMonthlyTarget.toLocaleString('id-ID')}/bln & Margin ${resolvedMarginTarget}% disimpan.`;
+  const summaryEn = `Monthly revenue target & ${resolvedMarginTarget}% margin target saved.`;
 
   const auditLogs = await appendSettingsAudit({
     section: 'tax_finance',
@@ -673,8 +726,7 @@ export async function saveOwnerAndSystemSettings(
       ...system,
       lang: system.lang === 'EN' ? 'EN' : 'ID',
       darkMode: Boolean(system.darkMode),
-      currencyWithSpace: system.currencyWithSpace !== false,
-      sessionIdleTimeoutMin: Number.parseInt(system.sessionIdleTimeoutMin, 10) || 30,
+      currencyWithSpace: true,
     },
     updatedAt: getCurrentIsoNowWib(),
     updatedBy: actor,
@@ -728,8 +780,8 @@ export async function sendTestOutletNotification(actorName, lang = 'ID') {
   await createStoreNotification({
     title:
       lang === 'ID'
-        ? `Tes Notifikasi Toko (${current.profile.code})`
-        : `Store Test Alert (${current.profile.code})`,
+        ? `Tes Notifikasi Toko (${current.profile.displayName})`
+        : `Store Test Alert (${current.profile.displayName})`,
     message:
       lang === 'ID'
         ? `Notifikasi real-time aktif untuk ${current.profile.displayName}. Dikirim oleh ${actor}.`

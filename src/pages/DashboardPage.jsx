@@ -592,16 +592,18 @@ export default function DashboardPage({
           : `Avg ${formatRupiah(avgMonthly)}/mo`;
     }
 
-    const dailyRevenueTarget = Math.max(
+    const monthlyRevenueTarget = Math.max(
       0,
       Number(
-        liveSettings?.dailyRevenueTarget ??
+        liveSettings?.monthlyRevenueTarget ??
+          liveSettings?.dailyRevenueTarget ??
+          liveSettings?.bookkeeping?.monthlyRevenueTarget ??
           liveSettings?.bookkeeping?.dailyRevenueTarget ??
           0,
       ) || 0,
     );
     const netMarginTargetPct = Math.max(
-      0,
+      1,
       Math.min(
         100,
         Number(
@@ -611,6 +613,32 @@ export default function DashboardPage({
         ) || 32,
       ),
     );
+
+    // Period-aware target label synced from Store Settings -> Target Usaha
+    let revenueTargetFooter = revenueAverageLabel;
+    if (monthlyRevenueTarget > 0) {
+      if (period === 'month' || period === 'last_month' || period === '30d') {
+        revenueTargetFooter =
+          lang === 'ID'
+            ? `Target ${formatRupiah(monthlyRevenueTarget)}/bln`
+            : `Target ${formatRupiah(monthlyRevenueTarget)}/mo`;
+      } else if (
+        period === 'year_2026' ||
+        period === 'year_2025' ||
+        period === 'year'
+      ) {
+        const annualTarget = monthlyRevenueTarget * 12;
+        revenueTargetFooter =
+          lang === 'ID'
+            ? `Target ${formatRupiah(annualTarget)}/thn`
+            : `Target ${formatRupiah(annualTarget)}/yr`;
+      } else if (period === 'all') {
+        revenueTargetFooter =
+          lang === 'ID'
+            ? `Target ${formatRupiah(monthlyRevenueTarget)}/bln`
+            : `Target ${formatRupiah(monthlyRevenueTarget)}/mo`;
+      }
+    }
 
     return {
       revenueVal,
@@ -628,6 +656,7 @@ export default function DashboardPage({
       revDeltaText,
       revDeltaPositive: hasRevDelta ? Number(revDeltaRaw) >= 0 : true,
       revenueAverageLabel,
+      revenueTargetFooter,
       trxDeltaText,
       trxDeltaPositive,
       hasPrevComparison,
@@ -635,7 +664,7 @@ export default function DashboardPage({
         totalExpenses > 0
           ? `${lang === 'ID' ? 'Beban' : 'Exp'} ${formatCompactRupiah(totalExpenses)}`
           : '-',
-      dailyRevenueTarget,
+      monthlyRevenueTarget,
       netMarginTargetPct,
     };
   }, [analytics, lang, liveSettings, period, referenceDate]);
@@ -1110,11 +1139,11 @@ export default function DashboardPage({
                     : 'down'
                   : null
               }
-              footerText={ownerKpiSummary.revenueAverageLabel}
+              footerText={ownerKpiSummary.revenueTargetFooter}
               tooltip={
                 isId
-                  ? 'Total uang masuk toko dari seluruh transaksi aktif pada periode terpilih.'
-                  : 'Total store sales revenue from all active transactions in the selected period.'
+                  ? `Total uang masuk toko dari seluruh transaksi aktif pada periode terpilih (Target Bulanan: ${formatRupiah(ownerKpiSummary.monthlyRevenueTarget)}).`
+                  : `Total store sales revenue from all active transactions in the selected period (Monthly Target: ${formatRupiah(ownerKpiSummary.monthlyRevenueTarget)}).`
               }
             />
 

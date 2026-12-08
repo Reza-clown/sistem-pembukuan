@@ -169,7 +169,18 @@ export default function InventoryTable({
 }) {
   const isId = lang === 'ID';
   const [openMenuState, setOpenMenuState] = useState(null);
+  const [failedImageUrls, setFailedImageUrls] = useState(() => new Set());
   const menuPanelRef = useRef(null);
+
+  const markImageFailed = (url) => {
+    if (!url) return;
+    setFailedImageUrls((prev) => {
+      if (prev.has(url)) return prev;
+      const next = new Set(prev);
+      next.add(url);
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (!openMenuState) return undefined;
@@ -368,11 +379,24 @@ export default function InventoryTable({
                           title={row.name}
                           className="flex w-full items-center gap-2.5 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                         >
-                          <ItemInitialBadge
-                            name={row.name}
-                            tone={row.kind === 'menu' ? 'menu' : row.kind === 'packaging' ? 'packaging' : 'raw_material'}
-                            size="sm"
-                          />
+                          {isMenu && row.imageUrl && !failedImageUrls.has(row.imageUrl) ? (
+                            <span className="h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)]">
+                              <img
+                                src={row.imageUrl}
+                                alt={row.name}
+                                loading="lazy"
+                                decoding="async"
+                                onError={() => markImageFailed(row.imageUrl)}
+                                className="h-full w-full object-cover"
+                              />
+                            </span>
+                          ) : (
+                            <ItemInitialBadge
+                              name={row.name}
+                              tone={row.kind === 'menu' ? 'menu' : row.kind === 'packaging' ? 'packaging' : 'raw_material'}
+                              size="sm"
+                            />
+                          )}
                           <div className="min-w-0">
                             <span className="block truncate text-xs font-bold text-[var(--app-text-primary)] transition-colors group-hover:text-[var(--app-primary-accent)]">
                               {row.name}
@@ -506,11 +530,24 @@ export default function InventoryTable({
                       onClick={() => onViewDetail(row)}
                       className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                     >
-                      <ItemInitialBadge
-                        name={row.name}
-                        tone={row.kind === 'menu' ? 'menu' : row.kind === 'packaging' ? 'packaging' : 'raw_material'}
-                        size="sm"
-                      />
+                      {isMenu && row.imageUrl && !failedImageUrls.has(row.imageUrl) ? (
+                        <span className="h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)]">
+                          <img
+                            src={row.imageUrl}
+                            alt={row.name}
+                            loading="lazy"
+                            decoding="async"
+                            onError={() => markImageFailed(row.imageUrl)}
+                            className="h-full w-full object-cover"
+                          />
+                        </span>
+                      ) : (
+                        <ItemInitialBadge
+                          name={row.name}
+                          tone={row.kind === 'menu' ? 'menu' : row.kind === 'packaging' ? 'packaging' : 'raw_material'}
+                          size="sm"
+                        />
+                      )}
                       <div className="min-w-0">
                         <p className="truncate text-sm font-extrabold text-[var(--app-text-primary)]">
                           {row.name}

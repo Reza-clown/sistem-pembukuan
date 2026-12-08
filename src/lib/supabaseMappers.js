@@ -57,20 +57,20 @@ export function mapStoreSettingsFromDb(row) {
 
   const mergedProfile = {
     ...rawProfile,
-    code: rawProfile.code || row.store_code || 'CPU-01',
+    code: rawProfile.code ?? row.store_code ?? '',
     name: normalizedOfficialName,
-    displayName:
-      rawProfile.displayName ||
-      row.display_name ||
-      row.store_name ||
-      'PumpkinutFood Khas Cepu',
+    displayName: normalizedOfficialName,
     shortName: rawProfile.shortName || row.short_name || 'Khas Cepu',
-    address: rawProfile.address || row.address || '',
+    address: rawProfile.address ?? row.address ?? '',
     city: rawProfile.city || row.city || '',
     postalCode: rawProfile.postalCode || row.postal_code || '',
     phone: rawProfile.phone ?? row.phone ?? '',
     email: rawProfile.email ?? row.email ?? '',
     instagram: rawProfile.instagram ?? row.instagram ?? '',
+    openingHoursText:
+      rawProfile.openingHoursText !== undefined
+        ? String(rawProfile.openingHoursText)
+        : '',
     category: rawProfile.category || row.category || 'traditional_snacks',
     operationalStatus:
       rawProfile.operationalStatus || row.operational_status || 'open',
@@ -84,10 +84,14 @@ export function mapStoreSettingsFromDb(row) {
         ? row.drawers
         : ['Laci #01', 'Laci #02'];
 
-  const dailyRevenueTarget =
+  const monthlyRevenueTarget =
     row.daily_revenue_target !== undefined && row.daily_revenue_target !== null
       ? num(row.daily_revenue_target, 8000000)
-      : num(rawBookkeeping.dailyRevenueTarget, 8000000);
+      : num(
+          rawBookkeeping.monthlyRevenueTarget ?? rawBookkeeping.dailyRevenueTarget,
+          8000000,
+        );
+  const dailyRevenueTarget = monthlyRevenueTarget;
   const netMarginTarget =
     row.net_margin_target !== undefined && row.net_margin_target !== null
       ? num(row.net_margin_target, 32)
@@ -110,27 +114,25 @@ export function mapStoreSettingsFromDb(row) {
   );
 
   const discountEnabled = row.discount_enabled !== false;
-  const discountDefaultType =
-    row.discount_default_type === 'fixed' ? 'fixed' : 'percent';
-  const rawDefaultPreset = Array.isArray(row.discount_presets)
-    ? row.discount_presets.find((p) => p && p.id === '__auto_default__')
-    : null;
-  const rawDefaultValue =
-    rawPos.discountDefaultValue !== undefined && rawPos.discountDefaultValue !== null
-      ? num(rawPos.discountDefaultValue, 0)
-      : num(rawDefaultPreset?.value, 0);
-  const discountDefaultValue =
-    discountDefaultType === 'percent'
-      ? Math.max(0, Math.min(100, rawDefaultValue))
-      : Math.max(0, Math.round(rawDefaultValue));
+  const discountDefaultType = 'percent';
   const allowCashierManualDiscount = row.allow_cashier_manual_discount !== false;
   const cashierMaxDiscountPercent = Math.max(
     0,
     Math.min(100, num(row.cashier_max_discount_percent, 20)),
   );
 
+  const rawOwner =
+    row.owner && typeof row.owner === 'object' ? { ...row.owner } : {};
+  if (
+    !rawOwner.roleId ||
+    String(rawOwner.roleId).trim().toLowerCase() === 'owner gerai'
+  ) {
+    rawOwner.roleId = 'Pemilik Toko';
+  }
+
   return {
     id: row.id ?? 1,
+    monthlyRevenueTarget,
     dailyRevenueTarget,
     netMarginTarget,
     bookClosingDay,
@@ -145,9 +147,17 @@ export function mapStoreSettingsFromDb(row) {
       ...rawPos,
       drawers,
     },
-    receipt: row.receipt || {},
+    receipt: {
+      ...(row.receipt || {}),
+      headerNote: '',
+      showLogo: true,
+      showAddressAndPhone: true,
+      showCashierName: true,
+      showSocialHandle: true,
+    },
     bookkeeping: {
       ...rawBookkeeping,
+      monthlyRevenueTarget,
       dailyRevenueTarget,
       netMarginTargetPct: netMarginTarget,
       lowStockThresholdPct: lowStockThreshold,
@@ -157,8 +167,11 @@ export function mapStoreSettingsFromDb(row) {
     },
     hardware: row.hardware || {},
     notifications: row.notifications || {},
-    owner: row.owner || {},
-    system: row.system_prefs || {},
+    owner: rawOwner,
+    system: {
+      ...(row.system_prefs || {}),
+      currencyWithSpace: true,
+    },
     discountEnabled,
     allowCashierManualDiscount,
     cashierMaxDiscountPercent,
@@ -166,7 +179,7 @@ export function mapStoreSettingsFromDb(row) {
       enabled: discountEnabled,
       discountEnabled,
       defaultType: discountDefaultType,
-      defaultValue: discountDefaultValue,
+      defaultValue: 0,
       allowCashierManual: allowCashierManualDiscount,
       allowCashierManualDiscount,
       cashierMaxPercent: cashierMaxDiscountPercent,
@@ -191,12 +204,19 @@ export function mapStoreSettingsToDb(settings) {
     ),
   );
   const shuDistribution = Math.max(0, 100 - shuReserve);
-  const dailyRevenueTarget = Math.max(
+  const monthlyRevenueTarget = Math.max(
     0,
     Math.round(
-      num(bookkeeping.dailyRevenueTarget ?? settings.dailyRevenueTarget, 8000000),
+      num(
+        bookkeeping.monthlyRevenueTarget ??
+          bookkeeping.dailyRevenueTarget ??
+          settings.monthlyRevenueTarget ??
+          settings.dailyRevenueTarget,
+        8000000,
+      ),
     ),
   );
+  const dailyRevenueTarget = monthlyRevenueTarget;
   const netMarginTarget = Math.max(
     0,
     Math.min(100, num(bookkeeping.netMarginTargetPct ?? settings.netMarginTarget, 32)),
@@ -227,13 +247,7 @@ export function mapStoreSettingsToDb(settings) {
       : discount.discountEnabled !== undefined
         ? discount.discountEnabled !== false
         : settings.discountEnabled !== false;
-  const discountDefaultType =
-    discount.defaultType === 'fixed' ? 'fixed' : 'percent';
-  const rawDefaultValue = num(discount.defaultValue, 0);
-  const discountDefaultValue =
-    discountDefaultType === 'percent'
-      ? Math.max(0, Math.min(100, rawDefaultValue))
-      : Math.max(0, Math.round(rawDefaultValue));
+  const discountDefaultType = 'percent';
   const allowCashierManualDiscount =
     discount.allowCashierManual !== undefined
       ? discount.allowCashierManual !== false
@@ -253,40 +267,40 @@ export function mapStoreSettingsToDb(settings) {
     ),
   );
   const discountMaxAmount = 0;
-  const discountPresets =
-    discountDefaultValue > 0
-      ? [
-          {
-            id: '__auto_default__',
-            label:
-              discountDefaultType === 'percent'
-                ? `Diskon ${discountDefaultValue}%`
-                : `Potongan Rp ${discountDefaultValue}`,
-            type: discountDefaultType,
-            value: discountDefaultValue,
-          },
-        ]
-      : normalizeDiscountPresets(discount.presets);
+  const discountPresets = [];
+
+  const storeName = String(
+    profile.name || profile.displayName || 'PumpkinutFood Khas Cepu',
+  ).trim();
+  const normalizedProfilePayload = {
+    ...profile,
+    code: String(profile.code ?? '').trim(),
+    name: storeName,
+    displayName: storeName,
+    shortName: String(profile.shortName || storeName || 'Khas Cepu').trim(),
+    address: String(profile.address || '').trim(),
+    phone: String(profile.phone || '').trim(),
+    instagram: String(profile.instagram || '').trim(),
+    openingHoursText: String(profile.openingHoursText ?? '').trim(),
+    timezone: profile.timezone || 'Asia/Jakarta',
+    operationalStatus: 'open',
+  };
 
   return {
     id: 1,
-    store_code: String(profile.code || 'CPU-01').trim().toUpperCase(),
-    store_name: String(
-      profile.name || profile.displayName || 'PumpkinutFood Khas Cepu',
-    ).trim(),
-    display_name: String(
-      profile.displayName || profile.name || 'PumpkinutFood Khas Cepu',
-    ).trim(),
-    short_name: String(profile.shortName || profile.name || 'Khas Cepu').trim(),
-    address: String(profile.address || '').trim(),
+    store_code: normalizedProfilePayload.code,
+    store_name: storeName,
+    display_name: storeName,
+    short_name: normalizedProfilePayload.shortName,
+    address: normalizedProfilePayload.address,
     city: String(profile.city || '').trim(),
     postal_code: String(profile.postalCode || '').trim(),
-    phone: String(profile.phone || '').trim() || null,
+    phone: normalizedProfilePayload.phone || null,
     email: String(profile.email || '').trim() || null,
-    instagram: String(profile.instagram || '').trim() || null,
+    instagram: normalizedProfilePayload.instagram || null,
     category: profile.category || 'traditional_snacks',
-    operational_status: profile.operationalStatus || 'open',
-    timezone: profile.timezone || 'Asia/Jakarta',
+    operational_status: 'open',
+    timezone: normalizedProfilePayload.timezone,
     drawers,
     daily_revenue_target: dailyRevenueTarget,
     net_margin_target: netMarginTarget,
@@ -296,16 +310,26 @@ export function mapStoreSettingsToDb(settings) {
       reservePct: shuReserve,
       distributionPct: shuDistribution,
     },
-    profile,
+    profile: normalizedProfilePayload,
     operating_hours: settings.operatingHours || {},
     pos: {
       ...pos,
       drawers,
-      discountDefaultValue,
+      discountDefaultValue: 0,
     },
-    receipt: settings.receipt || {},
+    receipt: {
+      ...(settings.receipt || {}),
+      invoicePrefix: 'INV',
+      expensePrefix: 'EXP',
+      headerNote: '',
+      showLogo: true,
+      showAddressAndPhone: true,
+      showCashierName: true,
+      showSocialHandle: true,
+    },
     bookkeeping: {
       ...bookkeeping,
+      monthlyRevenueTarget,
       dailyRevenueTarget,
       netMarginTargetPct: netMarginTarget,
       lowStockThresholdPct: lowStockThreshold,
@@ -316,7 +340,10 @@ export function mapStoreSettingsToDb(settings) {
     hardware: settings.hardware || {},
     notifications: settings.notifications || {},
     owner: settings.owner || {},
-    system_prefs: settings.system || {},
+    system_prefs: {
+      ...(settings.system || {}),
+      currencyWithSpace: true,
+    },
     discount_enabled: discountEnabled,
     discount_default_type: discountDefaultType,
     allow_cashier_manual_discount: allowCashierManualDiscount,
@@ -367,6 +394,7 @@ export function mapProductFromDb(row) {
     isNewThisMonth: Boolean(row.is_new_this_month),
     monthlySold: num(row.monthly_sold, 0),
     catalogOrder: num(row.catalog_order, 999),
+    imageUrl: row.image_url ? String(row.image_url).trim() : null,
     recipeId: row.recipe_id || null,
     history: Array.isArray(row.history) ? row.history : [],
     createdBy: row.created_by || null,
@@ -404,6 +432,7 @@ export function mapProductToDb(prd) {
     is_new_this_month: Boolean(prd.isNewThisMonth),
     monthly_sold: Math.max(0, Math.round(num(prd.monthlySold, 0))),
     catalog_order: Math.round(num(prd.catalogOrder, 999)),
+    image_url: prd.imageUrl ? String(prd.imageUrl).trim() : null,
     recipe_id: prd.recipeId || null,
     history: Array.isArray(prd.history) ? prd.history : [],
     created_by: prd.createdBy || null,

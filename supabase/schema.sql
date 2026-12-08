@@ -483,6 +483,7 @@ create table if not exists public.menu_items (
   is_new_this_month boolean not null default false,
   monthly_sold integer not null default 0,
   catalog_order integer not null default 999,
+  image_url text,
   recipe_id text,
   history jsonb not null default '[]'::jsonb,
   created_by text,
@@ -503,7 +504,8 @@ alter table public.menu_items
   add column if not exists stock_qty integer,
   add column if not exists min_stock integer not null default 10,
   add column if not exists unit text not null default 'pcs',
-  add column if not exists track_stock boolean not null default true;
+  add column if not exists track_stock boolean not null default true,
+  add column if not exists image_url text;
 
 create or replace function public.sync_menu_item_stock_fields()
 returns trigger
@@ -3252,6 +3254,58 @@ begin
         end;
 end;
 $$;
+
+-- Storage bucket publik untuk foto produk menu (maks 2 MB, JPG/PNG/WebP)
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'product-images',
+  'product-images',
+  true,
+  2097152,
+  array['image/jpeg', 'image/png', 'image/webp']
+)
+on conflict (id) do nothing;
+
+drop policy if exists "product_images_public_read" on storage.objects;
+create policy "product_images_public_read"
+  on storage.objects
+  for select
+  to public
+  using (bucket_id = 'product-images');
+
+drop policy if exists "product_images_owner_insert" on storage.objects;
+create policy "product_images_owner_insert"
+  on storage.objects
+  for insert
+  to authenticated
+  with check (
+    bucket_id = 'product-images'
+    and (select public.is_admin_or_owner())
+  );
+
+drop policy if exists "product_images_owner_update" on storage.objects;
+create policy "product_images_owner_update"
+  on storage.objects
+  for update
+  to authenticated
+  using (
+    bucket_id = 'product-images'
+    and (select public.is_admin_or_owner())
+  )
+  with check (
+    bucket_id = 'product-images'
+    and (select public.is_admin_or_owner())
+  );
+
+drop policy if exists "product_images_owner_delete" on storage.objects;
+create policy "product_images_owner_delete"
+  on storage.objects
+  for delete
+  to authenticated
+  using (
+    bucket_id = 'product-images'
+    and (select public.is_admin_or_owner())
+  );
 
 -- Segarkan schema cache PostgREST setelah migrasi kolom
 notify pgrst, 'reload schema';

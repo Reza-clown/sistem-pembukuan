@@ -15,8 +15,8 @@ export const OUTLET_SETTINGS_TABS = [
   {
     id: 'profile',
     icon: 'Store',
-    labelId: 'Profil & Jam',
-    labelEn: 'Profile & Hours',
+    labelId: 'Profil Toko',
+    labelEn: 'Store Profile',
   },
   {
     id: 'pos_receipt',
@@ -26,9 +26,9 @@ export const OUTLET_SETTINGS_TABS = [
   },
   {
     id: 'tax_finance',
-    icon: 'Landmark',
-    labelId: 'Target & Pembukuan',
-    labelEn: 'Targets & Bookkeeping',
+    icon: 'Target',
+    labelId: 'Target Usaha',
+    labelEn: 'Business Targets',
   },
   {
     id: 'hardware_alerts',
@@ -42,54 +42,6 @@ export const OUTLET_SETTINGS_TABS = [
     labelId: 'Akun, Tema & Backup',
     labelEn: 'Account & Backup',
   },
-];
-
-export const OPERATIONAL_STATUS_OPTIONS = [
-  {
-    id: 'open',
-    labelId: 'Buka Normal',
-    labelEn: 'Open',
-    badgeId: 'Buka',
-    badgeEn: 'Open',
-    descId: 'Kasir langsung & online aktif',
-    descEn: 'POS & online orders active',
-  },
-  {
-    id: 'preorder_only',
-    labelId: 'Pre-Order',
-    labelEn: 'Pre-Order',
-    badgeId: 'Pre-Order',
-    badgeEn: 'Pre-Order',
-    descId: 'Hanya pesanan terjadwal',
-    descEn: 'Scheduled orders only',
-  },
-  {
-    id: 'temp_closed',
-    labelId: 'Tutup Sementara',
-    labelEn: 'Closed',
-    badgeId: 'Tutup',
-    badgeEn: 'Closed',
-    descId: 'Toko tidak melayani pesanan',
-    descEn: 'Temporarily closed',
-  },
-];
-
-export const BUSINESS_CATEGORY_OPTIONS = [
-  { id: 'traditional_snacks', labelId: 'Camilan Tradisional & Kue Kering', labelEn: 'Traditional Snacks & Cookies' },
-  { id: 'culinary_store', labelId: 'Pusat Oleh-Oleh Kuliner', labelEn: 'Culinary Souvenir Store' },
-  { id: 'bakery_coffee', labelId: 'Bakery, Pastry & Kedai Kopi', labelEn: 'Bakery, Pastry & Coffee Shop' },
-  { id: 'cafe_resto', labelId: 'Kafe & Restoran Kasual', labelEn: 'Casual Cafe & Restaurant' },
-  { id: 'central_kitchen', labelId: 'Dapur Produksi & Catering B2B', labelEn: 'Central Kitchen & B2B Catering' },
-];
-
-export const WEEKDAY_KEYS = [
-  { key: 'mon', labelId: 'Senin', labelEn: 'Monday' },
-  { key: 'tue', labelId: 'Selasa', labelEn: 'Tuesday' },
-  { key: 'wed', labelId: 'Rabu', labelEn: 'Wednesday' },
-  { key: 'thu', labelId: 'Kamis', labelEn: 'Thursday' },
-  { key: 'fri', labelId: 'Jumat', labelEn: 'Friday' },
-  { key: 'sat', labelId: 'Sabtu', labelEn: 'Saturday' },
-  { key: 'sun', labelId: 'Minggu', labelEn: 'Sunday' },
 ];
 
 export const PRINTER_CONNECTION_OPTIONS = [
@@ -110,51 +62,21 @@ export const ROUNDING_MODE_OPTIONS = [
   { id: 'nearest_500', labelId: 'Bulatkan ke Rp 500 terdekat', labelEn: 'Nearest Rp 500' },
 ];
 
-export const TIMEZONE_OPTIONS = [
-  { id: 'Asia/Jakarta', labelId: 'WIB (Asia/Jakarta, UTC+7)', labelEn: 'WIB (Asia/Jakarta, UTC+7)' },
-  { id: 'Asia/Makassar', labelId: 'WITA (Asia/Makassar, UTC+8)', labelEn: 'WITA (Asia/Makassar, UTC+8)' },
-  { id: 'Asia/Jayapura', labelId: 'WIT (Asia/Jayapura, UTC+9)', labelEn: 'WIT (Asia/Jayapura, UTC+9)' },
-];
-
-export const SESSION_TIMEOUT_OPTIONS = [
-  { value: 15, labelId: '15 menit tidak aktif', labelEn: '15 minutes idle' },
-  { value: 30, labelId: '30 menit tidak aktif', labelEn: '30 minutes idle' },
-  { value: 60, labelId: '60 menit tidak aktif', labelEn: '60 minutes idle' },
-  { value: 120, labelId: '120 menit tidak aktif', labelEn: '120 minutes idle' },
-];
-
 export const SETTINGS_FIELD_ID_MAPS = {
   profile: {
     profileName: 'settings-profile-name',
-    profileDisplayName: 'settings-profile-display-name',
-    profileCode: 'settings-profile-code',
     profilePhone: 'settings-profile-phone',
-    profileEmail: 'settings-profile-email',
     profileAddress: 'settings-profile-address',
-    profilePostalCode: 'settings-profile-postal',
-    hours_mon: 'settings-hours-mon-open',
-    hours_tue: 'settings-hours-tue-open',
-    hours_wed: 'settings-hours-wed-open',
-    hours_thu: 'settings-hours-thu-open',
-    hours_fri: 'settings-hours-fri-open',
-    hours_sat: 'settings-hours-sat-open',
-    hours_sun: 'settings-hours-sun-open',
   },
   pos_receipt: {
-    posDrawers: 'settings-pos-new-drawer',
     posOpeningCash: 'settings-pos-opening-cash',
-    discountDefaultValue: 'settings-discount-default-value',
     discountMaxPercent: 'settings-discount-max-pct',
-    receiptInvoicePrefix: 'settings-receipt-inv-prefix',
-    receiptExpensePrefix: 'settings-receipt-exp-prefix',
     receiptFooterNote: 'settings-receipt-footer-note',
   },
   tax_finance: {
-    dailyRevenueTarget: 'settings-book-daily-target',
+    dailyRevenueTarget: 'settings-book-monthly-target',
+    monthlyRevenueTarget: 'settings-book-monthly-target',
     netMarginTargetPct: 'settings-book-margin-target',
-    lowStockThresholdPct: 'settings-book-low-stock',
-    closingDayOfMonth: 'settings-book-closing-day',
-    shuSplit: 'settings-book-shu-reserve',
   },
   hardware_alerts: {
     printerName: 'settings-hw-printer-name',
@@ -169,7 +91,7 @@ export const SETTINGS_FIELD_ID_MAPS = {
 
 export const INITIAL_OUTLET_SETTINGS = {
   profile: {
-    code: 'CPU-01',
+    code: '',
     name: 'PumpkinutFood Khas Cepu',
     displayName: 'PumpkinutFood Khas Cepu',
     shortName: 'Khas Cepu',
@@ -178,6 +100,7 @@ export const INITIAL_OUTLET_SETTINGS = {
     phone: '0812-8899-2341',
     email: 'kasir.cepu@pumpkinutfood.id',
     instagram: '@pumpkinutfood.cepu',
+    openingHoursText: '',
     address: 'Jl. Giyanti 40, Kali Gagakan, Ngroto, Kec. Cepu, Kabupaten Blora, Jawa Tengah',
     city: 'Kabupaten Blora',
     postalCode: '58315',
@@ -225,11 +148,12 @@ export const INITIAL_OUTLET_SETTINGS = {
     showAddressAndPhone: true,
     showCashierName: true,
     showSocialHandle: true,
-    headerNote: 'Camilan Tradisional & Kue Kering Khas Cepu',
+    headerNote: '',
     footerNote:
       'Terima kasih telah berkunjung ke Pumpkinut Khas Cepu. Simpan struk ini sebagai bukti transaksi.',
   },
   bookkeeping: {
+    monthlyRevenueTarget: 8000000,
     dailyRevenueTarget: 8000000,
     netMarginTargetPct: 32,
     lowStockThresholdPct: 10,
@@ -253,7 +177,7 @@ export const INITIAL_OUTLET_SETTINGS = {
   owner: {
     name: 'Owner Toko',
     initials: 'OT',
-    roleId: 'Owner Toko',
+    roleId: 'Pemilik Toko',
     roleEn: 'Store Owner',
     email: '',
     phone: '',
@@ -262,7 +186,6 @@ export const INITIAL_OUTLET_SETTINGS = {
     lang: 'ID',
     darkMode: false,
     currencyWithSpace: true,
-    sessionIdleTimeoutMin: 30,
   },
   updatedAt: '2026-11-19T08:00:00+07:00',
   updatedBy: 'System',
@@ -273,7 +196,7 @@ export const OUTLET_SETTINGS_COPY = {
     breadcrumbParent: 'AKUN & SISTEM',
     breadcrumbCurrent: 'PENGATURAN TOKO',
     pageTitle: 'Pengaturan Toko',
-    pageSubtitle: 'Atur profil, jam buka, kasir, target usaha, dan preferensi aplikasi.',
+    pageSubtitle: 'Atur profil toko, kasir, target usaha, dan preferensi aplikasi.',
     unsavedBannerText: 'Ada perubahan yang belum disimpan pada bagian ini.',
     discardBtn: 'Batalkan Perubahan',
     saveSectionBtn: 'Simpan Pengaturan',
@@ -299,7 +222,7 @@ export const OUTLET_SETTINGS_COPY = {
     breadcrumbParent: 'ACCOUNT & SYSTEM',
     breadcrumbCurrent: 'STORE SETTINGS',
     pageTitle: 'Store Settings',
-    pageSubtitle: 'Configure store profile, operating hours, POS, targets, and app preferences.',
+    pageSubtitle: 'Configure store profile, POS, targets, and app preferences.',
     unsavedBannerText: 'You have unsaved changes in this section.',
     discardBtn: 'Discard Changes',
     saveSectionBtn: 'Save Settings',

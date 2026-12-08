@@ -15,7 +15,7 @@ import {
   formatThousandDots,
   parseRupiahInput,
 } from '../../utils/currency';
-import { formatWibDate } from '../../utils/dateFormatter';
+import { formatWibDate, formatWibDateTime } from '../../utils/dateFormatter';
 import {
   fetchTransactionsForCategoryAccount,
   getFinancialAuditLogs,

@@ -31,6 +31,17 @@ export default function PosProductCatalog({
 }) {
   const isId = lang === 'ID';
   const [catalogSearch, setCatalogSearch] = useState('');
+  const [failedImageUrls, setFailedImageUrls] = useState(() => new Set());
+
+  const markImageFailed = (url) => {
+    if (!url) return;
+    setFailedImageUrls((prev) => {
+      if (prev.has(url)) return prev;
+      const next = new Set(prev);
+      next.add(url);
+      return next;
+    });
+  };
 
   const activeProducts = useMemo(
     () =>
@@ -235,8 +246,16 @@ export default function PosProductCatalog({
             );
             const minStockLimit = Math.max(0, Number(prod.minStock ?? 10) || 0);
 
-            const stockBadgeClass =
-              availableStock <= 0
+            const hasPhoto =
+              Boolean(prod.imageUrl) && !failedImageUrls.has(prod.imageUrl);
+
+            const stockBadgeClass = hasPhoto
+              ? availableStock <= 0
+                ? 'border-rose-200/80 bg-white/90 text-rose-700 shadow-sm backdrop-blur-sm dark:border-rose-800/70 dark:bg-stone-900/85 dark:text-rose-400'
+                : availableStock <= minStockLimit
+                  ? 'border-amber-200/80 bg-white/90 text-amber-700 shadow-sm backdrop-blur-sm dark:border-amber-800/70 dark:bg-stone-900/85 dark:text-amber-400'
+                  : 'border-emerald-200/80 bg-white/90 text-emerald-700 shadow-sm backdrop-blur-sm dark:border-emerald-800/70 dark:bg-stone-900/85 dark:text-emerald-400'
+              : availableStock <= 0
                 ? 'border-[var(--tx-danger-border)] bg-[var(--tx-danger-bg)] text-[var(--tx-danger-text)]'
                 : availableStock <= minStockLimit
                   ? 'border-[var(--tx-warning-border)] bg-[var(--tx-warning-bg)] text-[var(--tx-warning-text)]'
@@ -276,28 +295,48 @@ export default function PosProductCatalog({
                     : 'border-[var(--tx-border)] shadow-[var(--app-shadow-card)] hover:border-[var(--tx-primary-border)] hover:shadow-[var(--app-shadow-card-hover)]'
                 }`}
               >
-                {/* Top Visual Area (h-28, warm soft cream/orange in Light & harmonious warm dark surface in Dark Mode) */}
-                <div className="relative flex h-28 w-full items-center justify-center rounded-xl border border-[var(--tx-primary-border)]/45 bg-[var(--tx-primary-light)]/75 transition-colors group-hover:bg-[var(--tx-primary-light)]">
+                {/* Top Visual Area (real photo with frosted pills, or custom SVG fallback on warm cream) */}
+                <div
+                  className={`relative flex h-28 w-full items-center justify-center rounded-xl border transition-colors ${
+                    hasPhoto
+                      ? 'border-[var(--tx-border)]/70 bg-[var(--tx-surface-secondary)]'
+                      : 'border-[var(--tx-primary-border)]/45 bg-[var(--tx-primary-light)]/75 group-hover:bg-[var(--tx-primary-light)]'
+                  }`}
+                >
+                  {hasPhoto ? (
+                    <div className="absolute inset-0 overflow-hidden rounded-[11px]">
+                      <img
+                        src={prod.imageUrl}
+                        alt={prod.name}
+                        loading="lazy"
+                        decoding="async"
+                        onError={() => markImageFailed(prod.imageUrl)}
+                        className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+                      />
+                    </div>
+                  ) : (
+                    <ProductIcon
+                      size={40}
+                      className="h-10 w-10 text-[var(--tx-primary)] transition-transform duration-200 group-hover:scale-105 dark:text-[var(--tx-primary-accent)]"
+                    />
+                  )}
+
                   {/* Top-Left Real-Time Stock Badge */}
                   <span
-                    className={`absolute left-2.5 top-2.5 inline-flex items-center rounded-lg border px-2 py-0.5 text-[11px] font-bold tabular-nums ${stockBadgeClass}`}
+                    className={`absolute left-2.5 top-2.5 z-10 inline-flex items-center rounded-lg border px-2 py-0.5 text-[11px] font-bold tabular-nums ${stockBadgeClass}`}
                   >
                     {stockBadgeText}
                   </span>
 
-                  {/* Center Custom Product SVG Icon (w-10 h-10) */}
-                  <ProductIcon
-                    size={40}
-                    className="h-10 w-10 text-[var(--tx-primary)] transition-transform duration-200 group-hover:scale-105 dark:text-[var(--tx-primary-accent)]"
-                  />
-
                   {/* Top-Right Rounded-Square Cart / + Action Indicator with Cart Qty Badge */}
                   <span
                     aria-hidden="true"
-                    className={`absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-xl border transition-colors ${
-                      isInCart
-                        ? 'border-[var(--tx-primary-border)] bg-[var(--tx-card-bg)] text-[var(--tx-primary-accent)] group-hover:border-[var(--tx-primary)] group-hover:bg-[var(--tx-primary)] group-hover:text-white'
-                        : 'border-[var(--tx-primary-border)]/70 bg-[var(--tx-card-bg)]/95 text-[var(--tx-primary-accent)] group-hover:border-[var(--tx-primary)] group-hover:bg-[var(--tx-primary)] group-hover:text-white'
+                    className={`absolute right-2.5 top-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-xl border transition-colors ${
+                      hasPhoto
+                        ? 'border-white/70 bg-white/90 text-[var(--tx-primary-accent)] shadow-sm backdrop-blur-sm group-hover:border-[var(--tx-primary)] group-hover:bg-[var(--tx-primary)] group-hover:text-white dark:border-stone-700/80 dark:bg-stone-900/85'
+                        : isInCart
+                          ? 'border-[var(--tx-primary-border)] bg-[var(--tx-card-bg)] text-[var(--tx-primary-accent)] group-hover:border-[var(--tx-primary)] group-hover:bg-[var(--tx-primary)] group-hover:text-white'
+                          : 'border-[var(--tx-primary-border)]/70 bg-[var(--tx-card-bg)]/95 text-[var(--tx-primary-accent)] group-hover:border-[var(--tx-primary)] group-hover:bg-[var(--tx-primary)] group-hover:text-white'
                     }`}
                   >
                     {isInCart ? (
@@ -307,7 +346,7 @@ export default function PosProductCatalog({
                     )}
 
                     {isInCart && (
-                      <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[var(--tx-primary)] px-1 text-[10px] font-extrabold text-white shadow-2xs tabular-nums">
+                      <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[var(--tx-primary)] px-1 text-[10px] font-extrabold text-white shadow-sm tabular-nums">
                         {qtyInCart}
                       </span>
                     )}

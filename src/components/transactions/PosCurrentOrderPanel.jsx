@@ -50,6 +50,17 @@ export default function PosCurrentOrderPanel({
 }) {
   const isId = lang === 'ID';
   const [resetArmed, setResetArmed] = useState(false);
+  const [failedImageUrls, setFailedImageUrls] = useState(() => new Set());
+
+  const markImageFailed = (url) => {
+    if (!url) return;
+    setFailedImageUrls((prev) => {
+      if (prev.has(url)) return prev;
+      const next = new Set(prev);
+      next.add(url);
+      return next;
+    });
+  };
 
   const resetTimerRef = useRef(null);
   const receiptInputRef = useRef(null);
@@ -368,10 +379,22 @@ export default function PosCurrentOrderPanel({
                   className="rounded-xl border border-[var(--tx-border-soft)] bg-[var(--tx-surface-secondary)]/45 p-2.5 transition-colors"
                 >
                   <div className="flex items-center gap-2.5">
-                    {/* Left: Mini Product Icon Box (w-11 h-11 rounded-xl) */}
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--tx-primary-border)]/45 bg-[var(--tx-primary-light)] text-[var(--tx-primary)] dark:text-[var(--tx-primary-accent)]">
-                      <ItemIcon size={22} className="h-5 w-5" />
-                    </div>
+                    {item.imageUrl && !failedImageUrls.has(item.imageUrl) ? (
+                      <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-[var(--tx-border)] bg-[var(--tx-surface-secondary)]">
+                        <img
+                          src={item.imageUrl}
+                          alt={item.productName}
+                          loading="lazy"
+                          decoding="async"
+                          onError={() => markImageFailed(item.imageUrl)}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                    ) : (
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--tx-primary-border)]/45 bg-[var(--tx-primary-light)] text-[var(--tx-primary)] dark:text-[var(--tx-primary-accent)]">
+                        <ItemIcon size={22} className="h-5 w-5" />
+                      </div>
+                    )}
 
                     {/* Middle: Product Name + Unit Price / Bold Line Subtotal */}
                     <div className="min-w-0 flex-1">
@@ -970,29 +993,19 @@ export default function PosCurrentOrderPanel({
             </span>
           </div>
 
-          <div
-            className={`flex items-center justify-between gap-2 ${
-              discountSummary.discountAmount > 0
-                ? 'text-[var(--tx-primary-accent)]'
-                : 'text-[var(--tx-text-muted)]'
-            }`}
-          >
-            <span className="min-w-0 truncate font-medium">
-              {isId ? 'Diskon' : 'Discount'}
-              {discountSummary.discountAmount > 0 && discountSummary.discountLabel
-                ? ` (${discountSummary.discountLabel})`
-                : ''}
-            </span>
-            <span
-              className={
-                discountSummary.discountAmount > 0
-                  ? 'shrink-0 font-extrabold'
-                  : 'shrink-0 font-semibold'
-              }
-            >
-              -{formatRupiah(discountSummary.discountAmount, true)}
-            </span>
-          </div>
+          {discountSummary.discountAmount > 0 && (
+            <div className="flex items-center justify-between gap-2 text-[var(--tx-primary-accent)]">
+              <span className="min-w-0 truncate font-medium">
+                {isId ? 'Diskon' : 'Discount'}
+                {discountSummary.discountLabel
+                  ? ` (${discountSummary.discountLabel})`
+                  : ''}
+              </span>
+              <span className="shrink-0 font-extrabold">
+                -{formatRupiah(discountSummary.discountAmount)}
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="my-2.5 border-t border-dashed border-[var(--tx-border-hover)]" />

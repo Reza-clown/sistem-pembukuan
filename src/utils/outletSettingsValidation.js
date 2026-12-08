@@ -1,33 +1,21 @@
-import { WEEKDAY_KEYS } from '../constants/outletSettingsData';
-import { getWibDateParts } from './transactionValidation';
-import { parseTimeToMinutes } from './dateFormatter';
-
 const IPV4_REGEX =
   /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
 
-export function validateProfileAndHours(profile = {}, operatingHours = {}, lang = 'ID') {
+export function validateProfileAndHours(profile = {}, langOrHours = 'ID', maybeLang = null) {
+  const lang =
+    typeof langOrHours === 'string'
+      ? langOrHours
+      : typeof maybeLang === 'string'
+        ? maybeLang
+        : 'ID';
   const isId = lang === 'ID';
   const errors = {};
 
-  const name = String(profile.name ?? '').trim();
-  if (name.length < 3) {
+  const name = String(profile.name ?? profile.displayName ?? '').trim();
+  if (name.length < 2) {
     errors.profileName = isId
-      ? 'Nama resmi toko wajib diisi minimal 3 karakter.'
-      : 'Store legal name must be at least 3 characters.';
-  }
-
-  const displayName = String(profile.displayName ?? '').trim();
-  if (displayName.length < 3) {
-    errors.profileDisplayName = isId
-      ? 'Nama tampilan struk & header wajib diisi minimal 3 karakter.'
-      : 'Receipt display name must be at least 3 characters.';
-  }
-
-  const code = String(profile.code ?? '').trim().toUpperCase();
-  if (!/^[A-Z0-9-]{3,12}$/.test(code)) {
-    errors.profileCode = isId
-      ? 'Kode toko wajib 3-12 karakter huruf kapital, angka, atau tanda hubung (contoh: CPU-01).'
-      : 'Store code must be 3-12 uppercase alphanumeric characters or hyphens (e.g. CPU-01).';
+      ? 'Nama toko wajib diisi minimal 2 karakter.'
+      : 'Store name must be at least 2 characters.';
   }
 
   const phone = String(profile.phone ?? '').trim();
@@ -38,37 +26,11 @@ export function validateProfileAndHours(profile = {}, operatingHours = {}, lang 
       : 'Store phone or WhatsApp number must contain 9 to 15 digits.';
   }
 
-  const email = String(profile.email ?? '').trim();
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    errors.profileEmail = isId
-      ? 'Format email toko tidak valid.'
-      : 'Store email format is invalid.';
-  }
-
   const address = String(profile.address ?? '').trim();
-  if (address.length < 10) {
+  if (address.length < 5) {
     errors.profileAddress = isId
-      ? 'Alamat lengkap toko wajib diisi minimal 10 karakter agar valid di struk transaksi.'
-      : 'Full store address must be at least 10 characters for receipt printing.';
-  }
-
-  const postalCode = String(profile.postalCode ?? '').trim();
-  if (postalCode && !/^\d{5}$/.test(postalCode)) {
-    errors.profilePostalCode = isId
-      ? 'Kode pos harus berupa 5 digit angka.'
-      : 'Postal code must be 5 digits.';
-  }
-
-  for (const day of WEEKDAY_KEYS) {
-    const slot = operatingHours[day.key];
-    if (!slot || !slot.enabled) continue;
-    const startMin = parseTimeToMinutes(slot.openTime);
-    const endMin = parseTimeToMinutes(slot.closeTime);
-    if (startMin === null || endMin === null || startMin >= endMin) {
-      errors[`hours_${day.key}`] = isId
-        ? `Jam buka ${day.labelId} harus lebih awal dari jam tutup.`
-        : `${day.labelEn} opening time must be earlier than closing time.`;
-    }
+      ? 'Alamat toko wajib diisi minimal 5 karakter.'
+      : 'Store address must be at least 5 characters.';
   }
 
   return {
@@ -96,43 +58,18 @@ export function validatePosAndReceipt(
   const isId = lang === 'ID';
   const errors = {};
 
-  const drawers = Array.isArray(pos.drawers)
-    ? pos.drawers.map((d) => String(d ?? '').trim()).filter(Boolean)
-    : [];
-  if (drawers.length === 0) {
-    errors.posDrawers = isId
-      ? 'Toko harus memiliki minimal 1 laci kasir aktif.'
-      : 'Store must have at least 1 active cash drawer.';
-  }
-
   const openingCash = Number(pos.defaultOpeningCash);
   if (!Number.isFinite(openingCash) || openingCash < 0 || openingCash > 100000000) {
     errors.posOpeningCash = isId
-      ? 'Saldo awal kas default harus di antara Rp0 hingga Rp100.000.000.'
-      : 'Default opening float must be between Rp0 and Rp100,000,000.';
+      ? 'Modal awal kas default harus di antara Rp 0 hingga Rp 100.000.000.'
+      : 'Default opening float must be between Rp 0 and Rp 100,000,000.';
   }
 
-  if (discount && typeof discount === 'object' && Object.keys(discount).length > 0) {
-    const defType = discount.defaultType === 'fixed' ? 'fixed' : 'percent';
-    const rawDefVal = discount.defaultValue ?? 0;
-    const isEmptyDef = rawDefVal === '' || rawDefVal === null || rawDefVal === undefined;
-    const defVal = Number(rawDefVal);
-    if (
-      isEmptyDef ||
-      !Number.isFinite(defVal) ||
-      defVal < 0 ||
-      (defType === 'percent' && defVal > 100) ||
-      (defType === 'fixed' && defVal > 100000000)
-    ) {
-      errors.discountDefaultValue = isId
-        ? defType === 'percent'
-          ? 'Diskon otomatis (%) harus di antara 0% hingga 100%.'
-          : 'Diskon otomatis (Rp) harus bernilai Rp0 hingga Rp100.000.000.'
-        : defType === 'percent'
-          ? 'Auto discount (%) must be between 0% and 100%.'
-          : 'Auto discount (Rp) must be between Rp0 and Rp100,000,000.';
-    }
-
+  const discountEnabled =
+    discount.enabled !== undefined
+      ? discount.enabled !== false
+      : discount.discountEnabled !== false;
+  if (discountEnabled && discount && typeof discount === 'object' && Object.keys(discount).length > 0) {
     const rawMaxPct = discount.cashierMaxPercent ?? discount.cashierMaxDiscountPercent;
     const isEmptyPct = rawMaxPct === '' || rawMaxPct === null || rawMaxPct === undefined;
     const maxPct = Number(rawMaxPct);
@@ -141,20 +78,6 @@ export function validatePosAndReceipt(
         ? 'Maksimal diskon kasir (%) wajib diisi di antara 0% hingga 100%.'
         : 'Cashier max discount (%) must be between 0% and 100%.';
     }
-  }
-
-  const invPrefix = String(receipt.invoicePrefix ?? '').trim().toUpperCase();
-  if (!/^[A-Z0-9]{2,6}$/.test(invPrefix)) {
-    errors.receiptInvoicePrefix = isId
-      ? 'Prefix struk penjualan wajib 2-6 karakter huruf atau angka (contoh: INV).'
-      : 'Sales receipt prefix must be 2-6 alphanumeric characters (e.g. INV).';
-  }
-
-  const expPrefix = String(receipt.expensePrefix ?? '').trim().toUpperCase();
-  if (!/^[A-Z0-9]{2,6}$/.test(expPrefix)) {
-    errors.receiptExpensePrefix = isId
-      ? 'Prefix slip pengeluaran wajib 2-6 karakter huruf atau angka (contoh: EXP).'
-      : 'Expense slip prefix must be 2-6 alphanumeric characters (e.g. EXP).';
   }
 
   const footerNote = String(receipt.footerNote ?? '').trim();
@@ -172,57 +95,47 @@ export function validatePosAndReceipt(
 
 export function validateTaxAndBookkeeping(
   bookkeepingOrUnused = {},
-  bookkeepingArg = {},
-  lang = 'ID',
+  bookkeepingOrLang = 'ID',
+  maybeLang = 'ID',
 ) {
-  const bookkeeping =
-    bookkeepingArg && typeof bookkeepingArg === 'object' && 'dailyRevenueTarget' in bookkeepingArg
-      ? bookkeepingArg
-      : bookkeepingOrUnused;
-  const resolvedLang = typeof lang === 'string' ? lang : 'ID';
+  const isLegacyThreeArgs =
+    bookkeepingOrLang &&
+    typeof bookkeepingOrLang === 'object' &&
+    ('dailyRevenueTarget' in bookkeepingOrLang ||
+      'monthlyRevenueTarget' in bookkeepingOrLang ||
+      'netMarginTargetPct' in bookkeepingOrLang);
+
+  const bookkeeping = isLegacyThreeArgs ? bookkeepingOrLang : bookkeepingOrUnused;
+  const resolvedLang = isLegacyThreeArgs
+    ? maybeLang
+    : typeof bookkeepingOrLang === 'string'
+      ? bookkeepingOrLang
+      : 'ID';
   const isId = resolvedLang === 'ID';
   const errors = {};
 
-  const dailyTarget = Number(bookkeeping.dailyRevenueTarget);
-  if (!Number.isFinite(dailyTarget) || dailyTarget < 0) {
-    errors.dailyRevenueTarget = isId
-      ? 'Target omzet harian tidak boleh bernilai negatif.'
-      : 'Daily revenue target cannot be negative.';
+  const targetVal = Number(
+    bookkeeping?.monthlyRevenueTarget ?? bookkeeping?.dailyRevenueTarget,
+  );
+  if (!Number.isFinite(targetVal) || targetVal < 0) {
+    errors.monthlyRevenueTarget = isId
+      ? 'Target omzet bulanan tidak boleh bernilai negatif.'
+      : 'Monthly revenue target cannot be negative.';
   }
 
-  const marginTarget = Number(bookkeeping.netMarginTargetPct);
-  if (!Number.isFinite(marginTarget) || marginTarget < 0 || marginTarget > 100) {
-    errors.netMarginTargetPct = isId
-      ? 'Target margin bersih harus antara 0% hingga 100%.'
-      : 'Net profit margin target must be between 0% and 100%.';
-  }
-
-  const stockPct = Number(bookkeeping.lowStockThresholdPct);
-  if (!Number.isFinite(stockPct) || stockPct < 1 || stockPct > 100) {
-    errors.lowStockThresholdPct = isId
-      ? 'Ambang peringatan stok menipis harus antara 1 hingga 100.'
-      : 'Low stock alert threshold must be between 1 and 100.';
-  }
-
-  const closingDay = Number.parseInt(bookkeeping.closingDayOfMonth, 10);
-  if (!Number.isFinite(closingDay) || closingDay < 1 || closingDay > 28) {
-    errors.closingDayOfMonth = isId
-      ? 'Tanggal tutup buku bulanan harus antara 1 sampai 28.'
-      : 'Monthly closing day must be between 1 and 28.';
-  }
-
-  const shuReserve = Number(bookkeeping.shuReservePct);
-  const shuDist = Number(bookkeeping.shuDistributionPct);
+  const rawMargin = bookkeeping?.netMarginTargetPct;
+  const isEmptyMargin =
+    rawMargin === '' || rawMargin === null || rawMargin === undefined;
+  const marginTarget = Number(rawMargin);
   if (
-    !Number.isFinite(shuReserve) ||
-    !Number.isFinite(shuDist) ||
-    shuReserve < 0 ||
-    shuDist < 0 ||
-    Math.round(shuReserve + shuDist) !== 100
+    isEmptyMargin ||
+    !Number.isFinite(marginTarget) ||
+    marginTarget < 1 ||
+    marginTarget > 100
   ) {
-    errors.shuSplit = isId
-      ? 'Total porsi Cadangan Kas SHU dan Bagi Hasil Owner harus tepat 100%.'
-      : 'SHU Reserve and Owner Distribution split must equal 100%.';
+    errors.netMarginTargetPct = isId
+      ? 'Target margin bersih harus antara 1% hingga 100%.'
+      : 'Net profit margin target must be between 1% and 100%.';
   }
 
   return {
@@ -324,59 +237,7 @@ export function validateBackupPayload(rawJson, lang = 'ID') {
     summary: {
       keyCount: validKeys.length,
       exportedAt: rawJson.exportedAt || null,
-      outletName: rawJson.outletName || 'Toko Produksi Khas Cepu',
+      outletName: rawJson.outletName || 'PumpkinutFood Khas Cepu',
     },
-  };
-}
-
-export function computeTodayScheduleSummary(
-  operationalStatus = 'open',
-  operatingHours = {},
-  lang = 'ID',
-) {
-  const isId = lang === 'ID';
-  const parts = getWibDateParts(new Date());
-  const todayDate = new Date(`${parts.year}-${parts.month}-${parts.day}T12:00:00+07:00`);
-  const dayIndex = todayDate.getDay();
-  const mapByDayIdx = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-  const todayKey = mapByDayIdx[dayIndex] || 'mon';
-  const todayMeta = WEEKDAY_KEYS.find((d) => d.key === todayKey) || WEEKDAY_KEYS[0];
-  const slot = operatingHours[todayKey] || { enabled: true, openTime: '07:00', closeTime: '22:00' };
-
-  if (operationalStatus === 'temp_closed') {
-    return {
-      isOpenToday: false,
-      statusBadge: isId ? 'Tutup Sementara' : 'Temp Closed',
-      detailText: isId ? 'Operasional dihentikan sementara' : 'Operations temporarily paused',
-      tone: 'rose',
-    };
-  }
-
-  if (!slot.enabled) {
-    return {
-      isOpenToday: false,
-      statusBadge: isId ? 'Libur Rutin Hari Ini' : 'Closed Today',
-      detailText: isId
-        ? `${todayMeta.labelId} dijadwalkan libur`
-        : `${todayMeta.labelEn} is scheduled closed`,
-      tone: 'amber',
-    };
-  }
-
-  const rangeText = `${slot.openTime} - ${slot.closeTime} WIB`;
-  if (operationalStatus === 'preorder_only') {
-    return {
-      isOpenToday: true,
-      statusBadge: isId ? 'Pre-Order Saja' : 'Pre-Order Only',
-      detailText: `${isId ? todayMeta.labelId : todayMeta.labelEn}, ${rangeText}`,
-      tone: 'amber',
-    };
-  }
-
-  return {
-    isOpenToday: true,
-    statusBadge: isId ? 'Buka Normal' : 'Open',
-    detailText: `${isId ? todayMeta.labelId : todayMeta.labelEn}, ${rangeText}`,
-    tone: 'emerald',
   };
 }
