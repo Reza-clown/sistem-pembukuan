@@ -33,7 +33,7 @@ import {
   getWibDateKey,
   toWibIsoString,
 } from '../utils/transactionValidation';
-import { getPeriodBounds } from '../utils/transactionFilters';
+import { getPeriodBounds, ledgerKpis } from '../utils/transactionFilters';
 import {
   consumeInventoryForTransaction,
   reverseInventoryForVoidedTransaction,
@@ -302,39 +302,18 @@ export async function fetchFilteredTransactionKpis(filters = {}, { force = false
 
   let totalIncome = 0;
   let totalExpense = 0;
-  let incomeCount = 0;
-  let expenseCount = 0;
   let completedCount = 0;
-  let voidCount = 0;
 
   for (const row of data || []) {
-    if (row.status === 'cancelled') {
-      voidCount += 1;
-      continue;
-    }
+    if (row.status === 'cancelled') continue;
     completedCount += 1;
-    const amt = Math.round(Number(row.amount) || 0);
-    if (row.type === 'expense') {
-      totalExpense += amt;
-      expenseCount += 1;
-    } else {
-      totalIncome += amt;
-      incomeCount += 1;
-    }
+    const amt = Math.max(0, Math.round(Number(row.amount) || 0));
+    if (row.type === 'expense') totalExpense += amt;
+    else totalIncome += amt;
   }
 
-  const kpis = {
-    totalIncome,
-    totalExpense,
-    netCashFlow: totalIncome - totalExpense,
-    totalCount: (data || []).length,
-    completedCount,
-    voidCount,
-    incomeCount,
-    expenseCount,
-    incomeDeltaPct: null,
-    expenseDeltaPct: null,
-  };
+  // Same counting as calculateTransactionKpis: cancelled rows are not counted.
+  const kpis = ledgerKpis(completedCount, totalIncome, totalExpense);
 
   summaryKpiCache.set(sig, { kpis, fetchedAt: Date.now() });
   return kpis;

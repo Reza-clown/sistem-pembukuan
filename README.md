@@ -91,6 +91,8 @@ Data uji: 2026-08-01 s/d 2026-10-31 (460 baris produk-hari). MAE dan RMSE dalam 
 | Baseline roll_7 (rata-rata 7 hari) | 2.641 |  3.724 |  0.008 |
 | Baseline rata-rata hari yang sama  | 2.493 |  3.398 |  0.473 |
 
+**Rentang prediksi** (persentil 10%–90%, binomial negatif dengan k = 1.506 dari data validasi): penjualan aktual masuk rentang di 87.8% produk-hari data uji (rentang Poisson hanya 66.7%). Batas atas rentang ditampilkan di dashboard sebagai **saran stok**; menyiapkan sebanyak itu cukup di 88.9% produk-hari data uji.
+
 **Hyperparameter tuning** (12 kombinasi, dinilai dengan loss validasi poisson):
 
 |   units |   dropout |    lr |   val_loss |   val_mae |   epoch_terbaik |

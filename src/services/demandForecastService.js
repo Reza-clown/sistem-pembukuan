@@ -2,7 +2,13 @@ import { supabase } from '../lib/supabaseClient';
 import { mapTransactionFromDb } from '../lib/supabaseMappers';
 import { loadTfModel, ModelError } from '../lib/tfModel';
 import { dbState } from '../lib/workspaceSync';
-import { buildFeatures, dailyQtyByProduct, estimateNota, HISTORY_DAYS } from '../utils/demandForecast';
+import {
+  buildFeatures,
+  dailyQtyByProduct,
+  estimateNota,
+  HISTORY_DAYS,
+  nbQuantile,
+} from '../utils/demandForecast';
 import { getWibDateKey } from '../utils/transactionValidation';
 
 async function fetchRecentSales() {
@@ -44,16 +50,26 @@ export async function fetchDemandForecast() {
   if (!Array.from(predicted).every(Number.isFinite)) throw new ModelError('PREDICTION_FAILED');
 
   // soldToday updates live (the dashboard re-runs this on each transaction change); qty is fixed for the day.
-  const items = meta.products.map((name, i) => ({
-    name,
-    qty: Math.max(0, predicted[i]),
-    soldToday: totals[`${today}|${name.toLowerCase()}`] || 0,
-  }));
+  // low/high: the range real sales fell in on ~rangeCoverage of test days; absent if meta.json predates it.
+  const items = meta.products.map((name, i) => {
+    const qty = Math.max(0, predicted[i]);
+    return {
+      name,
+      qty,
+      soldToday: totals[`${today}|${name.toLowerCase()}`] || 0,
+      ...(meta.dispersion > 0 && {
+        low: nbQuantile(qty, meta.dispersion, meta.rangeQuantiles[0]),
+        high: nbQuantile(qty, meta.dispersion, meta.rangeQuantiles[1]),
+      }),
+    };
+  });
   const predictedUnits = items.reduce((sum, item) => sum + item.qty, 0);
 
   return {
     date: today,
     testMae: meta.testMae,
+    rangeCoverage: meta.rangeCoverage,
+    stockCoverage: meta.stockCoverage,
     hasHistory: Object.keys(totals).length > 0,
     items,
     nota: estimateNota(transactions, totals, getWibDateKey, today, predictedUnits),

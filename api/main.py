@@ -17,11 +17,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from inference import LayersModel, encode_review, forecast, review_error
+from inference import LayersModel, encode_review, forecast, nb_quantile, review_error
 from summary import GenAIError, ask_gemini, compute_metrics
 
 ENV_FILE = Path(__file__).resolve().parent / '.env'
-if ENV_FILE.exists():  # local dev; on a host, set real environment variables instead
+if ENV_FILE.exists():  # local dev, pada host, gunakan environment variables yang sudah disesuaikan
     for line in ENV_FILE.read_text().splitlines():
         key, sep, value = line.partition('=')
         if sep and not key.strip().startswith('#') and value.strip():
@@ -157,11 +157,21 @@ def predict_demand(req: DemandRequest):
     totals, pred = forecast(demand_model, [s.model_dump() for s in req.sales], day)
     if not np.isfinite(pred).all():
         return error('PREDICTION_FAILED', 500)
+    meta = demand_model.meta
+    items = []
+    for name, q in zip(meta['products'], pred):
+        qty = max(0.0, float(q))
+        item = {'name': name, 'qty': qty}
+        if meta.get('dispersion', 0) > 0:  # meta.json from before the range was added has none
+            item['low'], item['high'] = (nb_quantile(qty, meta['dispersion'], rq) for rq in meta['rangeQuantiles'])
+        items.append(item)
     return {
         'date': day.isoformat(),
-        'testMae': demand_model.meta['testMae'],
+        'testMae': meta['testMae'],
+        'rangeCoverage': meta.get('rangeCoverage'),
+        'stockCoverage': meta.get('stockCoverage'),
         'hasHistory': bool(totals),
-        'items': [{'name': n, 'qty': max(0.0, float(q))} for n, q in zip(demand_model.meta['products'], pred)],
+        'items': items,
     }
 
 
@@ -195,6 +205,6 @@ def smart_summary(req: SummaryRequest, authorization: Optional[str] = Header(Non
     try:
         text, model = ask_gemini(metrics)
     except GenAIError as e:
-        # The numbers are still correct without the LLM, so the UI can show them.
+        # data angka masih benar tanpa LLM, jadi UI masih bisa memunculkan metriknya
         return error(e.code, e.status, metrics=metrics)
     return {'period': req.period, 'summary': text, 'model': model, 'metrics': metrics}

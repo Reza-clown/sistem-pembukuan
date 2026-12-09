@@ -48,6 +48,23 @@ export function estimateNota(transactions, totals, toDateKey, today, predictedUn
   return { predicted, today: todayNota };
 }
 
+/**
+ * Smallest n with P(X <= n) >= q, X ~ negative binomial with this mean and dispersion k
+ * (variance = mean + mean^2 / k). Same as scipy.stats.nbinom(k, k / (k + mean)).ppf(q) in modelling.ipynb.
+ */
+export function nbQuantile(mean, k, q) {
+  const p = k / (k + mean);
+  let pmf = p ** k;
+  let cdf = pmf;
+  let n = 0;
+  while (cdf < q && n < 10_000) {
+    pmf *= ((n + k) / (n + 1)) * (1 - p);
+    n += 1;
+    cdf += pmf;
+  }
+  return n;
+}
+
 /** One feature row per meta.products entry, predicting `dateKey` from the days before it. */
 export function buildFeatures(meta, totals, dateKey) {
   const date = new Date(`${dateKey}T00:00:00Z`);

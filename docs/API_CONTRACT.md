@@ -27,11 +27,15 @@ Kalau notebook mengubah fitur atau format, kontrak ini, test di `src/utils/*.tes
   "products": ["Brownies", "Eggroll", "Kecimpring", "Opak", "Stik"],
   "mean": [3.1, 3.1, 3.1, 3.1],
   "std": [2.4, 2.4, 2.4, 2.4],
-  "testMae": 1.6
+  "testMae": 1.6,
+  "dispersion": 1.5,
+  "rangeQuantiles": [0.1, 0.9],
+  "rangeCoverage": 0.88,
+  "stockCoverage": 0.89
 }
 ```
 
-`products` urut abjad dan menentukan urutan one-hot produk. `mean`/`std` untuk `[lag_1, lag_7, lag_14, roll_7]`. Angka di atas hanya contoh bentuk; nilai asli ditulis notebook.
+`products` urut abjad dan menentukan urutan one-hot produk. `mean`/`std` untuk `[lag_1, lag_7, lag_14, roll_7]`. `dispersion` = `k` binomial negatif (varians = rata-rata + rata-rata² / k), `rangeQuantiles` = persentil bawah dan atas rentang, `rangeCoverage` = porsi produk-hari data uji yang masuk rentang, `stockCoverage` = porsi produk-hari data uji yang penjualannya tidak melebihi batas atas (saran stok cukup). Angka di atas hanya contoh bentuk; nilai asli ditulis notebook.
 
 **Input model:** tensor `float32 [n, 18]`, satu baris per produk:
 
@@ -72,12 +76,16 @@ Response (resolve):
 {
   "date": "2026-12-05",
   "testMae": 1.6,
+  "rangeCoverage": 0.88,
+  "stockCoverage": 0.89,
   "hasHistory": true,
-  "items": [{ "name": "Brownies", "qty": 3.4 }]
+  "items": [{ "name": "Brownies", "qty": 3.4, "low": 0, "high": 8 }]
 }
 ```
 
 `hasHistory: false` berarti tidak ada penjualan dalam 14 hari terakhir. Prediksi tetap dikembalikan, tetapi UI memberi peringatan.
+
+`low`/`high` = rentang unit terjual (persentil `rangeQuantiles` binomial negatif dengan rata-rata `qty` dan `k = dispersion`). `high` dipakai UI sebagai saran stok. Keduanya tidak ada kalau `meta.json` belum punya `dispersion`.
 
 ### `predictSentiment(text)` → `src/services/sentimentService.js`
 

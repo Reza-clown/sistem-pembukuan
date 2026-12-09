@@ -1,9 +1,9 @@
-"""Runs the two exported models (public/model/*) with numpy.
+"""Menjalankan dua model hasil ekspor (public/model/*) pakai numpy.
 
-The notebooks export each model as TF.js layers-model files (model.json + weights .bin).
-Both models are small stacks of Dense/Embedding layers, so the forward pass is done here
-with numpy instead of loading TensorFlow (~600 MB) on the server. test_api.py checks the
-results against the predictions Python/Keras wrote to src/utils/*.fixture.json.
+Notebook menyimpan tiap model dalam format TF.js layers-model (model.json + file bobot .bin).
+Dua-duanya cuma tumpukan kecil layer Dense/Embedding, sehingga forward pass-nya dihitung langsung
+dengan numpy, tanpa perlu memuat TensorFlow (~600 MB) di server. test_api.py mencocokkan
+hasilnya dengan prediksi Python/Keras yang disimpan di src/utils/*.fixture.json.
 """
 import json
 import math
@@ -22,7 +22,7 @@ ACTIVATIONS = {
 
 
 class LayersModel:
-    """Forward pass for a Sequential model saved by ml_utils.save_tfjs_layers_model."""
+    """Forward pass untuk model Sequential yang disimpan lewat ml_utils.save_tfjs_layers_model."""
 
     def __init__(self, model_dir):
         model_dir = Path(model_dir)
@@ -43,7 +43,7 @@ class LayersModel:
         for layer in spec['modelTopology']['config']['layers']:
             kind, cfg = layer['class_name'], layer['config']
             name = cfg['name']
-            if kind in ('InputLayer', 'Dropout'):  # dropout is off at inference
+            if kind in ('InputLayer', 'Dropout'):  # dropout tidak aktif saat inferensi
                 continue
             if kind == 'Dense':
                 kernel, bias, act = weights[f'{name}/kernel'], weights[f'{name}/bias'], ACTIVATIONS[cfg['activation']]
@@ -62,10 +62,10 @@ class LayersModel:
         return x
 
 
-# ---------- demand forecast (mirrors build_X in ml/modelling.ipynb and src/utils/demandForecast.js)
+# ---------- prediksi penjualan (sama dengan build_X di ml/modelling.ipynb dan src/utils/demandForecast.js)
 
 def daily_totals(sales):
-    """sales: iterable of {date, product, qty} -> {'YYYY-MM-DD|product': units}."""
+    """sales: daftar {date, product, qty} -> {'YYYY-MM-DD|produk': jumlah unit}."""
     totals = {}
     for s in sales:
         key = f"{s['date']}|{s['product'].strip().lower()}"
@@ -88,13 +88,28 @@ def demand_features(meta, totals, day):
     return np.array(rows, dtype='float32')
 
 
+def nb_quantile(mean, k, q):
+    """n terkecil yang memenuhi P(X <= n) >= q, dengan X ~ binomial negatif (variansi = mean + mean^2 / k).
+
+    Loop-nya sama dengan nbQuantile di src/utils/demandForecast.js; hasilnya sama dengan scipy nbinom(k, k / (k + mean)).ppf(q).
+    """
+    p = k / (k + mean)
+    pmf = cdf = p ** k
+    n = 0
+    while cdf < q and n < 10_000:
+        pmf *= (n + k) / (n + 1) * (1 - p)
+        n += 1
+        cdf += pmf
+    return n
+
+
 def forecast(model, sales, day: date):
     totals = daily_totals(sales)
     pred = model.predict(demand_features(model.meta, totals, day)).ravel()
     return totals, pred
 
 
-# ---------- sentiment (mirrors tokenize/encode in ml/sentimen.ipynb and src/utils/sentiment.js)
+# ---------- sentimen (sama dengan tokenize/encode di ml/sentimen.ipynb dan src/utils/sentiment.js)
 
 MAX_REVIEW_CHARS = 1000
 
@@ -104,7 +119,7 @@ def tokenize(text):
 
 
 def review_error(text):
-    """Same rules and codes as validateReview in src/utils/sentiment.js."""
+    """Aturan dan kode error-nya sama dengan validateReview di src/utils/sentiment.js."""
     if not text.strip():
         return 'INPUT_EMPTY'
     if len(text) > MAX_REVIEW_CHARS:
@@ -115,7 +130,7 @@ def review_error(text):
 
 
 def join_negations(words, negators):
-    """Glues each negation word to the next word ("tidak enak" -> "tidak_enak"), like the notebook."""
+    """Menyambung kata negasi dengan kata sesudahnya ("tidak enak" -> "tidak_enak"), sama seperti di notebook."""
     out = []
     for w in words:
         if out and out[-1] in negators:

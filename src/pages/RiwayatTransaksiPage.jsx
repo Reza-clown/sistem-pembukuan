@@ -47,6 +47,7 @@ import {
 import {
   calculateTransactionKpis,
   getPeriodDropdownOptions,
+  ledgerKpisFromDashboard,
 } from '../utils/transactionFilters';
 import { getWibDateKey } from '../utils/transactionValidation';
 import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
@@ -199,22 +200,7 @@ export default function RiwayatTransaksiPage({
   });
   const [serverKpis, setServerKpis] = useState(() => {
     const cachedDash = getCachedDashboardAnalytics('all')?.data?.kpi;
-    if (cachedDash) {
-      return {
-        totalIncome: cachedDash.totalIncome || 0,
-        totalExpense: cachedDash.totalExpense || 0,
-        netCashFlow: (cachedDash.totalIncome || 0) - (cachedDash.totalExpense || 0),
-        totalCount: cachedDash.totalTrxCount || 0,
-        completedCount:
-          (cachedDash.totalTrxCount || 0) - (cachedDash.pendingTrxCount || 0),
-        voidCount: 0,
-        incomeCount: cachedDash.incomeTrxCount || 0,
-        expenseCount: cachedDash.expenseTrxCount || 0,
-        incomeDeltaPct: cachedDash.previous?.incomeChangePercent ?? null,
-        expenseDeltaPct: null,
-      };
-    }
-    return null;
+    return cachedDash ? ledgerKpisFromDashboard(cachedDash) : null;
   });
   const [customCategories] = useState(() => getCustomCategories());
   const [referenceDate] = useState(() => new Date());
@@ -288,23 +274,9 @@ export default function RiwayatTransaksiPage({
       period !== 'custom';
 
     const kpiPromise = canUseRpcKpi
-      ? fetchDashboardAnalytics({ period }).then((analytics) => {
-          const k = analytics?.kpi;
-          if (!k) return null;
-          return {
-            totalIncome: k.totalIncome || 0,
-            totalExpense: k.totalExpense || 0,
-            netCashFlow: (k.totalIncome || 0) - (k.totalExpense || 0),
-            totalCount: k.totalTrxCount || 0,
-            completedCount:
-              (k.totalTrxCount || 0) - (k.pendingTrxCount || 0),
-            voidCount: 0,
-            incomeCount: k.incomeTrxCount || 0,
-            expenseCount: k.expenseTrxCount || 0,
-            incomeDeltaPct: k.previous?.incomeChangePercent ?? null,
-            expenseDeltaPct: null,
-          };
-        })
+      ? fetchDashboardAnalytics({ period }).then((analytics) =>
+          analytics?.kpi ? ledgerKpisFromDashboard(analytics.kpi) : null,
+        )
       : fetchFilteredTransactionKpis(activeFilters);
 
     Promise.all([
@@ -377,23 +349,9 @@ export default function RiwayatTransaksiPage({
       const [pageRes, kpiRes] = await Promise.all([
         fetchPaginatedTransactions({ ...activeFilters, page, pageSize }, { force: true }),
         canUseRpcKpi
-          ? fetchDashboardAnalytics({ period, force: true }).then((analytics) => {
-              const k = analytics?.kpi;
-              if (!k) return null;
-              return {
-                totalIncome: k.totalIncome || 0,
-                totalExpense: k.totalExpense || 0,
-                netCashFlow: (k.totalIncome || 0) - (k.totalExpense || 0),
-                totalCount: k.totalTrxCount || 0,
-                completedCount:
-                  (k.totalTrxCount || 0) - (k.pendingTrxCount || 0),
-                voidCount: 0,
-                incomeCount: k.incomeTrxCount || 0,
-                expenseCount: k.expenseTrxCount || 0,
-                incomeDeltaPct: k.previous?.incomeChangePercent ?? null,
-                expenseDeltaPct: null,
-              };
-            })
+          ? fetchDashboardAnalytics({ period, force: true }).then((analytics) =>
+              analytics?.kpi ? ledgerKpisFromDashboard(analytics.kpi) : null,
+            )
           : fetchFilteredTransactionKpis(activeFilters, { force: true }),
       ]);
       setTransactions(pageRes.rows || []);

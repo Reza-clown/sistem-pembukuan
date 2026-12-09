@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { addDays, buildFeatures, dailyQtyByProduct, estimateNota } from './demandForecast.js';
+import { addDays, buildFeatures, dailyQtyByProduct, estimateNota, nbQuantile } from './demandForecast.js';
 
 test('estimateNota scales predicted units by past units per receipt and counts today', () => {
   const sale = (date, qty, extra = {}) => ({
@@ -53,6 +53,20 @@ test('buildFeatures matches build_X from the notebook', { skip: notExported }, (
   X.forEach((row, i) =>
     row.forEach((v, j) => assert.ok(Math.abs(v - fixture.X[i][j]) < 1e-4, `X[${i}][${j}]: ${v} vs ${fixture.X[i][j]}`)),
   );
+});
+
+test('nbQuantile: zero mean gives 0, range widens with the mean', () => {
+  assert.equal(nbQuantile(0, 1.5, 0.9), 0);
+  assert.ok(nbQuantile(2, 1.5, 0.1) <= nbQuantile(2, 1.5, 0.9));
+  assert.ok(nbQuantile(10, 1.5, 0.9) > nbQuantile(2, 1.5, 0.9));
+});
+
+test('nbQuantile range matches scipy nbinom.ppf from the notebook', { skip: notExported }, () => {
+  const fixture = JSON.parse(readFileSync(fixtureUrl, 'utf8'));
+  const meta = JSON.parse(readFileSync(metaUrl, 'utf8'));
+  const [qLow, qHigh] = meta.rangeQuantiles;
+  const range = fixture.pred.map((p) => [nbQuantile(p, meta.dispersion, qLow), nbQuantile(p, meta.dispersion, qHigh)]);
+  assert.deepEqual(range, fixture.range);
 });
 
 test('exported TF.js model predicts what Python predicted', { skip: notExported }, async () => {

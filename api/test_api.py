@@ -47,6 +47,10 @@ def test_demand_endpoint_matches_notebook():
     body = r.json()
     assert body['hasHistory'] is True
     np.testing.assert_allclose([i['qty'] for i in body['items']], np.maximum(fx['pred'], 0), atol=1e-4)
+    # same range as scipy nbinom.ppf in the notebook
+    assert [[i['low'], i['high']] for i in body['items']] == fx['range']
+    assert body['rangeCoverage'] == main.demand_model.meta['rangeCoverage']
+    assert body['stockCoverage'] == main.demand_model.meta['stockCoverage']
 
 
 def test_sentiment_matches_notebook():

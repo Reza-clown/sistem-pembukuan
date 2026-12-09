@@ -1,4 +1,4 @@
-import { getWibDateParts } from './transactionValidation';
+import { getWibDateParts } from './transactionValidation.js';
 
 const MONTHS_SHORT_ID = [
   'Jan',
@@ -460,6 +460,14 @@ function summarizeActiveLedger(items) {
     }
   }
 
+  return ledgerKpis(totalCount, incomeTotal, expenseTotal);
+}
+
+/**
+ * The KPI shape TransactionSummaryCards reads. Server totals (RPC or Supabase query) must go
+ * through this too, or the cards get undefined fields and show Rp 0.
+ */
+export function ledgerKpis(totalCount, incomeTotal, expenseTotal, incomeChangePct = null) {
   const netSurplus = incomeTotal - expenseTotal;
   const marginPercent =
     incomeTotal > 0
@@ -472,7 +480,20 @@ function summarizeActiveLedger(items) {
     expenseTotal,
     netSurplus,
     marginPercent,
+    countChangePct: null,
+    incomeChangePct,
+    expenseChangePct: null,
   };
+}
+
+/** Dashboard RPC kpi (totalIncome, totalTrxCount, ...) -> ledgerKpis shape. */
+export function ledgerKpisFromDashboard(k) {
+  return ledgerKpis(
+    k.totalTrxCount || 0,
+    k.totalIncome || 0,
+    k.totalExpense || 0,
+    k.previous?.incomeChangePercent ?? null,
+  );
 }
 
 function computeDeltaPercent(currentValue, previousValue) {

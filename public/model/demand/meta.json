@@ -18,5 +18,12 @@
     4.2857585600099695,
     2.5841377748166936
   ],
-  "testMae": 2.397
+  "testMae": 2.397,
+  "dispersion": 1.505555510520935,
+  "rangeQuantiles": [
+    0.1,
+    0.9
+  ],
+  "rangeCoverage": 0.878,
+  "stockCoverage": 0.889
 }
