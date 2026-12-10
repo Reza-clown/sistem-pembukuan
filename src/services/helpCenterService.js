@@ -21,7 +21,6 @@ import {
   validateTicketReply,
 } from '../utils/helpCenterValidation';
 import { resolveStockStatus } from '../utils/inventoryCalculations';
-import { computeTodayScheduleSummary } from '../utils/outletSettingsValidation';
 import { getShiftConfig } from './cashRegisterService';
 import { getInventoryItems } from './inventoryService';
 import { getOutletSettings } from './outletSettingsService';
@@ -545,24 +544,16 @@ export function runOutletDiagnostics(lang = 'ID') {
   const nowIso = getCurrentIsoNowWib();
 
   const settings = getOutletSettings();
-  const schedule = computeTodayScheduleSummary(
-    settings.profile.operationalStatus,
-    settings.operatingHours,
-    lang,
-  );
   const shiftConfig = getShiftConfig();
   const transactions = getRecentTransactions();
   const users = getAccessControlUsers();
   const inventoryItems = getInventoryItems();
 
   const hasCompleteIdentity =
-    String(settings.profile.name || '').trim().length >= 3 &&
+    String(settings.profile.name || '').trim().length >= 2 &&
     String(settings.profile.phone || '').trim().length >= 9 &&
-    String(settings.profile.address || '').trim().length >= 10;
-  const outletStatus =
-    !hasCompleteIdentity || settings.profile.operationalStatus === 'temp_closed'
-      ? 'warn'
-      : 'ok';
+    String(settings.profile.address || '').trim().length >= 5;
+  const outletStatus = !hasCompleteIdentity ? 'warn' : 'ok';
 
   const drawers = Array.isArray(settings.pos.drawers) ? settings.pos.drawers : [];
   const pendingTrxCount = transactions.filter((t) => t.status === 'pending').length;
@@ -572,10 +563,13 @@ export function runOutletDiagnostics(lang = 'ID') {
   const posStatus =
     drawers.length === 0 ? 'error' : pendingTrxCount > 0 ? 'warn' : 'ok';
 
-  const shuSum =
-    Math.round(Number(settings.bookkeeping.shuReservePct || 0)) +
-    Math.round(Number(settings.bookkeeping.shuDistributionPct || 0));
-  const bookkeepingStatus = shuSum !== 100 ? 'error' : 'ok';
+  const monthlyTargetVal = Number(
+    settings.bookkeeping?.monthlyRevenueTarget ??
+      settings.bookkeeping?.dailyRevenueTarget ??
+      0,
+  );
+  const marginTargetVal = Number(settings.bookkeeping?.netMarginTargetPct ?? 32);
+  const bookkeepingStatus = marginTargetVal >= 1 && marginTargetVal <= 100 ? 'ok' : 'warn';
 
   const activeUsers = users.filter((m) => m.status === 'active');
   const emailConfiguredCount = activeUsers.filter(
@@ -599,10 +593,10 @@ export function runOutletDiagnostics(lang = 'ID') {
     {
       id: 'outlet_identity',
       status: outletStatus,
-      title: isId
-        ? 'Profil Toko & Jadwal Operasional'
-        : 'Store Profile & Operating Schedule',
-      detail: `${settings.profile.displayName} (${settings.profile.code}): ${schedule.statusBadge} (${schedule.detailText}).`,
+      title: isId ? 'Profil Toko' : 'Store Profile',
+      detail: settings.profile.openingHoursText
+        ? `${settings.profile.displayName || settings.profile.name} — ${settings.profile.openingHoursText}.`
+        : `${settings.profile.displayName || settings.profile.name} (${settings.profile.phone || '-'}).`,
       actionLabel: isId ? 'Buka Profil Toko' : 'Open Store Profile',
       actionRoute: '/pengaturan-gerai',
       actionState: { initialTab: 'profile' },
@@ -628,11 +622,11 @@ export function runOutletDiagnostics(lang = 'ID') {
     {
       id: 'target_bookkeeping',
       status: bookkeepingStatus,
-      title: isId ? 'Target Usaha & Rasio SHU' : 'Store Targets & SHU Split',
+      title: isId ? 'Target Usaha Toko' : 'Store Business Targets',
       detail: isId
-        ? `Target omzet harian ${formatRupiah(settings.bookkeeping.dailyRevenueTarget || 0, true)}, rasio SHU ${settings.bookkeeping.shuReservePct}% / ${settings.bookkeeping.shuDistributionPct}% (total ${shuSum}%).`
-        : `Daily revenue target ${formatRupiah(settings.bookkeeping.dailyRevenueTarget || 0, true)}, SHU split ${settings.bookkeeping.shuReservePct}% / ${settings.bookkeeping.shuDistributionPct}% (total ${shuSum}%).`,
-      actionLabel: isId ? 'Atur Target & Pembukuan' : 'Configure Targets & SHU',
+        ? `Target omzet bulanan ${formatRupiah(monthlyTargetVal, true)}, target margin bersih ${marginTargetVal}%.`
+        : `Monthly revenue target ${formatRupiah(monthlyTargetVal, true)}, net margin target ${marginTargetVal}%.`,
+      actionLabel: isId ? 'Atur Target Usaha' : 'Configure Business Targets',
       actionRoute: '/pengaturan-gerai',
       actionState: { initialTab: 'tax_finance' },
     },

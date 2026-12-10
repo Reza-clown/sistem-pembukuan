@@ -6,17 +6,16 @@ import {
   Bell,
   CheckCircle2,
   FolderOpen,
-  Landmark,
   Loader2,
   Receipt,
   RefreshCw,
   Save,
   SlidersHorizontal,
   Store,
+  Target,
   X,
 } from 'lucide-react';
 import DashboardLayout from '../components/layout/DashboardLayout';
-import SingleOutletBadge from '../components/layout/SingleOutletBadge';
 import InventoryModalShell from '../components/inventory/InventoryModalShell';
 import OutletProfileSection from '../components/settings/OutletProfileSection';
 import PosReceiptSection from '../components/settings/PosReceiptSection';
@@ -32,12 +31,8 @@ import {
   SETTINGS_FIELD_ID_MAPS,
 } from '../constants/outletSettingsData';
 import {
-  exportLocalBackupSnapshot,
   fetchOutletSettings,
   getOutletSettings,
-  getOutletSettingsAuditLogs,
-  resetOutletSettingsToDefault,
-  restoreLocalBackupSnapshot,
   saveHardwareAndAlertsSettings,
   saveOutletProfileAndHours,
   saveOwnerAndSystemSettings,
@@ -45,6 +40,13 @@ import {
   saveTaxAndBookkeepingSettings,
   sendTestOutletNotification,
 } from '../services/outletSettingsService';
+import {
+  downloadImportTemplateXlsx,
+  exportFullBackupXlsx,
+  fetchBackupOverviewCounts,
+  importBackupToDatabase,
+} from '../services/backupService';
+import { normalizeRoleKey } from '../constants/permissions';
 import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
 import { fetchLatestDashboardTransactions } from '../services/dashboardService';
 import { useAuth } from '../context/authStore';
@@ -56,7 +58,6 @@ import {
   markSharedNotificationRead,
 } from '../services/transactionService';
 import {
-  computeTodayScheduleSummary,
   validateHardwareAndAlerts,
   validateOwnerAndSystem,
   validatePosAndReceipt,
@@ -67,27 +68,23 @@ import {
 const TAB_ICON_MAP = {
   Store,
   Receipt,
-  Landmark,
+  Target,
   Bell,
   SlidersHorizontal,
 };
 
 function SettingsPageSkeleton({ label }) {
   return (
-    <div
-      aria-busy="true"
-      aria-label={label}
-      className="grid grid-cols-1 gap-6 lg:grid-cols-12"
-    >
-      <div className="space-y-2 lg:col-span-3">
+    <div aria-busy="true" aria-label={label} className="space-y-5">
+      <div className="flex flex-wrap gap-2 rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-2">
         {Array.from({ length: 5 }).map((_, idx) => (
           <div
             key={idx}
-            className="h-16 animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-3.5"
+            className="h-10 w-36 animate-pulse rounded-xl bg-[var(--app-surface-secondary)]"
           />
         ))}
       </div>
-      <div className="space-y-6 lg:col-span-9">
+      <div className="space-y-5">
         <div className="h-[360px] animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-6" />
         <div className="h-[260px] animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-6" />
       </div>
@@ -97,23 +94,51 @@ function SettingsPageSkeleton({ label }) {
 
 function isTabDirtyCheck(tabId, draftSettings, savedSettings) {
   if (tabId === 'profile') {
+    const dp = draftSettings.profile || {};
+    const sp = savedSettings.profile || {};
     return (
-      JSON.stringify(draftSettings.profile) !== JSON.stringify(savedSettings.profile) ||
-      JSON.stringify(draftSettings.operatingHours) !==
-        JSON.stringify(savedSettings.operatingHours)
+      String(dp.name ?? '') !== String(sp.name ?? '') ||
+      String(dp.phone ?? '') !== String(sp.phone ?? '') ||
+      String(dp.instagram ?? '') !== String(sp.instagram ?? '') ||
+      String(dp.openingHoursText ?? '') !== String(sp.openingHoursText ?? '') ||
+      String(dp.address ?? '') !== String(sp.address ?? '')
     );
   }
   if (tabId === 'pos_receipt') {
+    const dp = draftSettings.pos || {};
+    const sp = savedSettings.pos || {};
+    const dr = draftSettings.receipt || {};
+    const sr = savedSettings.receipt || {};
+    const dd = draftSettings.discount || {};
+    const sd = savedSettings.discount || {};
     return (
-      JSON.stringify(draftSettings.pos) !== JSON.stringify(savedSettings.pos) ||
-      JSON.stringify(draftSettings.receipt) !== JSON.stringify(savedSettings.receipt) ||
-      JSON.stringify(draftSettings.discount) !== JSON.stringify(savedSettings.discount)
+      Number(dp.defaultOpeningCash ?? 0) !== Number(sp.defaultOpeningCash ?? 0) ||
+      Boolean(dp.autoDeductRecipeStock !== false) !==
+        Boolean(sp.autoDeductRecipeStock !== false) ||
+      Boolean(dd.enabled !== false) !== Boolean(sd.enabled !== false) ||
+      Boolean(dd.allowCashierManual !== false) !==
+        Boolean(sd.allowCashierManual !== false) ||
+      String(dd.cashierMaxPercent ?? '') !== String(sd.cashierMaxPercent ?? '') ||
+      String(dr.paperWidth || '80mm') !== String(sr.paperWidth || '80mm') ||
+      Boolean(dr.autoPrintOnSave) !== Boolean(sr.autoPrintOnSave) ||
+      String(dr.footerNote ?? '') !== String(sr.footerNote ?? '')
     );
   }
   if (tabId === 'tax_finance') {
+    const draftTarget = Number(
+      draftSettings.bookkeeping?.monthlyRevenueTarget ??
+        draftSettings.bookkeeping?.dailyRevenueTarget ??
+        0,
+    );
+    const savedTarget = Number(
+      savedSettings.bookkeeping?.monthlyRevenueTarget ??
+        savedSettings.bookkeeping?.dailyRevenueTarget ??
+        0,
+    );
     return (
-      JSON.stringify(draftSettings.bookkeeping) !==
-      JSON.stringify(savedSettings.bookkeeping)
+      draftTarget !== savedTarget ||
+      String(draftSettings.bookkeeping?.netMarginTargetPct ?? '') !==
+        String(savedSettings.bookkeeping?.netMarginTargetPct ?? '')
     );
   }
   if (tabId === 'hardware_alerts') {
@@ -123,12 +148,7 @@ function isTabDirtyCheck(tabId, draftSettings, savedSettings) {
         JSON.stringify(savedSettings.notifications)
     );
   }
-  return (
-    JSON.stringify(draftSettings.owner) !== JSON.stringify(savedSettings.owner) ||
-    draftSettings.system.currencyWithSpace !== savedSettings.system.currencyWithSpace ||
-    draftSettings.system.sessionIdleTimeoutMin !==
-      savedSettings.system.sessionIdleTimeoutMin
-  );
+  return JSON.stringify(draftSettings.owner) !== JSON.stringify(savedSettings.owner);
 }
 
 export default function PengaturanGeraiPage({
@@ -141,8 +161,11 @@ export default function PengaturanGeraiPage({
   const location = useLocation();
   const {
     userIdentity,
+    session,
     permissions: authPermissions,
   } = useAuth();
+  const isOwnerRole =
+    normalizeRoleKey(userIdentity?.roleId || session?.role) === 'owner';
   const canUpdateSettings = authPermissions ? Boolean(authPermissions.update) : true;
   const isId = lang === 'ID';
   const shellCopy = DASHBOARD_COPY[lang] || DASHBOARD_COPY.ID;
@@ -159,7 +182,7 @@ export default function PengaturanGeraiPage({
 
   const [savedSettings, setSavedSettings] = useState(() => getOutletSettings());
   const [draftSettings, setDraftSettings] = useState(() => getOutletSettings());
-  const [auditLogs, setAuditLogs] = useState(() => getOutletSettingsAuditLogs());
+  const [backupOverview, setBackupOverview] = useState(null);
 
   const activeActorName = userIdentity?.name || getActiveActorName();
   const [posTransactions, setPosTransactions] = useState(() =>
@@ -198,7 +221,6 @@ export default function PengaturanGeraiPage({
       ) {
         setDraftSettings(nextSettings);
       }
-      setAuditLogs(getOutletSettingsAuditLogs());
       setPosTransactions(getRecentTransactions());
       setNotifications(getSharedNotifications());
     };
@@ -216,7 +238,6 @@ export default function PengaturanGeraiPage({
         const freshSettings = getOutletSettings();
         setSavedSettings(freshSettings);
         setDraftSettings(freshSettings);
-        setAuditLogs(getOutletSettingsAuditLogs());
         setPosTransactions(getRecentTransactions());
         setNotifications(getSharedNotifications());
       })
@@ -261,11 +282,7 @@ export default function PengaturanGeraiPage({
   const validateSection = useCallback(
     (tabId, currentDraft = draftSettings) => {
       if (tabId === 'profile') {
-        return validateProfileAndHours(
-          currentDraft.profile,
-          currentDraft.operatingHours,
-          lang,
-        );
+        return validateProfileAndHours(currentDraft.profile, lang);
       }
       if (tabId === 'pos_receipt') {
         return validatePosAndReceipt(
@@ -301,7 +318,6 @@ export default function PengaturanGeraiPage({
       const freshSettings = getOutletSettings();
       setSavedSettings(freshSettings);
       setDraftSettings(freshSettings);
-      setAuditLogs(getOutletSettingsAuditLogs());
       setFieldErrors({});
       setUiState('ready');
     }, 180);
@@ -325,10 +341,7 @@ export default function PengaturanGeraiPage({
       let res;
       if (tabToSave === 'profile') {
         res = await saveOutletProfileAndHours(
-          {
-            profile: draftSettings.profile,
-            operatingHours: draftSettings.operatingHours,
-          },
+          { profile: draftSettings.profile },
           actor,
           lang,
         );
@@ -370,7 +383,6 @@ export default function PengaturanGeraiPage({
 
       setSavedSettings(res.settings);
       setDraftSettings(res.settings);
-      setAuditLogs(res.auditLogs);
 
       const tabMeta = OUTLET_SETTINGS_TABS.find((t) => t.id === tabToSave);
       showToast(
@@ -401,7 +413,6 @@ export default function PengaturanGeraiPage({
         return {
           ...prev,
           profile: { ...savedSettings.profile },
-          operatingHours: { ...savedSettings.operatingHours },
         };
       }
       if (tabToReset === 'pos_receipt') {
@@ -466,7 +477,6 @@ export default function PengaturanGeraiPage({
   const handleSendTestNotification = async () => {
     const res = await sendTestOutletNotification(activeActorName, lang);
     setNotifications(res.notifications);
-    setAuditLogs(res.auditLogs);
     showToast(
       isId
         ? 'Tes notifikasi real-time telah dikirim ke lonceng Topbar.'
@@ -474,45 +484,77 @@ export default function PengaturanGeraiPage({
     );
   };
 
-  const handleExportBackup = () => {
-    const res = exportLocalBackupSnapshot(activeActorName);
-    setAuditLogs(res.auditLogs);
-    showToast(
-      isId
-        ? `Backup berhasil diunduh (${res.keyCount} modul -> ${res.filename}).`
-        : `Backup downloaded (${res.keyCount} modules -> ${res.filename}).`,
-    );
-  };
+  const refreshBackupOverview = useCallback(() => {
+    if (!isOwnerRole) return;
+    void fetchBackupOverviewCounts()
+      .then((counts) => setBackupOverview(counts))
+      .catch(() => {});
+  }, [isOwnerRole]);
 
-  const handleRestoreBackup = async (parsedJson) => {
-    const res = await restoreLocalBackupSnapshot(
-      parsedJson,
-      activeActorName,
+  useEffect(() => {
+    if (activeTab === 'system_backup' && isOwnerRole) {
+      refreshBackupOverview();
+    }
+  }, [activeTab, isOwnerRole, refreshBackupOverview]);
+
+  const handleExportBackup = async (onProgress) => {
+    const res = await exportFullBackupXlsx({
+      actorName: activeActorName,
       lang,
-    );
-    setSavedSettings(res.settings);
-    setDraftSettings(res.settings);
-    setAuditLogs(res.auditLogs);
-    setLang(res.settings.system.lang);
-    setDarkMode(res.settings.system.darkMode);
-    setFieldErrors({});
+      onProgress,
+    });
+    setBackupOverview({
+      transactions: res.counts.transactions,
+      menus: res.counts.menus,
+      ingredients: res.counts.ingredients,
+      lastBackupAt: res.exportedAt,
+    });
     showToast(
       isId
-        ? `Pemulihan selesai: ${res.restoredKeyCount} modul data dipulihkan.`
-        : `Restore completed: ${res.restoredKeyCount} data modules applied.`,
+        ? `Backup Excel berhasil diunduh (${res.filename}).`
+        : `Excel backup downloaded (${res.filename}).`,
     );
   };
 
-  const handleResetDefaults = async () => {
-    const res = await resetOutletSettingsToDefault(activeActorName);
-    setSavedSettings(res.settings);
-    setDraftSettings(res.settings);
-    setAuditLogs(res.auditLogs);
+  const handleDownloadTemplate = async () => {
+    try {
+      const res = await downloadImportTemplateXlsx();
+      showToast(
+        isId
+          ? `Template Excel diunduh (${res.filename}).`
+          : `Excel template downloaded (${res.filename}).`,
+      );
+    } catch (err) {
+      showToast(
+        err?.message ||
+          (isId ? 'Gagal mengunduh template Excel.' : 'Failed to download Excel template.'),
+        'error',
+      );
+    }
+  };
+
+  const handleRestoreBackup = async (parsedBackup, options = {}) => {
+    const res = await importBackupToDatabase(parsedBackup, {
+      mode: options.mode || 'merge',
+      selectedModules: options.selectedModules,
+      actorName: activeActorName,
+      lang,
+      onProgress: options.onProgress,
+    });
+    if (res.settings) {
+      setSavedSettings(res.settings);
+      setDraftSettings(res.settings);
+      if (res.settings.system?.lang) setLang(res.settings.system.lang);
+      if (res.settings.system?.darkMode !== undefined) {
+        setDarkMode(res.settings.system.darkMode);
+      }
+    }
     setFieldErrors({});
+    refreshBackupOverview();
     showToast(
       isId
-        ? 'Pengaturan toko dikembalikan ke standar awal Khas Cepu.'
-        : 'Store settings reset to Khas Cepu baseline.',
+        ? `Berhasil memulihkan ${res.summaryText}.`
+        : `Successfully restored ${res.summaryText}.`,
     );
   };
 
@@ -530,8 +572,8 @@ export default function PengaturanGeraiPage({
     setUiState('ready');
     showToast(
       isId
-        ? 'Konfigurasi standar Toko Produksi Khas Cepu diterapkan.'
-        : 'Khas Cepu Production Store baseline applied.',
+        ? 'Konfigurasi standar PumpkinutFood Khas Cepu diterapkan.'
+        : 'PumpkinutFood Khas Cepu baseline applied.',
     );
   };
 
@@ -584,30 +626,6 @@ export default function PengaturanGeraiPage({
     [posTransactions, savedSettings.owner.name],
   );
 
-  const scheduleSummary = useMemo(
-    () =>
-      computeTodayScheduleSummary(
-        draftSettings.profile.operationalStatus,
-        draftSettings.operatingHours,
-        lang,
-      ),
-    [draftSettings.profile.operationalStatus, draftSettings.operatingHours, lang],
-  );
-
-  const statusPillTone =
-    scheduleSummary.tone === 'rose'
-      ? 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
-      : scheduleSummary.tone === 'amber'
-        ? 'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]'
-        : 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]';
-
-  const statusDotTone =
-    scheduleSummary.tone === 'rose'
-      ? 'bg-[var(--app-danger)]'
-      : scheduleSummary.tone === 'amber'
-        ? 'bg-[var(--app-warning)]'
-        : 'bg-[var(--app-success)]';
-
   const footerTopicContent = {
     guide: {
       title: copy.footerGuide,
@@ -618,8 +636,8 @@ export default function PengaturanGeraiPage({
     privacy: {
       title: copy.footerPrivacy,
       body: isId
-        ? 'Preferensi toko tersimpan aman di PostgreSQL. File backup JSON hanya berisi data operasional non-rahasia dan tidak mengekspor kredensial atau password mentah.'
-        : 'Store preferences persist securely in PostgreSQL. JSON backup exports operational data only and never includes raw credentials or passwords.',
+        ? 'Preferensi toko tersimpan aman di database. File backup Excel (.xlsx) hanya berisi data operasional toko dan tidak mengekspor kredensial atau password akun.'
+        : 'Store preferences persist securely in the database. Excel (.xlsx) backup exports operational store data only and never includes raw credentials or passwords.',
     },
   };
 
@@ -707,25 +725,11 @@ export default function PengaturanGeraiPage({
             </span>
           </nav>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] sm:text-[28px]">
-              {copy.pageTitle}
-            </h1>
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold ${statusPillTone}`}
-            >
-              <span
-                className={`h-2 w-2 rounded-full ${statusDotTone}`}
-                aria-hidden="true"
-              />
-              <span>
-                {scheduleSummary.statusBadge}: {scheduleSummary.detailText}
-              </span>
-            </span>
-            <SingleOutletBadge lang={lang} />
-          </div>
+          <h1 className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] sm:text-[28px]">
+            {copy.pageTitle}
+          </h1>
 
-          <p className="mt-1.5 max-w-3xl text-sm text-[var(--app-text-secondary)]">
+          <p className="mt-1 text-sm text-[var(--app-text-secondary)]">
             {copy.pageSubtitle}
           </p>
         </div>
@@ -808,73 +812,62 @@ export default function PengaturanGeraiPage({
       )}
 
       {uiState === 'ready' && (
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-          {/* Left Rail Vertical Settings Navigation (Mobile: Horizontal Scrollable Tabs) */}
-          <aside className="lg:col-span-3 lg:sticky lg:top-6">
-            <nav
-              aria-label={isId ? 'Kategori Pengaturan Toko' : 'Store Settings Categories'}
-              role="tablist"
-              className="surface-card flex gap-1.5 overflow-x-auto rounded-2xl p-2 lg:flex-col lg:overflow-visible"
-            >
-              {OUTLET_SETTINGS_TABS.map((tab, idx) => {
-                const IconComp = TAB_ICON_MAP[tab.icon] || Store;
-                const isActive = activeTab === tab.id;
-                const isTabDirty = Boolean(dirtyTabsMap[tab.id]);
+        <div className="space-y-5">
+          {/* Full-Width Horizontal Settings Navigation Bar (Consistent with Reports & Inventory Tabs) */}
+          <nav
+            aria-label={isId ? 'Kategori Pengaturan Toko' : 'Store Settings Categories'}
+            role="tablist"
+            className="surface-card flex flex-nowrap items-center gap-1.5 overflow-x-auto rounded-2xl p-1.5"
+          >
+            {OUTLET_SETTINGS_TABS.map((tab) => {
+              const IconComp = TAB_ICON_MAP[tab.icon] || Store;
+              const isActive = activeTab === tab.id;
+              const isTabDirty = Boolean(dirtyTabsMap[tab.id]);
 
-                return (
-                  <React.Fragment key={tab.id}>
-                    {idx === 3 && (
-                      <div
-                        aria-hidden="true"
-                        className="my-1 hidden border-t border-[var(--app-divider)] lg:block"
-                      />
-                    )}
-                    <button
-                      id={`settings-tab-${tab.id}`}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      aria-controls={`settings-panel-${tab.id}`}
-                      onClick={() => handleRequestTabSwitch(tab.id)}
-                      className={`btn-press flex min-h-[42px] shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] lg:w-full ${
-                        isActive
-                          ? 'bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]'
-                          : 'text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)]'
+              return (
+                <button
+                  key={tab.id}
+                  id={`settings-tab-${tab.id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  aria-controls={`settings-panel-${tab.id}`}
+                  onClick={() => handleRequestTabSwitch(tab.id)}
+                  className={`btn-press inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] ${
+                    isActive
+                      ? 'bg-[var(--app-primary)] text-white shadow-xs'
+                      : 'text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)]'
+                  }`}
+                >
+                  <IconComp
+                    className={`h-4 w-4 shrink-0 ${
+                      isActive ? 'text-white' : 'text-[var(--app-text-muted)]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span className="whitespace-nowrap">
+                    {isId ? tab.labelId : tab.labelEn}
+                  </span>
+                  {isTabDirty && (
+                    <span
+                      title={isId ? 'Ada perubahan belum disimpan' : 'Unsaved changes'}
+                      aria-label={isId ? 'Belum disimpan' : 'Unsaved'}
+                      className={`h-2 w-2 shrink-0 rounded-full ${
+                        isActive ? 'bg-white' : 'bg-[var(--app-warning)]'
                       }`}
-                    >
-                      <div
-                        aria-hidden="true"
-                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
-                          isActive
-                            ? 'bg-[var(--app-primary)] text-white'
-                            : 'bg-[var(--app-surface-secondary)] text-[var(--app-text-muted)]'
-                        }`}
-                      >
-                        <IconComp className="h-3.5 w-3.5" />
-                      </div>
-                      <span className="flex-1 truncate text-xs font-bold">
-                        {isId ? tab.labelId : tab.labelEn}
-                      </span>
-                      {isTabDirty && (
-                        <span
-                          title={isId ? 'Ada perubahan belum disimpan' : 'Unsaved changes'}
-                          aria-label={isId ? 'Belum disimpan' : 'Unsaved'}
-                          className="h-2 w-2 shrink-0 rounded-full bg-[var(--app-warning)]"
-                        />
-                      )}
-                    </button>
-                  </React.Fragment>
-                );
-              })}
-            </nav>
-          </aside>
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
 
-          {/* Right Settings Content Canvas */}
+          {/* Full-Width Settings Content Canvas */}
           <div
             id={`settings-panel-${activeTab}`}
             role="tabpanel"
             aria-labelledby={`settings-tab-${activeTab}`}
-            className="min-w-0 lg:col-span-9"
+            className="w-full min-w-0"
           >
             <SettingsErrorSummary
               summaryRef={errorSummaryRef}
@@ -893,18 +886,11 @@ export default function PengaturanGeraiPage({
               {activeTab === 'profile' && (
                 <OutletProfileSection
                   profile={draftSettings.profile}
-                  operatingHours={draftSettings.operatingHours}
                   errors={fieldErrors}
                   onChangeProfile={(patch) =>
                     setDraftSettings((prev) => ({
                       ...prev,
                       profile: { ...prev.profile, ...patch },
-                    }))
-                  }
-                  onChangeHours={(nextHours) =>
-                    setDraftSettings((prev) => ({
-                      ...prev,
-                      operatingHours: nextHours,
                     }))
                   }
                   onBlurValidate={handleBlurValidate}
@@ -991,8 +977,8 @@ export default function PengaturanGeraiPage({
               {activeTab === 'system_backup' && (
                 <SystemBackupSection
                   owner={draftSettings.owner}
-                  system={{ ...draftSettings.system, lang, darkMode }}
-                  auditLogs={auditLogs}
+                  backupOverview={backupOverview}
+                  isOwnerRole={isOwnerRole}
                   errors={fieldErrors}
                   darkMode={darkMode}
                   setDarkMode={setDarkMode}
@@ -1012,12 +998,8 @@ export default function PengaturanGeraiPage({
                   }
                   onBlurValidate={handleBlurValidate}
                   onExportBackup={handleExportBackup}
+                  onDownloadTemplate={handleDownloadTemplate}
                   onRestoreBackup={handleRestoreBackup}
-                  onResetDefaults={handleResetDefaults}
-                  onNavigateAccessControl={() => navigate('/kelola-hak-akses')}
-                  onNavigateSupport={() =>
-                    navigate('/pusat-bantuan', { state: { initialTab: 'tickets' } })
-                  }
                 />
               )}
 

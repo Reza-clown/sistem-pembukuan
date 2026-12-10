@@ -1,9 +1,9 @@
 const idrFormatter = new Intl.NumberFormat('id-ID');
 
-export function formatRupiah(value, withSpace = false) {
-  const numeric = Math.max(0, Math.round(Number(value) || 0));
-  const formatted = idrFormatter.format(numeric);
-  return withSpace ? `Rp ${formatted}` : `Rp${formatted}`;
+export function formatRupiah(value) {
+  const numeric = Math.round(Number(value) || 0);
+  const absFormatted = idrFormatter.format(Math.abs(numeric));
+  return numeric < 0 ? `-Rp ${absFormatted}` : `Rp ${absFormatted}`;
 }
 
 export function formatThousandDots(value, allowZero = false) {
@@ -20,7 +20,8 @@ export function parseRupiahInput(rawValue) {
   return Math.min(parsed, 999999999);
 }
 
-export function formatSignedRupiah(value, type = 'income', withSpace = true) {
+export function formatSignedRupiah(value, type = 'income') {
+  const numeric = Math.abs(Math.round(Number(value) || 0));
   const prefix = type === 'expense' ? '-' : '+';
-  return `${prefix}${formatRupiah(value, withSpace)}`;
+  return `${prefix}${formatRupiah(numeric)}`;
 }

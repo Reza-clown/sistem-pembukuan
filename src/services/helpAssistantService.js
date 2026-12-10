@@ -464,11 +464,11 @@ function resolveLocalAssistantResponse({ prompt, userRole, userName }) {
     return {
       text: [
         `Seluruh konfigurasi toko tersedia di menu **Pengaturan Toko** yang terbagi menjadi 5 bagian:`,
-        `1. **Profil & Jam:** Mengatur nama toko, alamat, status operasional (**Buka Normal / Pre-Order / Tutup Sementara**), dan jam buka harian.`,
-        `2. **Kasir & Struk:** Mengatur koneksi printer thermal, ukuran kertas (**58mm / 80mm**), serta pesan catatan kaki di struk.`,
-        `3. **Target & Pembukuan:** Mengatur target penjualan dan preferensi pembukuan toko.`,
-        `4. **Perangkat & Notifikasi:** Mengatur peringatan stok menipis dan notifikasi operasional.`,
-        `5. **Akun, Tema & Backup:** Mengunduh cadangan data (**Backup JSON**) atau memulihkan data toko.`,
+        `1. **Profil Toko:** Mengatur nama toko, nomor WhatsApp/telepon, Instagram, jam buka, dan alamat toko yang tampil di aplikasi serta struk transaksi.`,
+        `2. **Kasir & Struk:** Mengatur laci kasir, aturan diskon, ukuran kertas (**58mm / 80mm**), serta pesan catatan di struk.`,
+        `3. **Target Usaha:** Mengatur target omzet bulanan dan target margin bersih sebagai acuan di Ringkasan Usaha.`,
+        `4. **Perangkat & Notifikasi:** Mengatur printer thermal, peringatan stok menipis, dan notifikasi operasional.`,
+        `5. **Akun, Tema & Backup:** Mengatur profil pemilik, tema & bahasa, serta mengunduh atau memulihkan cadangan data Excel (**Backup .xlsx**).`,
       ].join('\n\n'),
       suggestedRoute: {
         path: '/pengaturan-gerai',

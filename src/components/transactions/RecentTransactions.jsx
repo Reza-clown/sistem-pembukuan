@@ -8,13 +8,15 @@ export default function RecentTransactions({
   onViewAll,
   onSelectTransaction,
   copy,
+  maxItems = 3,
+  className = '',
 }) {
-  const topThree = transactions.slice(0, 3);
+  const visibleItems = transactions.slice(0, Math.max(1, Number(maxItems) || 3));
 
   return (
     <section
       aria-labelledby="pos-recent-transactions-heading"
-      className="surface-card rounded-2xl p-5 transition-colors"
+      className={`surface-card rounded-2xl p-5 transition-colors ${className}`.trim()}
     >
       {/* Header */}
       <div className="mb-3 flex items-center justify-between gap-2">
@@ -36,7 +38,7 @@ export default function RecentTransactions({
       </div>
 
       {/* Empty State */}
-      {topThree.length === 0 ? (
+      {visibleItems.length === 0 ? (
         <div className="rounded-xl border border-dashed border-[var(--tx-border)] bg-[var(--tx-surface-secondary)] px-4 py-6 text-center">
           <Receipt className="mx-auto mb-2 h-5 w-5 text-[var(--tx-text-muted)]" aria-hidden="true" />
           <p className="text-xs font-bold text-[var(--tx-text-primary)]">
@@ -45,7 +47,7 @@ export default function RecentTransactions({
         </div>
       ) : (
         <ul className="divide-y divide-[var(--tx-divider)]">
-          {topThree.map((trx) => {
+          {visibleItems.map((trx) => {
             const isExpense = trx.type === 'expense';
             const timeLabel = formatWibTimeOnly(trx.transactionDate || trx.createdAt).replace(
               /\s*WIB$/i,

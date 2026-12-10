@@ -60,6 +60,8 @@ export default function TransactionTable({
   transactions,
   allTransactionsCount,
   totalEntries,
+  activeEntriesCount,
+  voidEntriesCount = 0,
   page,
   pageSize,
   totalPages,
@@ -137,6 +139,37 @@ export default function TransactionTable({
       : trx.categoryBadgeEn || trx.category;
   };
 
+  const formatCount = (n) =>
+    new Intl.NumberFormat(isId ? 'id-ID' : 'en-US').format(Math.max(0, Number(n) || 0));
+
+  const resolvedVoidCount = Math.max(0, Number(voidEntriesCount) || 0);
+  const resolvedActiveCount =
+    activeEntriesCount != null
+      ? Math.max(0, Number(activeEntriesCount) || 0)
+      : Math.max(0, Number(totalEntries || 0) - resolvedVoidCount);
+
+  const countBadgeText =
+    resolvedVoidCount > 0
+      ? isId
+        ? `${formatCount(resolvedActiveCount)} aktif • ${formatCount(resolvedVoidCount)} dibatalkan`
+        : `${formatCount(resolvedActiveCount)} active • ${formatCount(resolvedVoidCount)} voided`
+      : `${formatCount(totalEntries)} ${copy.entriesSuffix}`;
+
+  const resolveCashierMeta = (trx) => {
+    const raw = String(trx.cashierName || '').trim();
+    const isUnrecorded =
+      !raw ||
+      raw.toLowerCase() === 'kasir tidak tercatat' ||
+      raw.toLowerCase() === 'unrecorded cashier';
+    if (!isUnrecorded) {
+      return { label: raw, isMuted: false };
+    }
+    return {
+      label: trx.isHistoricalImport ? (isId ? 'Historis' : 'Historical') : '—',
+      isMuted: true,
+    };
+  };
+
   const startIndex = totalEntries === 0 ? 0 : (page - 1) * pageSize + 1;
   const endIndex = Math.min(totalEntries, page * pageSize);
   const pageNumbers = getPageNumbers(page, totalPages);
@@ -156,7 +189,7 @@ export default function TransactionTable({
             {copy.tableTitle}
           </h2>
           <span className="rounded-full bg-[var(--app-surface-secondary)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--app-text-secondary)] tabular-nums">
-            {totalEntries} {copy.entriesSuffix}
+            {countBadgeText}
           </span>
         </div>
 
@@ -228,10 +261,10 @@ export default function TransactionTable({
                   <th scope="col" className="px-3 py-3.5">
                     {copy.colMethod}
                   </th>
-                  <th scope="col" className="px-3 py-3.5 text-right">
+                  <th scope="col" className="py-3.5 pl-3 pr-6 text-right">
                     {copy.colAmount}
                   </th>
-                  <th scope="col" className="px-3 py-3.5">
+                  <th scope="col" className="py-3.5 pl-4 pr-3">
                     {copy.colCashier}
                   </th>
                   <th scope="col" className="py-3.5 pl-3 pr-5 text-right">
@@ -253,9 +286,7 @@ export default function TransactionTable({
                   );
                   const paymentInfo = resolvePaymentMethodInfo(trx);
                   const categoryLabel = resolveCategoryLabel(trx);
-                  const cashierDisplay =
-                    trx.cashierName ||
-                    (isId ? 'Kasir Tidak Tercatat' : 'Unrecorded Cashier');
+                  const cashierMeta = resolveCashierMeta(trx);
                   const { discountAmount, discountLabel } =
                     normalizeTransactionDiscount(trx);
                   const compactDiscountText =
@@ -347,7 +378,7 @@ export default function TransactionTable({
                       </td>
 
                       {/* 6. Amount */}
-                      <td className="whitespace-nowrap px-3 py-3.5 text-right align-middle">
+                      <td className="whitespace-nowrap py-3.5 pl-3 pr-6 text-right align-middle">
                         <div className="flex flex-col items-end gap-0.5">
                           <span
                             className={`text-xs font-extrabold tabular-nums ${
@@ -359,7 +390,7 @@ export default function TransactionTable({
                             }`}
                           >
                             {isExpense ? '-' : '+'}
-                            {formatRupiah(trx.amount, false)}
+                            {formatRupiah(trx.amount)}
                           </span>
                           {compactDiscountText && (
                             <span className="inline-flex items-center rounded-md border border-[var(--app-primary-border)]/70 bg-[var(--app-primary-light)]/80 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--app-primary-accent)] tabular-nums">
@@ -370,9 +401,15 @@ export default function TransactionTable({
                       </td>
 
                       {/* 7. Cashier */}
-                      <td className="whitespace-nowrap px-3 py-3.5 align-middle">
-                        <span className="text-xs font-medium text-[var(--app-text-secondary)]">
-                          {cashierDisplay}
+                      <td className="whitespace-nowrap py-3.5 pl-4 pr-3 align-middle">
+                        <span
+                          className={`text-xs font-medium ${
+                            cashierMeta.isMuted
+                              ? 'text-[var(--app-text-muted)]'
+                              : 'text-[var(--app-text-secondary)]'
+                          }`}
+                        >
+                          {cashierMeta.label}
                         </span>
                       </td>
 
@@ -423,9 +460,7 @@ export default function TransactionTable({
               );
               const paymentInfo = resolvePaymentMethodInfo(trx);
               const categoryLabel = resolveCategoryLabel(trx);
-              const cashierDisplay =
-                trx.cashierName ||
-                (isId ? 'Kasir Tidak Tercatat' : 'Unrecorded Cashier');
+              const cashierMeta = resolveCashierMeta(trx);
               const { discountAmount, discountLabel } =
                 normalizeTransactionDiscount(trx);
               const compactDiscountText =
@@ -523,7 +558,16 @@ export default function TransactionTable({
 
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--app-divider)] pt-3">
                     <span className="text-xs font-medium text-[var(--app-text-secondary)]">
-                      {isId ? 'Kasir:' : 'Cashier:'} {cashierDisplay}
+                      {isId ? 'Kasir:' : 'Cashier:'}{' '}
+                      <span
+                        className={
+                          cashierMeta.isMuted
+                            ? 'text-[var(--app-text-muted)]'
+                            : 'text-[var(--app-text-secondary)]'
+                        }
+                      >
+                        {cashierMeta.label}
+                      </span>
                     </span>
 
                     <div className="flex flex-wrap items-center gap-1.5">

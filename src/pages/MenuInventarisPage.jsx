@@ -483,6 +483,7 @@ export default function MenuInventarisPage({
         soldCount: resolvedSoldCount,
         soldRevenue: resolvedSoldRevenue,
         catalogOrder: p.catalogOrder ?? 999,
+        imageUrl: p.imageUrl || null,
         raw: p,
       };
     });
@@ -1425,6 +1426,7 @@ export default function MenuInventarisPage({
           existingProducts={products}
           inventoryItems={inventoryItems}
           categories={categories}
+          canManagePhoto={isOwnerRole}
           onAddCategory={(name) => {
             const created = addCustomInventoryCategory('menu', name, name);
             setCategories(getAllInventoryCategories());

@@ -18,6 +18,7 @@ import {
   validateStockAdjustment,
 } from '../utils/stockValidation';
 import { formatWibTimeOnly, toWibIsoString } from '../utils/transactionValidation';
+import { removeProductImageByUrl } from '../utils/productImageUpload';
 import { getInventoryItems } from './inventoryService';
 import { pushSharedNotification } from './inventoryStorage';
 
@@ -126,6 +127,7 @@ export async function createProduct(
     isNewThisMonth: true,
     monthlySold: 0,
     catalogOrder: Math.max(1, currentProducts.length + 1),
+    imageUrl: payload.imageUrl ? String(payload.imageUrl).trim() : null,
     recipeId: null,
     createdBy: actor,
     history: [
@@ -277,6 +279,13 @@ export async function updateProduct(
   const nextIsActive =
     nextSalesType !== 'inactive' && merged.isActive !== false;
 
+  const nextImageUrl =
+    merged.imageUrl !== undefined
+      ? merged.imageUrl
+        ? String(merged.imageUrl).trim()
+        : null
+      : target.imageUrl || null;
+
   const changeNotesId = [];
   const changeNotesEn = [];
   if (target.sellingPrice !== nextPrice) {
@@ -286,6 +295,10 @@ export async function updateProduct(
   if (target.hpp !== nextHpp) {
     changeNotesId.push(`HPP diperbarui (${target.hpp} -> ${nextHpp})`);
     changeNotesEn.push(`COGS updated (${target.hpp} -> ${nextHpp})`);
+  }
+  if ((target.imageUrl || null) !== nextImageUrl) {
+    changeNotesId.push(nextImageUrl ? 'Foto produk diperbarui' : 'Foto produk dihapus');
+    changeNotesEn.push(nextImageUrl ? 'Product photo updated' : 'Product photo removed');
   }
 
   const historyEntry = {
@@ -314,6 +327,7 @@ export async function updateProduct(
     hpp: nextHpp,
     salesType: nextSalesType,
     isActive: nextIsActive,
+    imageUrl: nextImageUrl,
     updatedBy: actor,
     history: [historyEntry, ...(target.history || [])],
   };
@@ -376,6 +390,7 @@ export async function duplicateProduct(
     name: `${target.name} (Salinan)`,
     isNewThisMonth: true,
     monthlySold: 0,
+    imageUrl: null,
     recipeId: null,
     createdBy: actor,
     history: [
@@ -554,6 +569,10 @@ export async function deleteProduct(productId) {
         'Failed to delete menu product from database.',
       ),
     );
+  }
+
+  if (target.imageUrl) {
+    void removeProductImageByUrl(target.imageUrl);
   }
 
   const nextProducts = currentProducts.filter((p) => p.id !== productId);

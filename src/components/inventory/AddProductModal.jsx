@@ -1,5 +1,6 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { AlertCircle, Loader2, Plus, Trash2 } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, ImagePlus, Loader2, Plus, Trash2 } from 'lucide-react';
+import { getCategoryIcon } from '../../utils/categoryIcons';
 import { formatRupiah, parseRupiahInput } from '../../utils/currency';
 import {
   calculateGrossMargin,
@@ -7,8 +8,21 @@ import {
   calculateRecipeHpp,
   getCompatibleRecipeUnits,
 } from '../../utils/inventoryCalculations';
+import {
+  removeProductImageByUrl,
+  uploadProductImage,
+  validateProductImageFile,
+} from '../../utils/productImageUpload';
 import { validateProductForm } from '../../utils/stockValidation';
 import InventoryModalShell from './InventoryModalShell';
+
+function renderProductPreviewIcon(name, category) {
+  return React.createElement(getCategoryIcon(name || category, 'income'), {
+    size: 32,
+    className:
+      'h-8 w-8 text-[var(--app-primary)] dark:text-[var(--app-primary-accent)]',
+  });
+}
 
 const CORE_MENU_CATEGORIES = [
   { id: 'Penjualan Brownies', group: 'menu', labelId: 'Penjualan Brownies', labelEn: 'Brownies Sales' },
@@ -23,6 +37,7 @@ export default function AddProductModal({
   existingProducts = [],
   inventoryItems = [],
   categories = [],
+  canManagePhoto = true,
   onAddCategory,
   onSave,
   onClose,
@@ -31,6 +46,7 @@ export default function AddProductModal({
   const isId = lang === 'ID';
   const isEdit = Boolean(editingProduct);
   const submitLockRef = useRef(false);
+  const fileInputRef = useRef(null);
 
   const [addedLocalCategories, setAddedLocalCategories] = useState([]);
   const [newCatOpen, setNewCatOpen] = useState(false);
@@ -99,14 +115,71 @@ export default function AddProductModal({
     stockQty: Number(editingProduct?.stock ?? editingProduct?.stockQty ?? 0),
     minStock: Number(editingProduct?.minStock ?? 10),
     unit: editingProduct?.unit || 'pcs',
+    imageUrl: editingProduct?.imageUrl || null,
     yieldQuantity: 1,
     yieldUnit: 'Porsi',
     recipeIngredients: [],
   }));
 
+  const [pendingPhotoFile, setPendingPhotoFile] = useState(null);
+  const [localPreviewUrl, setLocalPreviewUrl] = useState('');
+  const [photoRemoved, setPhotoRemoved] = useState(false);
+  const [photoError, setPhotoError] = useState('');
+  const [previewBroken, setPreviewBroken] = useState(false);
+
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitPhase, setSubmitPhase] = useState('idle');
+  const isSubmitting = submitPhase !== 'idle';
+
+  useEffect(() => {
+    return () => {
+      if (localPreviewUrl) {
+        URL.revokeObjectURL(localPreviewUrl);
+      }
+    };
+  }, [localPreviewUrl]);
+
+  const activePreviewUrl = localPreviewUrl
+    ? localPreviewUrl
+    : !photoRemoved && formData.imageUrl && !previewBroken
+      ? formData.imageUrl
+      : null;
+
+  const hasPhoto = Boolean(localPreviewUrl || (!photoRemoved && formData.imageUrl));
+
+  const handlePhotoFileChange = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !canManagePhoto) return;
+
+    const validation = validateProductImageFile(file, lang);
+    if (!validation.valid) {
+      setPhotoError(validation.error);
+      return;
+    }
+
+    setPhotoError('');
+    setPreviewBroken(false);
+    setPhotoRemoved(false);
+    setPendingPhotoFile(file);
+    setLocalPreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return URL.createObjectURL(file);
+    });
+  };
+
+  const handleRemovePhoto = () => {
+    if (!canManagePhoto || isSubmitting) return;
+    setPhotoError('');
+    setPreviewBroken(false);
+    setPendingPhotoFile(null);
+    setLocalPreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return '';
+    });
+    setPhotoRemoved(true);
+  };
 
   const computedHpp = useMemo(() => {
     if (formData.recipeIngredients.length > 0) {
@@ -246,21 +319,61 @@ export default function AddProductModal({
 
     setErrors({});
     setSubmitError('');
-    setIsSubmitting(true);
+    setPhotoError('');
     submitLockRef.current = true;
+
+    const previousImageUrl = editingProduct?.imageUrl || null;
+    let nextImageUrl = photoRemoved ? null : formData.imageUrl || null;
+    let newlyUploadedUrl = null;
+
     try {
-      await onSave(payload, isEdit);
+      if (pendingPhotoFile && canManagePhoto) {
+        setSubmitPhase('uploading');
+        const uploaded = await uploadProductImage(pendingPhotoFile, {
+          menuId: formData.id || formData.name,
+          lang,
+        });
+        nextImageUrl = uploaded.publicUrl;
+        newlyUploadedUrl = uploaded.publicUrl;
+      }
+
+      setSubmitPhase('saving');
+      await onSave({ ...payload, imageUrl: nextImageUrl }, isEdit);
+
+      if (previousImageUrl && previousImageUrl !== nextImageUrl) {
+        void removeProductImageByUrl(previousImageUrl);
+      }
       onClose();
     } catch (err) {
+      if (newlyUploadedUrl) {
+        void removeProductImageByUrl(newlyUploadedUrl);
+      }
       setSubmitError(
         err?.message ||
           (isId ? 'Gagal menyimpan produk menu.' : 'Failed to save menu product.'),
       );
     } finally {
-      setIsSubmitting(false);
+      setSubmitPhase('idle');
       submitLockRef.current = false;
     }
   };
+
+  const submitButtonLabel =
+    submitPhase === 'uploading'
+      ? isId
+        ? 'Mengunggah foto...'
+        : 'Uploading photo...'
+      : submitPhase === 'saving'
+        ? isId
+          ? 'Menyimpan...'
+          : 'Saving...'
+        : isEdit
+          ? isId
+            ? 'Simpan Perubahan Menu'
+            : 'Save Menu Changes'
+          : isId
+            ? 'Simpan Menu ke Katalog'
+            : 'Save Menu to Catalog';
 
   return (
     <InventoryModalShell
@@ -277,9 +390,38 @@ export default function AddProductModal({
           ? 'Atur harga jual, kategori, ketersediaan, dan komposisi HPP produk toko.'
           : 'Configure selling price, category, availability, and recipe COGS for this store product.'
       }
-      onClose={onClose}
+      disableEscapeClose={isSubmitting}
+      footer={
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="min-h-[44px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-elevated)] disabled:opacity-50"
+          >
+            {isId ? 'Batal' : 'Cancel'}
+          </button>
+          <button
+            type="submit"
+            form="add-product-form"
+            disabled={isSubmitting}
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--app-primary)] px-5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[var(--app-primary-hover)] disabled:opacity-60"
+          >
+            {isSubmitting && (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            )}
+            <span>{submitButtonLabel}</span>
+          </button>
+        </div>
+      }
+      onClose={isSubmitting ? () => {} : onClose}
     >
-      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+      <form
+        id="add-product-form"
+        onSubmit={handleSubmit}
+        noValidate
+        className="space-y-4"
+      >
         {submitError && (
           <div
             role="alert"
@@ -289,6 +431,93 @@ export default function AddProductModal({
             <span>{submitError}</span>
           </div>
         )}
+
+        {/* Compact Horizontal Product Photo Block */}
+        <div className="flex items-center gap-3.5 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)]/55 p-3">
+          <div
+            className={`relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border ${
+              activePreviewUrl
+                ? 'border-[var(--app-border)] bg-[var(--app-card-bg)]'
+                : 'border-[var(--app-primary-border)]/50 bg-[var(--app-primary-light)]/80'
+            }`}
+          >
+            {activePreviewUrl ? (
+              <img
+                src={activePreviewUrl}
+                alt={formData.name || (isId ? 'Pratinjau foto produk' : 'Product photo preview')}
+                onError={() => setPreviewBroken(true)}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              renderProductPreviewIcon(formData.name, formData.category)
+            )}
+          </div>
+
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-bold text-[var(--app-text-primary)]">
+              {isId ? 'Foto Produk' : 'Product Photo'}{' '}
+              <span className="font-medium text-[var(--app-text-muted)]">
+                ({isId ? 'Opsional' : 'Optional'})
+              </span>
+            </p>
+
+            {canManagePhoto && (
+              <div className="mt-2 flex flex-wrap items-center gap-2.5">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handlePhotoFileChange}
+                  disabled={isSubmitting}
+                  className="sr-only"
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isSubmitting}
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 py-1.5 text-xs font-bold text-[var(--app-text-primary)] transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-subtle)] hover:text-[var(--app-primary-accent)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] disabled:opacity-50"
+                >
+                  <ImagePlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {hasPhoto
+                      ? isId
+                        ? 'Ganti Foto'
+                        : 'Change Photo'
+                      : isId
+                        ? 'Pilih Foto'
+                        : 'Choose Photo'}
+                  </span>
+                </button>
+
+                {hasPhoto && (
+                  <button
+                    type="button"
+                    onClick={handleRemovePhoto}
+                    disabled={isSubmitting}
+                    className="rounded-lg px-2 py-1 text-xs font-semibold text-[var(--app-danger-text)] transition-colors hover:bg-[var(--app-danger-bg)] focus-visible:outline-2 focus-visible:outline-[var(--app-danger)] disabled:opacity-50"
+                  >
+                    {isId ? 'Hapus Foto' : 'Remove Photo'}
+                  </button>
+                )}
+              </div>
+            )}
+
+            <p className="mt-1.5 text-[11px] text-[var(--app-text-secondary)]">
+              {isId
+                ? 'Format JPG, PNG, atau WebP • Otomatis dikompres agar ringan.'
+                : 'JPG, PNG, or WebP • Automatically compressed for fast POS loading.'}
+            </p>
+
+            {photoError && (
+              <p
+                role="alert"
+                className="mt-1 text-[11px] font-semibold text-[var(--app-danger-text)]"
+              >
+                {photoError}
+              </p>
+            )}
+          </div>
+        </div>
 
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
           <div className="sm:col-span-2">
@@ -716,32 +945,6 @@ export default function AddProductModal({
               Margin {grossMargin}%
             </span>
           </div>
-        </div>
-
-        <div className="flex flex-col-reverse gap-2 border-t border-[var(--app-divider)] pt-4 sm:flex-row sm:justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-[44px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-elevated)]"
-          >
-            {isId ? 'Batal' : 'Cancel'}
-          </button>
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--app-primary)] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[var(--app-primary-hover)] disabled:opacity-60"
-          >
-            {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-            <span>
-              {isEdit
-                ? isId
-                  ? 'Simpan Perubahan Menu'
-                  : 'Save Menu Changes'
-                : isId
-                  ? 'Simpan Menu ke Katalog'
-                  : 'Save Menu to Catalog'}
-            </span>
-          </button>
         </div>
       </form>
     </InventoryModalShell>

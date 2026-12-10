@@ -4,11 +4,13 @@ import {
   Calculator,
   ChevronLeft,
   ChevronRight,
+  ClipboardList,
   Copy,
   Eye,
   FilePlus2,
   History,
   MoreVertical,
+  Package,
   PackageMinus,
   PackagePlus,
   Pencil,
@@ -16,7 +18,6 @@ import {
   SearchX,
   SlidersHorizontal,
   Trash2,
-  UtensilsCrossed,
 } from 'lucide-react';
 import { formatRupiah } from '../../utils/currency';
 import { ItemInitialBadge } from '../dashboard/CulinaryIcons';
@@ -168,7 +169,18 @@ export default function InventoryTable({
 }) {
   const isId = lang === 'ID';
   const [openMenuState, setOpenMenuState] = useState(null);
+  const [failedImageUrls, setFailedImageUrls] = useState(() => new Set());
   const menuPanelRef = useRef(null);
+
+  const markImageFailed = (url) => {
+    if (!url) return;
+    setFailedImageUrls((prev) => {
+      if (prev.has(url)) return prev;
+      const next = new Set(prev);
+      next.add(url);
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (!openMenuState) return undefined;
@@ -233,7 +245,7 @@ export default function InventoryTable({
             aria-hidden="true"
             className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]"
           >
-            <UtensilsCrossed className="h-4 w-4" />
+            <Package className="h-4 w-4" />
           </div>
           <h2
             id="catalog-table-heading"
@@ -367,11 +379,24 @@ export default function InventoryTable({
                           title={row.name}
                           className="flex w-full items-center gap-2.5 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                         >
-                          <ItemInitialBadge
-                            name={row.name}
-                            tone={row.kind === 'menu' ? 'menu' : row.kind === 'packaging' ? 'packaging' : 'raw_material'}
-                            size="sm"
-                          />
+                          {isMenu && row.imageUrl && !failedImageUrls.has(row.imageUrl) ? (
+                            <span className="h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)]">
+                              <img
+                                src={row.imageUrl}
+                                alt={row.name}
+                                loading="lazy"
+                                decoding="async"
+                                onError={() => markImageFailed(row.imageUrl)}
+                                className="h-full w-full object-cover"
+                              />
+                            </span>
+                          ) : (
+                            <ItemInitialBadge
+                              name={row.name}
+                              tone={row.kind === 'menu' ? 'menu' : row.kind === 'packaging' ? 'packaging' : 'raw_material'}
+                              size="sm"
+                            />
+                          )}
                           <div className="min-w-0">
                             <span className="block truncate text-xs font-bold text-[var(--app-text-primary)] transition-colors group-hover:text-[var(--app-primary-accent)]">
                               {row.name}
@@ -505,11 +530,24 @@ export default function InventoryTable({
                       onClick={() => onViewDetail(row)}
                       className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
                     >
-                      <ItemInitialBadge
-                        name={row.name}
-                        tone={row.kind === 'menu' ? 'menu' : row.kind === 'packaging' ? 'packaging' : 'raw_material'}
-                        size="sm"
-                      />
+                      {isMenu && row.imageUrl && !failedImageUrls.has(row.imageUrl) ? (
+                        <span className="h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)]">
+                          <img
+                            src={row.imageUrl}
+                            alt={row.name}
+                            loading="lazy"
+                            decoding="async"
+                            onError={() => markImageFailed(row.imageUrl)}
+                            className="h-full w-full object-cover"
+                          />
+                        </span>
+                      ) : (
+                        <ItemInitialBadge
+                          name={row.name}
+                          tone={row.kind === 'menu' ? 'menu' : row.kind === 'packaging' ? 'packaging' : 'raw_material'}
+                          size="sm"
+                        />
+                      )}
                       <div className="min-w-0">
                         <p className="truncate text-sm font-extrabold text-[var(--app-text-primary)]">
                           {row.name}
@@ -674,7 +712,7 @@ export default function InventoryTable({
                       }}
                       className="flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-secondary)]"
                     >
-                      <UtensilsCrossed className="h-4 w-4 text-[var(--app-text-muted)]" aria-hidden="true" />
+                      <ClipboardList className="h-4 w-4 text-[var(--app-text-muted)]" aria-hidden="true" />
                       <span>{isId ? 'Kelola Resep' : 'Manage Recipe'}</span>
                     </button>
                   )}

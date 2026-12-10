@@ -121,7 +121,9 @@ export default function RecipeSimulation({
                 {activeRecipe.name}
               </p>
               <p className="mt-0.5 text-[11px] font-medium text-[var(--app-text-secondary)]">
-                {copy.simSubtitle}
+                {isId
+                  ? `Rincian biaya per ${activeProduct.unit || 'pcs'}`
+                  : `Cost breakdown per ${activeProduct.unit || 'pcs'}`}
               </p>
             </div>
           </div>
@@ -178,8 +180,8 @@ export default function RecipeSimulation({
       {/* Total HPP & Selling Price */}
       <div className="mt-4 flex items-end justify-between gap-2 border-t border-[var(--app-divider)] pt-3">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
-            {copy.simTotalHpp} {String(activeRecipe.yieldUnit || 'PORSI').toUpperCase()}
+          <p className="text-[11px] font-bold tracking-wide text-[var(--app-text-secondary)]">
+            {copy.simTotalHpp} {activeProduct.unit || 'pcs'}
           </p>
           <p className="mt-0.5 text-base font-extrabold text-[var(--app-primary-accent)] tabular-nums">
             {formatRupiah(costSummary.currentHpp, true)}
@@ -187,7 +189,7 @@ export default function RecipeSimulation({
         </div>
 
         <div className="text-right">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
+          <p className="text-[11px] font-bold tracking-wide text-[var(--app-text-secondary)]">
             {copy.simSellingPrice}
           </p>
           <p className="mt-0.5 text-base font-extrabold text-[var(--app-text-primary)] tabular-nums">
