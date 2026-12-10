@@ -358,7 +358,6 @@ export async function fetchFilteredTransactionKpis(filters = {}, { force = false
     return kpis;
   }
 
-<<<<<<< HEAD
   let totalIncome = 0;
   let totalExpense = 0;
   let completedCount = 0;
@@ -373,72 +372,6 @@ export async function fetchFilteredTransactionKpis(filters = {}, { force = false
 
   // Same counting as calculateTransactionKpis: cancelled rows are not counted.
   const kpis = ledgerKpis(completedCount, totalIncome, totalExpense);
-=======
-  // 2. Resilient fallback if RPC is not yet deployed: paginate in 1,000-row chunks (no PostgREST truncation)
-  const chunkSize = 1000;
-  const maxChunks = 25;
-  let incomeTotal = 0;
-  let expenseTotal = 0;
-  let incomeCount = 0;
-  let expenseCount = 0;
-  let activeCount = 0;
-  let voidCount = 0;
-
-  for (let chunk = 0; chunk < maxChunks; chunk += 1) {
-    const from = chunk * chunkSize;
-    const to = from + chunkSize - 1;
-    const baseQuery = applyServerTransactionFilters(
-      client
-        .from('transactions')
-        .select('type,amount,total_amount,status')
-        .order('transaction_date', { ascending: false })
-        .order('id', { ascending: false }),
-      filters,
-    );
-    const { data, error } = await baseQuery.range(from, to);
-    if (error) {
-      throw new Error(
-        formatSupabaseError(
-          error,
-          'Gagal menghitung ringkasan transaksi dari database.',
-          'Failed to summarize transactions from database.',
-        ),
-      );
-    }
-
-    const batch = Array.isArray(data) ? data : [];
-    for (const row of batch) {
-      if (row.status === 'cancelled') {
-        voidCount += 1;
-        continue;
-      }
-      activeCount += 1;
-      const amt = Math.round(Number(row.total_amount) || Number(row.amount) || 0);
-      if (row.type === 'expense') {
-        expenseTotal += amt;
-        expenseCount += 1;
-      } else {
-        incomeTotal += amt;
-        incomeCount += 1;
-      }
-    }
-
-    if (batch.length < chunkSize) {
-      break;
-    }
-  }
-
-  const kpis = normalizeHistoryKpis({
-    totalRows: activeCount + voidCount,
-    activeCount,
-    voidCount,
-    incomeCount,
-    expenseCount,
-    incomeTotal,
-    expenseTotal,
-    netSurplus: incomeTotal - expenseTotal,
-  });
->>>>>>> 8325d5e7f79541fdac5b8c2c7fa40c4d62e3b69c
 
   summaryKpiCache.set(sig, { kpis, fetchedAt: Date.now() });
   return kpis;

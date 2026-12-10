@@ -266,7 +266,6 @@ export default function RiwayatTransaksiPage({
     let active = true;
     const reqId = ++pageReqIdRef.current;
 
-<<<<<<< HEAD
     const canUseRpcKpi =
       !debouncedSearch.trim() &&
       typeFilter === 'all' &&
@@ -279,8 +278,6 @@ export default function RiwayatTransaksiPage({
         )
       : fetchFilteredTransactionKpis(activeFilters);
 
-=======
->>>>>>> 8325d5e7f79541fdac5b8c2c7fa40c4d62e3b69c
     Promise.all([
       fetchPaginatedTransactions({ ...activeFilters, page, pageSize }),
       fetchFilteredTransactionKpis(activeFilters).catch(() => null),
@@ -336,15 +333,11 @@ export default function RiwayatTransaksiPage({
     try {
       const [pageRes, kpiRes] = await Promise.all([
         fetchPaginatedTransactions({ ...activeFilters, page, pageSize }, { force: true }),
-<<<<<<< HEAD
         canUseRpcKpi
           ? fetchDashboardAnalytics({ period, force: true }).then((analytics) =>
               analytics?.kpi ? ledgerKpisFromDashboard(analytics.kpi) : null,
             )
           : fetchFilteredTransactionKpis(activeFilters, { force: true }),
-=======
-        fetchFilteredTransactionKpis(activeFilters, { force: true }),
->>>>>>> 8325d5e7f79541fdac5b8c2c7fa40c4d62e3b69c
       ]);
       setTransactions(pageRes.rows || []);
       setTotalServerEntries(Number(pageRes.totalCount ?? 0));
