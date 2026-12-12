@@ -9,6 +9,7 @@ import {
   Printer,
   ShieldAlert,
 } from 'lucide-react';
+import { translateErrorMessage } from '../../lib/supabaseClient';
 import InventoryModalShell from '../inventory/InventoryModalShell';
 import {
   formatRupiah,
@@ -32,7 +33,7 @@ const ACCOUNT_OPTGROUPS = [
   },
   {
     key: '5',
-    labelId: 'Pengeluaran & Beban Toko',
+    labelId: 'Pengeluaran Toko',
     labelEn: 'Store Expenses',
     shortId: 'Pengeluaran',
     shortEn: 'Expenses',
@@ -116,10 +117,10 @@ export function AdjustingJournalModal({
       onClose();
     } catch (err) {
       setError(
-        err?.message ||
-          (isId
-            ? 'Gagal menyimpan koreksi catatan keuangan.'
-            : 'Failed to save financial correction.'),
+        translateErrorMessage(err, {
+          fallback: 'Gagal menyimpan koreksi catatan keuangan.',
+          context: 'Financial Adjustment',
+        }),
       );
     } finally {
       setIsSaving(false);
@@ -488,10 +489,9 @@ export default function FinancialDetailDrawer({
                 <dd className="font-bold text-[var(--app-text-primary)]">{periodLabel}</dd>
               </div>
               <div>
-                <dt className="text-[11px] text-[var(--app-text-secondary)]">{isId ? 'Frekuensi & Rasio' : 'Frequency & Ratio'}</dt>
+                <dt className="text-[11px] text-[var(--app-text-secondary)]">{isId ? 'Jumlah Transaksi' : 'Transactions'}</dt>
                 <dd className="font-bold text-[var(--app-text-primary)] tabular-nums">
-                  {isId ? account.frequencyLabelId : account.frequencyLabelEn} (
-                  {isId ? account.ratioSuffixId : account.ratioSuffixEn})
+                  {isId ? account.frequencyLabelId : account.frequencyLabelEn}
                 </dd>
               </div>
               <div className="sm:col-span-2">
@@ -711,7 +711,7 @@ export default function FinancialDetailDrawer({
               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-card-bg)]"
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{isId ? 'Ekspor Rincian' : 'Export Detail'}</span>
+              <span>{isId ? 'Unduh Rincian' : 'Download Detail'}</span>
             </button>
             <button
               type="button"

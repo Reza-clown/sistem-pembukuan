@@ -12,7 +12,7 @@ export const SLIDES = [
   {
     id: 1,
     revenue: 'Rp 245.900.000',
-    title: 'Pantau Omzet & Laba Real-time',
+    title: 'Pantau Pendapatan & Profit Real-time',
     subtitle:
       'Lihat performa penjualan harian, margin, dan menu terlaris dalam satu dasbor.',
     titleEn: 'Track Revenue & Profit Live',

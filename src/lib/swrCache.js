@@ -145,7 +145,6 @@ export function writeWorkspaceMasterCache(state) {
       typeof state.rolePermissionsMatrix === 'object'
         ? state.rolePermissionsMatrix
         : {},
-    cashRegisterShift: state.cashRegisterShift || null,
     financialAdjustments: Array.isArray(state.financialAdjustments)
       ? state.financialAdjustments.slice(0, 80)
       : [],

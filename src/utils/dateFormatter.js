@@ -5,7 +5,7 @@ import {
   getWibDateKey,
   getWibDateParts,
   toWibIsoString,
-} from './transactionValidation';
+} from './transactionValidation.js';
 
 const WEEKDAYS_ID = [
   'Minggu',

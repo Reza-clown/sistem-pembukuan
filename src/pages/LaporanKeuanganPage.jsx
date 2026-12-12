@@ -4,12 +4,7 @@ import {
   AlertCircle,
   AlertTriangle,
   CheckCircle2,
-  ChevronDown,
   Download,
-  FileSpreadsheet,
-  FileText,
-  Loader2,
-  Printer,
   RefreshCw,
   X,
 } from 'lucide-react';
@@ -21,13 +16,26 @@ import ProfitLossTable from '../components/finance/ProfitLossTable';
 import FinancialDetailDrawer, {
   AdjustingJournalModal,
 } from '../components/finance/FinancialDetailDrawer';
-import CashReconciliationCard from '../components/finance/CashReconciliationCard';
+import FinancialExportModal from '../components/finance/FinancialExportModal';
+import CustomerAnalyticsCard from '../components/finance/CustomerAnalyticsCard';
+import InventoryValuationCard from '../components/finance/InventoryValuationCard';
 import { DASHBOARD_COPY, INITIAL_TOP_MENUS } from '../constants/dashboardData';
 import { FINANCIAL_COPY } from '../constants/financialData';
+import { useCustomers } from '../hooks/useCustomers';
+import { supabase, translateErrorMessage } from '../lib/supabaseClient';
+import { mapProductFromDb } from '../lib/supabaseMappers';
+import { dbState } from '../lib/workspaceSync';
 import {
+  computeCustomerReportAnalytics,
+  fetchCompletedIncomeTransactions,
+} from '../services/customerService';
+import {
+  computeInventoryValuationSummary,
   createAdjustingJournalEntry,
+  fetchCompletedTransactionsForReport,
   fetchFinancialOverview,
   getCachedFinancialOverview,
+  invalidateFinancialOverviewCache,
   updateAccountCategoryMeta,
 } from '../services/financialService';
 import {
@@ -36,12 +44,18 @@ import {
 } from '../services/exportService';
 import { getStoreProfileSummary } from '../services/permissionService';
 import {
+  fetchProducts,
+  getProducts,
+  PRODUCTS_UPDATED_EVENT,
+} from '../services/productService';
+import {
   getRecentTransactions,
   getSharedNotifications,
   markAllSharedNotificationsRead,
   markSharedNotificationRead,
 } from '../services/transactionService';
 import { getFinancialPeriodOptions } from '../utils/profitLossCalculator';
+import { resolvePeriodDisplayLabel } from '../utils/transactionFilters';
 import { validateCustomDateRange } from '../utils/financialValidation';
 import { getTodayWibKey } from '../utils/dateFormatter';
 import { useAuth } from '../context/authStore';
@@ -57,11 +71,7 @@ const EMPTY_REPORT_DATA = {
     expenseOrdersCount: 0,
     totalActiveCount: 0,
     voidedTransactionsCount: 0,
-    totalCogs: 0,
     totalOpex: 0,
-    totalCogsAndOpex: 0,
-    grossProfit: 0,
-    grossMarginPct: 0,
     costToRevenueRatioPct: 0,
     operatingProfitBeforeTax: 0,
     operatingMarginPct: 0,
@@ -70,52 +80,13 @@ const EMPTY_REPORT_DATA = {
     revenueDeltaPct: null,
     unusedStockValue: 0,
   },
-  cashBank: {
-    isShiftOpened: false,
-    openingCashBalance: null,
-    cashIncomeTotal: 0,
-    cashExpenseTotal: 0,
-    cashNetTotal: 0,
-    physicalCashBalance: 0,
-    transferIncomeTotal: 0,
-    transferExpenseTotal: 0,
-    transferBcaTotal: 0,
-    transferMandiriTotal: 0,
-    shopeeIncomeTotal: 0,
-    nonCashIncomeTotal: 0,
-    nonCashExpenseTotal: 0,
-    totalTransactionCount: 0,
-  },
-  cashFlowStatement: {
-    openingCashBalance: 0,
-    totalCashInflow: 0,
-    totalCashOutflow: 0,
-    closingCashBalance: 0,
-    operating: {
-      salesCashReceived: 0,
-      rawMaterialPayments: 0,
-      payrollPayments: 0,
-      opexPayments: 0,
-      netOperatingCashFlow: 0,
-    },
-    investing: {
-      equipmentPurchases: 0,
-      outletRenovation: 0,
-      netInvestingCashFlow: 0,
-    },
-    financing: {
-      ownerCapitalInjection: 0,
-      loanRepayment: 0,
-      ownerDrawings: 0,
-      netFinancingCashFlow: 0,
-    },
-    channels: {
-      physicalDrawerCash: 0,
-      bankBca: 0,
-      bankMandiri: 0,
-      shopeeBalance: 0,
-    },
-    weeklyTrend: [],
+  inventoryValuation: {
+    totalStock: 0,
+    totalCostValue: 0,
+    totalSellingValue: 0,
+    activeProductsCount: 0,
+    lowStockCount: 0,
+    outOfStockCount: 0,
   },
   adjustments: [],
 };
@@ -215,8 +186,9 @@ export default function LaporanKeuanganPage({
   const shellCopy = DASHBOARD_COPY[lang] || DASHBOARD_COPY.ID;
   const copy = FINANCIAL_COPY[lang] || FINANCIAL_COPY.ID;
 
-  const { userIdentity, permissions: authPermissions } = useAuth();
+  const { userIdentity, session, permissions: authPermissions } = useAuth();
   const [storeProfile] = useState(() => getStoreProfileSummary());
+  const [liveProducts, setLiveProducts] = useState(() => getProducts());
 
   // Filters, Tabs, View Mode & Pagination
   const [activeTab, setActiveTab] = useState('all');
@@ -230,7 +202,7 @@ export default function LaporanKeuanganPage({
   const [page, setPage] = useState(1);
   const pageSize = 10;
 
-  const [uiState, setUiState] = useState(() =>
+  const [fetchStatus, setFetchStatus] = useState(() =>
     getCachedFinancialOverview({ period: 'all' }) ? 'ready' : 'loading',
   );
   const [reportData, setReportData] = useState(
@@ -242,18 +214,50 @@ export default function LaporanKeuanganPage({
   );
   const [referenceDate] = useState(() => new Date());
   const [reloadTick, setReloadTick] = useState(0);
+  const [completedIncomeTrx, setCompletedIncomeTrx] = useState(() =>
+    getRecentTransactions().filter(
+      (t) => t.type === 'income' && t.status === 'completed' && !t.isDemoSeed,
+    ),
+  );
+  const [loadingCustomerAnalytics, setLoadingCustomerAnalytics] = useState(false);
 
-  // Modals, Drawers & Download Dropdown
+  // Modals, Drawers & Export Dialog
   const [detailState, setDetailState] = useState(null);
   const [adjustmentModalAccountId, setAdjustmentModalAccountId] = useState(null);
-  const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
-  const [isExporting, setIsExporting] = useState(false);
+  const [exportModalOpen, setExportModalOpen] = useState(false);
   const [footerInfoTopic, setFooterInfoTopic] = useState(null);
   const [toastState, setToastState] = useState(null);
 
   const toastTimerRef = useRef(null);
-  const downloadMenuRef = useRef(null);
   const reqIdRef = useRef(0);
+  const customerAnalyticsRefreshRef = useRef(null);
+
+  const loadCustomerAnalyticsData = useCallback(async () => {
+    try {
+      const rows = await fetchCompletedIncomeTransactions({ period: 'all' });
+      setCompletedIncomeTrx(rows);
+    } catch {
+      // Fallback gracefully to cached transactions
+    }
+  }, []);
+
+  const handleRealtimeTransactionsSync = useCallback(() => {
+    invalidateFinancialOverviewCache();
+    if (customerAnalyticsRefreshRef.current) {
+      window.clearTimeout(customerAnalyticsRefreshRef.current);
+    }
+    customerAnalyticsRefreshRef.current = window.setTimeout(() => {
+      invalidateFinancialOverviewCache();
+      void loadCustomerAnalyticsData();
+      setReloadTick((v) => v + 1);
+    }, 250);
+  }, [loadCustomerAnalyticsData]);
+
+  const { customers: registeredCustomers } = useCustomers({
+    enabled: true,
+    channelKey: 'financial-report-customers',
+    onTransactionsChanged: handleRealtimeTransactionsSync,
+  });
 
   const showToast = useCallback((message, variant = 'success') => {
     setToastState({ message, variant });
@@ -285,17 +289,21 @@ export default function LaporanKeuanganPage({
 
     const cached = getCachedFinancialOverview(queryParams);
 
-    fetchFinancialOverview(queryParams, { force: reloadTick > 0 })
+      fetchFinancialOverview(queryParams, { force: reloadTick > 0 })
       .then((res) => {
         if (!active || reqId !== reqIdRef.current) return;
         setReportData(res);
+        const latestProducts = getProducts();
+        if (latestProducts.length > 0) {
+          setLiveProducts(latestProducts);
+        }
         setNotifications(getSharedNotifications());
-        setUiState((prev) => (prev === 'loading' || prev === 'error' ? 'ready' : prev));
+        setFetchStatus((prev) => (prev === 'loading' || prev === 'error' ? 'ready' : prev));
       })
       .catch(() => {
         if (!active || reqId !== reqIdRef.current) return;
         if (!cached?.result) {
-          setUiState('error');
+          setFetchStatus('error');
         }
       });
 
@@ -305,28 +313,121 @@ export default function LaporanKeuanganPage({
   }, [period, customStartDate, customEndDate, dateRangeValidation.isValid, reloadTick]);
 
   useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(() => {
+      if (!active) return;
+      setLoadingCustomerAnalytics(true);
+      loadCustomerAnalyticsData().finally(() => {
+        if (active) setLoadingCustomerAnalytics(false);
+      });
+    }, 0);
+
     return () => {
+      active = false;
+      window.clearTimeout(timer);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      if (customerAnalyticsRefreshRef.current) {
+        window.clearTimeout(customerAnalyticsRefreshRef.current);
+      }
+    };
+  }, [loadCustomerAnalyticsData]);
+
+  useEffect(() => {
+    const handleProductsUpdated = (event) => {
+      const nextProducts = Array.isArray(event?.detail)
+        ? event.detail
+        : getProducts();
+      setLiveProducts(nextProducts);
+      if (customerAnalyticsRefreshRef.current) {
+        window.clearTimeout(customerAnalyticsRefreshRef.current);
+      }
+      customerAnalyticsRefreshRef.current = window.setTimeout(() => {
+        setReloadTick((v) => v + 1);
+      }, 250);
+    };
+
+    window.addEventListener(PRODUCTS_UPDATED_EVENT, handleProductsUpdated);
+    return () => {
+      window.removeEventListener(PRODUCTS_UPDATED_EVENT, handleProductsUpdated);
     };
   }, []);
 
   useEffect(() => {
-    if (!downloadMenuOpen) return undefined;
-    const handleOutside = (e) => {
-      if (downloadMenuRef.current && !downloadMenuRef.current.contains(e.target)) {
-        setDownloadMenuOpen(false);
-      }
-    };
-    const handleEsc = (e) => {
-      if (e.key === 'Escape') setDownloadMenuOpen(false);
-    };
-    document.addEventListener('mousedown', handleOutside);
-    window.addEventListener('keydown', handleEsc);
+    if (!supabase || !session?.user) return undefined;
+
+    const channel = supabase
+      .channel('financial-reports-realtime-sync')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'menu_items' },
+        (payload) => {
+          const eventType = payload?.eventType;
+          const prevList = getProducts();
+          let nextList = prevList;
+
+          if (eventType === 'DELETE') {
+            const oldId = payload?.old?.id;
+            if (oldId) {
+              nextList = prevList.filter((item) => item.id !== oldId);
+            }
+          } else if (payload?.new) {
+            const mapped = mapProductFromDb(payload.new);
+            const exists = prevList.some((item) => item.id === mapped.id);
+            nextList = exists
+              ? prevList.map((item) => (item.id === mapped.id ? mapped : item))
+              : [mapped, ...prevList];
+          }
+
+          dbState.products = nextList;
+          setLiveProducts(nextList);
+
+          if (customerAnalyticsRefreshRef.current) {
+            window.clearTimeout(customerAnalyticsRefreshRef.current);
+          }
+          customerAnalyticsRefreshRef.current = window.setTimeout(() => {
+            setReloadTick((v) => v + 1);
+          }, 250);
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'transactions' },
+        (payload) => {
+          const nextStatus = payload?.new?.status;
+          const oldStatus = payload?.old?.status;
+          if (nextStatus === 'draft' && oldStatus !== 'completed') {
+            return;
+          }
+          handleRealtimeTransactionsSync();
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'transaction_items' },
+        () => {
+          handleRealtimeTransactionsSync();
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'financial_adjustments' },
+        () => {
+          handleRealtimeTransactionsSync();
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'sellers' },
+        () => {
+          handleRealtimeTransactionsSync();
+        },
+      )
+      .subscribe();
+
     return () => {
-      document.removeEventListener('mousedown', handleOutside);
-      window.removeEventListener('keydown', handleEsc);
+      supabase.removeChannel(channel);
     };
-  }, [downloadMenuOpen]);
+  }, [session?.user, handleRealtimeTransactionsSync]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -350,16 +451,53 @@ export default function LaporanKeuanganPage({
     () => getFinancialPeriodOptions(lang, referenceDate),
     [lang, referenceDate],
   );
-  const activePeriodMeta = useMemo(
-    () => periodOptions.find((opt) => opt.id === period) || periodOptions[0],
-    [periodOptions, period],
-  );
+  const activePeriodMeta = useMemo(() => {
+    const base = periodOptions.find((opt) => opt.id === period) || periodOptions[0];
+    const resolvedLabel = resolvePeriodDisplayLabel({
+      period,
+      customStartDate,
+      customEndDate,
+      lang,
+      referenceDate,
+    });
+    return {
+      ...base,
+      label: resolvedLabel,
+      shortLabel: resolvedLabel,
+    };
+  }, [periodOptions, period, customStartDate, customEndDate, lang, referenceDate]);
 
-  const isEmptySimulation = uiState === 'empty';
-  const activeReport = isEmptySimulation ? EMPTY_REPORT_DATA : reportData;
+  const activeReport = reportData;
+
+  const liveInventoryValuation = useMemo(() => {
+    if (Array.isArray(liveProducts) && liveProducts.length > 0) {
+      return computeInventoryValuationSummary(liveProducts);
+    }
+    return (
+      activeReport.inventoryValuation || computeInventoryValuationSummary([])
+    );
+  }, [liveProducts, activeReport.inventoryValuation]);
+
+  const customerAnalytics = useMemo(() => {
+    return computeCustomerReportAnalytics(
+      completedIncomeTrx,
+      registeredCustomers,
+      {
+        period,
+        customStartDate,
+        customEndDate,
+      },
+    );
+  }, [
+    completedIncomeTrx,
+    registeredCustomers,
+    period,
+    customStartDate,
+    customEndDate,
+  ]);
 
   const reloadReports = useCallback(() => {
-    setUiState('loading');
+    setFetchStatus('loading');
     setReloadTick((v) => v + 1);
   }, []);
 
@@ -413,16 +551,8 @@ export default function LaporanKeuanganPage({
           isId ? b.nameId : b.nameEn,
         );
       }
-      if (sortBy === 'name_desc') {
-        return (isId ? b.nameId : b.nameEn).localeCompare(
-          isId ? a.nameId : a.nameEn,
-        );
-      }
       if (sortBy === 'freq_desc') {
         return (b.frequencyCount || 0) - (a.frequencyCount || 0);
-      }
-      if (sortBy === 'ratio_desc') {
-        return (b.ratioPct || 0) - (a.ratioPct || 0);
       }
       return b.amount - a.amount;
     });
@@ -454,49 +584,114 @@ export default function LaporanKeuanganPage({
     setPage(1);
     showToast(
       isId
-        ? 'Filter laporan dikembalikan ke Semua Periode.'
-        : 'All report filters reset to All Periods.',
+        ? 'Filter laporan dikembalikan ke Semua.'
+        : 'Report filters reset to All.',
     );
   };
 
-  const handleRunDownload = async (format) => {
-    if (isExporting) return;
-    setDownloadMenuOpen(false);
-    setIsExporting(true);
-    try {
-      const res = await exportFinancialReport({
-        reportType: 'full_recap',
-        format,
-        outletName:
-          storeProfile?.displayName ||
-          storeProfile?.name ||
-          'PumpkinutFood Khas Cepu',
-        periodCode: activePeriodMeta.periodCode,
-        periodLabel: activePeriodMeta.label,
-        accounts: sortedAccounts,
-        summary: activeReport.summary,
-        cashFlowStatement: activeReport.cashFlowStatement,
-        cogsBreakdown: [],
-        cashRegisterSummary: activeReport.cashBank,
-        permissions: actorPermissions,
-        lang,
-      });
-      showToast(
-        isId
-          ? `Laporan berhasil diunduh: ${res.filename}`
-          : `Report downloaded: ${res.filename}`,
-      );
-    } catch (err) {
-      showToast(
-        err?.message ||
-          (isId
-            ? 'Gagal mengunduh laporan keuangan.'
-            : 'Failed to download financial report.'),
-        'error',
-      );
-    } finally {
-      setIsExporting(false);
+  const handleRunModalExport = async ({
+    format,
+    period: exportPeriod,
+    customStartDate: exportStartDate,
+    customEndDate: exportEndDate,
+    periodLabel: exportPeriodLabel,
+    periodCode: exportPeriodCode,
+    categoryType,
+    accountId,
+    includeInventory,
+  }) => {
+    const queryParams = {
+      period: exportPeriod,
+      customStartDate: exportPeriod === 'custom' ? exportStartDate : '',
+      customEndDate: exportPeriod === 'custom' ? exportEndDate : '',
+    };
+
+    const needTrxDetails =
+      accountId !== 'all' ||
+      categoryType === 'expense' ||
+      (format === 'xlsx' && categoryType !== 'all');
+
+    const [freshReport, freshProducts] = await Promise.all([
+      fetchFinancialOverview(queryParams, { force: true }).catch(() => null),
+      fetchProducts().catch(() => null),
+    ]);
+
+    const resolvedReport =
+      freshReport ||
+      getCachedFinancialOverview(queryParams)?.result ||
+      (exportPeriod === period ? activeReport : null);
+
+    const resolvedAccounts = resolvedReport?.accounts || [];
+    const selectedAccount =
+      accountId && accountId !== 'all'
+        ? resolvedAccounts.find(
+            (a) => a.id === accountId || (a.sellerId && a.sellerId === accountId),
+          ) || null
+        : null;
+    const resolvedScopeType = selectedAccount
+      ? selectedAccount.accountType || selectedAccount.categoryGroup
+      : categoryType;
+
+    const freshTransactions = needTrxDetails
+      ? await fetchCompletedTransactionsForReport({
+          period: exportPeriod,
+          customStartDate: exportPeriod === 'custom' ? exportStartDate : '',
+          customEndDate: exportPeriod === 'custom' ? exportEndDate : '',
+          categoryType: resolvedScopeType,
+          sellerId: selectedAccount?.sellerId || (accountId !== 'all' && resolvedScopeType === 'expense' ? accountId : null),
+          sellerName:
+            selectedAccount && resolvedScopeType === 'expense'
+              ? selectedAccount.categoryName || selectedAccount.nameId
+              : '',
+          limit: format === 'xlsx' ? 500 : 120,
+        }).catch(() => [])
+      : [];
+
+    const matchesActivePagePeriod =
+      exportPeriod === period &&
+      (exportPeriod !== 'custom' ||
+        (exportStartDate === customStartDate &&
+          exportEndDate === customEndDate));
+    if (freshReport && matchesActivePagePeriod) {
+      setReportData(freshReport);
     }
+    if (Array.isArray(freshProducts) && freshProducts.length > 0) {
+      setLiveProducts(freshProducts);
+    }
+
+    const resolvedProducts =
+      Array.isArray(freshProducts) && freshProducts.length > 0
+        ? freshProducts
+        : Array.isArray(liveProducts) && liveProducts.length > 0
+          ? liveProducts
+          : [];
+    const resolvedInventory =
+      resolvedProducts.length > 0
+        ? computeInventoryValuationSummary(resolvedProducts)
+        : freshReport?.inventoryValuation || liveInventoryValuation;
+
+    const res = await exportFinancialReport({
+      format,
+      outletName:
+        storeProfile?.displayName || storeProfile?.name || 'PumpkinutFood',
+      periodCode: exportPeriodCode || activePeriodMeta.periodCode,
+      periodLabel: exportPeriodLabel || activePeriodMeta.label,
+      accounts: resolvedAccounts,
+      summary: resolvedReport?.summary,
+      inventoryValuation: resolvedInventory,
+      products: resolvedProducts,
+      transactions: freshTransactions,
+      categoryType,
+      accountId,
+      includeInventory,
+      permissions: actorPermissions,
+      lang,
+    });
+    showToast(
+      isId
+        ? `Laporan berhasil diunduh: ${res.filename}`
+        : `Report downloaded: ${res.filename}`,
+    );
   };
 
   const handleExportAccountDetail = (account, sourceData) => {
@@ -513,7 +708,13 @@ export default function LaporanKeuanganPage({
           : `Category ${account.nameEn} exported to ${res.filename}.`,
       );
     } catch (err) {
-      showToast(err?.message || 'Gagal mengekspor rincian pos.', 'error');
+      showToast(
+        translateErrorMessage(err, {
+          fallback: 'Gagal mengekspor rincian pos.',
+          context: 'Export Account Detail',
+        }),
+        'error',
+      );
     }
   };
 
@@ -549,7 +750,6 @@ export default function LaporanKeuanganPage({
 
   const handleSidebarNavigation = (menuId) => {
     if (menuId === 'reports') {
-      setUiState('ready');
       return;
     }
     if (menuId === 'dashboard') {
@@ -566,6 +766,14 @@ export default function LaporanKeuanganPage({
     }
     if (menuId === 'inventory') {
       navigate('/menu-inventaris');
+      return;
+    }
+    if (menuId === 'customers') {
+      navigate('/pelanggan');
+      return;
+    }
+    if (menuId === 'sellers') {
+      navigate('/seller');
       return;
     }
     if (menuId === 'outlet-settings') {
@@ -634,9 +842,6 @@ export default function LaporanKeuanganPage({
         setNotifications(markSharedNotificationRead(id))
       }
       onInspectTransaction={() => navigate('/riwayat-transaksi')}
-      onOpenRecipeModal={() => navigate('/menu-inventaris')}
-      uiState={uiState}
-      onChangeUiState={setUiState}
     >
       {/* Toast Notification */}
       {toastState && (
@@ -699,97 +904,39 @@ export default function LaporanKeuanganPage({
           <h1 className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] sm:text-[28px]">
             {copy.pageTitle}
           </h1>
-          <p className="mt-1 text-sm text-[var(--app-text-secondary)]">
-            {copy.pageSubtitle}
-          </p>
+          {copy.pageSubtitle ? (
+            <p className="mt-1 text-sm text-[var(--app-text-secondary)]">
+              {copy.pageSubtitle}
+            </p>
+          ) : null}
         </div>
 
-        {/* Unified Single Download Dropdown: CSV / Excel / Print (PDF) */}
-        <div ref={downloadMenuRef} className="relative shrink-0 self-start lg:self-auto">
+        {/* Export Button -> Opens Export Options Modal */}
+        <div className="shrink-0 self-start lg:self-auto">
           <button
             type="button"
-            onClick={() => setDownloadMenuOpen((prev) => !prev)}
+            onClick={() => setExportModalOpen(true)}
             disabled={
-              uiState === 'loading' ||
-              uiState === 'error' ||
-              isExporting ||
+              fetchStatus === 'loading' ||
+              fetchStatus === 'error' ||
               !canExport
             }
-            aria-haspopup="menu"
-            aria-expanded={downloadMenuOpen}
             className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] disabled:opacity-50"
           >
-            {isExporting ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <Download className="h-4 w-4" aria-hidden="true" />
-            )}
+            <Download className="h-4 w-4" aria-hidden="true" />
             <span>{copy.downloadReportBtn}</span>
-            <ChevronDown
-              className={`h-3.5 w-3.5 transition-transform ${
-                downloadMenuOpen ? 'rotate-180' : ''
-              }`}
-              aria-hidden="true"
-            />
           </button>
-
-          {downloadMenuOpen && (
-            <div
-              role="menu"
-              aria-label={copy.downloadReportBtn}
-              className="ai-popover-in absolute right-0 top-full z-40 mt-2 w-52 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-elevated)] p-1.5 shadow-[var(--app-shadow-popover)]"
-            >
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleRunDownload('csv')}
-                className="flex min-h-[40px] w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-secondary)]"
-              >
-                <FileText
-                  className="h-4 w-4 text-[var(--app-text-secondary)]"
-                  aria-hidden="true"
-                />
-                <span>{copy.exportCsvBtn}</span>
-              </button>
-
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleRunDownload('xlsx')}
-                className="flex min-h-[40px] w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-secondary)]"
-              >
-                <FileSpreadsheet
-                  className="h-4 w-4 text-[var(--app-success-text)]"
-                  aria-hidden="true"
-                />
-                <span>{copy.exportExcelBtn}</span>
-              </button>
-
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleRunDownload('pdf')}
-                className="flex min-h-[40px] w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-secondary)]"
-              >
-                <Printer
-                  className="h-4 w-4 text-[var(--app-primary-accent)]"
-                  aria-hidden="true"
-                />
-                <span>{copy.printReportBtn}</span>
-              </button>
-            </div>
-          )}
         </div>
       </header>
 
       {/* Main Content States */}
-      {uiState === 'loading' && (
+      {fetchStatus === 'loading' && (
         <FinancePageSkeleton
           label={isId ? 'Memuat laporan keuangan' : 'Loading financial reports'}
         />
       )}
 
-      {uiState === 'error' && (
+      {fetchStatus === 'error' && (
         <section
           role="alert"
           className="flex flex-col items-center justify-center rounded-2xl border border-[var(--app-danger-border)] bg-[var(--app-card-bg)] px-6 py-16 text-center shadow-xs"
@@ -813,31 +960,22 @@ export default function LaporanKeuanganPage({
         </section>
       )}
 
-      {(uiState === 'ready' || uiState === 'empty') && (
+      {fetchStatus === 'ready' && (
         <div className="space-y-5">
-          {uiState === 'empty' && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-4 py-3 text-xs font-semibold text-[var(--app-warning-text)]">
-              <span>
-                {isId
-                  ? 'Mode Simulasi Kosong aktif untuk memverifikasi kondisi laporan sebelum ada transaksi.'
-                  : 'Empty Simulation Mode active to verify empty financial reporting state.'}
-              </span>
-              <button
-                type="button"
-                onClick={() => setUiState('ready')}
-                className="min-h-[36px] rounded-xl bg-[var(--app-primary)] px-3 py-1.5 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
-              >
-                {isId ? 'Kembalikan Data' : 'Restore Data'}
-              </button>
-            </div>
-          )}
-
           {/* 4 Core Financial KPI Cards */}
           <FinancialSummaryCards
             summary={activeReport.summary}
             expenseAccounts={expenseAccounts}
             periodShortLabel={activePeriodMeta.shortLabel}
             comparisonLabel={activePeriodMeta.comparisonLabel}
+            lang={lang}
+          />
+
+          {/* Posisi Stok & Nilai Persediaan (Realtime) */}
+          <InventoryValuationCard
+            inventoryValuation={liveInventoryValuation}
+            loading={fetchStatus === 'loading'}
+            onNavigateInventory={() => navigate('/menu-inventaris')}
             lang={lang}
           />
 
@@ -893,56 +1031,49 @@ export default function LaporanKeuanganPage({
             copy={copy}
           />
 
-          {/* Two-Column Main Area: 8 Cols Real Category Table + 4 Cols Cash & Bank Summary */}
-          <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
-            <div className="lg:col-span-8">
-              <ProfitLossTable
-                rows={paginatedAccounts}
-                allAccountsCount={activeReport.accounts.length}
-                totalEntries={sortedAccounts.length}
-                page={safePage}
-                pageSize={pageSize}
-                totalPages={totalPages}
-                onChangePage={(nextPage) =>
-                  setPage(Math.max(1, Math.min(totalPages, nextPage)))
-                }
-                activeViewMode={activeViewMode}
-                onChangeViewMode={setActiveViewMode}
-                summary={activeReport.summary}
-                cashFlowStatement={activeReport.cashFlowStatement}
-                onViewDetail={(acc) =>
-                  setDetailState({ account: acc, initialTab: 'overview' })
-                }
-                onViewSourceTransactions={(acc) =>
-                  setDetailState({ account: acc, initialTab: 'sources' })
-                }
-                onViewHistory={(acc) =>
-                  setDetailState({ account: acc, initialTab: 'history' })
-                }
-                onEditCategory={(acc) =>
-                  setDetailState({ account: acc, initialTab: 'history' })
-                }
-                onExportAccountDetail={(acc) => handleExportAccountDetail(acc)}
-                onClearFilters={handleResetFilters}
-                onNavigatePos={() => navigate('/catat-transaksi')}
-                canAdjust={canAdjust}
-                lang={lang}
-                copy={copy}
-              />
-            </div>
+          {/* Full-Width Real Category Table / Profit Summary */}
+          <ProfitLossTable
+            rows={paginatedAccounts}
+            expenseAccounts={expenseAccounts}
+            allAccountsCount={activeReport.accounts.length}
+            totalEntries={sortedAccounts.length}
+            page={safePage}
+            pageSize={pageSize}
+            totalPages={totalPages}
+            onChangePage={(nextPage) =>
+              setPage(Math.max(1, Math.min(totalPages, nextPage)))
+            }
+            activeViewMode={activeViewMode}
+            onChangeViewMode={setActiveViewMode}
+            summary={activeReport.summary}
+            onViewDetail={(acc) =>
+              setDetailState({ account: acc, initialTab: 'overview' })
+            }
+            onViewSourceTransactions={(acc) =>
+              setDetailState({ account: acc, initialTab: 'sources' })
+            }
+            onViewHistory={(acc) =>
+              setDetailState({ account: acc, initialTab: 'history' })
+            }
+            onEditCategory={(acc) =>
+              setDetailState({ account: acc, initialTab: 'history' })
+            }
+            onExportAccountDetail={(acc) => handleExportAccountDetail(acc)}
+            onClearFilters={handleResetFilters}
+            onNavigatePos={() => navigate('/catat-transaksi')}
+            canAdjust={canAdjust}
+            lang={lang}
+            copy={copy}
+          />
 
-            {/* Right Sidebar: Ringkasan Kas & Bank */}
-            <aside
-              aria-label={isId ? 'Ringkasan Kas dan Bank' : 'Cash and Bank Summary'}
-              className="lg:col-span-4"
-            >
-              <CashReconciliationCard
-                cashierShift={activeReport.cashBank}
-                lang={lang}
-                copy={copy}
-              />
-            </aside>
-          </div>
+          {/* Analitik Pelanggan (sinkron filter periode & realtime) */}
+          <CustomerAnalyticsCard
+            analytics={customerAnalytics}
+            periodLabel={activePeriodMeta.label}
+            loading={loadingCustomerAnalytics}
+            onNavigateCustomers={() => navigate('/pelanggan')}
+            lang={lang}
+          />
         </div>
       )}
 
@@ -1011,6 +1142,25 @@ export default function LaporanKeuanganPage({
           initialAccountId={adjustmentModalAccountId}
           onSubmitJournal={handleCreateAdjustment}
           onClose={() => setAdjustmentModalAccountId(null)}
+          lang={lang}
+        />
+      )}
+
+      {/* Financial Export Modal (Period + Category + Stock Toggle) */}
+      {exportModalOpen && (
+        <FinancialExportModal
+          outletName={
+            storeProfile?.displayName || storeProfile?.name || 'PumpkinutFood'
+          }
+          initialPeriod={period}
+          initialCustomStartDate={customStartDate}
+          initialCustomEndDate={customEndDate}
+          initialCategoryType={activeTab}
+          initialReport={activeReport}
+          liveProducts={liveProducts}
+          canExport={canExport}
+          onRunExport={handleRunModalExport}
+          onClose={() => setExportModalOpen(false)}
           lang={lang}
         />
       )}

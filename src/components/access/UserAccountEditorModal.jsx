@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   UserCog,
 } from 'lucide-react';
+import { translateErrorMessage } from '../../lib/supabaseClient';
 import InventoryModalShell from '../inventory/InventoryModalShell';
 import {
   PERMISSION_CAPABILITIES,
@@ -178,7 +179,10 @@ export default function UserAccountEditorModal({
     } catch (err) {
       setFeedback({
         type: 'error',
-        text: err?.message || (isId ? 'Gagal menyimpan informasi dasar.' : 'Failed to save basic info.'),
+        text: translateErrorMessage(err, {
+          fallback: 'Gagal menyimpan informasi dasar.',
+          context: 'Update Staff Basic Info',
+        }),
       });
     } finally {
       setSavingBasic(false);
@@ -214,9 +218,10 @@ export default function UserAccountEditorModal({
     } catch (err) {
       setFeedback({
         type: 'error',
-        text:
-          err?.message ||
-          (isId ? 'Gagal menyimpan role dan permissions.' : 'Failed to save permissions.'),
+        text: translateErrorMessage(err, {
+          fallback: 'Gagal menyimpan role dan hak akses.',
+          context: 'Update Staff Permissions',
+        }),
       });
     } finally {
       setSavingPerms(false);
@@ -240,7 +245,10 @@ export default function UserAccountEditorModal({
     } catch (err) {
       setFeedback({
         type: 'error',
-        text: err?.message || 'Gagal mereset izin ke default role.',
+        text: translateErrorMessage(err, {
+          fallback: 'Gagal mereset izin ke default role.',
+          context: 'Reset Staff Permissions',
+        }),
       });
     } finally {
       setSavingPerms(false);
@@ -297,7 +305,10 @@ export default function UserAccountEditorModal({
       }
       setFeedback({
         type: 'error',
-        text: err?.message || (isId ? 'Gagal memperbarui password.' : 'Failed to update password.'),
+        text: translateErrorMessage(err, {
+          fallback: 'Gagal memperbarui kata sandi.',
+          context: 'Update Staff Password',
+        }),
       });
     } finally {
       setSavingPassword(false);
@@ -325,7 +336,10 @@ export default function UserAccountEditorModal({
     } catch (err) {
       setFeedback({
         type: 'error',
-        text: err?.message || (isId ? 'Gagal mengirim email reset password.' : 'Failed to send reset email.'),
+        text: translateErrorMessage(err, {
+          fallback: 'Gagal mengirim email reset kata sandi.',
+          context: 'Send Staff Password Reset',
+        }),
       });
     } finally {
       setSendingResetEmail(false);

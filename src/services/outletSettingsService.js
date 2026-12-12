@@ -29,7 +29,6 @@ import {
   validateProfileAndHours,
   validateTaxAndBookkeeping,
 } from '../utils/outletSettingsValidation';
-import { getShiftConfig, updateShiftDefaults } from './cashRegisterService';
 import { recordAccessAuditLog } from './permissionService';
 import { createStoreNotification } from './notificationService';
 import { getSharedNotifications } from './transactionService';
@@ -156,6 +155,16 @@ function mergeWithDefaults(stored) {
     ...(src.bookkeeping || {}),
     monthlyRevenueTarget: resolvedMonthlyTarget,
     dailyRevenueTarget: resolvedMonthlyTarget,
+    taxEnabled: Boolean(
+      src.bookkeeping?.taxEnabled ?? src.taxEnabled ?? base.bookkeeping.taxEnabled ?? false,
+    ),
+    taxRate: Math.max(
+      0,
+      Math.min(
+        100,
+        Number(src.bookkeeping?.taxRate ?? src.taxRate ?? base.bookkeeping.taxRate ?? 11) || 0,
+      ),
+    ),
   };
 
   return {
@@ -163,6 +172,8 @@ function mergeWithDefaults(stored) {
     ...src,
     monthlyRevenueTarget: resolvedMonthlyTarget,
     dailyRevenueTarget: resolvedMonthlyTarget,
+    taxEnabled: normalizedBookkeeping.taxEnabled,
+    taxRate: normalizedBookkeeping.taxRate,
     profile: mergedProfile,
     operatingHours: { ...base.operatingHours, ...(src.operatingHours || {}) },
     pos: {
@@ -172,6 +183,7 @@ function mergeWithDefaults(stored) {
         Array.isArray(src.pos?.drawers) && src.pos.drawers.length > 0
           ? src.pos.drawers
           : base.pos.drawers,
+      qrisImageUrl: String(src.pos?.qrisImageUrl ?? base.pos.qrisImageUrl ?? '').trim(),
     },
     receipt: { ...base.receipt, ...(src.receipt || {}) },
     bookkeeping: normalizedBookkeeping,
@@ -254,17 +266,6 @@ export function getOutletSettings() {
       reservePct: Number(merged.bookkeeping?.shuReservePct ?? 30),
       distributionPct: Number(merged.bookkeeping?.shuDistributionPct ?? 70),
     };
-
-    const shiftConfig = getShiftConfig();
-    if (shiftConfig && typeof shiftConfig === 'object') {
-      if (
-        shiftConfig.openingCashBalance !== null &&
-        shiftConfig.openingCashBalance !== undefined &&
-        !stored?.pos?.defaultOpeningCash
-      ) {
-        merged.pos.defaultOpeningCash = shiftConfig.openingCashBalance;
-      }
-    }
   } catch {
     // Keep stored defaults if coupled readers fail.
   }
@@ -482,6 +483,9 @@ export async function savePosAndReceiptSettings(
       drawers: cleanDrawers,
       defaultOpeningCash: cleanOpeningCash,
       autoDeductRecipeStock: pos.autoDeductRecipeStock !== false,
+      qrisImageUrl: String(
+        pos.qrisImageUrl !== undefined ? pos.qrisImageUrl : current.pos?.qrisImageUrl || '',
+      ).trim(),
       stationBadgeId: current.pos?.stationBadgeId || 'KASIR AKTIF #01',
       stationBadgeEn: current.pos?.stationBadgeEn || 'ACTIVE CASHIER #01',
     },
@@ -509,15 +513,11 @@ export async function savePosAndReceiptSettings(
 
   const nextSettings = await persistSettingsToDb(draft);
 
-  updateShiftDefaults({
-    openingCashBalance: cleanOpeningCash,
-  });
-
   const auditLogs = await appendSettingsAudit({
     section: 'pos_receipt',
     actor,
-    summaryId: `Aturan kasir (${cleanDrawers.length} laci) & struk ${nextSettings.receipt.paperWidth} diperbarui.`,
-    summaryEn: `Cashier rules (${cleanDrawers.length} drawers) & ${nextSettings.receipt.paperWidth} receipt updated.`,
+    summaryId: `Aturan kasir & struk ${nextSettings.receipt.paperWidth} diperbarui.`,
+    summaryEn: `POS & ${nextSettings.receipt.paperWidth} receipt rules updated.`,
   });
 
   dispatchSettingsUpdated(nextSettings);
@@ -586,6 +586,16 @@ export async function saveTaxAndBookkeepingSettings(
     ),
   );
   const resolvedShuDistribution = 100 - resolvedShuReserve;
+  const resolvedTaxEnabled = Boolean(
+    bookkeeping?.taxEnabled ?? current.bookkeeping?.taxEnabled ?? false,
+  );
+  const resolvedTaxRate = Math.max(
+    0,
+    Math.min(
+      100,
+      Number(bookkeeping?.taxRate ?? current.bookkeeping?.taxRate ?? 11) || 0,
+    ),
+  );
 
   const draft = {
     ...current,
@@ -594,6 +604,8 @@ export async function saveTaxAndBookkeepingSettings(
     netMarginTarget: resolvedMarginTarget,
     bookClosingDay: resolvedClosingDay,
     lowStockThreshold: resolvedLowStock,
+    taxEnabled: resolvedTaxEnabled,
+    taxRate: resolvedTaxRate,
     shuConfig: {
       reservePct: resolvedShuReserve,
       distributionPct: resolvedShuDistribution,
@@ -607,6 +619,8 @@ export async function saveTaxAndBookkeepingSettings(
       closingDayOfMonth: resolvedClosingDay,
       shuReservePct: resolvedShuReserve,
       shuDistributionPct: resolvedShuDistribution,
+      taxEnabled: resolvedTaxEnabled,
+      taxRate: resolvedTaxRate,
     },
     updatedAt: getCurrentIsoNowWib(),
     updatedBy: actor,
@@ -614,7 +628,7 @@ export async function saveTaxAndBookkeepingSettings(
 
   const nextSettings = await persistSettingsToDb(draft);
 
-  const summaryId = `Target Omzet Rp ${resolvedMonthlyTarget.toLocaleString('id-ID')}/bln & Margin ${resolvedMarginTarget}% disimpan.`;
+  const summaryId = `Target Pendapatan Rp ${resolvedMonthlyTarget.toLocaleString('id-ID')}/bln & Margin ${resolvedMarginTarget}% disimpan.`;
   const summaryEn = `Monthly revenue target & ${resolvedMarginTarget}% margin target saved.`;
 
   const auditLogs = await appendSettingsAudit({
@@ -876,10 +890,6 @@ export async function restoreLocalBackupSnapshot(parsedJson, actorName, lang = '
   const finalRestored = mergeWithBrowserThemePreference(restoredSettings);
   const actor = actorName || getActiveActorName();
 
-  updateShiftDefaults({
-    openingCashBalance: restoredSettings.pos.defaultOpeningCash,
-  });
-
   const keys = Object.keys(parsedJson.entries);
   const auditLogs = await appendSettingsAudit({
     section: 'system_backup',
@@ -918,10 +928,6 @@ export async function resetOutletSettingsToDefault(actorName) {
 
   syncThemeStorageKey(Boolean(draft.system.darkMode));
   const resetSettings = await persistSettingsToDb(draft);
-
-  updateShiftDefaults({
-    openingCashBalance: resetSettings.pos.defaultOpeningCash,
-  });
 
   const auditLogs = await appendSettingsAudit({
     section: 'system_backup',

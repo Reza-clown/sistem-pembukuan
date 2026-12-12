@@ -11,6 +11,7 @@ import {
   Upload,
   UserCheck,
 } from 'lucide-react';
+import { translateErrorMessage } from '../../lib/supabaseClient';
 import { parseBackupFile } from '../../services/backupService';
 import { formatWibDateTime } from '../../utils/dateFormatter';
 import InventoryModalShell from '../inventory/InventoryModalShell';
@@ -93,10 +94,10 @@ export default function SystemBackupSection({
       });
     } catch (err) {
       setExportError(
-        err?.message ||
-          (isId
-            ? 'Gagal mengunduh backup Excel dari database.'
-            : 'Failed to export Excel backup from database.'),
+        translateErrorMessage(err, {
+          fallback: 'Gagal mengunduh backup Excel dari database.',
+          context: 'Export Backup Excel',
+        }),
       );
     } finally {
       setIsExporting(false);
@@ -126,10 +127,11 @@ export default function SystemBackupSection({
     } catch (err) {
       setPendingImport(null);
       setImportError(
-        err?.message ||
-          (isId
-            ? 'Format kolom tidak sesuai. Gunakan file hasil Unduh Backup Excel atau Template Impor.'
-            : 'Invalid file format. Please use an exported Excel Backup or Import Template.'),
+        translateErrorMessage(err, {
+          fallback:
+            'Format kolom tidak sesuai. Gunakan file hasil Unduh Backup Excel atau Template Impor.',
+          context: 'Parse Backup Import',
+        }),
       );
     } finally {
       setIsReadingFile(false);
@@ -177,10 +179,10 @@ export default function SystemBackupSection({
       setReplaceConfirmText('');
     } catch (err) {
       setImportError(
-        err?.message ||
-          (isId
-            ? 'Gagal memulihkan data ke database.'
-            : 'Failed to restore data to database.'),
+        translateErrorMessage(err, {
+          fallback: 'Gagal memulihkan data ke database.',
+          context: 'Restore Backup Data',
+        }),
       );
       setRestoreProgress(null);
     } finally {

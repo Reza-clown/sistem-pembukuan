@@ -9,6 +9,7 @@ import {
   Send,
   User,
 } from 'lucide-react';
+import { translateErrorMessage } from '../lib/supabaseClient';
 import AuthLayout from '../components/AuthLayout';
 import InventoryModalShell from '../components/inventory/InventoryModalShell';
 import {
@@ -125,10 +126,11 @@ export default function ContactAdminPage({
         applyFieldErrors(mapServerErrorsToFields(err.fieldErrors));
       } else {
         setErrorMessage(
-          err?.message ||
-            (isId
-              ? 'Periksa kembali kelengkapan nama, email, subjek, dan pesan Anda.'
-              : 'Please verify your name, email, subject, and message.'),
+          translateErrorMessage(err, {
+            fallback:
+              'Periksa kembali kelengkapan nama, email, subjek, dan pesan Anda.',
+            context: 'Contact Admin Submit',
+          }),
         );
       }
     }

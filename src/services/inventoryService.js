@@ -269,7 +269,7 @@ export async function createInventoryItem(
       unit: created.unit,
       stockBefore: 0,
       stockAfter: initialQty,
-      reason: 'Saldo stok awal pendaftaran item inventaris',
+      reason: 'Stok awal',
       referenceId: `INIT-${created.id}`,
       createdBy: actor,
       createdAt: nowIso,
@@ -426,10 +426,23 @@ export async function recordStockAdjustment(
   let updatedItem = null;
   let mappedMovement = null;
 
+  const defaultReasonMap = {
+    in: 'Tambah stok',
+    out: 'Kurangi stok',
+    waste: 'Rusak / Basi',
+    opname: 'Sesuaikan fisik',
+    return: 'Retur masuk',
+    adjustment: 'Penyesuaian stok',
+  };
+  const resolvedReason =
+    String(adjustmentPayload.reason ?? '').trim() ||
+    defaultReasonMap[adjustmentPayload.type] ||
+    'Penyesuaian stok';
+
   const rpcRes = await client.rpc('adjust_inventory_stock', {
     p_inventory_item_id: itemId,
     p_change_qty: isOpname ? 0 : computed.delta,
-    p_reason: String(adjustmentPayload.reason).trim(),
+    p_reason: resolvedReason,
     p_reference_id: String(adjustmentPayload.referenceId ?? '').trim() || null,
     p_movement_type: adjustmentPayload.type,
     p_actor: actor,
@@ -482,7 +495,7 @@ export async function recordStockAdjustment(
       unit: target.unit,
       stockBefore: target.quantity,
       stockAfter: computed.stockAfter,
-      reason: String(adjustmentPayload.reason).trim(),
+      reason: resolvedReason,
       referenceId: String(adjustmentPayload.referenceId ?? '').trim() || '-',
       createdBy: actor,
       createdAt: nowIso,

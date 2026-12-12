@@ -1,7 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ArrowDown,
-  ArrowUp,
   Ban,
   Banknote,
   ChevronLeft,
@@ -12,10 +10,12 @@ import {
   MoreVertical,
   Pencil,
   Printer,
+  QrCode,
   SearchX,
 } from 'lucide-react';
 import { formatRupiah } from '../../utils/currency';
 import { normalizeTransactionDiscount } from '../../lib/supabaseMappers';
+import { getCustomerTypeBadgeMeta } from '../../services/customerService';
 import { resolvePaymentMethodInfo } from '../../utils/transactionFilters';
 import {
   formatWibDateOnly,
@@ -40,6 +40,14 @@ function getPageNumbers(currentPage, totalPages) {
 }
 
 function PaymentIcon({ filterKey }) {
+  if (filterKey === 'qris') {
+    return (
+      <QrCode
+        className="h-3.5 w-3.5 shrink-0 text-[var(--app-primary-accent)]"
+        aria-hidden="true"
+      />
+    );
+  }
   if (filterKey === 'transfer') {
     return (
       <Landmark
@@ -68,6 +76,8 @@ export default function TransactionTable({
   onChangePage,
   onChangePageSize,
   categoriesMap,
+  customerMap = {},
+  sellerMap = {},
   permissions,
   onViewDetail,
   onPrintReceipt,
@@ -130,6 +140,12 @@ export default function TransactionTable({
   };
 
   const resolveCategoryLabel = (trx) => {
+    if (trx.type === 'income') {
+      return isId ? 'Penjualan Produk' : 'Product Sales';
+    }
+    if (trx.sellerId || trx.sellerName || trx.category === 'Pengeluaran Seller') {
+      return isId ? 'Pengeluaran Seller' : 'Seller Expenses';
+    }
     const catObj = categoriesMap[trx.category];
     if (catObj) {
       return isId ? catObj.labelId : catObj.labelEn;
@@ -192,10 +208,6 @@ export default function TransactionTable({
             {countBadgeText}
           </span>
         </div>
-
-        <span className="text-[11px] text-[var(--app-text-muted)]">
-          {isId ? 'Klik baris untuk detail' : 'Click row for details'}
-        </span>
       </div>
 
       {/* Empty States */}
@@ -256,9 +268,6 @@ export default function TransactionTable({
                     {copy.colCategory}
                   </th>
                   <th scope="col" className="px-3 py-3.5">
-                    {copy.colType}
-                  </th>
-                  <th scope="col" className="px-3 py-3.5">
                     {copy.colMethod}
                   </th>
                   <th scope="col" className="py-3.5 pl-3 pr-6 text-right">
@@ -287,6 +296,32 @@ export default function TransactionTable({
                   const paymentInfo = resolvePaymentMethodInfo(trx);
                   const categoryLabel = resolveCategoryLabel(trx);
                   const cashierMeta = resolveCashierMeta(trx);
+                  const linkedCustomer = trx.customerId
+                    ? customerMap[trx.customerId] || null
+                    : null;
+                  const rawCustName = String(trx.customerName || '').trim();
+                  const resolvedCustomerName =
+                    linkedCustomer?.name ||
+                    (rawCustName && !/^walk-in\s+guest$/i.test(rawCustName)
+                      ? rawCustName
+                      : trx.type === 'income'
+                        ? isId
+                          ? 'Pelanggan Umum'
+                          : 'General Customer'
+                        : '');
+                  const customerBadgeMeta = trx.customerId
+                    ? getCustomerTypeBadgeMeta(
+                        linkedCustomer?.customerType || 'Reguler',
+                        lang,
+                      )
+                    : null;
+                  const linkedSeller = trx.sellerId
+                    ? sellerMap[trx.sellerId] || null
+                    : null;
+                  const resolvedSellerName =
+                    trx.type === 'expense'
+                      ? linkedSeller?.name || String(trx.sellerName || '').trim()
+                      : '';
                   const { discountAmount, discountLabel } =
                     normalizeTransactionDiscount(trx);
                   const compactDiscountText =
@@ -338,6 +373,30 @@ export default function TransactionTable({
                             </span>
                           )}
                         </button>
+                        {resolvedCustomerName && (
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                            <span className="truncate text-[11px] font-medium text-[var(--app-text-muted)]">
+                              {resolvedCustomerName}
+                            </span>
+                            {customerBadgeMeta && (
+                              <span
+                                className={`inline-flex shrink-0 items-center rounded border px-1.5 py-0.5 text-[9px] font-bold leading-none ${customerBadgeMeta.badgeClass}`}
+                              >
+                                {customerBadgeMeta.label}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                        {resolvedSellerName && (
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                            <span className="truncate text-[11px] font-semibold text-[var(--app-text-secondary)]">
+                              {resolvedSellerName}
+                            </span>
+                            <span className="inline-flex shrink-0 items-center rounded border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-1.5 py-0.5 text-[9px] font-bold leading-none text-[var(--app-danger-text)]">
+                              Seller
+                            </span>
+                          </div>
+                        )}
                       </td>
 
                       {/* 3. Category */}
@@ -347,27 +406,7 @@ export default function TransactionTable({
                         </span>
                       </td>
 
-                      {/* 4. Type */}
-                      <td className="whitespace-nowrap px-3 py-3.5 align-middle">
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold ${
-                            isExpense
-                              ? 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
-                              : 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
-                          }`}
-                        >
-                          {isExpense ? (
-                            <ArrowUp className="h-3 w-3 shrink-0" aria-hidden="true" />
-                          ) : (
-                            <ArrowDown className="h-3 w-3 shrink-0" aria-hidden="true" />
-                          )}
-                          <span>
-                            {isExpense ? copy.expenseLabel : copy.incomeLabel}
-                          </span>
-                        </span>
-                      </td>
-
-                      {/* 5. Payment Method */}
+                      {/* 4. Payment Method */}
                       <td className="whitespace-nowrap px-3 py-3.5 align-middle">
                         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--app-text-primary)]">
                           <PaymentIcon filterKey={paymentInfo.filterKey} />
@@ -461,6 +500,32 @@ export default function TransactionTable({
               const paymentInfo = resolvePaymentMethodInfo(trx);
               const categoryLabel = resolveCategoryLabel(trx);
               const cashierMeta = resolveCashierMeta(trx);
+              const linkedCustomer = trx.customerId
+                ? customerMap[trx.customerId] || null
+                : null;
+              const rawCustName = String(trx.customerName || '').trim();
+              const resolvedCustomerName =
+                linkedCustomer?.name ||
+                (rawCustName && !/^walk-in\s+guest$/i.test(rawCustName)
+                  ? rawCustName
+                  : trx.type === 'income'
+                    ? isId
+                      ? 'Pelanggan Umum'
+                      : 'General Customer'
+                    : '');
+              const customerBadgeMeta = trx.customerId
+                ? getCustomerTypeBadgeMeta(
+                    linkedCustomer?.customerType || 'Reguler',
+                    lang,
+                  )
+                : null;
+              const linkedSeller = trx.sellerId
+                ? sellerMap[trx.sellerId] || null
+                : null;
+              const resolvedSellerName =
+                trx.type === 'expense'
+                  ? linkedSeller?.name || String(trx.sellerName || '').trim()
+                  : '';
               const { discountAmount, discountLabel } =
                 normalizeTransactionDiscount(trx);
               const compactDiscountText =
@@ -503,6 +568,30 @@ export default function TransactionTable({
                       <p className="mt-0.5 text-xs text-[var(--app-text-muted)] tabular-nums">
                         {trx.invoiceNumber || trx.transactionCode || trx.receiptNumber || trx.id}
                       </p>
+                      {resolvedCustomerName && (
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] font-semibold text-[var(--app-text-secondary)]">
+                            {resolvedCustomerName}
+                          </span>
+                          {customerBadgeMeta && (
+                            <span
+                              className={`inline-flex shrink-0 items-center rounded border px-1.5 py-0.5 text-[9px] font-bold leading-none ${customerBadgeMeta.badgeClass}`}
+                            >
+                              {customerBadgeMeta.label}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      {resolvedSellerName && (
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] font-semibold text-[var(--app-text-secondary)]">
+                            {resolvedSellerName}
+                          </span>
+                          <span className="inline-flex shrink-0 items-center rounded border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-1.5 py-0.5 text-[9px] font-bold leading-none text-[var(--app-danger-text)]">
+                            Seller
+                          </span>
+                        </div>
+                      )}
                     </div>
 
                     <div className="shrink-0 text-right">
@@ -527,23 +616,6 @@ export default function TransactionTable({
                   </div>
 
                   <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
-                        isExpense
-                          ? 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
-                          : 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
-                      }`}
-                    >
-                      {isExpense ? (
-                        <ArrowUp className="h-3 w-3" aria-hidden="true" />
-                      ) : (
-                        <ArrowDown className="h-3 w-3" aria-hidden="true" />
-                      )}
-                      <span>
-                        {isExpense ? copy.expenseLabel : copy.incomeLabel}
-                      </span>
-                    </span>
-
                     <span className="rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-2 py-0.5 text-[11px] font-semibold text-[var(--app-text-primary)]">
                       {categoryLabel}
                     </span>
@@ -583,7 +655,7 @@ export default function TransactionTable({
                         onClick={() => onPrintReceipt(trx)}
                         className="min-h-[44px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 py-2 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-elevated)]"
                       >
-                        {isId ? 'Struk' : 'Slip'}
+                        {isId ? 'Nota' : 'Receipt'}
                       </button>
                       {permissions?.canEditTransaction && !isCancelled && (
                         <button

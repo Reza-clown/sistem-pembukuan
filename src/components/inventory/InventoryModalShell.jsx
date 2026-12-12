@@ -4,7 +4,9 @@ import { X } from 'lucide-react';
 export default function InventoryModalShell({
   titleId,
   title,
+  titleBadge = null,
   subtitle,
+  headerLeading = null,
   maxWidthClass = 'max-w-2xl',
   zIndexClass = 'z-50',
   disableEscapeClose = false,
@@ -39,18 +41,24 @@ export default function InventoryModalShell({
         className={`anim-modal-in relative z-10 flex w-full ${maxWidthClass} max-h-[90vh] flex-col overflow-hidden rounded-3xl border border-[var(--app-border)] bg-[var(--app-card-bg)] shadow-2xl`}
       >
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--app-divider)] px-5 py-4 sm:px-6">
-          <div className="min-w-0">
-            <h3
-              id={titleId}
-              className="text-base font-extrabold text-[var(--app-text-primary)] sm:text-lg"
-            >
-              {title}
-            </h3>
-            {subtitle && (
-              <p className="mt-0.5 text-xs text-[var(--app-text-secondary)]">
-                {subtitle}
-              </p>
-            )}
+          <div className="flex min-w-0 items-center gap-3">
+            {headerLeading && <div className="shrink-0">{headerLeading}</div>}
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3
+                  id={titleId}
+                  className="truncate text-base font-extrabold text-[var(--app-text-primary)] sm:text-lg"
+                >
+                  {title}
+                </h3>
+                {titleBadge}
+              </div>
+              {subtitle && (
+                <p className="mt-0.5 truncate text-xs text-[var(--app-text-secondary)]">
+                  {subtitle}
+                </p>
+              )}
+            </div>
           </div>
           <button
             type="button"
@@ -62,7 +70,7 @@ export default function InventoryModalShell({
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6">
+        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-5 py-4 sm:px-6">
           {children}
         </div>
 

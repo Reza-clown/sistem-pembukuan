@@ -55,6 +55,22 @@ export const SIDEBAR_CATEGORIES = [
         labelEn: 'Menu & Stock',
         requiredCapability: 'view',
       },
+      {
+        id: 'customers',
+        route: '/pelanggan',
+        icon: 'Users',
+        labelId: 'Pelanggan',
+        labelEn: 'Customers',
+        requiredCapability: 'view',
+      },
+      {
+        id: 'sellers',
+        route: '/seller',
+        icon: 'Truck',
+        labelId: 'Seller',
+        labelEn: 'Sellers',
+        requiredCapability: 'view',
+      },
     ],
   },
   {

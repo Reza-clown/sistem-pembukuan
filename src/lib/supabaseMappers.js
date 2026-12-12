@@ -1,4 +1,5 @@
 // Centralized camelCase <-> snake_case row mappers between React UI models and PostgreSQL tables.
+import { cleanNotificationCopy } from '../utils/stockNotifications.js';
 
 const num = (value, fallback = 0) => {
   if (value === null || value === undefined || value === '') return fallback;
@@ -113,6 +114,18 @@ export function mapStoreSettingsFromDb(row) {
     100 - shuReservePct,
   );
 
+  const taxEnabled =
+    row.tax_enabled !== undefined && row.tax_enabled !== null
+      ? Boolean(row.tax_enabled)
+      : Boolean(rawBookkeeping.taxEnabled ?? false);
+  const taxRate = Math.max(
+    0,
+    Math.min(100, num(row.tax_rate ?? rawBookkeeping.taxRate, 11)),
+  );
+  const qrisImageUrl = String(
+    row.qris_image_url ?? rawPos.qrisImageUrl ?? '',
+  ).trim();
+
   const discountEnabled = row.discount_enabled !== false;
   const discountDefaultType = 'percent';
   const allowCashierManualDiscount = row.allow_cashier_manual_discount !== false;
@@ -146,6 +159,7 @@ export function mapStoreSettingsFromDb(row) {
     pos: {
       ...rawPos,
       drawers,
+      qrisImageUrl,
     },
     receipt: {
       ...(row.receipt || {}),
@@ -155,6 +169,8 @@ export function mapStoreSettingsFromDb(row) {
       showCashierName: true,
       showSocialHandle: true,
     },
+    taxEnabled,
+    taxRate,
     bookkeeping: {
       ...rawBookkeeping,
       monthlyRevenueTarget,
@@ -164,6 +180,8 @@ export function mapStoreSettingsFromDb(row) {
       closingDayOfMonth: bookClosingDay,
       shuReservePct,
       shuDistributionPct,
+      taxEnabled,
+      taxRate,
     },
     hardware: row.hardware || {},
     notifications: row.notifications || {},
@@ -316,6 +334,7 @@ export function mapStoreSettingsToDb(settings) {
       ...pos,
       drawers,
       discountDefaultValue: 0,
+      qrisImageUrl: String(pos.qrisImageUrl || '').trim(),
     },
     receipt: {
       ...(settings.receipt || {}),
@@ -336,7 +355,18 @@ export function mapStoreSettingsToDb(settings) {
       closingDayOfMonth: bookClosingDay,
       shuReservePct: shuReserve,
       shuDistributionPct: shuDistribution,
+      taxEnabled: Boolean(bookkeeping.taxEnabled ?? settings.taxEnabled ?? false),
+      taxRate: Math.max(
+        0,
+        Math.min(100, num(bookkeeping.taxRate ?? settings.taxRate, 11)),
+      ),
     },
+    tax_enabled: Boolean(bookkeeping.taxEnabled ?? settings.taxEnabled ?? false),
+    tax_rate: Math.max(
+      0,
+      Math.min(100, num(bookkeeping.taxRate ?? settings.taxRate, 11)),
+    ),
+    qris_image_url: String(pos.qrisImageUrl || '').trim() || null,
     hardware: settings.hardware || {},
     notifications: settings.notifications || {},
     owner: settings.owner || {},
@@ -366,6 +396,82 @@ export function mapRoleFromDb(row) {
     scopeId: row.scope_id || '',
     scopeEn: row.scope_en || '',
     capabilities: row.capabilities || {},
+  };
+}
+
+// ─── Customers ───────────────────────────────────────────────────────────────
+export const VALID_CUSTOMER_TYPES = ['Reguler', 'Member', 'Reseller'];
+
+export function normalizeCustomerType(raw) {
+  const clean = String(raw || '').trim().toLowerCase();
+  if (clean === 'member') return 'Member';
+  if (clean === 'reseller') return 'Reseller';
+  return 'Reguler';
+}
+
+export function normalizeCustomerEmail(raw) {
+  return String(raw || '').trim().toLowerCase();
+}
+
+export function mapCustomerFromDb(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    name: String(row.name || '').trim(),
+    phone: row.phone ? String(row.phone).trim() : '',
+    email: normalizeCustomerEmail(row.email),
+    customerType: normalizeCustomerType(row.customer_type),
+    address: row.address ? String(row.address).trim() : '',
+    notes: row.notes ? String(row.notes).trim() : '',
+    isActive: row.is_active !== false,
+    createdAt: row.created_at || null,
+    updatedAt: row.updated_at || null,
+  };
+}
+
+export function mapCustomerToDb(customer) {
+  const cleanPhone = String(customer.phone || '').trim();
+  const cleanEmail = normalizeCustomerEmail(customer.email);
+  const cleanAddress = String(customer.address || '').trim();
+  const cleanNotes = String(customer.notes || '').trim();
+  return {
+    name: String(customer.name || '').trim(),
+    phone: cleanPhone || null,
+    email: cleanEmail || null,
+    customer_type: normalizeCustomerType(customer.customerType),
+    address: cleanAddress || null,
+    notes: cleanNotes || null,
+    is_active: customer.isActive !== false,
+  };
+}
+
+export function mapSellerFromDb(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    name: String(row.name || '').trim(),
+    phone: row.phone ? String(row.phone).trim() : '',
+    email: normalizeCustomerEmail(row.email),
+    address: row.address ? String(row.address).trim() : '',
+    notes: row.notes ? String(row.notes).trim() : '',
+    isActive: row.is_active !== false,
+    createdAt: row.created_at || null,
+    updatedAt: row.updated_at || null,
+  };
+}
+
+export function mapSellerToDb(seller) {
+  const cleanPhone = String(seller.phone || '').trim();
+  const cleanEmail = normalizeCustomerEmail(seller.email);
+  const cleanAddress = String(seller.address || '').trim();
+  const cleanNotes = String(seller.notes || '').trim();
+  return {
+    name: String(seller.name || '').trim(),
+    phone: cleanPhone || null,
+    email: cleanEmail || null,
+    address: cleanAddress || null,
+    notes: cleanNotes || null,
+    is_active: seller.isActive !== false,
   };
 }
 
@@ -586,11 +692,11 @@ export function mapStockMovementToDb(mov) {
 function normalizeDbPaymentMethod(raw) {
   const val = String(raw || '').trim();
   const lower = val.toLowerCase();
+  if (lower === 'qris') {
+    return 'QRIS';
+  }
   if (lower === 'tunai' || lower === 'cash' || lower === 'tunai (laci kasir)') {
     return 'Tunai';
-  }
-  if (lower === 'shopeepay/transfer shopee' || lower === 'shopee') {
-    return 'ShopeePay/Transfer Shopee';
   }
   return 'Transfer';
 }
@@ -607,15 +713,24 @@ export function normalizeTransactionDiscount(raw = {}) {
     ? Math.max(0, Math.round(rawDiscount))
     : 0;
 
+  const rawTax = Number(raw.taxAmount ?? raw.tax_amount ?? 0);
+  const taxAmount = Number.isFinite(rawTax) ? Math.max(0, Math.round(rawTax)) : 0;
+
+  const rawSubtotal = Number(raw.subtotal ?? raw.subtotalAmount ?? raw.subtotal_amount ?? 0);
+  const hasExplicitSubtotal = Number.isFinite(rawSubtotal) && rawSubtotal > 0;
+
   const rawLabel = String(raw.discountLabel ?? raw.discount_label ?? '').trim();
   const discountLabel = discountAmount > 0 ? rawLabel || null : null;
   const displayDiscountLabel = discountAmount > 0 ? rawLabel || 'Diskon' : '';
-  const subtotal = discountAmount > 0 ? finalAmount + discountAmount : finalAmount;
+  const subtotal = hasExplicitSubtotal
+    ? Math.round(rawSubtotal)
+    : Math.max(0, finalAmount - taxAmount + discountAmount);
 
   return {
     discountAmount,
     discountLabel,
     displayDiscountLabel,
+    taxAmount,
     finalAmount,
     subtotal,
   };
@@ -626,6 +741,27 @@ export function mapTransactionFromDb(row) {
   const discountInfo = normalizeTransactionDiscount(row);
   const finalAmount = discountInfo.finalAmount;
   const paymentMethod = normalizeDbPaymentMethod(row.payment_method);
+  const resolvedChannel = row.sales_channel || row.channel || null;
+  const resolvedMenuItems = Array.isArray(row.menu_items)
+    ? row.menu_items.map((item) => ({
+        ...item,
+        itemNote: item?.itemNote ?? item?.item_note ?? '',
+      }))
+    : [];
+  const taxRate = num(row.tax_rate, 0);
+  const taxAmount = discountInfo.taxAmount;
+  const amountPaid =
+    nullableNum(row.amount_paid) !== null
+      ? Math.max(0, Math.round(num(row.amount_paid, 0)))
+      : row.status === 'draft'
+        ? 0
+        : finalAmount;
+  const changeAmount =
+    nullableNum(row.change_amount) !== null
+      ? Math.max(0, Math.round(num(row.change_amount, 0)))
+      : Math.max(0, amountPaid - finalAmount);
+  const resolvedRef = row.payment_ref || row.payment_reference || row.reference_code || null;
+
   return {
     id: row.id,
     userId: row.user_id || null,
@@ -643,25 +779,31 @@ export function mapTransactionFromDb(row) {
     discountAmount: discountInfo.discountAmount,
     discountLabel: discountInfo.discountLabel,
     displayDiscountLabel: discountInfo.displayDiscountLabel,
+    taxRate,
+    taxAmount,
     subtotal: discountInfo.subtotal,
     finalAmount,
     amount: finalAmount,
-    channel: row.channel || null,
+    amountPaid,
+    changeAmount,
+    channel: resolvedChannel,
+    salesChannel: resolvedChannel,
     paymentMethod,
     bankAccount: row.bank_account || null,
     paymentAccountId: row.payment_account_id || null,
     paymentChannelId: row.payment_channel_id || null,
-    paymentReference: row.payment_reference || row.reference_code || null,
-    referenceCode: row.reference_code || row.payment_reference || null,
+    paymentReference: resolvedRef,
+    paymentRef: resolvedRef,
+    referenceCode: resolvedRef,
     paymentStatus: row.payment_status || 'Lunas',
     settlementStatus: row.settlement_status || null,
     paymentDestinationLabel: row.payment_destination_label || null,
     paymentLabel:
       row.payment_label ||
-      (paymentMethod === 'Tunai'
-        ? 'Tunai (Laci Kasir)'
-        : paymentMethod === 'ShopeePay/Transfer Shopee'
-          ? 'ShopeePay / Transfer Shopee'
+      (paymentMethod === 'QRIS'
+        ? 'QRIS'
+        : paymentMethod === 'Tunai'
+          ? 'Tunai'
           : 'Transfer Bank'),
     transactionDate: row.transaction_date,
     description: row.description,
@@ -671,9 +813,12 @@ export function mapTransactionFromDb(row) {
       row.transaction_code || row.invoice_number || row.receipt_number || row.id,
     invoiceNumber:
       row.invoice_number || row.transaction_code || row.receipt_number || row.id,
+    customerId: row.customer_id || null,
     customerName: row.customer_name || '',
+    sellerId: row.seller_id || null,
+    sellerName: row.seller_name || '',
     notes: row.notes || '',
-    menuItems: Array.isArray(row.menu_items) ? row.menu_items : [],
+    menuItems: resolvedMenuItems,
     status: row.status || 'completed',
     voidReason: row.void_reason || null,
     voidedBy: row.voided_by || null,
@@ -698,9 +843,21 @@ export function mapTransactionFromDb(row) {
 export function mapTransactionToDb(trx) {
   const finalAmount = Math.max(0, Math.round(num(trx.totalAmount ?? trx.amount, 0)));
   const discountAmount = Math.max(0, Math.round(num(trx.discountAmount, 0)));
+  const taxRate = Math.max(0, num(trx.taxRate, 0));
+  const taxAmount = Math.max(0, Math.round(num(trx.taxAmount, 0)));
   const subtotalAmount = Math.max(
     0,
-    Math.round(num(trx.subtotalAmount, finalAmount + discountAmount)),
+    Math.round(
+      num(trx.subtotal ?? trx.subtotalAmount, finalAmount - taxAmount + discountAmount),
+    ),
+  );
+  const amountPaid = Math.max(
+    0,
+    Math.round(num(trx.amountPaid, trx.status === 'draft' ? 0 : finalAmount)),
+  );
+  const changeAmount = Math.max(
+    0,
+    Math.round(num(trx.changeAmount, Math.max(0, amountPaid - finalAmount))),
   );
   const paymentMethod = normalizeDbPaymentMethod(trx.paymentMethod);
   const bankAccount =
@@ -712,6 +869,9 @@ export function mapTransactionToDb(trx) {
             ? 'BCA'
             : null)
       : null;
+  const resolvedChannel =
+    trx.type === 'income' ? trx.salesChannel || trx.channel || null : null;
+  const resolvedRef = trx.paymentRef || trx.paymentReference || trx.referenceCode || null;
 
   return {
     id: trx.id || 'AUTO',
@@ -732,14 +892,18 @@ export function mapTransactionToDb(trx) {
       discountAmount > 0 && trx.discountLabel
         ? String(trx.discountLabel).trim()
         : null,
+    tax_rate: taxRate,
+    tax_amount: taxAmount,
     amount: finalAmount,
-    channel: trx.type === 'income' ? trx.channel || null : null,
+    channel: resolvedChannel,
+    sales_channel: resolvedChannel,
     payment_method: paymentMethod,
     bank_account: bankAccount,
     payment_account_id: paymentMethod === 'Transfer' ? trx.paymentAccountId || null : null,
     payment_channel_id: paymentMethod === 'Tunai' ? null : trx.paymentChannelId || null,
-    payment_reference: trx.paymentReference || trx.referenceCode || null,
-    reference_code: trx.referenceCode || trx.paymentReference || null,
+    payment_reference: resolvedRef,
+    payment_ref: resolvedRef,
+    reference_code: resolvedRef,
     payment_status: trx.paymentStatus || 'Lunas',
     settlement_status: trx.settlementStatus || null,
     payment_destination_label: trx.paymentDestinationLabel || null,
@@ -749,7 +913,12 @@ export function mapTransactionToDb(trx) {
     receipt_number: trx.receiptNumber || null,
     transaction_code: trx.transactionCode || null,
     invoice_number: trx.invoiceNumber || null,
-    customer_name: trx.customerName || null,
+    customer_id: trx.customerId || null,
+    customer_name:
+      trx.customerName ||
+      (trx.type === 'income' && !trx.customerId ? 'Pelanggan Umum' : null),
+    seller_id: trx.sellerId || null,
+    seller_name: trx.sellerName ? String(trx.sellerName).trim() : null,
     notes: trx.notes || null,
     menu_items: Array.isArray(trx.menuItems) ? trx.menuItems : [],
     status: trx.status || 'completed',
@@ -760,8 +929,11 @@ export function mapTransactionToDb(trx) {
     inventory_consumed: trx.inventoryConsumed || null,
     is_demo_seed: Boolean(trx.isDemoSeed),
     is_historical_import: Boolean(trx.isHistoricalImport),
+    subtotal: subtotalAmount,
     subtotal_amount: subtotalAmount,
     total_amount: finalAmount,
+    amount_paid: amountPaid,
+    change_amount: changeAmount,
     updated_by: trx.updatedBy || null,
   };
 }
@@ -810,8 +982,12 @@ export function mapSupportTicketToDb(tkt) {
 
 export function mapNotificationFromDb(row) {
   if (!row) return null;
-  const title = row.title || row.title_id || 'Notifikasi Toko';
-  const message = row.message || row.desc_id || '';
+  const cleaned = cleanNotificationCopy({
+    title: row.title || row.title_id || 'Notifikasi Toko',
+    message: row.message || row.desc_id || '',
+  });
+  const title = cleaned.title || 'Notifikasi Toko';
+  const message = cleaned.message || '';
   const isRead = Boolean(row.is_read ?? row.unread === false);
   return {
     id: row.id,

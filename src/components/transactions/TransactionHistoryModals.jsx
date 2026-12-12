@@ -1,27 +1,24 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  ArrowDown,
-  ArrowUp,
   Ban,
-  Building2,
-  Clock,
-  CreditCard,
+  FileSpreadsheet,
   FileText,
-  History,
+  Info,
   Loader2,
   Pencil,
   Printer,
-  ShieldCheck,
-  UserCheck,
   X,
 } from 'lucide-react';
+import { translateErrorMessage } from '../../lib/supabaseClient';
 import {
   NON_CASH_ACCOUNTS,
-  OUTLET_CASHIER_SESSION,
   TRANSACTION_CATEGORIES,
 } from '../../constants/transactionData';
-import { getCategoriesForType } from '../../services/transactionService';
+import {
+  fetchCompletedTransactionExportPreview,
+  getCategoriesForType,
+} from '../../services/transactionService';
 import { normalizeTransactionDiscount } from '../../lib/supabaseMappers';
 import {
   formatRupiah,
@@ -29,12 +26,17 @@ import {
   formatThousandDots,
   parseRupiahInput,
 } from '../../utils/currency';
-import { resolvePaymentMethodInfo } from '../../utils/transactionFilters';
+import {
+  resolvePaymentMethodInfo,
+  resolvePeriodDisplayLabel,
+} from '../../utils/transactionFilters';
+import { validateCustomDateRange } from '../../utils/financialValidation';
 import {
   formatWibDateTimeDisplay,
   toWibDateTimeLocalValue,
   validateTransactionForm,
 } from '../../utils/transactionValidation';
+import PeriodDropdown from '../common/PeriodDropdown';
 
 function HistoryModalShell({
   titleId,
@@ -67,7 +69,7 @@ function HistoryModalShell({
         aria-hidden="true"
       />
       <div
-        className={`anim-modal-in relative z-10 w-full ${maxWidthClass} max-h-[90vh] overflow-y-auto rounded-3xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-2xl sm:p-6`}
+        className={`anim-modal-in relative z-10 w-full ${maxWidthClass} max-h-[90vh] overflow-x-hidden overflow-y-auto rounded-3xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-5 shadow-2xl sm:p-6`}
       >
         <div className="mb-4 flex items-start justify-between gap-3 border-b border-[var(--app-divider)] pb-3.5">
           <div className="min-w-0">
@@ -100,7 +102,9 @@ function HistoryModalShell({
 
 export function TransactionDetailModal({
   transaction,
-  categoriesMap,
+  categoriesMap = {},
+  customerMap = {},
+  sellerMap = {},
   permissions,
   onClose,
   onPrintReceipt,
@@ -128,35 +132,57 @@ export function TransactionDetailModal({
       ? 'Diskon'
       : 'Discount';
 
-  const catObj = categoriesMap[transaction.category];
+  const catObj = categoriesMap?.[transaction.category];
+  const fallbackCategory = isExpense
+    ? isId
+      ? 'Pengeluaran Seller'
+      : 'Seller Expenses'
+    : isId
+      ? 'Penjualan Produk'
+      : 'Product Sales';
   const categoryLabel = catObj
     ? isId
       ? catObj.labelId
       : catObj.labelEn
-    : isId
-      ? transaction.categoryBadgeId || transaction.category
-      : transaction.categoryBadgeEn || transaction.category;
+    : (isId
+        ? transaction.categoryBadgeId || transaction.category
+        : transaction.categoryBadgeEn || transaction.category) ||
+      fallbackCategory;
 
   const paymentInfo = resolvePaymentMethodInfo(transaction);
-  const accountObj = NON_CASH_ACCOUNTS.find(
-    (acc) => acc.id === transaction.paymentAccountId,
-  );
-  const isCash =
-    transaction.paymentMethod === 'Tunai' || transaction.paymentMethod === 'cash';
-  const isShopee = transaction.paymentMethod === 'ShopeePay/Transfer Shopee';
-  const paymentAccountDisplay = isCash
-    ? isId
-      ? 'Laci Kasir Fisik (Kas Toko)'
-      : 'Physical Cashier Drawer'
-    : isShopee
-      ? 'ShopeePay / Transfer Shopee'
-      : accountObj
-        ? isId
-          ? accountObj.labelId
-          : accountObj.labelEn
+  const paymentDisplay =
+    paymentInfo.filterKey === 'qris'
+      ? 'QRIS'
+      : paymentInfo.filterKey === 'transfer'
+        ? 'Transfer'
         : isId
-          ? paymentInfo.labelId
-          : paymentInfo.labelEn;
+          ? 'Tunai'
+          : 'Cash';
+
+  const partyLabel = isExpense
+    ? isId
+      ? 'Seller'
+      : 'Seller'
+    : isId
+      ? 'Pelanggan'
+      : 'Customer';
+  const partyValue = isExpense
+    ? sellerMap?.[transaction.sellerId]?.name ||
+      String(transaction.sellerName || '').trim() ||
+      '-'
+    : customerMap?.[transaction.customerId]?.name ||
+      String(transaction.customerName || '').trim() ||
+      (isId ? 'Pelanggan Umum' : 'Walk-in');
+
+  const rawChannel = String(transaction.salesChannel || '').trim().toLowerCase();
+  const channelDisplay =
+    rawChannel === 'whatsapp' || rawChannel === 'wa' || rawChannel.includes('whatsapp')
+      ? 'WhatsApp'
+      : isId
+        ? 'Toko Fisik'
+        : 'In-Store';
+
+  const noteText = String(transaction.notes || '').trim();
 
   const statusLabel = isCancelled
     ? copy.statusCancelled
@@ -164,67 +190,61 @@ export function TransactionDetailModal({
       ? copy.statusPending
       : copy.statusCompleted;
 
-  const auditEntries =
-    Array.isArray(transaction.auditTrail) && transaction.auditTrail.length > 0
-      ? transaction.auditTrail
-      : [
-          {
-            action: 'created',
-            actor:
-              transaction.cashierName ||
-              (isId ? 'Kasir Toko' : 'Store Cashier'),
-            at: transaction.createdAt || transaction.transactionDate,
-            noteId: 'Transaksi dicatat pada buku kas.',
-            noteEn: 'Transaction recorded in ledger.',
-          },
-        ];
+  const createdMs = Date.parse(transaction.createdAt || transaction.transactionDate || '');
+  const updatedMs = Date.parse(transaction.updatedAt || '');
+  const hasAuditUpdate =
+    Array.isArray(transaction.auditTrail) &&
+    transaction.auditTrail.some((entry) => entry?.action === 'updated');
+  const hasEditedTimestamp =
+    hasAuditUpdate ||
+    (Number.isFinite(createdMs) &&
+      Number.isFinite(updatedMs) &&
+      updatedMs - createdMs > 5000);
+  const editedAtSource =
+    transaction.updatedAt ||
+    transaction.auditTrail?.find((entry) => entry?.action === 'updated')?.at;
+
+  const headerCode =
+    transaction.invoiceNumber ||
+    transaction.transactionCode ||
+    transaction.receiptNumber ||
+    transaction.id;
+  const headerDateTime = formatWibDateTimeDisplay(
+    transaction.transactionDate || transaction.createdAt,
+    lang,
+  );
 
   return (
     <HistoryModalShell
       titleId="trx-history-detail-title"
       title={copy.detailModalTitle}
-      subtitle={`${
-        transaction.invoiceNumber ||
-        transaction.transactionCode ||
-        transaction.receiptNumber ||
-        transaction.id
-      } • ${formatWibDateTimeDisplay(
-        transaction.transactionDate || transaction.createdAt,
-        lang,
-      )}`}
+      subtitle={`${headerCode} \u2022 ${headerDateTime}`}
+      maxWidthClass="max-w-lg"
       onClose={onClose}
     >
-      <div className="space-y-4">
+      <div className="space-y-3.5">
         {/* Cancelled / Void Alert Banner */}
         {isCancelled && (
           <div
             role="status"
-            className="rounded-2xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] p-3.5 text-xs text-[var(--app-danger-text)]"
+            className="rounded-2xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] p-3 text-xs text-[var(--app-danger-text)]"
           >
             <p className="flex items-center gap-1.5 font-extrabold">
-              <Ban className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <Ban className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{copy.voidedBannerTitle}</span>
             </p>
-            <p className="mt-1 leading-relaxed">
-              {isId ? 'Alasan:' : 'Reason:'}{' '}
-              <span className="font-semibold">
-                {transaction.voidReason || '-'}
-              </span>
-            </p>
-            <p className="mt-0.5 text-[11px] opacity-90">
-              {isId ? 'Dibatalkan oleh' : 'Voided by'}{' '}
-              {transaction.voidedBy || '-'} •{' '}
-              {formatWibDateTimeDisplay(
-                transaction.voidedAt || transaction.updatedAt,
-                lang,
-              )}
-            </p>
+            {transaction.voidReason && (
+              <p className="mt-1 leading-snug">
+                {isId ? 'Alasan:' : 'Reason:'}{' '}
+                <span className="font-semibold">{transaction.voidReason}</span>
+              </p>
+            )}
           </div>
         )}
 
-        {/* Section 2: Financial Summary Hero */}
+        {/* Blok 1 — Ringkasan Nominal */}
         <section
-          aria-label={copy.sectionFinancialInfo}
+          aria-label={isId ? 'Ringkasan Nominal' : 'Amount Summary'}
           className={`rounded-2xl border p-4 ${
             isCancelled
               ? 'border-[var(--app-border)] bg-[var(--app-surface-secondary)]'
@@ -234,12 +254,9 @@ export function TransactionDetailModal({
           }`}
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
-                {copy.sectionFinancialInfo}
-              </p>
+            <div className="min-w-0">
               <p
-                className={`mt-1 text-2xl font-extrabold tabular-nums ${
+                className={`text-2xl font-extrabold leading-tight tabular-nums ${
                   isCancelled
                     ? 'line-through text-[var(--app-text-muted)]'
                     : isExpense
@@ -247,32 +264,16 @@ export function TransactionDetailModal({
                       : 'text-[var(--app-success-text)]'
                 }`}
               >
-                {formatSignedRupiah(
-                  transaction.amount,
-                  transaction.type,
-                  true,
-                )}
+                {formatSignedRupiah(transaction.amount, transaction.type)}
+              </p>
+              <p className="mt-1 text-xs font-semibold text-[var(--app-text-primary)]">
+                {categoryLabel}
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span
-                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold ${
-                  isExpense
-                    ? 'border-[var(--app-danger-border)] bg-[var(--app-card-bg)] text-[var(--app-danger-text)]'
-                    : 'border-[var(--app-success-border)] bg-[var(--app-card-bg)] text-[var(--app-success-text)]'
-                }`}
-              >
-                {isExpense ? (
-                  <ArrowUp className="h-3 w-3" aria-hidden="true" />
-                ) : (
-                  <ArrowDown className="h-3 w-3" aria-hidden="true" />
-                )}
-                <span>{isExpense ? copy.expenseLabel : copy.incomeLabel}</span>
-              </span>
-
-              <span
-                className={`rounded-full border px-2.5 py-1 text-[11px] font-bold ${
+                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
                   isCancelled
                     ? 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
                     : 'border-[var(--app-border)] bg-[var(--app-card-bg)] text-[var(--app-text-primary)]'
@@ -283,281 +284,155 @@ export function TransactionDetailModal({
             </div>
           </div>
 
-          <p className="mt-2.5 text-xs font-semibold text-[var(--app-text-primary)]">
-            {isId ? 'Kategori:' : 'Category:'} {categoryLabel}
-          </p>
-
-          {!isExpense && discountAmount > 0 && (
-            <div className="mt-3 space-y-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)]/90 px-3.5 py-2.5 text-xs tabular-nums">
-              <div className="flex items-center justify-between gap-2 text-[var(--app-text-secondary)]">
-                <span>{isId ? 'Subtotal' : 'Subtotal'}</span>
-                <span className="font-semibold text-[var(--app-text-primary)]">
-                  {formatRupiah(subtotal, true)}
-                </span>
+          {!isExpense &&
+            (discountAmount > 0 ||
+              Number(transaction.taxAmount) > 0 ||
+              Number(transaction.changeAmount) > 0) && (
+              <div className="mt-3 space-y-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)]/90 px-3 py-2 text-xs tabular-nums">
+                <div className="flex items-center justify-between gap-2 text-[var(--app-text-secondary)]">
+                  <span>{isId ? 'Subtotal' : 'Subtotal'}</span>
+                  <span className="font-semibold text-[var(--app-text-primary)]">
+                    {formatRupiah(subtotal)}
+                  </span>
+                </div>
+                {discountAmount > 0 && (
+                  <div className="flex items-center justify-between gap-2 text-[var(--app-primary-accent)]">
+                    <span className="min-w-0 truncate">{detailDiscountLabel}</span>
+                    <span className="shrink-0 font-bold">
+                      -{formatRupiah(discountAmount)}
+                    </span>
+                  </div>
+                )}
+                {Number(transaction.taxAmount) > 0 && (
+                  <div className="flex items-center justify-between gap-2 text-[var(--app-text-secondary)]">
+                    <span>
+                      {Number(transaction.taxRate) > 0
+                        ? `PPN (${transaction.taxRate}%)`
+                        : 'PPN / Pajak'}
+                    </span>
+                    <span className="font-semibold text-[var(--app-text-primary)]">
+                      {formatRupiah(transaction.taxAmount)}
+                    </span>
+                  </div>
+                )}
+                <div className="flex items-center justify-between gap-2 border-t border-[var(--app-divider)] pt-1.5 font-extrabold text-[var(--app-text-primary)]">
+                  <span>{isId ? 'Total Tagihan' : 'Total Due'}</span>
+                  <span className="shrink-0">{formatRupiah(finalAmount)}</span>
+                </div>
+                {Number(transaction.amountPaid) > 0 && (
+                  <>
+                    <div className="flex items-center justify-between gap-2 text-[var(--app-text-secondary)]">
+                      <span>{isId ? 'Nominal Diterima' : 'Amount Paid'}</span>
+                      <span className="font-semibold text-[var(--app-text-primary)]">
+                        {formatRupiah(transaction.amountPaid)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-[var(--app-text-secondary)]">
+                      <span>{isId ? 'Kembalian' : 'Change'}</span>
+                      <span className="font-semibold text-[var(--app-text-primary)]">
+                        {formatRupiah(transaction.changeAmount || 0)}
+                      </span>
+                    </div>
+                  </>
+                )}
               </div>
-              <div className="flex items-center justify-between gap-2 text-[var(--app-primary-accent)]">
-                <span className="min-w-0 truncate">{detailDiscountLabel}</span>
-                <span className="shrink-0 font-bold">
-                  -{formatRupiah(discountAmount, true)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-2 border-t border-[var(--app-divider)] pt-1.5 text-xs font-extrabold text-[var(--app-text-primary)]">
-                <span>{isId ? 'Total Bayar' : 'Total Paid'}</span>
-                <span className="shrink-0">{formatRupiah(finalAmount, true)}</span>
-              </div>
-            </div>
-          )}
+            )}
         </section>
 
-        {/* Section 1: Transaction Information */}
+        {/* Blok 2 — Detail Inti (1 Kartu Ringkas, Grid 2 Kolom) */}
         <section
-          aria-label={copy.sectionTransactionInfo}
-          className="rounded-2xl border border-[var(--app-border)] p-4"
+          aria-label={isId ? 'Detail Inti Transaksi' : 'Core Transaction Details'}
+          className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-4"
         >
-          <h4 className="mb-3 flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-secondary)]">
-            <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{copy.sectionTransactionInfo}</span>
-          </h4>
-          <dl className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
-            <div>
-              <dt className="text-[var(--app-text-secondary)]">
-                {isId ? 'Nomor Transaksi' : 'Transaction No.'}
-              </dt>
-              <dd className="mt-0.5 font-bold text-[var(--app-text-primary)] tabular-nums">
-                {transaction.invoiceNumber ||
-                  transaction.transactionCode ||
-                  transaction.receiptNumber ||
-                  transaction.id}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[var(--app-text-secondary)]">
-                {isId ? 'Status Pembukuan' : 'Ledger Status'}
-              </dt>
-              <dd className="mt-0.5 font-bold text-[var(--app-text-primary)]">
-                {statusLabel}
-              </dd>
-            </div>
+          <dl className="grid grid-cols-1 gap-x-4 gap-y-3 text-xs sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <dt className="text-[var(--app-text-secondary)]">
-                {isId ? 'Deskripsi Transaksi' : 'Description'}
+              <dt className="text-[11px] font-medium text-[var(--app-text-secondary)]">
+                {isId ? 'Item / Deskripsi' : 'Item / Description'}
               </dt>
               <dd className="mt-0.5 font-bold text-[var(--app-text-primary)]">
-                {transaction.description}
+                {transaction.description || categoryLabel || '-'}
               </dd>
             </div>
+
             <div>
-              <dt className="text-[var(--app-text-secondary)]">
-                {isId ? 'Pelanggan / Rekanan' : 'Customer / Vendor'}
+              <dt className="text-[11px] font-medium text-[var(--app-text-secondary)]">
+                {partyLabel}
+              </dt>
+              <dd className="mt-0.5 font-bold text-[var(--app-text-primary)]">
+                {partyValue}
+              </dd>
+            </div>
+
+            <div>
+              <dt className="text-[11px] font-medium text-[var(--app-text-secondary)]">
+                {isId ? 'Pembayaran' : 'Payment'}
+              </dt>
+              <dd className="mt-0.5 font-bold text-[var(--app-text-primary)]">
+                {paymentDisplay}
+              </dd>
+            </div>
+
+            {!isExpense && (
+              <div>
+                <dt className="text-[11px] font-medium text-[var(--app-text-secondary)]">
+                  Channel
+                </dt>
+                <dd className="mt-0.5 font-semibold text-[var(--app-text-primary)]">
+                  {channelDisplay}
+                </dd>
+              </div>
+            )}
+
+            <div>
+              <dt className="text-[11px] font-medium text-[var(--app-text-secondary)]">
+                {isId ? 'Kasir' : 'Cashier'}
               </dt>
               <dd className="mt-0.5 font-semibold text-[var(--app-text-primary)]">
-                {transaction.customerName || '-'}
+                {transaction.cashierName ||
+                  (isId ? 'Tidak Tercatat' : 'Unrecorded')}
               </dd>
             </div>
-            <div>
-              <dt className="text-[var(--app-text-secondary)]">
-                {isId ? 'Tanggal & Waktu (WIB)' : 'Date & Time (WIB)'}
-              </dt>
-              <dd className="mt-0.5 font-semibold text-[var(--app-text-primary)] tabular-nums">
-                {formatWibDateTimeDisplay(
-                  transaction.transactionDate || transaction.createdAt,
-                  lang,
-                )}
-              </dd>
-            </div>
-            <div className="sm:col-span-2">
-              <dt className="text-[var(--app-text-secondary)]">
-                {isId ? 'Catatan Tambahan' : 'Additional Notes'}
-              </dt>
-              <dd className="mt-0.5 leading-relaxed text-[var(--app-text-secondary)]">
-                {transaction.notes?.trim() || (isId ? 'Tidak ada catatan.' : 'No additional notes.')}
-              </dd>
-            </div>
+
+            {noteText && (
+              <div className="sm:col-span-2 border-t border-[var(--app-divider)] pt-2.5">
+                <dt className="text-[11px] font-medium text-[var(--app-text-secondary)]">
+                  {isId ? 'Catatan' : 'Notes'}
+                </dt>
+                <dd className="mt-0.5 leading-relaxed text-[var(--app-text-primary)]">
+                  {noteText}
+                </dd>
+              </div>
+            )}
           </dl>
         </section>
 
-        {/* Section 3 & 4: Payment & Cashier/Outlet Grid */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <section
-            aria-label={copy.sectionPaymentInfo}
-            className="rounded-2xl border border-[var(--app-border)] p-4"
-          >
-            <h4 className="mb-3 flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-secondary)]">
-              <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{copy.sectionPaymentInfo}</span>
-            </h4>
-            <dl className="space-y-2.5 text-xs">
-              <div>
-                <dt className="text-[var(--app-text-secondary)]">
-                  {isId ? 'Metode Pembayaran' : 'Payment Method'}
-                </dt>
-                <dd className="mt-0.5 font-bold text-[var(--app-text-primary)]">
-                  {isId ? paymentInfo.labelId : paymentInfo.labelEn}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[var(--app-text-secondary)]">
-                  {isId ? 'Akun / Kanal Kas' : 'Payment Account'}
-                </dt>
-                <dd className="mt-0.5 font-semibold text-[var(--app-text-primary)]">
-                  {paymentAccountDisplay}
-                </dd>
-              </div>
-              {transaction.paymentMethod !== 'Tunai' &&
-                transaction.paymentMethod !== 'cash' && (
-                <>
-                  <div>
-                    <dt className="text-[var(--app-text-secondary)]">
-                      {isId ? 'Referensi Pembayaran' : 'Payment Reference'}
-                    </dt>
-                    <dd className="mt-0.5 font-mono font-bold text-[var(--app-text-primary)]">
-                      {transaction.paymentReference || transaction.receiptNumber || transaction.id}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-[var(--app-text-secondary)]">
-                      {isId ? 'Status Pembayaran & Settlement' : 'Payment & Settlement Status'}
-                    </dt>
-                    <dd className="mt-0.5 font-semibold text-[var(--app-text-primary)]">
-                      {transaction.paymentStatus === 'pending'
-                        ? isId
-                          ? 'Menunggu Pembayaran'
-                          : 'Pending Payment'
-                        : isId
-                          ? 'Terkonfirmasi'
-                          : 'Confirmed'}{' '}
-                      •{' '}
-                      {transaction.settlementStatus === 'pending_settlement'
-                        ? isId
-                          ? 'Menunggu Settlement'
-                          : 'Pending Settlement'
-                        : isId
-                          ? 'Tersalurkan'
-                          : 'Settled'}
-                      {transaction.paymentDestinationLabel
-                        ? ` (${transaction.paymentDestinationLabel})`
-                        : ''}
-                    </dd>
-                  </div>
-                </>
-              )}
-            </dl>
-          </section>
+        {hasEditedTimestamp && editedAtSource && (
+          <p className="px-1 text-right text-[11px] text-[var(--app-text-muted)] tabular-nums">
+            {isId ? 'Terakhir diubah' : 'Last updated'}{' '}
+            {formatWibDateTimeDisplay(editedAtSource, lang)}
+          </p>
+        )}
 
-          <section
-            aria-label={copy.sectionCashierOutlet}
-            className="rounded-2xl border border-[var(--app-border)] p-4"
-          >
-            <h4 className="mb-3 flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-secondary)]">
-              <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{copy.sectionCashierOutlet}</span>
-            </h4>
-            <dl className="space-y-2.5 text-xs">
-              <div>
-                <dt className="text-[var(--app-text-secondary)]">
-                  {isId ? 'Nama Kasir' : 'Cashier Name'}
-                </dt>
-                <dd className="mt-0.5 flex items-center gap-1.5 font-bold text-[var(--app-text-primary)]">
-                  <UserCheck className="h-3.5 w-3.5 text-[var(--app-primary-accent)]" aria-hidden="true" />
-                  <span>
-                    {transaction.cashierName ||
-                      (isId ? 'Tidak Tercatat' : 'Unrecorded')}
-                  </span>
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[var(--app-text-secondary)]">
-                  {isId ? 'Nama Toko' : 'Store Name'}
-                </dt>
-                <dd className="mt-0.5 font-semibold text-[var(--app-text-primary)]">
-                  {transaction.outletName || OUTLET_CASHIER_SESSION.outletName}
-                </dd>
-              </div>
-              <div className="grid grid-cols-1 gap-1 pt-1 text-[11px] text-[var(--app-text-muted)] tabular-nums">
-                <span>
-                  {isId ? 'Dibuat:' : 'Created:'}{' '}
-                  {formatWibDateTimeDisplay(
-                    transaction.createdAt || transaction.transactionDate,
-                    lang,
-                  )}
-                </span>
-                <span>
-                  {isId ? 'Diperbarui:' : 'Updated:'}{' '}
-                  {formatWibDateTimeDisplay(
-                    transaction.updatedAt ||
-                      transaction.createdAt ||
-                      transaction.transactionDate,
-                    lang,
-                  )}
-                </span>
-              </div>
-            </dl>
-          </section>
-        </div>
-
-        {/* Section 5: Audit Trail */}
-        <section
-          aria-label={copy.sectionAuditTrail}
-          className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4"
-        >
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h4 className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-secondary)]">
-              <History className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{copy.sectionAuditTrail}</span>
-            </h4>
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--app-text-secondary)]">
-              <ShieldCheck className="h-3.5 w-3.5 text-[var(--app-primary-accent)]" aria-hidden="true" />
-              <span>
-                {isId
-                  ? 'Log audit lokal (tersimpan di perangkat)'
-                  : 'Local audit trail (saved on device)'}
-              </span>
-            </span>
-          </div>
-
-          <ul className="space-y-2.5">
-            {auditEntries.map((entry, idx) => (
-              <li
-                key={`${entry.action}-${entry.at}-${idx}`}
-                className="flex items-start gap-2.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-2.5 text-xs"
-              >
-                <Clock
-                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--app-text-muted)]"
-                  aria-hidden="true"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-[var(--app-text-primary)]">
-                    {isId ? entry.noteId : entry.noteEn}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-[var(--app-text-muted)] tabular-nums">
-                    {entry.actor} • {formatWibDateTimeDisplay(entry.at, lang)}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        {/* Action Buttons Footer */}
-        <div className="flex flex-col-reverse gap-2 border-t border-[var(--app-divider)] pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap gap-2">
+        {/* Footer Aksi */}
+        <div className="flex flex-col-reverse gap-2 border-t border-[var(--app-divider)] pt-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
             {permissions?.canVoidTransaction && !isCancelled && (
               <button
                 type="button"
                 onClick={() => onVoid(transaction)}
-                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-3.5 py-2 text-xs font-bold text-[var(--app-danger-text)] transition-colors hover:opacity-90"
+                className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-3.5 py-2 text-xs font-bold text-[var(--app-danger-text)] transition-colors hover:opacity-90 sm:w-auto"
               >
                 <Ban className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{copy.actionVoid}</span>
+                <span>{isId ? 'Batalkan' : 'Void'}</span>
               </button>
             )}
           </div>
 
-          <div className="flex flex-wrap justify-end gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[42px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-elevated)]"
+              className="min-h-[40px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-elevated)]"
             >
               {copy.closeBtn}
             </button>
@@ -565,7 +440,7 @@ export function TransactionDetailModal({
             <button
               type="button"
               onClick={() => onPrintReceipt(transaction)}
-              className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-elevated)]"
+              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3.5 py-2 text-xs font-bold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-elevated)]"
             >
               <Printer className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{copy.actionPrintReceipt}</span>
@@ -575,10 +450,10 @@ export function TransactionDetailModal({
               <button
                 type="button"
                 onClick={() => onEdit(transaction)}
-                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[var(--app-primary-hover)]"
+                className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[var(--app-primary-hover)]"
               >
                 <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{isId ? 'Edit Transaksi' : 'Edit'}</span>
+                <span>{isId ? 'Edit' : 'Edit'}</span>
               </button>
             )}
           </div>
@@ -602,7 +477,10 @@ export function TransactionEditModal({
     type: transaction?.type || 'income',
     amount: Number(transaction?.amount) || 0,
     transactionDate: toWibDateTimeLocalValue(transaction?.transactionDate),
-    category: transaction?.category || 'Penjualan Brownies',
+    category:
+      transaction?.type === 'income'
+        ? 'Penjualan Produk'
+        : transaction?.category || 'Lain-lain',
     description: transaction?.description || '',
     paymentMethod: transaction?.paymentMethod || 'Tunai',
     paymentAccountId: transaction?.paymentAccountId || null,
@@ -657,10 +535,10 @@ export function TransactionEditModal({
       onClose();
     } catch (err) {
       setSubmitError(
-        err?.message ||
-          (isId
-            ? 'Gagal menyimpan perubahan transaksi.'
-            : 'Unable to save transaction updates.'),
+        translateErrorMessage(err, {
+          fallback: 'Gagal menyimpan perubahan transaksi.',
+          context: 'Transaction Edit',
+        }),
       );
     } finally {
       setIsSaving(false);
@@ -695,12 +573,12 @@ export function TransactionEditModal({
         {/* Flow Type */}
         <div>
           <span className="mb-1.5 block text-xs font-bold text-[var(--app-text-primary)]">
-            {isId ? 'Jenis Arus Kas' : 'Cash Flow Type'}
+            {isId ? 'Jenis Transaksi' : 'Transaction Type'}
           </span>
           <div className="grid grid-cols-2 gap-2.5">
             {[
-              { id: 'income', label: copy.incomeLabel },
-              { id: 'expense', label: copy.expenseLabel },
+              { id: 'income', label: isId ? 'Penjualan Produk' : 'Product Sales' },
+              { id: 'expense', label: isId ? 'Pengeluaran Seller' : 'Seller Expenses' },
             ].map((opt) => {
               const active = formState.type === opt.id;
               return (
@@ -804,21 +682,30 @@ export function TransactionEditModal({
             >
               {isId ? 'Kategori' : 'Category'}
             </label>
-            <select
-              id="edit-trx-category"
-              value={formState.category}
-              onChange={(e) => {
-                setFormState((prev) => ({ ...prev, category: e.target.value }));
-                setErrors((prev) => ({ ...prev, category: undefined }));
-              }}
-              className="h-[44px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
-            >
-              {categoriesForType.map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {isId ? cat.labelId : cat.labelEn}
-                </option>
-              ))}
-            </select>
+            {formState.type === 'income' ? (
+              <div
+                id="edit-trx-category"
+                className="flex h-[44px] w-full items-center rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 text-xs font-bold text-[var(--app-text-primary)]"
+              >
+                {isId ? 'Penjualan Produk' : 'Product Sales'}
+              </div>
+            ) : (
+              <select
+                id="edit-trx-category"
+                value={formState.category}
+                onChange={(e) => {
+                  setFormState((prev) => ({ ...prev, category: e.target.value }));
+                  setErrors((prev) => ({ ...prev, category: undefined }));
+                }}
+                className="h-[44px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
+              >
+                {categoriesForType.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {isId ? cat.labelId : cat.labelEn}
+                  </option>
+                ))}
+              </select>
+            )}
             {errors.category && (
               <p role="alert" className="mt-1 text-[11px] font-semibold text-[var(--app-danger-text)]">
                 {errors.category}
@@ -836,24 +723,24 @@ export function TransactionEditModal({
             <select
               id="edit-trx-payment"
               value={
-                formState.paymentMethod === 'Tunai' || formState.paymentMethod === 'cash'
-                  ? 'Tunai'
-                  : formState.paymentMethod === 'ShopeePay/Transfer Shopee'
-                    ? 'ShopeePay/Transfer Shopee'
+                formState.paymentMethod === 'QRIS'
+                  ? 'QRIS'
+                  : formState.paymentMethod === 'Tunai' || formState.paymentMethod === 'cash'
+                    ? 'Tunai'
                     : formState.paymentAccountId || 'ACC-BCA-8821'
               }
               onChange={(e) => {
                 const val = e.target.value;
-                if (val === 'Tunai') {
+                if (val === 'QRIS') {
+                  setFormState((prev) => ({
+                    ...prev,
+                    paymentMethod: 'QRIS',
+                    paymentAccountId: null,
+                  }));
+                } else if (val === 'Tunai') {
                   setFormState((prev) => ({
                     ...prev,
                     paymentMethod: 'Tunai',
-                    paymentAccountId: null,
-                  }));
-                } else if (val === 'ShopeePay/Transfer Shopee') {
-                  setFormState((prev) => ({
-                    ...prev,
-                    paymentMethod: 'ShopeePay/Transfer Shopee',
                     paymentAccountId: null,
                   }));
                 } else {
@@ -871,11 +758,9 @@ export function TransactionEditModal({
               }}
               className="h-[44px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             >
+              <option value="QRIS">QRIS</option>
               <option value="Tunai">
                 {isId ? 'Tunai (Laci Kasir)' : 'Cash (Cashier Drawer)'}
-              </option>
-              <option value="ShopeePay/Transfer Shopee">
-                ShopeePay / Transfer Shopee
               </option>
               {NON_CASH_ACCOUNTS.map((acc) => (
                 <option key={acc.id} value={acc.id}>
@@ -1072,10 +957,10 @@ export function TransactionVoidModal({
       onClose();
     } catch (err) {
       setError(
-        err?.message ||
-          (isId
-            ? 'Gagal membatalkan transaksi.'
-            : 'Unable to void transaction.'),
+        translateErrorMessage(err, {
+          fallback: 'Gagal membatalkan transaksi.',
+          context: 'Transaction Void',
+        }),
       );
     } finally {
       setIsSubmitting(false);
@@ -1194,6 +1079,431 @@ export function TransactionVoidModal({
           </button>
         </div>
       </form>
+    </HistoryModalShell>
+  );
+}
+
+const EXPORT_CATEGORY_OPTIONS = [
+  { id: 'all', labelId: 'Semua', labelEn: 'All' },
+  { id: 'income', labelId: 'Penjualan Produk', labelEn: 'Product Sales' },
+  { id: 'expense', labelId: 'Pengeluaran Seller', labelEn: 'Seller Expenses' },
+];
+
+const EXPORT_PAYMENT_OPTIONS = [
+  { id: 'all', labelId: 'Semua', labelEn: 'All' },
+  { id: 'cash', labelId: 'Tunai', labelEn: 'Cash' },
+  { id: 'qris', labelId: 'QRIS', labelEn: 'QRIS' },
+  { id: 'transfer', labelId: 'Transfer', labelEn: 'Transfer' },
+];
+
+export function TransactionExportModal({
+  initialPeriod = 'all',
+  initialCustomStartDate = '',
+  initialCustomEndDate = '',
+  initialTypeFilter = 'all',
+  initialPaymentFilter = 'all',
+  initialSearchQuery = '',
+  realtimeVersion = 0,
+  canExport = true,
+  onRunExport,
+  onClose,
+  lang = 'ID',
+}) {
+  const isId = lang === 'ID';
+  const [period, setPeriod] = useState(initialPeriod || 'all');
+  const [customStartDate, setCustomStartDate] = useState(initialCustomStartDate || '');
+  const [customEndDate, setCustomEndDate] = useState(initialCustomEndDate || '');
+  const [typeFilter, setTypeFilter] = useState(
+    initialTypeFilter === 'income' || initialTypeFilter === 'expense'
+      ? initialTypeFilter
+      : 'all',
+  );
+  const [paymentFilter, setPaymentFilter] = useState(
+    initialPaymentFilter === 'cash' ||
+      initialPaymentFilter === 'qris' ||
+      initialPaymentFilter === 'transfer'
+      ? initialPaymentFilter
+      : 'all',
+  );
+
+  const dateRangeValidation = useMemo(() => {
+    if (period !== 'custom') return { isValid: true, message: '' };
+    return validateCustomDateRange(customStartDate, customEndDate, lang);
+  }, [period, customStartDate, customEndDate, lang]);
+
+  const queryKey = `${period}|${period === 'custom' ? customStartDate : ''}|${period === 'custom' ? customEndDate : ''}|${typeFilter}|${paymentFilter}|${initialSearchQuery}|${realtimeVersion}`;
+  const reqIdRef = useRef(0);
+  const [previewState, setPreviewState] = useState({
+    doneKey: '',
+    data: null,
+    error: '',
+  });
+  const [exportingFormat, setExportingFormat] = useState('');
+  const [actionError, setActionError] = useState('');
+
+  useEffect(() => {
+    if (period === 'custom' && !dateRangeValidation.isValid) {
+      return undefined;
+    }
+
+    let active = true;
+    const reqId = ++reqIdRef.current;
+    const snapshotKey = queryKey;
+
+    fetchCompletedTransactionExportPreview({
+      period,
+      customStartDate,
+      customEndDate,
+      typeFilter,
+      paymentFilter,
+      searchQuery: initialSearchQuery,
+    })
+      .then((res) => {
+        if (!active || reqId !== reqIdRef.current) return;
+        setPreviewState({
+          doneKey: snapshotKey,
+          data: res,
+          error: '',
+        });
+      })
+      .catch((err) => {
+        if (!active || reqId !== reqIdRef.current) return;
+        setPreviewState((prev) => ({
+          doneKey: snapshotKey,
+          data: prev.data,
+          error: translateErrorMessage(err, {
+            fallback: 'Gagal memuat ringkasan data ekspor.',
+            context: 'Transaction Export Preview',
+          }),
+        }));
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [
+    period,
+    customStartDate,
+    customEndDate,
+    typeFilter,
+    paymentFilter,
+    initialSearchQuery,
+    queryKey,
+    dateRangeValidation.isValid,
+  ]);
+
+  const isLoadingPreview =
+    dateRangeValidation.isValid && previewState.doneKey !== queryKey;
+
+  const activePeriodLabel = useMemo(
+    () =>
+      resolvePeriodDisplayLabel({
+        period,
+        customStartDate,
+        customEndDate,
+        lang,
+      }),
+    [period, customStartDate, customEndDate, lang],
+  );
+
+  const previewCount = previewState.data?.count ?? 0;
+  const previewIncomeTotal = previewState.data?.incomeTotal ?? 0;
+  const previewExpenseTotal = previewState.data?.expenseTotal ?? 0;
+  const isEmptyData =
+    !isLoadingPreview && dateRangeValidation.isValid && previewCount === 0;
+
+  const previewText = useMemo(() => {
+    if (!dateRangeValidation.isValid) {
+      return dateRangeValidation.message;
+    }
+    if (isLoadingPreview && !previewState.data) {
+      return isId ? 'Menghitung data transaksi...' : 'Summarizing transactions...';
+    }
+    if (isEmptyData) {
+      return isId
+        ? 'Belum ada transaksi pada filter ini'
+        : 'No transactions matching this filter';
+    }
+    const countLabel = `${formatThousandDots(previewCount, true)} ${
+      isId ? 'transaksi' : 'transactions'
+    }`;
+    if (typeFilter === 'income') {
+      return `${countLabel} \u2022 ${isId ? 'Pendapatan' : 'Revenue'} ${formatRupiah(previewIncomeTotal)}`;
+    }
+    if (typeFilter === 'expense') {
+      return `${countLabel} \u2022 ${isId ? 'Pengeluaran' : 'Expenses'} ${formatRupiah(previewExpenseTotal)}`;
+    }
+    return `${countLabel} \u2022 ${isId ? 'Pendapatan' : 'Revenue'} ${formatRupiah(previewIncomeTotal)} \u2022 ${isId ? 'Pengeluaran' : 'Expenses'} ${formatRupiah(previewExpenseTotal)}`;
+  }, [
+    dateRangeValidation.isValid,
+    dateRangeValidation.message,
+    isLoadingPreview,
+    previewState.data,
+    isEmptyData,
+    isId,
+    typeFilter,
+    previewIncomeTotal,
+    previewExpenseTotal,
+    previewCount,
+  ]);
+
+  const disableDownload =
+    !canExport ||
+    !dateRangeValidation.isValid ||
+    Boolean(exportingFormat) ||
+    isEmptyData;
+
+  const handleDownload = async (format) => {
+    if (disableDownload || !onRunExport) return;
+    setActionError('');
+    setExportingFormat(format);
+    try {
+      await onRunExport({
+        format,
+        period,
+        customStartDate,
+        customEndDate,
+        periodLabel: activePeriodLabel,
+        typeFilter,
+        paymentFilter,
+      });
+    } catch (err) {
+      setActionError(
+        translateErrorMessage(err, {
+          fallback: 'Gagal menyiapkan file ekspor.',
+          context: 'Transaction Export Download',
+        }),
+      );
+    } finally {
+      setExportingFormat('');
+    }
+  };
+
+  return (
+    <HistoryModalShell
+      titleId="tx-export-modal-title"
+      title={isId ? 'Ekspor Data' : 'Export Data'}
+      onClose={onClose}
+      maxWidthClass="max-w-lg"
+    >
+      <div className="min-w-0 space-y-4">
+        {/* Periode */}
+        <div className="min-w-0">
+          <span className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]">
+            {isId ? 'Periode' : 'Period'}
+          </span>
+          <PeriodDropdown
+            variant="inline"
+            buttonId="tx-export-period-btn"
+            period={period}
+            onChangePeriod={(val) => {
+              setPeriod(val);
+              setActionError('');
+            }}
+            customStartDate={customStartDate}
+            onChangeCustomStartDate={(val) => {
+              setCustomStartDate(val);
+              setActionError('');
+            }}
+            customEndDate={customEndDate}
+            onChangeCustomEndDate={(val) => {
+              setCustomEndDate(val);
+              setActionError('');
+            }}
+            dateRangeError={
+              period === 'custom' && !dateRangeValidation.isValid
+                ? dateRangeValidation.message
+                : ''
+            }
+            lang={lang}
+          />
+        </div>
+
+        {/* Kategori */}
+        <div className="min-w-0">
+          <span className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]">
+            {isId ? 'Kategori' : 'Category'}
+          </span>
+          <div
+            role="group"
+            aria-label={isId ? 'Kategori transaksi' : 'Transaction category'}
+            className="grid grid-cols-3 gap-1 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-1"
+          >
+            {EXPORT_CATEGORY_OPTIONS.map((opt) => {
+              const active = typeFilter === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    setTypeFilter(opt.id);
+                    setActionError('');
+                  }}
+                  aria-pressed={active}
+                  className={`min-h-[36px] min-w-0 rounded-xl px-1.5 text-[11px] font-bold leading-tight transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] sm:px-2.5 sm:text-xs ${
+                    active
+                      ? 'bg-[var(--app-primary)] text-white shadow-xs'
+                      : 'text-[var(--app-text-secondary)] hover:bg-[var(--app-card-bg)] hover:text-[var(--app-text-primary)]'
+                  }`}
+                >
+                  {isId ? opt.labelId : opt.labelEn}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Pembayaran */}
+        <div className="min-w-0">
+          <span className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]">
+            {isId ? 'Pembayaran' : 'Payment'}
+          </span>
+          <div
+            role="group"
+            aria-label={isId ? 'Metode pembayaran' : 'Payment method'}
+            className="grid grid-cols-4 gap-1 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-1"
+          >
+            {EXPORT_PAYMENT_OPTIONS.map((opt) => {
+              const active = paymentFilter === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    setPaymentFilter(opt.id);
+                    setActionError('');
+                  }}
+                  aria-pressed={active}
+                  className={`min-h-[36px] min-w-0 rounded-xl px-1.5 text-[11px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] sm:px-2 sm:text-xs ${
+                    active
+                      ? 'bg-[var(--app-primary)] text-white shadow-xs'
+                      : 'text-[var(--app-text-secondary)] hover:bg-[var(--app-card-bg)] hover:text-[var(--app-text-primary)]'
+                  }`}
+                >
+                  {isId ? opt.labelId : opt.labelEn}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Ringkasan Data (Realtime) */}
+        <div
+          className={`flex items-start gap-2 rounded-xl border px-3 py-2.5 text-xs ${
+            isEmptyData || !dateRangeValidation.isValid
+              ? 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]'
+              : 'border-[var(--app-primary-border)] bg-[var(--app-primary-soft)] text-[var(--app-primary-text)]'
+          }`}
+        >
+          {isLoadingPreview ? (
+            <Loader2
+              className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin"
+              aria-hidden="true"
+            />
+          ) : (
+            <Info
+              className="mt-0.5 h-3.5 w-3.5 shrink-0 opacity-85"
+              aria-hidden="true"
+            />
+          )}
+          <p className="min-w-0 flex-1 break-words font-semibold leading-relaxed tabular-nums">
+            {exportingFormat
+              ? isId
+                ? 'Menyiapkan data...'
+                : 'Preparing data...'
+              : previewText}
+          </p>
+        </div>
+
+        {(actionError || previewState.error) && (
+          <p
+            role="alert"
+            className="text-xs font-semibold text-[var(--app-danger-text)]"
+          >
+            {actionError || previewState.error}
+          </p>
+        )}
+
+        {/* Unduh (3 Tombol Sejajar) */}
+        <div className="border-t border-[var(--app-divider)] pt-3">
+          <p className="mb-2 text-xs font-bold text-[var(--app-text-secondary)]">
+            {isId ? 'Unduh' : 'Download'}
+          </p>
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              disabled={disableDownload}
+              onClick={() => void handleDownload('pdf')}
+              className="flex min-h-[44px] min-w-0 items-center justify-center gap-2 rounded-2xl bg-[var(--app-primary)] px-3 py-2 text-white shadow-xs transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {exportingFormat === 'pdf' ? (
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+              ) : (
+                <Printer className="h-4 w-4 shrink-0" aria-hidden="true" />
+              )}
+              <span className="truncate text-xs font-extrabold">
+                {exportingFormat === 'pdf'
+                  ? isId
+                    ? 'Menyiapkan...'
+                    : 'Preparing...'
+                  : 'PDF'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              disabled={disableDownload}
+              onClick={() => void handleDownload('xlsx')}
+              className="flex min-h-[44px] min-w-0 items-center justify-center gap-2 rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 py-2 text-[var(--app-text-primary)] transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {exportingFormat === 'xlsx' ? (
+                <Loader2
+                  className="h-4 w-4 shrink-0 animate-spin text-[var(--app-success-text)]"
+                  aria-hidden="true"
+                />
+              ) : (
+                <FileSpreadsheet
+                  className="h-4 w-4 shrink-0 text-[var(--app-success-text)]"
+                  aria-hidden="true"
+                />
+              )}
+              <span className="truncate text-xs font-extrabold">
+                {exportingFormat === 'xlsx'
+                  ? isId
+                    ? 'Menyiapkan...'
+                    : 'Preparing...'
+                  : 'Excel'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              disabled={disableDownload}
+              onClick={() => void handleDownload('csv')}
+              className="flex min-h-[44px] min-w-0 items-center justify-center gap-2 rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 py-2 text-[var(--app-text-primary)] transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {exportingFormat === 'csv' ? (
+                <Loader2
+                  className="h-4 w-4 shrink-0 animate-spin text-[var(--app-text-secondary)]"
+                  aria-hidden="true"
+                />
+              ) : (
+                <FileText
+                  className="h-4 w-4 shrink-0 text-[var(--app-text-secondary)]"
+                  aria-hidden="true"
+                />
+              )}
+              <span className="truncate text-xs font-extrabold">
+                {exportingFormat === 'csv'
+                  ? isId
+                    ? 'Menyiapkan...'
+                    : 'Preparing...'
+                  : 'CSV'}
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
     </HistoryModalShell>
   );
 }

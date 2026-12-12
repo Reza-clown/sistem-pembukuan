@@ -52,8 +52,8 @@ export const HELP_MODULE_FILTERS = [
 ];
 
 export const QUICK_SEARCH_SUGGESTIONS = {
-  ID: ['Void Transaksi', 'Resep & Stok', 'Target & SHU', 'Backup JSON', 'Hak Akses'],
-  EN: ['Void Transaction', 'Recipes & Stock', 'Targets & SHU', 'JSON Backup', 'Access Control'],
+  ID: ['Void Transaksi', 'Produk & Stok', 'Target & SHU', 'Backup JSON', 'Hak Akses'],
+  EN: ['Void Transaction', 'Products & Stock', 'Targets & SHU', 'JSON Backup', 'Access Control'],
 };
 
 export const DAILY_CLOSING_CHECKLIST = [
@@ -85,30 +85,30 @@ export const DAILY_CLOSING_CHECKLIST = [
 
 export const HELP_GUIDES = [
   {
-    id: 'guide-pos-shift',
+    id: 'guide-pos-receipt',
     module: 'pos',
-    titleId: 'Saldo Kas Awal, Laci Kasir & Struk Thermal',
-    titleEn: 'Opening Cash Balance, Drawers & Thermal Receipts',
-    summaryId: 'Atur daftar laci kasir aktif, modal uang kembalian awal, dan format struk 58mm atau 80mm.',
-    summaryEn: 'Configure active cash drawers, opening float balance, and 58mm or 80mm receipt formatting.',
+    titleId: 'Pengaturan Kasir, Diskon & Struk Thermal',
+    titleEn: 'POS, Discount & Thermal Receipt Settings',
+    summaryId: 'Atur kode QRIS toko, aturan diskon kasir, dan ukuran kertas struk 58mm atau 80mm.',
+    summaryEn: 'Configure store QRIS image, cashier discount limits, and 58mm or 80mm receipt formatting.',
     actionLabelId: 'Buka Pengaturan Kasir & Struk',
     actionLabelEn: 'Open POS & Receipt Settings',
     actionRoute: '/pengaturan-gerai',
     actionState: { initialTab: 'pos_receipt' },
     stepsId: [
       'Buka menu Pengaturan Toko lalu pilih tab Kasir & Struk Thermal.',
-      'Pastikan daftar laci kasir aktif (misalnya Laci #01 dan Laci #02) sudah sesuai meja kasir yang beroperasi.',
-      'Isi Saldo Awal Kas Default (contoh: Rp 500.000) dan catatan kaki struk sesuai informasi toko.',
-      'Pilih lebar kertas printer thermal (80mm Standar atau 58mm Mini) lalu periksa pratinjau struk di sisi kanan sebelum menekan Simpan Pengaturan.',
+      'Unggah gambar QRIS toko agar otomatis tampil saat kasir menerima pembayaran QRIS.',
+      'Atur batas maksimal diskon kasir dan catatan kaki struk sesuai informasi toko.',
+      'Pilih lebar kertas printer thermal (80mm Standar atau 58mm Mini) lalu klik Simpan Pengaturan.',
     ],
     stepsEn: [
       'Open Store Settings and select the POS & Thermal Receipt tab.',
-      'Confirm the active drawer list (such as Drawer #01 and Drawer #02) matches physical counters in use.',
-      'Set the Default Opening Cash Float and receipt footer copy.',
-      'Choose thermal paper width (80mm Standard or 58mm Mini), check the live receipt preview, and click Save Settings.',
+      'Upload the store QRIS image so it appears automatically during QRIS checkout.',
+      'Configure cashier discount limits and receipt footer copy.',
+      'Choose thermal paper width (80mm Standard or 58mm Mini), preview the layout, and click Save Settings.',
     ],
-    noteId: 'Perubahan saldo awal dan catatan kaki struk langsung diterapkan pada struk baru di menu Catat Transaksi.',
-    noteEn: 'Changes to opening float and receipt footer apply immediately to new receipts in Record Transaction.',
+    noteId: 'Perubahan QRIS, diskon, dan catatan kaki struk langsung diterapkan pada transaksi baru di menu Catat Transaksi.',
+    noteEn: 'Changes to QRIS, discount rules, and receipt footer apply immediately in Record Transaction.',
   },
   {
     id: 'guide-void-audit',
@@ -130,28 +130,28 @@ export const HELP_GUIDES = [
       'Click the transaction row to inspect its details and audit trail.',
       'Choose Void Transaction, enter a reason of at least 3 characters, and ensure your account has Owner-approved edit permissions.',
     ],
-    noteId: 'Transaksi yang di-void tidak dihapus dari daftar, melainkan ditandai status Dibatalkan dan stok bahan resep yang sempat terpotong akan dikembalikan otomatis.',
-    noteEn: 'Voided entries stay visible with Cancelled status for audit clarity, and linked recipe stock deductions are reversed automatically.',
+    noteId: 'Transaksi yang di-void tidak dihapus dari daftar, melainkan ditandai status Dibatalkan dan stok produk yang sempat terpotong akan dikembalikan otomatis.',
+    noteEn: 'Voided entries stay visible with Cancelled status for audit clarity, and deducted product stock is reversed automatically.',
   },
   {
-    id: 'guide-recipe-stock',
+    id: 'guide-product-stock',
     module: 'inventory',
-    titleId: 'Pemotongan Stok Resep Otomatis & Penyesuaian Gudang',
-    titleEn: 'Automatic Recipe Stock Deduction & Stock Adjustment',
-    summaryId: 'Pahami cara penjualan POS mengurangi stok gramasi bahan baku dan cara melakukan penyesuaian fisik.',
-    summaryEn: 'Understand how POS sales deduct ingredient stock by recipe weight and how to record adjustments.',
-    actionLabelId: 'Kelola Menu & Inventaris',
-    actionLabelEn: 'Manage Menu & Inventory',
+    titleId: 'Pemotongan Stok Otomatis & Penyesuaian Stok',
+    titleEn: 'Automatic Stock Deduction & Stock Adjustment',
+    summaryId: 'Pahami cara penjualan POS mengurangi stok produk otomatis dan cara melakukan stok opname atau penyesuaian fisik.',
+    summaryEn: 'Understand how POS sales deduct product stock automatically and how to record opname counts.',
+    actionLabelId: 'Kelola Menu & Stok Bahan',
+    actionLabelEn: 'Manage Menu & Stock',
     actionRoute: '/menu-inventaris',
     stepsId: [
-      'Buka halaman Menu & Inventaris lalu pilih produk jadi untuk memeriksa komposisi resep (BOM) dan HPP per porsi.',
-      'Saat kasir menyimpan transaksi penjualan lunas dari Catat Transaksi dengan memilih item menu, sistem otomatis memotong stok bahan baku sesuai takaran resep jika fitur Potong Stok Otomatis aktif.',
-      'Gunakan tombol Penyesuaian Stok (Tambah / Koreksi / Rusak) jika selisih fisik gudang terjadi karena penyusutan atau bahan kedaluwarsa.',
+      'Buka halaman Menu & Stok Bahan lalu pilih produk untuk mengatur harga jual, harga modal, dan batas minimal stok.',
+      'Saat kasir menyimpan transaksi penjualan lunas dari Catat Transaksi, stok produk otomatis berkurang dan Nilai Aset Stok di Laporan Keuangan langsung diperbarui realtime.',
+      'Gunakan tombol Atur Stok atau Stok Opname jika perlu menambah stok, mencatat rusak/basi, atau menyamakan stok fisik di rak.',
     ],
     stepsEn: [
-      'Open Menu & Inventory and inspect a menu item recipe bill-of-materials and portion COGS.',
-      'When a completed sale with menu items is saved in Record Transaction, raw material stock deducts automatically when Auto Deduct Recipe Stock is enabled.',
-      'Use Stock Adjustment (Restock / Correction / Spoilage) whenever physical kitchen counts differ from ledger quantities.',
+      'Open Menu & Stock and edit a product to set selling price, cost price, and minimum stock.',
+      'When a completed sale is saved in Record Transaction, finished product stock deducts automatically and Financial Reports valuation updates live.',
+      'Use Adjust Stock or Stock Opname whenever you restock, record spoilage, or match physical shelf counts.',
     ],
     noteId: 'Ambang batas peringatan stok menipis (%) dapat diubah dari Pengaturan Toko -> Target & Pembukuan.',
     noteEn: 'The low-stock alert threshold (%) can be tuned under Store Settings -> Targets & Bookkeeping.',
@@ -159,17 +159,17 @@ export const HELP_GUIDES = [
   {
     id: 'guide-tax-shu',
     module: 'finance',
-    titleId: 'Mengatur Target Omzet Harian & Alokasi SHU',
-    titleEn: 'Configuring Daily Revenue Targets & SHU Profit Split',
-    summaryId: 'Sesuaikan target omzet harian, margin bersih, serta rasio cadangan modal dan bagi hasil toko.',
-    summaryEn: 'Adjust daily revenue targets, net margin targets, capital reserve ratio, and profit sharing split.',
+    titleId: 'Mengatur Target Pendapatan & Alokasi Profit',
+    titleEn: 'Configuring Revenue Targets & Profit Split',
+    summaryId: 'Sesuaikan target pendapatan harian, margin profit, serta rasio cadangan modal dan bagi hasil toko.',
+    summaryEn: 'Adjust daily revenue targets, profit margin targets, capital reserve ratio, and profit sharing split.',
     actionLabelId: 'Buka Target & Pembukuan',
     actionLabelEn: 'Open Targets & Bookkeeping',
     actionRoute: '/pengaturan-gerai',
     actionState: { initialTab: 'tax_finance' },
     stepsId: [
       'Buka Pengaturan Toko -> Target & Pembukuan.',
-      'Isi Target Omzet Harian dan Target Margin Bersih (%) sesuai proyeksi toko.',
+      'Isi Target Pendapatan dan Target Margin Profit (%) sesuai proyeksi toko.',
       'Atur rasio Cadangan Modal dan Bagi Hasil Pemilik agar berjumlah tepat 100%.',
       'Simpan pengaturan lalu buka Ringkasan Usaha & Laporan Keuangan untuk memantau capaian target.',
     ],
@@ -238,16 +238,16 @@ export const HELP_FAQS = [
   {
     id: 'faq-auto-stock',
     module: 'inventory',
-    questionId: 'Mengapa stok bahan baku di Menu & Inventaris tidak berkurang setelah saya mencatat transaksi?',
-    questionEn: 'Why did raw material stock not decrease after recording a sales transaction?',
+    questionId: 'Mengapa stok produk di Menu & Stok Bahan tidak berkurang setelah saya mencatat transaksi?',
+    questionEn: 'Why did product stock not decrease after recording a sales transaction?',
     answerId:
-      'Pemotongan stok resep otomatis hanya berjalan jika tiga syarat terpenuhi: (1) transaksi berstatus lunas (bukan Pending/Void), (2) item dipilih dari daftar Menu pada form Catat Transaksi sehingga data komposisi resep terlampir, dan (3) opsi Potong Stok Resep Otomatis di Pengaturan Toko -> Kasir & Struk Thermal dalam keadaan aktif.',
+      'Stok produk hanya berkurang otomatis jika transaksi disimpan dalam status selesai (bukan Draft atau Dibatalkan) dan produk dipilih dari katalog POS.',
     answerEn:
-      'Automatic recipe deduction runs only when three conditions are met: (1) the transaction is completed (not Pending or Voided), (2) menu items were selected inside Record Transaction so BOM quantities are attached, and (3) Auto Deduct Recipe Stock is enabled under Store Settings -> POS & Thermal Receipt.',
-    actionLabelId: 'Periksa Pengaturan Kasir',
-    actionLabelEn: 'Check POS Settings',
-    actionRoute: '/pengaturan-gerai',
-    actionState: { initialTab: 'pos_receipt' },
+      'Product stock deducts automatically only when the transaction is saved as Completed (not Draft or Cancelled) from the POS catalog.',
+    actionLabelId: 'Buka Menu & Stok Bahan',
+    actionLabelEn: 'Open Menu & Stock',
+    actionRoute: '/menu-inventaris',
+    actionState: null,
   },
   {
     id: 'faq-void-vs-delete',
@@ -255,9 +255,9 @@ export const HELP_FAQS = [
     questionId: 'Apa bedanya membatalkan (Void) transaksi dengan menghapus catatan kas?',
     questionEn: 'What is the difference between voiding a transaction and deleting an entry?',
     answerId:
-      'Pumpkinut Finance tidak menghapus catatan transaksi kasir secara permanen agar nomor struk dan laporan keuangan tetap bisa diaudit. Aksi Void mengubah status transaksi menjadi Dibatalkan, mencatat alasan serta nama pelaku di Audit Trail, mengecualikan nominal dari omzet, dan mengembalikan stok bahan baku resep yang sempat terpotong.',
+      'Pumpkinut Finance tidak menghapus catatan transaksi kasir secara permanen agar nomor struk dan laporan keuangan tetap bisa diaudit. Aksi Void mengubah status transaksi menjadi Dibatalkan, mencatat alasan serta nama pelaku di Audit Trail, mengecualikan nominal dari total pendapatan, dan mengembalikan stok produk yang sempat terpotong.',
     answerEn:
-      'Pumpkinut Finance never deletes ledger entries so receipt sequences and financial books remain auditable. Voiding marks the entry Cancelled, appends actor and reason to the audit trail, excludes the amount from revenue totals, and reverses recipe inventory deductions.',
+      'Pumpkinut Finance never deletes ledger entries so receipt sequences and financial books remain auditable. Voiding marks the entry Cancelled, appends actor and reason to the audit trail, excludes the amount from revenue totals, and reverses product stock deductions.',
     actionLabelId: 'Buka Riwayat Transaksi',
     actionLabelEn: 'Open Transaction History',
     actionRoute: '/riwayat-transaksi',
@@ -268,9 +268,9 @@ export const HELP_FAQS = [
     questionId: 'Apakah menekan "Reset Pengaturan Toko" akan menghapus transaksi kasir dan data stok saya?',
     questionEn: 'Does clicking "Reset Store Settings" delete my transactions or inventory stock?',
     answerId:
-      'Tidak. Tombol Reset Pengaturan Toko hanya mengembalikan profil toko, jam operasional, daftar laci default, dan format struk ke standar awal PumpkinutFood Khas Cepu. Seluruh transaksi kasir, akun pengguna, dan stok inventaris bahan baku tetap aman.',
+      'Tidak. Tombol Reset Pengaturan Toko hanya mengembalikan profil toko, jam operasional, dan format struk ke standar awal PumpkinutFood Khas Cepu. Seluruh transaksi kasir, akun pengguna, dan stok inventaris bahan baku tetap aman.',
     answerEn:
-      'No. Resetting Store Settings only restores store identity, operating hours, default drawers, and receipt layout to the Khas Cepu baseline. Cashier transactions, user accounts, and inventory stock remain untouched.',
+      'No. Resetting Store Settings only restores store identity, operating hours, and receipt layout to the Khas Cepu baseline. Cashier transactions, user accounts, and inventory stock remain untouched.',
     actionLabelId: 'Buka Pengaturan Backup & Reset',
     actionLabelEn: 'Open Backup & Reset Settings',
     actionRoute: '/pengaturan-gerai',
@@ -309,7 +309,7 @@ export const HELP_FAQS = [
     questionId: 'Bagaimana cara kerja rasio Cadangan Modal dan Bagi Hasil (SHU) pada Pengaturan Toko?',
     questionEn: 'How does the Capital Reserve and SHU Distribution ratio work in Store Settings?',
     answerId:
-      'Persentase Cadangan Modal (default 30%) dan Bagi Hasil Pemilik / SHU (default 70%) digunakan sebagai acuan pembagian laba bersih bulanan toko. Sistem memastikan kedua angka selalu berjumlah tepat 100% agar tidak ada selisih alokasi laba saat tutup buku tanggal 28.',
+      'Persentase Cadangan Modal (default 30%) dan Bagi Hasil Pemilik / SHU (default 70%) digunakan sebagai acuan pembagian profit bulanan toko. Sistem memastikan kedua angka selalu berjumlah tepat 100% agar tidak ada selisih alokasi profit saat tutup buku tanggal 28.',
     answerEn:
       'Capital Reserve (default 30%) and Owner Distribution / SHU (default 70%) guide monthly net profit allocation. Validation enforces that both percentages sum to exactly 100% before saving.',
     actionLabelId: 'Atur Rasio SHU',
@@ -322,7 +322,7 @@ export const HELP_FAQS = [
 export const TICKET_CATEGORIES = [
   { id: 'pos_cashier', labelId: 'Kasir POS & Void Transaksi', labelEn: 'POS Register & Void' },
   { id: 'bank_transfer', labelId: 'Transfer Bank & Pembukuan', labelEn: 'Bank Transfer & Bookkeeping' },
-  { id: 'inventory_recipe', labelId: 'Menu, Resep & Stok Gudang', labelEn: 'Menu, Recipes & Inventory' },
+  { id: 'inventory_stock', labelId: 'Produk & Stok', labelEn: 'Products & Stock' },
   { id: 'finance_reports', labelId: 'Laporan Keuangan', labelEn: 'Financial Reports' },
   { id: 'account_access', labelId: 'Akun Email & Hak Akses', labelEn: 'Email Account & Access' },
 ];
@@ -387,11 +387,11 @@ export const HELP_KEYBOARD_SHORTCUTS = [
 
 export const HELP_GLOSSARY = [
   {
-    term: 'HPP / COGS',
-    titleId: 'Harga Pokok Penjualan',
-    titleEn: 'Cost of Goods Sold',
-    descId: 'Total biaya bahan baku dan kemasan berdasarkan takaran resep per porsi menu yang terjual.',
-    descEn: 'Direct ingredient and packaging cost derived from each menu item recipe bill of materials.',
+    term: 'Harga Modal',
+    titleId: 'Harga Modal Produk',
+    titleEn: 'Product Cost Price',
+    descId: 'Modal per unit produk yang menjadi dasar perhitungan Margin dan Nilai Aset Stok di Laporan Keuangan.',
+    descEn: 'Unit cost price used to calculate gross margin and Stock Asset Valuation in Financial Reports.',
   },
   {
     term: 'Void Transaksi',
@@ -404,7 +404,7 @@ export const HELP_GLOSSARY = [
     term: 'SHU & Cadangan Modal',
     titleId: 'Sisa Hasil Usaha & Cadangan Toko',
     titleEn: 'Net Profit Distribution & Capital Reserve',
-    descId: 'Pembagian laba bersih bulanan menjadi pos Cadangan Pengembangan Toko dan Bagi Hasil Pemilik yang jumlah keduanya harus 100%.',
+    descId: 'Pembagian profit bulanan menjadi pos Cadangan Pengembangan Toko dan Bagi Hasil Pemilik yang jumlah keduanya harus 100%.',
     descEn: 'Monthly net profit allocation split between store capital reserves and owner distribution totaling 100%.',
   },
 ];
@@ -415,8 +415,8 @@ export const HELP_MODULE_DIRECTORY = [
     route: '/dashboard',
     titleId: 'Ringkasan Usaha',
     titleEn: 'Business Overview',
-    descId: 'Pantau omzet, laba bersih, grafik penjualan, dan menu terlaris.',
-    descEn: 'Monitor revenue, net profit, sales charts, and top-selling menus.',
+    descId: 'Pantau total pendapatan, pengeluaran, profit, grafik penjualan, dan menu terlaris.',
+    descEn: 'Monitor total revenue, expenses, profit, sales charts, and top-selling menus.',
   },
   {
     id: 'pos-entry',
@@ -439,23 +439,23 @@ export const HELP_MODULE_DIRECTORY = [
     route: '/menu-inventaris',
     titleId: 'Menu & Stok Bahan',
     titleEn: 'Menu & Stock',
-    descId: 'Kelola stok bahan baku, resep BOM, HPP per porsi, dan penyesuaian stok.',
-    descEn: 'Manage raw ingredients, recipe BOMs, portion COGS, and stock adjustments.',
+    descId: 'Kelola produk, harga jual, harga modal, stok opname, dan stok bahan toko.',
+    descEn: 'Manage products, selling price, cost price, stock opname, and store materials.',
   },
   {
     id: 'reports',
     route: '/laporan-keuangan',
     titleId: 'Laporan Keuangan',
     titleEn: 'Financial Reports',
-    descId: 'Tinjau laporan laba rugi, arus kas, margin bersih, dan koreksi pembukuan.',
-    descEn: 'Review Profit & Loss, cash flow, net margins, and bookkeeping adjustments.',
+    descId: 'Tinjau Total Pendapatan, Pengeluaran, Profit otomatis, dan nilai aset stok.',
+    descEn: 'Review Total Revenue, Expenses, automatic Profit, and stock valuation.',
   },
   {
     id: 'outlet-settings',
     route: '/pengaturan-gerai',
     titleId: 'Pengaturan Toko',
     titleEn: 'Store Settings',
-    descId: 'Konfigurasi profil Cepu, jam operasional, lebar struk, target omzet, dan backup JSON.',
+    descId: 'Konfigurasi profil Cepu, jam operasional, lebar struk, target pendapatan, dan backup JSON.',
     descEn: 'Configure Cepu store profile, hours, receipt format, targets, and JSON backups.',
   },
   {
@@ -475,7 +475,7 @@ export const HELP_CENTER_COPY = {
     pageTitle: 'Pusat Bantuan',
     pageSubtitle: 'Panduan singkat, cek status toko, dan bantuan admin.',
     searchLabel: 'Cari panduan, FAQ, atau tiket',
-    searchPlaceholder: 'Cari topik (cth: void, resep, target omzet, backup)...',
+    searchPlaceholder: 'Cari topik (cth: void, stok, target pendapatan, backup)...',
     clearSearchBtn: 'Hapus',
     quickTopicsLabel: 'Topik cepat:',
     searchResultsTitle: 'Hasil Pencarian',

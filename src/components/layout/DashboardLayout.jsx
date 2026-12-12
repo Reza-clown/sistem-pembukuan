@@ -29,9 +29,6 @@ export default function DashboardLayout({
   transactions,
   menus,
   onInspectTransaction,
-  onOpenRecipeModal,
-  uiState,
-  onChangeUiState,
   userPermissions = null,
   scrollAreaClassName = '',
   disableAutoStagger = false,
@@ -114,10 +111,7 @@ export default function DashboardLayout({
           onOpenMobileSidebar={() => setMobileMenuOpen(true)}
           onSelectMenu={onSelectMenu}
           onInspectTransaction={onInspectTransaction}
-          onOpenRecipeModal={onOpenRecipeModal}
           onLogout={handleLogout}
-          uiState={uiState}
-          onChangeUiState={onChangeUiState}
         />
 
         <div

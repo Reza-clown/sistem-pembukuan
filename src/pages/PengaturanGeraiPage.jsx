@@ -2,19 +2,17 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
-  AlertTriangle,
   Bell,
   CheckCircle2,
-  FolderOpen,
   Loader2,
   Receipt,
-  RefreshCw,
   Save,
   SlidersHorizontal,
   Store,
   Target,
   X,
 } from 'lucide-react';
+import { translateErrorMessage } from '../lib/supabaseClient';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import InventoryModalShell from '../components/inventory/InventoryModalShell';
 import OutletProfileSection from '../components/settings/OutletProfileSection';
@@ -25,7 +23,6 @@ import SystemBackupSection from '../components/settings/SystemBackupSection';
 import { SettingsErrorSummary } from '../components/settings/SettingsPrimitives';
 import { DASHBOARD_COPY, INITIAL_TOP_MENUS } from '../constants/dashboardData';
 import {
-  INITIAL_OUTLET_SETTINGS,
   OUTLET_SETTINGS_COPY,
   OUTLET_SETTINGS_TABS,
   SETTINGS_FIELD_ID_MAPS,
@@ -73,25 +70,6 @@ const TAB_ICON_MAP = {
   SlidersHorizontal,
 };
 
-function SettingsPageSkeleton({ label }) {
-  return (
-    <div aria-busy="true" aria-label={label} className="space-y-5">
-      <div className="flex flex-wrap gap-2 rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-2">
-        {Array.from({ length: 5 }).map((_, idx) => (
-          <div
-            key={idx}
-            className="h-10 w-36 animate-pulse rounded-xl bg-[var(--app-surface-secondary)]"
-          />
-        ))}
-      </div>
-      <div className="space-y-5">
-        <div className="h-[360px] animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-6" />
-        <div className="h-[260px] animate-pulse rounded-2xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-6" />
-      </div>
-    </div>
-  );
-}
-
 function isTabDirtyCheck(tabId, draftSettings, savedSettings) {
   if (tabId === 'profile') {
     const dp = draftSettings.profile || {};
@@ -115,6 +93,7 @@ function isTabDirtyCheck(tabId, draftSettings, savedSettings) {
       Number(dp.defaultOpeningCash ?? 0) !== Number(sp.defaultOpeningCash ?? 0) ||
       Boolean(dp.autoDeductRecipeStock !== false) !==
         Boolean(sp.autoDeductRecipeStock !== false) ||
+      String(dp.qrisImageUrl ?? '') !== String(sp.qrisImageUrl ?? '') ||
       Boolean(dd.enabled !== false) !== Boolean(sd.enabled !== false) ||
       Boolean(dd.allowCashierManual !== false) !==
         Boolean(sd.allowCashierManual !== false) ||
@@ -138,7 +117,11 @@ function isTabDirtyCheck(tabId, draftSettings, savedSettings) {
     return (
       draftTarget !== savedTarget ||
       String(draftSettings.bookkeeping?.netMarginTargetPct ?? '') !==
-        String(savedSettings.bookkeeping?.netMarginTargetPct ?? '')
+        String(savedSettings.bookkeeping?.netMarginTargetPct ?? '') ||
+      Boolean(draftSettings.bookkeeping?.taxEnabled) !==
+        Boolean(savedSettings.bookkeeping?.taxEnabled) ||
+      String(draftSettings.bookkeeping?.taxRate ?? 11) !==
+        String(savedSettings.bookkeeping?.taxRate ?? 11)
     );
   }
   if (tabId === 'hardware_alerts') {
@@ -171,9 +154,11 @@ export default function PengaturanGeraiPage({
   const shellCopy = DASHBOARD_COPY[lang] || DASHBOARD_COPY.ID;
   const copy = OUTLET_SETTINGS_COPY[lang] || OUTLET_SETTINGS_COPY.ID;
 
-  const [uiState, setUiState] = useState('ready');
   const [activeTab, setActiveTab] = useState(
-    () => location.state?.initialTab || 'profile',
+    () =>
+      location.state?.initialTab ||
+      new URLSearchParams(location.search).get('tab') ||
+      'profile',
   );
   const [topbarSearch, setTopbarSearch] = useState('');
   const [notifications, setNotifications] = useState(() =>
@@ -244,10 +229,10 @@ export default function PengaturanGeraiPage({
       .catch((err) => {
         if (active) {
           showToast(
-            err?.message ||
-              (lang === 'ID'
-                ? 'Gagal memuat pengaturan toko dari database Supabase.'
-                : 'Failed to load store settings from Supabase database.'),
+            translateErrorMessage(err, {
+              fallback: 'Gagal memuat pengaturan toko dari database.',
+              context: 'Load Outlet Settings',
+            }),
             'error',
           );
         }
@@ -311,17 +296,6 @@ export default function PengaturanGeraiPage({
     const check = validateSection(activeTab);
     setFieldErrors(check.errors);
   }, [activeTab, validateSection]);
-
-  const handleReloadAll = () => {
-    setUiState('loading');
-    setTimeout(() => {
-      const freshSettings = getOutletSettings();
-      setSavedSettings(freshSettings);
-      setDraftSettings(freshSettings);
-      setFieldErrors({});
-      setUiState('ready');
-    }, 180);
-  };
 
   const handleSaveActiveSection = async (tabToSave = activeTab) => {
     if (isSaving) return false;
@@ -398,7 +372,13 @@ export default function PengaturanGeraiPage({
           errorSummaryRef.current?.focus();
         });
       } else {
-        showToast(err?.message || 'Gagal menyimpan pengaturan.', 'error');
+        showToast(
+          translateErrorMessage(err, {
+            fallback: 'Gagal menyimpan pengaturan.',
+            context: 'Save Outlet Settings',
+          }),
+          'error',
+        );
       }
       return false;
     } finally {
@@ -526,8 +506,10 @@ export default function PengaturanGeraiPage({
       );
     } catch (err) {
       showToast(
-        err?.message ||
-          (isId ? 'Gagal mengunduh template Excel.' : 'Failed to download Excel template.'),
+        translateErrorMessage(err, {
+          fallback: 'Gagal mengunduh template Excel.',
+          context: 'Download Excel Template',
+        }),
         'error',
       );
     }
@@ -558,28 +540,8 @@ export default function PengaturanGeraiPage({
     );
   };
 
-  const handleApplyCepuBaseline = async () => {
-    const preservedBaseline = {
-      ...INITIAL_OUTLET_SETTINGS,
-      system: {
-        ...INITIAL_OUTLET_SETTINGS.system,
-        lang,
-        darkMode,
-      },
-    };
-    setDraftSettings(preservedBaseline);
-    setSavedSettings(preservedBaseline);
-    setUiState('ready');
-    showToast(
-      isId
-        ? 'Konfigurasi standar PumpkinutFood Khas Cepu diterapkan.'
-        : 'PumpkinutFood Khas Cepu baseline applied.',
-    );
-  };
-
   const handleSidebarNavigation = (menuId) => {
     if (menuId === 'outlet-settings') {
-      setUiState('ready');
       return;
     }
     if (menuId === 'dashboard') {
@@ -596,6 +558,14 @@ export default function PengaturanGeraiPage({
     }
     if (menuId === 'inventory') {
       navigate('/menu-inventaris');
+      return;
+    }
+    if (menuId === 'customers') {
+      navigate('/pelanggan');
+      return;
+    }
+    if (menuId === 'sellers') {
+      navigate('/seller');
       return;
     }
     if (menuId === 'reports') {
@@ -630,8 +600,8 @@ export default function PengaturanGeraiPage({
     guide: {
       title: copy.footerGuide,
       body: isId
-        ? 'Setiap perubahan profil, daftar laci kasir, saldo awal default, dan target usaha langsung tersinkron ke seluruh halaman aplikasi tanpa perlu muat ulang manual.'
-        : 'Changes to store profile, cash drawers, default float, and business targets synchronize automatically across the app.',
+        ? 'Setiap perubahan profil, aturan kasir, struk, dan target usaha langsung tersinkron ke seluruh halaman aplikasi tanpa perlu muat ulang manual.'
+        : 'Changes to store profile, POS rules, receipt layout, and business targets synchronize automatically across the app.',
     },
     privacy: {
       title: copy.footerPrivacy,
@@ -663,9 +633,6 @@ export default function PengaturanGeraiPage({
         setNotifications(markSharedNotificationRead(id))
       }
       onInspectTransaction={() => navigate('/riwayat-transaksi')}
-      onOpenRecipeModal={() => navigate('/menu-inventaris')}
-      uiState={uiState}
-      onChangeUiState={setUiState}
     >
       {/* Toast Notification */}
       {toastState && (
@@ -739,7 +706,7 @@ export default function PengaturanGeraiPage({
             <button
               type="button"
               onClick={() => handleSaveActiveSection(activeTab)}
-              disabled={uiState !== 'ready' || isSaving || !isActiveTabDirty}
+              disabled={isSaving || !isActiveTabDirty}
               className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)] disabled:opacity-45"
             >
               {isSaving ? (
@@ -753,66 +720,8 @@ export default function PengaturanGeraiPage({
         </div>
       </header>
 
-      {/* Main Content States */}
-      {uiState === 'loading' && <SettingsPageSkeleton label={copy.loadingLabel} />}
-
-      {uiState === 'error' && (
-        <section
-          role="alert"
-          className="flex flex-col items-center justify-center rounded-2xl border border-[var(--app-danger-border)] bg-[var(--app-card-bg)] px-6 py-16 text-center shadow-xs"
-        >
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]">
-            <AlertTriangle className="h-6 w-6" aria-hidden="true" />
-          </div>
-          <h2 className="text-base font-bold text-[var(--app-text-primary)]">
-            {copy.errorTitle}
-          </h2>
-          <p className="mt-1 max-w-md text-xs text-[var(--app-text-muted)]">
-            {copy.errorDesc}
-          </p>
-          <button
-            type="button"
-            onClick={handleReloadAll}
-            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
-          >
-            <RefreshCw className="h-4 w-4" aria-hidden="true" />
-            <span>{copy.retryBtn}</span>
-          </button>
-        </section>
-      )}
-
-      {uiState === 'empty' && (
-        <section className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--app-border)] bg-[var(--app-card-bg)] px-6 py-16 text-center">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]">
-            <FolderOpen className="h-6 w-6" aria-hidden="true" />
-          </div>
-          <h2 className="text-base font-bold text-[var(--app-text-primary)]">
-            {copy.emptyTitle}
-          </h2>
-          <p className="mt-1 max-w-md text-xs text-[var(--app-text-muted)]">
-            {copy.emptyDesc}
-          </p>
-          <div className="mt-5 flex flex-wrap justify-center gap-2.5">
-            <button
-              type="button"
-              onClick={handleApplyCepuBaseline}
-              className="min-h-[44px] rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
-            >
-              {copy.applyBaselineBtn}
-            </button>
-            <button
-              type="button"
-              onClick={() => setUiState('ready')}
-              className="min-h-[44px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-card-bg)]"
-            >
-              {copy.startFreshBtn}
-            </button>
-          </div>
-        </section>
-      )}
-
-      {uiState === 'ready' && (
-        <div className="space-y-5">
+      {/* Main Content */}
+      <div className="space-y-5">
           {/* Full-Width Horizontal Settings Navigation Bar (Consistent with Reports & Inventory Tabs) */}
           <nav
             aria-label={isId ? 'Kategori Pengaturan Toko' : 'Store Settings Categories'}
@@ -1043,7 +952,6 @@ export default function PengaturanGeraiPage({
             </form>
           </div>
         </div>
-      )}
 
       {/* Page Footer */}
       <footer className="mt-10 flex flex-col gap-3 border-t border-[var(--app-divider)] pt-5 text-xs text-[var(--app-text-muted)] sm:flex-row sm:items-center sm:justify-between">

@@ -21,7 +21,6 @@ import {
   validateTicketReply,
 } from '../utils/helpCenterValidation';
 import { resolveStockStatus } from '../utils/inventoryCalculations';
-import { getShiftConfig } from './cashRegisterService';
 import { getInventoryItems } from './inventoryService';
 import { getOutletSettings } from './outletSettingsService';
 import { getAccessControlUsers } from './permissionService';
@@ -544,7 +543,6 @@ export function runOutletDiagnostics(lang = 'ID') {
   const nowIso = getCurrentIsoNowWib();
 
   const settings = getOutletSettings();
-  const shiftConfig = getShiftConfig();
   const transactions = getRecentTransactions();
   const users = getAccessControlUsers();
   const inventoryItems = getInventoryItems();
@@ -555,13 +553,8 @@ export function runOutletDiagnostics(lang = 'ID') {
     String(settings.profile.address || '').trim().length >= 5;
   const outletStatus = !hasCompleteIdentity ? 'warn' : 'ok';
 
-  const drawers = Array.isArray(settings.pos.drawers) ? settings.pos.drawers : [];
   const pendingTrxCount = transactions.filter((t) => t.status === 'pending').length;
-  const openingCash = Number(
-    shiftConfig?.openingCashBalance ?? settings.pos.defaultOpeningCash ?? 0,
-  );
-  const posStatus =
-    drawers.length === 0 ? 'error' : pendingTrxCount > 0 ? 'warn' : 'ok';
+  const posStatus = pendingTrxCount > 0 ? 'warn' : 'ok';
 
   const monthlyTargetVal = Number(
     settings.bookkeeping?.monthlyRevenueTarget ??
@@ -604,18 +597,18 @@ export function runOutletDiagnostics(lang = 'ID') {
     {
       id: 'pos_drawer',
       status: posStatus,
-      title: isId ? 'Laci Kasir & Transaksi Pending' : 'Cash Drawers & Pending Orders',
+      title: isId ? 'Kasir & Transaksi Pending' : 'POS & Pending Orders',
       detail: isId
-        ? `${drawers.length} laci aktif (${drawers.join(', ') || '-'}), modal awal ${formatRupiah(openingCash, true)}, ${pendingTrxCount} transaksi masih pending.`
-        : `${drawers.length} active drawers (${drawers.join(', ') || '-'}), float ${formatRupiah(openingCash, true)}, ${pendingTrxCount} pending transactions.`,
+        ? `Printer struk ${settings.receipt?.paperWidth || '80mm'} aktif, ${pendingTrxCount} transaksi masih pending.`
+        : `Thermal receipt ${settings.receipt?.paperWidth || '80mm'} active, ${pendingTrxCount} pending transactions.`,
       actionLabel:
         pendingTrxCount > 0
           ? isId
             ? 'Periksa Transaksi Pending'
             : 'Inspect Pending Orders'
           : isId
-            ? 'Atur Laci & Struk'
-            : 'Configure Drawers',
+            ? 'Atur Kasir & Struk'
+            : 'Configure POS & Receipt',
       actionRoute: pendingTrxCount > 0 ? '/riwayat-transaksi' : '/pengaturan-gerai',
       actionState: pendingTrxCount > 0 ? undefined : { initialTab: 'pos_receipt' },
     },
@@ -624,7 +617,7 @@ export function runOutletDiagnostics(lang = 'ID') {
       status: bookkeepingStatus,
       title: isId ? 'Target Usaha Toko' : 'Store Business Targets',
       detail: isId
-        ? `Target omzet bulanan ${formatRupiah(monthlyTargetVal, true)}, target margin bersih ${marginTargetVal}%.`
+        ? `Target pendapatan bulanan ${formatRupiah(monthlyTargetVal, true)}, target margin profit ${marginTargetVal}%.`
         : `Monthly revenue target ${formatRupiah(monthlyTargetVal, true)}, net margin target ${marginTargetVal}%.`,
       actionLabel: isId ? 'Atur Target Usaha' : 'Configure Business Targets',
       actionRoute: '/pengaturan-gerai',

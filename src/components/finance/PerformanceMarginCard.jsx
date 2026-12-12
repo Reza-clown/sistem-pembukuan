@@ -89,7 +89,7 @@ function PerformanceMarginCard({
               </span>
               <div className="min-w-0">
                 <p className="truncate text-xs font-bold text-[var(--app-text-primary)]">
-                  {isId ? 'Laba Bersih' : 'Net Profit'}
+                  {isId ? 'Profit' : 'Profit'}
                 </p>
                 <p className="truncate text-[11px] text-[var(--app-text-secondary)] tabular-nums">
                   Margin {fmtPct(netMargin, 2)}% • {isId ? 'Target' : 'Target'} {fmtPct(netMarginTargetPct, 1)}%{' '}
@@ -116,7 +116,7 @@ function PerformanceMarginCard({
       <div className="mt-4 border-t border-[var(--app-divider)] pt-3">
         <div className="mb-1.5 flex items-center justify-between text-xs">
           <span className="font-medium text-[var(--app-text-secondary)]">
-            {isId ? 'Target Omzet Mingguan' : 'Weekly Revenue Target'}
+            {isId ? 'Target Pendapatan Mingguan' : 'Weekly Revenue Target'}
           </span>
           <span className="font-extrabold text-[var(--app-text-primary)] tabular-nums">
             {weeklyTargetPct}%
@@ -128,7 +128,7 @@ function PerformanceMarginCard({
           aria-valuemin={0}
           aria-valuemax={100}
           aria-label={
-            isId ? 'Progress target omzet tim mingguan' : 'Weekly team revenue target progress'
+            isId ? 'Progress target pendapatan mingguan' : 'Weekly team revenue target progress'
           }
           className="h-2 w-full overflow-hidden rounded-full bg-[var(--app-surface-secondary)]"
         >

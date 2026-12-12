@@ -46,7 +46,6 @@ export default function TopSellingMenu({
   analyticsKpi = null,
   highlights = null,
   isLoading = false,
-  onOpenRecipeModal,
   onNavigateInventory,
   onNavigateHistory,
 }) {
@@ -186,19 +185,6 @@ export default function TopSellingMenu({
       : `${names.join(', ')} need restock`;
   }, [hasLowStock, insights.lowStockItems, isId]);
 
-  const findMenuForRecipe = (product) => {
-    if (!product) return menus[0] || null;
-    return (
-      menus.find(
-        (m) =>
-          (product.id && m.id === product.id) ||
-          (product.name &&
-            String(m.name || '').toLowerCase() ===
-              String(product.name).toLowerCase()),
-      ) || menus[0] || null
-    );
-  };
-
   return (
     <section
       aria-labelledby="business-insights-heading"
@@ -231,11 +217,7 @@ export default function TopSellingMenu({
           {/* 1. Menu Terlaris */}
           <button
             type="button"
-            onClick={() =>
-              insights.topProduct
-                ? onOpenRecipeModal(findMenuForRecipe(insights.topProduct))
-                : onNavigateInventory && onNavigateInventory()
-            }
+            onClick={() => onNavigateInventory && onNavigateInventory()}
             className="surface-card-interactive flex flex-col justify-between rounded-2xl p-4 text-left focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             <div className="flex items-center justify-between gap-2">
@@ -301,11 +283,7 @@ export default function TopSellingMenu({
           {/* 2. Penjualan Terendah */}
           <button
             type="button"
-            onClick={() =>
-              onNavigateInventory
-                ? onNavigateInventory()
-                : onOpenRecipeModal(findMenuForRecipe(insights.lowestProduct))
-            }
+            onClick={() => onNavigateInventory && onNavigateInventory()}
             className="surface-card-interactive flex flex-col justify-between rounded-2xl p-4 text-left focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
             <div className="flex items-center justify-between gap-2">

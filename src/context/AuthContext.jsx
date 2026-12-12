@@ -5,6 +5,7 @@ import {
   getSupabaseConfigErrorMessage,
   isSupabaseConfigured,
   supabase,
+  translateErrorMessage,
 } from '../lib/supabaseClient';
 import {
   DATA_SYNC_EVENT,
@@ -137,9 +138,13 @@ export function AuthProvider({ children }) {
         userId,
       });
     } catch (hydrateErr) {
-      console.error('[AuthContext] Workspace hydration warning:', hydrateErr);
       if (mountedRef.current) {
-        setAuthError(hydrateErr?.message || 'Gagal memuat sebagian data toko.');
+        setAuthError(
+          translateErrorMessage(hydrateErr, {
+            fallback: 'Gagal memuat sebagian data toko.',
+            context: 'AuthContext Hydration',
+          }),
+        );
       }
     } finally {
       if (mountedRef.current) {

@@ -1,6 +1,8 @@
 import React from 'react';
-import { ArrowUpDown, Calendar, RotateCcw, Search, X } from 'lucide-react';
+import { ArrowUpDown, RotateCcw, Search, X } from 'lucide-react';
 import { FINANCIAL_SORT_OPTIONS } from '../../constants/financialData';
+import PeriodDropdown from '../common/PeriodDropdown';
+import FilterDropdown from '../common/FilterDropdown';
 
 export default function FinancialFilterBar({
   searchQuery,
@@ -49,7 +51,7 @@ export default function FinancialFilterBar({
             <button
               type="button"
               onClick={() => onChangeSearch('')}
-              aria-label={isId ? 'Hapus pencarian kategori' : 'Clear category search'}
+              aria-label={isId ? 'Hapus pencarian' : 'Clear search'}
               className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-[var(--app-text-muted)] hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)]"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -59,51 +61,33 @@ export default function FinancialFilterBar({
 
         {/* Filter Controls */}
         <div className="flex flex-wrap items-center gap-2.5">
-          {/* Period Filter */}
-          <div className="relative flex-1 sm:flex-initial">
-            <label htmlFor="financial-period-select" className="sr-only">
-              {isId ? 'Filter periode laporan' : 'Filter report period'}
-            </label>
-            <Calendar
-              aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--app-text-muted)]"
-            />
-            <select
-              id="financial-period-select"
-              value={period}
-              onChange={(e) => onChangePeriod(e.target.value)}
-              className="h-11 w-full min-w-[180px] rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] pl-9 pr-7 text-xs font-semibold text-[var(--app-text-primary)] transition-colors hover:border-[var(--app-primary-border)] focus:border-[var(--app-primary-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--app-primary-accent)]/15"
-            >
-              {periodOptions.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
+          {/* Period Custom Dropdown */}
+          <PeriodDropdown
+            buttonId="financial-period-select"
+            period={period}
+            onChangePeriod={onChangePeriod}
+            periodOptions={periodOptions}
+            customStartDate={customStartDate}
+            onChangeCustomStartDate={onChangeCustomStartDate}
+            customEndDate={customEndDate}
+            onChangeCustomEndDate={onChangeCustomEndDate}
+            dateRangeError={dateRangeError}
+            lang={lang}
+            className="flex-1 min-w-[148px] sm:flex-initial"
+          />
 
-          {/* Sort Filter */}
-          <div className="relative flex-1 sm:flex-initial">
-            <label htmlFor="financial-sort-select" className="sr-only">
-              {isId ? 'Urutan pos keuangan' : 'Sort financial accounts'}
-            </label>
-            <ArrowUpDown
-              aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--app-text-muted)]"
-            />
-            <select
-              id="financial-sort-select"
-              value={sortBy}
-              onChange={(e) => onChangeSortBy(e.target.value)}
-              className="h-11 w-full min-w-[175px] rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] pl-9 pr-7 text-xs font-semibold text-[var(--app-text-primary)] transition-colors hover:border-[var(--app-primary-border)] focus:border-[var(--app-primary-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--app-primary-accent)]/15"
-            >
-              {FINANCIAL_SORT_OPTIONS.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {isId ? opt.labelId : opt.labelEn}
-                </option>
-              ))}
-            </select>
-          </div>
+          {/* Sort Custom Dropdown */}
+          <FilterDropdown
+            buttonId="financial-sort-select"
+            value={sortBy}
+            onChange={onChangeSortBy}
+            options={FINANCIAL_SORT_OPTIONS}
+            icon={ArrowUpDown}
+            ariaLabel={isId ? 'Urutan pos' : 'Sort items'}
+            lang={lang}
+            align="right"
+            className="flex-1 min-w-[155px] sm:flex-initial"
+          />
 
           {/* Reset Filters */}
           <button
@@ -123,45 +107,10 @@ export default function FinancialFilterBar({
         </div>
       </div>
 
-      {/* Custom Date Range Picker (Asia/Jakarta WIB) */}
-      {period === 'custom' && (
-        <div className="mt-3 flex flex-col gap-3 border-t border-[var(--app-divider)] pt-3 sm:flex-row sm:items-end">
-          <div className="flex-1 sm:max-w-[200px]">
-            <label
-              htmlFor="financial-custom-start"
-              className="mb-1 block text-[11px] font-bold text-[var(--app-text-secondary)]"
-            >
-              {isId ? 'Tanggal Mulai (WIB)' : 'Start Date (WIB)'}
-            </label>
-            <input
-              id="financial-custom-start"
-              type="date"
-              value={customStartDate}
-              onChange={(e) => onChangeCustomStartDate(e.target.value)}
-              className="h-10 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
-            />
-          </div>
-          <div className="flex-1 sm:max-w-[200px]">
-            <label
-              htmlFor="financial-custom-end"
-              className="mb-1 block text-[11px] font-bold text-[var(--app-text-secondary)]"
-            >
-              {isId ? 'Tanggal Selesai (WIB)' : 'End Date (WIB)'}
-            </label>
-            <input
-              id="financial-custom-end"
-              type="date"
-              value={customEndDate}
-              onChange={(e) => onChangeCustomEndDate(e.target.value)}
-              className="h-10 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none"
-            />
-          </div>
-          {dateRangeError && (
-            <p role="alert" className="text-xs font-semibold text-[var(--app-danger-text)]">
-              {dateRangeError}
-            </p>
-          )}
-        </div>
+      {period === 'custom' && dateRangeError && (
+        <p role="alert" className="mt-2.5 text-xs font-semibold text-[var(--app-danger-text)]">
+          {dateRangeError}
+        </p>
       )}
     </section>
   );

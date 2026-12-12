@@ -211,6 +211,9 @@ create table if not exists public.store_settings (
   cashier_max_discount_percent numeric not null default 20 check (cashier_max_discount_percent >= 0 and cashier_max_discount_percent <= 100),
   cashier_max_discount_amount numeric not null default 50000 check (cashier_max_discount_amount >= 0),
   discount_presets jsonb not null default '[{"id":"disc-5pct","label":"Promo 5%","type":"percent","value":5},{"id":"disc-10pct","label":"Diskon 10%","type":"percent","value":10},{"id":"disc-2k","label":"Potongan Rp2.000","type":"fixed","value":2000},{"id":"disc-5k","label":"Potongan Rp5.000","type":"fixed","value":5000}]'::jsonb,
+  tax_enabled boolean not null default false,
+  tax_rate numeric(5,2) not null default 11.00 check (tax_rate >= 0 and tax_rate <= 100),
+  qris_image_url text,
   updated_by text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -222,7 +225,10 @@ alter table public.store_settings
   add column if not exists allow_cashier_manual_discount boolean not null default true,
   add column if not exists cashier_max_discount_percent numeric not null default 20,
   add column if not exists cashier_max_discount_amount numeric not null default 50000,
-  add column if not exists discount_presets jsonb not null default '[{"id":"disc-5pct","label":"Promo 5%","type":"percent","value":5},{"id":"disc-10pct","label":"Diskon 10%","type":"percent","value":10},{"id":"disc-2k","label":"Potongan Rp2.000","type":"fixed","value":2000},{"id":"disc-5k","label":"Potongan Rp5.000","type":"fixed","value":5000}]'::jsonb;
+  add column if not exists discount_presets jsonb not null default '[{"id":"disc-5pct","label":"Promo 5%","type":"percent","value":5},{"id":"disc-10pct","label":"Diskon 10%","type":"percent","value":10},{"id":"disc-2k","label":"Potongan Rp2.000","type":"fixed","value":2000},{"id":"disc-5k","label":"Potongan Rp5.000","type":"fixed","value":5000}]'::jsonb,
+  add column if not exists tax_enabled boolean not null default false,
+  add column if not exists tax_rate numeric(5,2) not null default 11.00,
+  add column if not exists qris_image_url text;
 
 alter table public.store_settings
   drop constraint if exists store_settings_discount_default_type_check,
@@ -906,6 +912,73 @@ create table if not exists public.transaction_categories (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.customers (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(trim(name)) > 0),
+  phone text,
+  email text,
+  customer_type text not null default 'Reguler'
+    check (customer_type in ('Reguler', 'Member', 'Reseller')),
+  address text,
+  notes text,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.customers
+  add column if not exists email text;
+
+create unique index if not exists idx_customers_phone_unique
+  on public.customers ((regexp_replace(trim(phone), '[^0-9]', '', 'g')))
+  where nullif(regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g'), '') is not null;
+
+create unique index if not exists customers_email_unique_idx
+  on public.customers (lower(trim(email)))
+  where email is not null and trim(email) <> '';
+
+create index if not exists idx_customers_active_created
+  on public.customers (is_active, created_at desc);
+
+create index if not exists idx_customers_name_lower
+  on public.customers (lower(name));
+
+drop trigger if exists trg_customers_updated_at on public.customers;
+create trigger trg_customers_updated_at
+  before update on public.customers
+  for each row execute function public.set_updated_at();
+
+create table if not exists public.sellers (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(trim(name)) > 0),
+  phone text,
+  email text,
+  address text,
+  notes text,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create unique index if not exists idx_sellers_phone_unique
+  on public.sellers ((regexp_replace(trim(phone), '[^0-9]', '', 'g')))
+  where nullif(regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g'), '') is not null;
+
+create unique index if not exists sellers_email_unique_idx
+  on public.sellers (lower(trim(email)))
+  where email is not null and trim(email) <> '';
+
+create index if not exists idx_sellers_active_created
+  on public.sellers (is_active, created_at desc);
+
+create index if not exists idx_sellers_name_lower
+  on public.sellers (lower(name));
+
+drop trigger if exists trg_sellers_updated_at on public.sellers;
+create trigger trg_sellers_updated_at
+  before update on public.sellers
+  for each row execute function public.set_updated_at();
+
 create table if not exists public.transactions (
   id text primary key,
   user_id uuid references auth.users(id) on delete set null,
@@ -923,12 +996,14 @@ create table if not exists public.transactions (
   discount_amount numeric not null default 0 check (discount_amount >= 0),
   discount_label text,
   amount numeric not null check (amount >= 0),
-  channel text check (channel is null or channel in ('Toko Fisik', 'WhatsApp', 'Shopee')),
-  payment_method text not null constraint transactions_payment_method_check check (payment_method in ('Tunai', 'Transfer', 'ShopeePay/Transfer Shopee')),
+  channel text check (channel is null or channel in ('Toko Fisik', 'WhatsApp')),
+  sales_channel text,
+  payment_method text not null constraint transactions_payment_method_check check (lower(trim(coalesce(payment_method, ''))) in ('qris', 'cash', 'tunai', 'transfer')),
   bank_account text,
   payment_account_id text,
   payment_channel_id text,
   payment_reference text,
+  payment_ref text,
   reference_code text,
   payment_status text default 'Lunas',
   settlement_status text,
@@ -939,10 +1014,13 @@ create table if not exists public.transactions (
   receipt_number text,
   transaction_code text,
   invoice_number text,
-  customer_name text,
+  customer_id uuid references public.customers(id) on delete set null,
+  customer_name text default 'Pelanggan Umum',
+  seller_id uuid references public.sellers(id) on delete set null,
+  seller_name text,
   notes text,
   menu_items jsonb not null default '[]'::jsonb,
-  status text not null default 'completed' check (status in ('completed', 'pending', 'cancelled')),
+  status text not null default 'completed' check (status in ('completed', 'draft', 'pending', 'cancelled')),
   void_reason text,
   voided_by text,
   voided_at timestamptz,
@@ -951,8 +1029,13 @@ create table if not exists public.transactions (
   is_demo_seed boolean not null default false,
   is_historical_import boolean not null default false,
   updated_by text,
+  subtotal numeric not null default 0,
   subtotal_amount numeric not null default 0,
+  tax_rate numeric not null default 0,
+  tax_amount numeric not null default 0,
   total_amount numeric not null default 0,
+  amount_paid numeric not null default 0,
+  change_amount numeric not null default 0,
   tahun integer,
   bulan integer,
   periode text,
@@ -974,12 +1057,22 @@ alter table public.transactions
   add column if not exists discount_amount numeric not null default 0,
   add column if not exists discount_label text,
   add column if not exists channel text,
+  add column if not exists sales_channel text,
   add column if not exists bank_account text,
+  add column if not exists payment_ref text,
   add column if not exists reference_code text,
   add column if not exists transaction_code text,
   add column if not exists invoice_number text,
+  add column if not exists customer_id uuid references public.customers(id) on delete set null,
+  add column if not exists seller_id uuid references public.sellers(id) on delete set null,
+  add column if not exists seller_name text,
+  add column if not exists subtotal numeric not null default 0,
   add column if not exists subtotal_amount numeric not null default 0,
+  add column if not exists tax_rate numeric not null default 0,
+  add column if not exists tax_amount numeric not null default 0,
   add column if not exists total_amount numeric not null default 0,
+  add column if not exists amount_paid numeric not null default 0,
+  add column if not exists change_amount numeric not null default 0,
   add column if not exists is_historical_import boolean not null default false,
   add column if not exists tahun integer,
   add column if not exists bulan integer,
@@ -989,23 +1082,31 @@ alter table public.transactions
 
 update public.transactions
 set payment_method = case
+  when lower(trim(coalesce(payment_method, ''))) = 'qris' then 'QRIS'
   when lower(trim(coalesce(payment_method, ''))) in ('cash', 'tunai', 'tunai (laci kasir)') then 'Tunai'
-  when lower(trim(coalesce(payment_method, ''))) in ('shopeepay/transfer shopee', 'shopee') then 'ShopeePay/Transfer Shopee'
   else 'Transfer'
 end
-where payment_method is distinct from 'Tunai'
-  and payment_method is distinct from 'Transfer'
-  and payment_method is distinct from 'ShopeePay/Transfer Shopee';
+where lower(trim(coalesce(payment_method, ''))) not in ('qris', 'cash', 'tunai', 'transfer');
+
+update public.transactions
+set channel = 'WhatsApp'
+where channel is not null
+  and channel not in ('Toko Fisik', 'WhatsApp');
+
+update public.transactions
+set sales_channel = 'WhatsApp'
+where sales_channel is not null
+  and sales_channel not in ('Toko Fisik', 'WhatsApp');
 
 alter table public.transactions
   alter column payment_status set default 'Lunas',
   add constraint transactions_payment_method_check
-    check (payment_method in ('Tunai', 'Transfer', 'ShopeePay/Transfer Shopee'));
+    check (lower(trim(coalesce(payment_method, ''))) in ('qris', 'cash', 'tunai', 'transfer'));
 
 alter table public.transactions
   drop constraint if exists transactions_channel_check,
   add constraint transactions_channel_check
-    check (channel is null or channel in ('Toko Fisik', 'WhatsApp', 'Shopee'));
+    check (channel is null or channel in ('Toko Fisik', 'WhatsApp'));
 
 create index if not exists idx_transactions_date on public.transactions(transaction_date desc);
 create index if not exists idx_transactions_date_type on public.transactions(transaction_date, type);
@@ -1014,6 +1115,14 @@ create index if not exists idx_transactions_type_status on public.transactions(t
 create index if not exists idx_transactions_periode on public.transactions(periode);
 create index if not exists idx_transactions_tahun_bulan on public.transactions(tahun, bulan);
 create index if not exists idx_transactions_menu_item_id on public.transactions(menu_item_id);
+create index if not exists idx_transactions_customer_id on public.transactions(customer_id);
+create index if not exists idx_transactions_customer_status_date
+  on public.transactions (customer_id, status, transaction_date desc)
+  where customer_id is not null;
+create index if not exists idx_transactions_seller_id on public.transactions(seller_id);
+create index if not exists idx_transactions_seller_status_date
+  on public.transactions (seller_id, status, transaction_date desc)
+  where seller_id is not null;
 create index if not exists idx_transactions_receipt_number on public.transactions(receipt_number);
 drop index if exists public.idx_transactions_transaction_code_unique;
 create unique index idx_transactions_transaction_code_unique
@@ -1021,6 +1130,56 @@ create unique index idx_transactions_transaction_code_unique
 drop index if exists public.idx_transactions_invoice_number_unique;
 create unique index idx_transactions_invoice_number_unique
   on public.transactions(invoice_number);
+
+-- Detail item transaksi (POS multi-item) + snapshot harga modal (cost_price / HPP saat transaksi)
+create table if not exists public.transaction_items (
+  id text primary key,
+  transaction_id text not null references public.transactions(id) on delete cascade,
+  menu_item_id text references public.menu_items(id) on delete set null,
+  product_name text not null,
+  qty integer not null default 1 check (qty > 0),
+  unit_price numeric not null default 0 check (unit_price >= 0),
+  cost_price numeric not null default 0 check (cost_price >= 0),
+  line_subtotal numeric not null default 0 check (line_subtotal >= 0),
+  discount_amount numeric not null default 0 check (discount_amount >= 0),
+  item_note text,
+  created_at timestamptz not null default now()
+);
+
+alter table public.transaction_items
+  add column if not exists cost_price numeric not null default 0,
+  add column if not exists item_note text;
+
+create index if not exists idx_transaction_items_tx_id
+  on public.transaction_items(transaction_id);
+create index if not exists idx_transaction_items_menu_id
+  on public.transaction_items(menu_item_id);
+
+alter table public.transaction_items enable row level security;
+grant select, insert, update, delete on public.transaction_items to authenticated;
+
+drop policy if exists "transaction_items_select_auth" on public.transaction_items;
+create policy "transaction_items_select_auth" on public.transaction_items
+  for select to authenticated
+  using ((select private.is_active_store_member()));
+
+drop policy if exists "transaction_items_insert_auth" on public.transaction_items;
+create policy "transaction_items_insert_auth" on public.transaction_items
+  for insert to authenticated
+  with check ((select private.is_active_store_member()));
+
+drop policy if exists "transaction_items_update_auth" on public.transaction_items;
+create policy "transaction_items_update_auth" on public.transaction_items
+  for update to authenticated
+  using ((select private.is_active_store_member()))
+  with check ((select private.is_active_store_member()));
+
+drop policy if exists "transaction_items_delete_auth" on public.transaction_items;
+create policy "transaction_items_delete_auth" on public.transaction_items
+  for delete to authenticated
+  using ((select private.is_active_store_member()));
+
+alter table public.transaction_items replica identity full;
 
 create or replace function public.populate_transaction_calendar_fields()
 returns trigger
@@ -1291,7 +1450,7 @@ begin
     v_total_trx_count,
     v_total_units_sold
   from public.transactions t
-  where t.status <> 'cancelled'
+  where t.status = 'completed'
     and coalesce(t.is_demo_seed, false) = false
     and (v_kpi_start_ts is null or t.transaction_date >= v_kpi_start_ts)
     and (v_kpi_end_ts is null or t.transaction_date < v_kpi_end_ts);
@@ -1319,7 +1478,7 @@ begin
       v_prev_income_count,
       v_prev_total_count
     from public.transactions t
-    where t.status <> 'cancelled'
+    where t.status = 'completed'
       and coalesce(t.is_demo_seed, false) = false
       and t.transaction_date >= v_prev_start_ts
       and t.transaction_date < v_prev_end_ts;
@@ -1350,16 +1509,16 @@ begin
     v_mode := case
       when v_period = 'all' then 'all_months'
       when v_period in ('year_2025', '2025') then '12m_2025'
-      when v_period in ('year', 'year_2026', '2026') then '12m_2026'
+      when v_period in ('year', 'year_2026', '2026') then '12m_' || v_curr_year::text
       when v_period in ('month', 'last_month') then 'daily_month'
       when v_period = '30d' then '30d'
       when v_period in ('7d', 'today') then '7d'
-      else '12m_2026'
+      else '12m_' || v_curr_year::text
     end;
   elsif v_mode = '12m' then
     v_mode := case
       when v_period in ('year_2025', '2025') then '12m_2025'
-      else '12m_2026'
+      else '12m_' || v_curr_year::text
     end;
   end if;
 
@@ -1370,7 +1529,7 @@ begin
       max((t.transaction_date at time zone 'Asia/Jakarta')::date)
     into v_min_trx_date, v_max_trx_date
     from public.transactions t
-    where t.status <> 'cancelled'
+    where t.status = 'completed'
       and coalesce(t.is_demo_seed, false) = false;
 
     v_chart_start := date_trunc('month', least(coalesce(v_min_trx_date, date '2025-01-01'), date '2025-01-01'))::date;
@@ -1394,7 +1553,7 @@ begin
         coalesce(sum(case when t.type = 'income' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0) as income,
         coalesce(sum(case when t.type = 'expense' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0) as expense
       from public.transactions t
-      where t.status <> 'cancelled'
+      where t.status = 'completed'
         and coalesce(t.is_demo_seed, false) = false
         and t.transaction_date >= v_chart_start_ts
         and t.transaction_date < v_chart_end_ts
@@ -1424,8 +1583,8 @@ begin
     into v_chart_points, v_chart_total_income, v_chart_total_profit
     from series s;
 
-  elsif v_mode in ('12m_2025', '12m_2026') then
-    v_chart_year := case when v_mode = '12m_2025' then 2025 else 2026 end;
+  elsif v_mode ~ '^12m_\d{4}$' then
+    v_chart_year := substring(v_mode from '^12m_(\d{4})$')::integer;
     v_chart_start := make_date(v_chart_year, 1, 1);
     v_chart_end := make_date(v_chart_year, 12, 1);
     v_chart_start_ts := v_chart_start::timestamp at time zone 'Asia/Jakarta';
@@ -1444,7 +1603,7 @@ begin
         coalesce(sum(case when t.type = 'income' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0) as income,
         coalesce(sum(case when t.type = 'expense' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0) as expense
       from public.transactions t
-      where t.status <> 'cancelled'
+      where t.status = 'completed'
         and coalesce(t.is_demo_seed, false) = false
         and t.transaction_date >= v_chart_start_ts
         and t.transaction_date < v_chart_end_ts
@@ -1509,7 +1668,7 @@ begin
         coalesce(sum(case when t.type = 'income' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0) as income,
         coalesce(sum(case when t.type = 'expense' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0) as expense
       from public.transactions t
-      where t.status <> 'cancelled'
+      where t.status = 'completed'
         and coalesce(t.is_demo_seed, false) = false
         and t.transaction_date >= v_chart_start_ts
         and t.transaction_date < v_chart_end_ts
@@ -1557,7 +1716,7 @@ begin
       coalesce(nullif(t.qty, 0), 1)::bigint as unit_qty,
       coalesce(nullif(t.total_amount, 0), t.amount, 0)::numeric as line_amount
     from public.transactions t
-    where t.status <> 'cancelled'
+    where t.status = 'completed'
       and coalesce(t.is_demo_seed, false) = false
       and t.type = 'income'
       and (v_kpi_start_ts is null or t.transaction_date >= v_kpi_start_ts)
@@ -1829,13 +1988,13 @@ declare
   v_transfer_expense numeric := 0;
   v_transfer_bca numeric := 0;
   v_transfer_mandiri numeric := 0;
-  v_shopee_income numeric := 0;
   v_non_cash_income numeric := 0;
   v_non_cash_expense numeric := 0;
   v_opening_cash numeric := null;
   v_shift_opened boolean := false;
 
   v_categories jsonb := '[]'::jsonb;
+  v_inventory_valuation jsonb := '{}'::jsonb;
 begin
   if auth.uid() is not null and not private.is_active_store_member() then
     raise exception 'Akses ditolak: akun tidak aktif.';
@@ -1900,34 +2059,26 @@ begin
   v_prev_start_ts := case when v_prev_start is not null then (v_prev_start::timestamp at time zone 'Asia/Jakarta') else null end;
   v_prev_end_ts := case when v_prev_end is not null then ((v_prev_end + 1)::timestamp at time zone 'Asia/Jakarta') else null end;
 
-  -- Agregasi penuh seluruh baris transaksi aktif (status != 'cancelled') + perhitungan void
+  -- Agregasi penuh seluruh transaksi berstatus 'completed' (abaikan draft & cancelled)
   select
-    coalesce(sum(case when t.status <> 'cancelled' and t.type = 'income' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
-    coalesce(sum(case when t.status <> 'cancelled' and t.type = 'expense' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
-    coalesce(sum(case
-      when t.status <> 'cancelled' and t.type = 'expense'
-        and lower(trim(coalesce(t.category, ''))) in ('bahan baku', 'kemasan', 'raw_materials', 'packaging')
-      then coalesce(nullif(t.total_amount, 0), t.amount, 0)
-      else 0
-    end), 0),
-    count(*) filter (where t.status <> 'cancelled' and t.type = 'income'),
-    count(*) filter (where t.status <> 'cancelled' and t.type = 'expense'),
-    count(*) filter (where t.status <> 'cancelled'),
+    coalesce(sum(case when t.status = 'completed' and t.type = 'income' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
+    coalesce(sum(case when t.status = 'completed' and t.type = 'expense' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
+    count(*) filter (where t.status = 'completed' and t.type = 'income'),
+    count(*) filter (where t.status = 'completed' and t.type = 'expense'),
+    count(*) filter (where t.status = 'completed'),
     count(*) filter (where t.status = 'cancelled'),
     coalesce(sum(case when t.status = 'cancelled' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
-    coalesce(sum(case when t.status <> 'cancelled' and t.type = 'income' then coalesce(t.discount_amount, 0) else 0 end), 0),
-    coalesce(sum(case when t.status <> 'cancelled' and t.type = 'income' and lower(trim(coalesce(t.payment_method, ''))) in ('tunai', 'cash', 'tunai (laci kasir)') then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
-    coalesce(sum(case when t.status <> 'cancelled' and t.type = 'expense' and lower(trim(coalesce(t.payment_method, ''))) in ('tunai', 'cash', 'tunai (laci kasir)') then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
-    count(*) filter (where t.status <> 'cancelled' and lower(trim(coalesce(t.payment_method, ''))) in ('tunai', 'cash', 'tunai (laci kasir)')),
-    coalesce(sum(case when t.status <> 'cancelled' and t.type = 'income' and lower(trim(coalesce(t.payment_method, ''))) not in ('tunai', 'cash', 'tunai (laci kasir)', 'shopeepay/transfer shopee', 'shopee') then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
-    coalesce(sum(case when t.status <> 'cancelled' and t.type = 'expense' and lower(trim(coalesce(t.payment_method, ''))) not in ('tunai', 'cash', 'tunai (laci kasir)') then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
-    coalesce(sum(case when t.status <> 'cancelled' and t.type = 'income' and (lower(coalesce(t.bank_account, '')) like '%bca%' or lower(coalesce(t.payment_account_id, '')) like '%bca%') then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
-    coalesce(sum(case when t.status <> 'cancelled' and t.type = 'income' and (lower(coalesce(t.bank_account, '')) like '%mandiri%' or lower(coalesce(t.payment_account_id, '')) like '%mdr%') then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
-    coalesce(sum(case when t.status <> 'cancelled' and t.type = 'income' and lower(trim(coalesce(t.payment_method, ''))) in ('shopeepay/transfer shopee', 'shopee') then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0)
+    coalesce(sum(case when t.status = 'completed' and t.type = 'income' then coalesce(t.discount_amount, 0) else 0 end), 0),
+    coalesce(sum(case when t.status = 'completed' and t.type = 'income' and lower(trim(coalesce(t.payment_method, ''))) in ('tunai', 'cash', 'tunai (laci kasir)') then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
+    coalesce(sum(case when t.status = 'completed' and t.type = 'expense' and lower(trim(coalesce(t.payment_method, ''))) in ('tunai', 'cash', 'tunai (laci kasir)') then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
+    count(*) filter (where t.status = 'completed' and lower(trim(coalesce(t.payment_method, ''))) in ('tunai', 'cash', 'tunai (laci kasir)')),
+    coalesce(sum(case when t.status = 'completed' and t.type = 'income' and lower(trim(coalesce(t.payment_method, ''))) not in ('tunai', 'cash', 'tunai (laci kasir)') then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
+    coalesce(sum(case when t.status = 'completed' and t.type = 'expense' and lower(trim(coalesce(t.payment_method, ''))) not in ('tunai', 'cash', 'tunai (laci kasir)') then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
+    coalesce(sum(case when t.status = 'completed' and t.type = 'income' and (lower(coalesce(t.bank_account, '')) like '%bca%' or lower(coalesce(t.payment_account_id, '')) like '%bca%') then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
+    coalesce(sum(case when t.status = 'completed' and t.type = 'income' and (lower(coalesce(t.bank_account, '')) like '%mandiri%' or lower(coalesce(t.payment_account_id, '')) like '%mdr%') then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0)
   into
     v_total_income,
     v_total_expense,
-    v_total_cogs,
     v_income_count,
     v_expense_count,
     v_total_active_count,
@@ -1940,22 +2091,44 @@ begin
     v_transfer_income,
     v_transfer_expense,
     v_transfer_bca,
-    v_transfer_mandiri,
-    v_shopee_income
+    v_transfer_mandiri
   from public.transactions t
   where coalesce(t.is_demo_seed, false) = false
     and (v_start_ts is null or t.transaction_date >= v_start_ts)
     and (v_end_ts is null or t.transaction_date < v_end_ts);
 
-  v_total_opex := greatest(0, v_total_expense - v_total_cogs);
-  v_gross_profit := v_total_income - v_total_cogs;
+  -- Profit otomatis: Total Pendapatan - Pengeluaran (tanpa double-counting HPP)
+  v_total_cogs := 0;
+  v_total_opex := greatest(0, v_total_expense);
+  v_gross_profit := v_total_income - v_total_expense;
   v_net_profit := v_total_income - v_total_expense;
-  v_non_cash_income := v_transfer_income + v_shopee_income;
+  v_non_cash_income := v_transfer_income;
   v_non_cash_expense := v_transfer_expense;
 
-  v_gross_margin_pct := case when v_total_income > 0 then round((v_gross_profit / v_total_income) * 100, 1) else 0 end;
-  v_net_margin_pct := case when v_total_income > 0 then round((v_net_profit / v_total_income) * 100, 2) else 0 end;
+  v_gross_margin_pct := case when v_total_income > 0 then round((v_net_profit / v_total_income) * 100, 1) else 0 end;
+  v_net_margin_pct := case when v_total_income > 0 then round((v_net_profit / v_total_income) * 100, 1) else 0 end;
   v_cost_ratio_pct := case when v_total_income > 0 then round((v_total_expense / v_total_income) * 100, 1) else 0 end;
+
+  -- Akumulasi Posisi Stok & Nilai Persediaan (Realtime dari public.menu_items)
+  select jsonb_build_object(
+    'total_stock', coalesce(sum(greatest(0, coalesce(m.stock, m.stock_qty, 0))), 0)::bigint,
+    'total_cost_value', round(coalesce(sum(greatest(0, coalesce(m.stock, m.stock_qty, 0)) * coalesce(m.hpp, 0)), 0))::bigint,
+    'total_selling_value', round(coalesce(sum(greatest(0, coalesce(m.stock, m.stock_qty, 0)) * coalesce(m.selling_price, 0)), 0))::bigint,
+    'active_products_count', count(*)::bigint,
+    'low_stock_count', count(*) filter (
+      where coalesce(m.track_stock, true) = true
+        and greatest(0, coalesce(m.stock, m.stock_qty, 0)) > 0
+        and greatest(0, coalesce(m.stock, m.stock_qty, 0)) <= coalesce(m.min_stock, 10)
+    )::bigint,
+    'out_of_stock_count', count(*) filter (
+      where coalesce(m.track_stock, true) = true
+        and greatest(0, coalesce(m.stock, m.stock_qty, 0)) <= 0
+    )::bigint
+  )
+  into v_inventory_valuation
+  from public.menu_items m
+  where coalesce(m.is_active, true) = true
+    and coalesce(m.sales_type, 'ready') <> 'inactive';
 
   -- Pembanding periode sebelumnya
   if v_prev_start_ts is not null and v_prev_end_ts is not null then
@@ -1963,7 +2136,7 @@ begin
       coalesce(sum(case when t.type = 'income' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0)
     into v_prev_income
     from public.transactions t
-    where t.status <> 'cancelled'
+    where t.status = 'completed'
       and coalesce(t.is_demo_seed, false) = false
       and t.transaction_date >= v_prev_start_ts
       and t.transaction_date < v_prev_end_ts;
@@ -1983,11 +2156,22 @@ begin
   order by cs.updated_at desc
   limit 1;
 
-  -- Pengelompokan 100% dinamis dari kategori transaksi riil
+  -- Pengelompokan 100% dinamis: seluruh pemasukan disatukan ke 'Penjualan Produk', pengeluaran dikelompokkan per Seller
   with grouped as (
     select
       t.type,
-      coalesce(nullif(trim(t.category), ''), case when t.type = 'income' then 'Pemasukan Lainnya' else 'Lain-lain' end) as category_name,
+      case
+        when t.type = 'income' then null::text
+        else t.seller_id::text
+      end as seller_id,
+      case
+        when t.type = 'income' then 'Penjualan Produk'
+        else coalesce(
+          nullif(trim(s.name), ''),
+          nullif(trim(t.seller_name), ''),
+          'Pengeluaran Seller'
+        )
+      end as category_name,
       round(coalesce(sum(coalesce(nullif(t.total_amount, 0), t.amount, 0)), 0))::bigint as total_amount,
       count(*)::bigint as trx_count,
       coalesce(sum(coalesce(nullif(t.qty, 0), 1)), 0)::bigint as total_qty,
@@ -1998,16 +2182,18 @@ begin
         array[]::text[]
       ) as channels
     from public.transactions t
-    where t.status <> 'cancelled'
+    left join public.sellers s on s.id = t.seller_id
+    where t.status = 'completed'
       and coalesce(t.is_demo_seed, false) = false
       and (v_start_ts is null or t.transaction_date >= v_start_ts)
       and (v_end_ts is null or t.transaction_date < v_end_ts)
-    group by 1, 2
+    group by 1, 2, 3
   )
   select coalesce(
     jsonb_agg(
       jsonb_build_object(
         'type', g.type,
+        'seller_id', g.seller_id,
         'category', g.category_name,
         'total_amount', g.total_amount,
         'trx_count', g.trx_count,
@@ -2064,11 +2250,11 @@ begin
       'transfer_expense_total', round(v_transfer_expense)::bigint,
       'transfer_bca_total', round(v_transfer_bca)::bigint,
       'transfer_mandiri_total', round(v_transfer_mandiri)::bigint,
-      'shopee_income_total', round(v_shopee_income)::bigint,
       'non_cash_income_total', round(v_non_cash_income)::bigint,
       'non_cash_expense_total', round(v_non_cash_expense)::bigint,
       'total_transaction_count', v_total_active_count
     ),
+    'inventory_valuation', v_inventory_valuation,
     'categories', v_categories
   );
 end;
@@ -2163,12 +2349,12 @@ begin
 
   select
     count(*)::bigint,
-    count(*) filter (where t.status <> 'cancelled')::bigint,
+    count(*) filter (where t.status = 'completed')::bigint,
     count(*) filter (where t.status = 'cancelled')::bigint,
-    count(*) filter (where t.status <> 'cancelled' and t.type = 'income')::bigint,
-    count(*) filter (where t.status <> 'cancelled' and t.type = 'expense')::bigint,
-    coalesce(sum(case when t.status <> 'cancelled' and t.type = 'income' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
-    coalesce(sum(case when t.status <> 'cancelled' and t.type = 'expense' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0)
+    count(*) filter (where t.status = 'completed' and t.type = 'income')::bigint,
+    count(*) filter (where t.status = 'completed' and t.type = 'expense')::bigint,
+    coalesce(sum(case when t.status = 'completed' and t.type = 'income' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
+    coalesce(sum(case when t.status = 'completed' and t.type = 'expense' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0)
   into
     v_total_rows,
     v_active_count,
@@ -2178,15 +2364,16 @@ begin
     v_income_total,
     v_expense_total
   from public.transactions t
-  where coalesce(t.is_demo_seed, false) = false
+  where t.status <> 'draft'
+    and coalesce(t.is_demo_seed, false) = false
     and (v_start_ts is null or t.transaction_date >= v_start_ts)
     and (v_end_ts is null or t.transaction_date < v_end_ts)
     and (v_type = 'all' or t.type = v_type)
     and (
       v_payment = 'all'
+      or (v_payment = 'qris' and lower(trim(coalesce(t.payment_method, ''))) = 'qris')
       or (v_payment = 'cash' and lower(trim(coalesce(t.payment_method, ''))) in ('tunai', 'cash', 'tunai (laci kasir)'))
-      or (v_payment = 'shopee' and lower(trim(coalesce(t.payment_method, ''))) in ('shopeepay/transfer shopee', 'shopee'))
-      or (v_payment = 'transfer' and lower(trim(coalesce(t.payment_method, ''))) not in ('tunai', 'cash', 'tunai (laci kasir)', 'shopeepay/transfer shopee', 'shopee'))
+      or (v_payment = 'transfer' and lower(trim(coalesce(t.payment_method, ''))) not in ('qris', 'tunai', 'cash', 'tunai (laci kasir)'))
     )
     and (
       v_search = ''
@@ -2228,7 +2415,7 @@ grant execute on function public.get_transaction_history_kpis(text, text, text, 
 do $$
 declare
   rt_tbl text;
-  live_tables text[] := array['transactions', 'inventory_items', 'menu_items'];
+  live_tables text[] := array['customers', 'sellers', 'transactions', 'transaction_items', 'financial_adjustments', 'inventory_items', 'menu_items'];
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
     foreach rt_tbl in array live_tables loop
@@ -2489,11 +2676,11 @@ begin
   );
   v_amount_fmt := replace(trim(to_char(coalesce(new.total_amount, new.amount, 0), 'FM999,999,999,999')), ',', '.');
   v_pay_label := coalesce(
-    nullif(trim(new.payment_label), ''),
+    nullif(trim(replace(coalesce(new.payment_label, ''), ' (Laci Kasir)', '')), ''),
     case
-      when new.payment_method = 'ShopeePay/Transfer Shopee' then 'ShopeePay / Transfer Shopee'
+      when lower(trim(coalesce(new.payment_method, ''))) = 'qris' then 'QRIS'
       when new.payment_method = 'Transfer' then 'Transfer Bank'
-      else 'Tunai (Laci Kasir)'
+      else 'Tunai'
     end
   );
   v_customer_or_desc := coalesce(nullif(trim(new.customer_name), ''), nullif(trim(new.description), ''), 'Pelanggan');
@@ -2537,7 +2724,7 @@ begin
     )
     values (
       'Transaksi Tercatat',
-      'Dana pemasukan sebesar Rp ' || v_amount_fmt || ' via ' || v_pay_label || ' (' || v_code || ') telah tercatat.',
+      'Penjualan Rp ' || v_amount_fmt || ' • ' || v_pay_label || ' (' || v_code || ')',
       'transaction',
       new.id,
       '/riwayat-transaksi',
@@ -2555,6 +2742,125 @@ drop trigger if exists trg_transactions_store_notification on public.transaction
 create trigger trg_transactions_store_notification
   after insert or update of status, payment_status on public.transactions
   for each row execute function public.notify_on_transaction_event();
+
+-- Trigger notifikasi otomatis saat stok produk (menu_items) menipis/habis & auto-selesai saat di-restok
+create or replace function public.notify_on_menu_item_low_stock()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_notif_prefs jsonb := '{}'::jsonb;
+  v_low_stock_enabled boolean := true;
+  v_stock integer := greatest(0, coalesce(new.stock, new.stock_qty, 0));
+  v_old_stock integer := greatest(0, coalesce(old.stock, old.stock_qty, 0));
+  v_min_stock integer := greatest(0, coalesce(new.min_stock, 0));
+  v_unit text := coalesce(nullif(trim(new.unit), ''), 'pcs');
+  v_dedup_key text := 'menu-low-stock-' || new.id;
+  v_title text;
+  v_message text;
+  v_existing_unread_id uuid;
+begin
+  -- Auto-selesai jika stok kembali aman (> min_stock) atau produk nonaktif / tidak dilacak
+  if coalesce(new.is_active, true) = false
+     or coalesce(new.sales_type, 'ready') = 'inactive'
+     or coalesce(new.track_stock, true) = false
+     or v_min_stock <= 0
+     or v_stock > v_min_stock then
+    update public.store_notifications
+    set is_read = true,
+        read_at = coalesce(read_at, now())
+    where is_read = false
+      and (
+        dedup_key = v_dedup_key
+        or (type = 'stock' and reference_id = new.id)
+      );
+    return new;
+  end if;
+
+  select coalesce(notifications, '{}'::jsonb)
+  into v_notif_prefs
+  from public.store_settings
+  where id = 1
+  limit 1;
+
+  v_low_stock_enabled := coalesce((v_notif_prefs ->> 'lowStock')::boolean, true);
+  if not v_low_stock_enabled then
+    return new;
+  end if;
+
+  if v_stock <= 0 then
+    v_title := 'Stok Habis: ' || new.name;
+    v_message := new.name || ' habis (0 ' || v_unit || '). Segera restok.';
+  else
+    v_title := 'Stok Menipis: ' || new.name;
+    v_message := new.name || ' tersisa ' || v_stock::text || ' ' || v_unit || ' (Min ' || v_min_stock::text || ').';
+  end if;
+
+  -- Cek notifikasi stok menipis/habis yang belum dibaca untuk produk yang sama
+  select id
+  into v_existing_unread_id
+  from public.store_notifications
+  where is_read = false
+    and (
+      dedup_key = v_dedup_key
+      or (type = 'stock' and reference_id = new.id)
+    )
+  order by created_at desc
+  limit 1;
+
+  if v_existing_unread_id is not null then
+    update public.store_notifications
+    set title = v_title,
+        message = v_message,
+        dedup_key = v_dedup_key,
+        target_route = '/menu-inventaris',
+        created_at = now()
+    where id = v_existing_unread_id;
+  elsif tg_op = 'INSERT' or v_stock < v_old_stock or v_old_stock > v_min_stock then
+    insert into public.store_notifications (
+      title,
+      message,
+      type,
+      reference_id,
+      target_route,
+      target_roles,
+      dedup_key,
+      is_read,
+      read_at
+    )
+    values (
+      v_title,
+      v_message,
+      'stock',
+      new.id,
+      '/menu-inventaris',
+      array['owner', 'cashier']::text[],
+      v_dedup_key,
+      false,
+      null
+    )
+    on conflict (dedup_key) where dedup_key is not null
+    do update set
+      title = excluded.title,
+      message = excluded.message,
+      type = 'stock',
+      reference_id = excluded.reference_id,
+      target_route = '/menu-inventaris',
+      is_read = false,
+      read_at = null,
+      created_at = now();
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_menu_items_low_stock_notification on public.menu_items;
+create trigger trg_menu_items_low_stock_notification
+  after insert or update of stock, stock_qty, min_stock, is_active, track_stock, sales_type on public.menu_items
+  for each row execute function public.notify_on_menu_item_low_stock();
 
 -- Trigger notifikasi otomatis saat stok bahan menyentuh/turun di bawah low_stock_threshold
 create or replace function public.notify_on_low_stock()
@@ -2790,6 +3096,8 @@ alter table public.inventory_custom_categories enable row level security;
 alter table public.recipes enable row level security;
 alter table public.stock_movements enable row level security;
 alter table public.transaction_categories enable row level security;
+alter table public.customers enable row level security;
+alter table public.sellers enable row level security;
 alter table public.transactions enable row level security;
 alter table public.cash_register_shifts enable row level security;
 alter table public.financial_adjustments enable row level security;
@@ -3097,6 +3405,50 @@ create policy "stock_movements_delete_auth" on public.stock_movements
   for delete to authenticated
   using ((select public.is_admin_or_owner()));
 
+-- Policies khusus customers: Owner & Kasir kelola daftar/tambah/edit pelanggan; hapus dibatasi ke Owner
+drop policy if exists "customers_select_auth" on public.customers;
+create policy "customers_select_auth" on public.customers
+  for select to authenticated
+  using ((select private.is_active_store_member()));
+
+drop policy if exists "customers_insert_auth" on public.customers;
+create policy "customers_insert_auth" on public.customers
+  for insert to authenticated
+  with check ((select private.is_active_store_member()));
+
+drop policy if exists "customers_update_auth" on public.customers;
+create policy "customers_update_auth" on public.customers
+  for update to authenticated
+  using ((select private.is_active_store_member()))
+  with check ((select private.is_active_store_member()));
+
+drop policy if exists "customers_delete_admin" on public.customers;
+create policy "customers_delete_admin" on public.customers
+  for delete to authenticated
+  using ((select public.is_admin_or_owner()));
+
+-- Policies khusus sellers: Owner & Kasir kelola daftar/tambah/edit seller; hapus dibatasi ke Owner
+drop policy if exists "sellers_select_auth" on public.sellers;
+create policy "sellers_select_auth" on public.sellers
+  for select to authenticated
+  using ((select private.is_active_store_member()));
+
+drop policy if exists "sellers_insert_auth" on public.sellers;
+create policy "sellers_insert_auth" on public.sellers
+  for insert to authenticated
+  with check ((select private.is_active_store_member()));
+
+drop policy if exists "sellers_update_auth" on public.sellers;
+create policy "sellers_update_auth" on public.sellers
+  for update to authenticated
+  using ((select private.is_active_store_member()))
+  with check ((select private.is_active_store_member()));
+
+drop policy if exists "sellers_delete_admin" on public.sellers;
+create policy "sellers_delete_admin" on public.sellers
+  for delete to authenticated
+  using ((select public.is_admin_or_owner()));
+
 -- ============================================================================
 -- 9. INISIALISASI 2 ROLE RBAC, STORE_SETTINGS TUNGGAL & SINKRONISASI PROFIL
 -- ============================================================================
@@ -3163,14 +3515,13 @@ begin
       change_qty = case when change_qty = 0 and stock_after <> stock_before then (stock_after - stock_before) else change_qty end
   where item_id is null or item_type is null or (change_qty = 0 and stock_after <> stock_before);
 
-  -- Sinkronkan kategori transaksi resmi (5 Pemasukan & 6 Pengeluaran)
+  -- Sinkronkan kategori transaksi resmi (1 Kategori Penjualan + 6 Pengeluaran)
+  delete from public.transaction_categories
+  where type = 'income' and id <> 'Penjualan Produk';
+
   insert into public.transaction_categories (id, type, label_id, label_en, badge_id, badge_en, icon, is_custom)
   values
-    ('Penjualan Brownies', 'income', 'Penjualan Brownies', 'Brownies Sales', 'Penjualan Brownies', 'Brownies Sales', 'UtensilsCrossed', false),
-    ('Penjualan Eggroll', 'income', 'Penjualan Eggroll', 'Eggroll Sales', 'Penjualan Eggroll', 'Eggroll Sales', 'Package', false),
-    ('Penjualan Kecimpring', 'income', 'Penjualan Kecimpring', 'Kecimpring Sales', 'Penjualan Kecimpring', 'Kecimpring Sales', 'Store', false),
-    ('Penjualan Opak', 'income', 'Penjualan Opak', 'Opak Sales', 'Penjualan Opak', 'Opak Sales', 'Coins', false),
-    ('Penjualan Stik', 'income', 'Penjualan Stik', 'Stik Sales', 'Penjualan Stik', 'Stik Sales', 'Tag', false),
+    ('Penjualan Produk', 'income', 'Penjualan Produk', 'Product Sales', 'Penjualan Produk', 'Product Sales', 'ShoppingBag', false),
     ('Bahan Baku', 'expense', 'Bahan Baku', 'Raw Materials', 'Bahan Baku', 'Raw Materials', 'ShoppingCart', false),
     ('Kemasan', 'expense', 'Kemasan', 'Packaging', 'Kemasan', 'Packaging', 'Package', false),
     ('Upah Karyawan', 'expense', 'Upah Karyawan', 'Employee Wages', 'Upah Karyawan', 'Employee Wages', 'Users', false),

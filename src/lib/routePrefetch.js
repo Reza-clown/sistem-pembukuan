@@ -1,6 +1,8 @@
 export const routeLoaders = {
   catatTransaksi: () => import('../pages/CatatTransaksiPage'),
   riwayatTransaksi: () => import('../pages/RiwayatTransaksiPage'),
+  pelanggan: () => import('../pages/PelangganPage'),
+  sellers: () => import('../pages/SellerPage'),
   menuInventaris: () => import('../pages/MenuInventarisPage'),
   laporanKeuangan: () => import('../pages/LaporanKeuanganPage'),
   pengaturanGerai: () => import('../pages/PengaturanGeraiPage'),
@@ -14,6 +16,8 @@ export const routeLoaders = {
 const ROUTE_TO_LOADER_KEY = {
   '/catat-transaksi': 'catatTransaksi',
   '/riwayat-transaksi': 'riwayatTransaksi',
+  '/pelanggan': 'pelanggan',
+  '/seller': 'sellers',
   '/menu-inventaris': 'menuInventaris',
   '/laporan-keuangan': 'laporanKeuangan',
   '/pengaturan-gerai': 'pengaturanGerai',

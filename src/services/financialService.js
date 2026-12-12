@@ -9,7 +9,7 @@ import {
   emitDataSync,
   getAuditLogsByModule,
 } from '../lib/workspaceSync';
-import { mapTransactionFromDb } from '../lib/supabaseMappers';
+import { mapProductFromDb, mapTransactionFromDb } from '../lib/supabaseMappers';
 import { getFinancialPeriodBounds } from '../utils/profitLossCalculator';
 import { addSharedNotification } from './transactionService';
 import { formatRupiah } from '../utils/currency';
@@ -17,12 +17,50 @@ import { formatWibTime, getCurrentIsoNowWib } from '../utils/dateFormatter';
 import { validateAdjustingJournalForm } from '../utils/financialValidation';
 import { getActiveActorName } from '../utils/userIdentity';
 
-const COGS_CATEGORY_KEYS = new Set([
-  'bahan baku',
-  'kemasan',
-  'raw_materials',
-  'packaging',
-]);
+export function computeInventoryValuationSummary(products = []) {
+  let totalStock = 0;
+  let totalCostValue = 0;
+  let totalSellingValue = 0;
+  let activeProductsCount = 0;
+  let lowStockCount = 0;
+  let outOfStockCount = 0;
+
+  for (const prod of products || []) {
+    if (!prod || prod.isActive === false || prod.salesType === 'inactive') {
+      continue;
+    }
+    activeProductsCount += 1;
+    const stock = Math.max(0, Math.round(Number(prod.stock ?? prod.stockQty ?? 0) || 0));
+    const hpp = Math.max(0, Math.round(Number(prod.hpp ?? prod.costPrice ?? 0) || 0));
+    const sellingPrice = Math.max(
+      0,
+      Math.round(Number(prod.sellingPrice ?? prod.selling_price ?? 0) || 0),
+    );
+    const minStock = Math.max(0, Math.round(Number(prod.minStock ?? prod.min_stock ?? 10) || 0));
+    const trackStock = prod.trackStock !== false && prod.track_stock !== false;
+
+    totalStock += stock;
+    totalCostValue += stock * hpp;
+    totalSellingValue += stock * sellingPrice;
+
+    if (trackStock) {
+      if (stock <= 0) {
+        outOfStockCount += 1;
+      } else if (stock <= minStock) {
+        lowStockCount += 1;
+      }
+    }
+  }
+
+  return {
+    totalStock,
+    totalCostValue,
+    totalSellingValue,
+    activeProductsCount,
+    lowStockCount,
+    outOfStockCount,
+  };
+}
 
 export function getAdjustingJournals() {
   return Array.isArray(dbState.financialAdjustments)
@@ -126,53 +164,97 @@ function buildDynamicAccountsFromCategories(rawCategories = [], adjustments = []
       (adjustmentDeltaByAccId[adj.accountId] || 0) + delta;
   }
 
-  return (rawCategories || []).map((row, idx) => {
+  // Satukan seluruh kategori pemasukan ke satu akun 'Penjualan Produk'
+  const mergedRows = [];
+  let unifiedIncome = null;
+  for (const row of rawCategories || []) {
+    const isIncome = row?.type !== 'expense';
+    if (isIncome) {
+      const amt = Math.round(Number(row.total_amount ?? row.totalAmount ?? 0));
+      const cnt = Math.round(Number(row.trx_count ?? row.trxCount ?? 0));
+      const qty = Math.round(Number(row.total_qty ?? row.totalQty ?? 0));
+      const cashAmt = Math.round(Number(row.cash_amount ?? row.cashAmount ?? 0));
+      const nonCashAmt = Math.round(Number(row.non_cash_amount ?? row.nonCashAmount ?? 0));
+      const chs = Array.isArray(row.channels) ? row.channels.filter(Boolean) : [];
+      if (!unifiedIncome) {
+        unifiedIncome = {
+          type: 'income',
+          category: 'Penjualan Produk',
+          total_amount: 0,
+          trx_count: 0,
+          total_qty: 0,
+          cash_amount: 0,
+          non_cash_amount: 0,
+          channelSet: new Set(),
+          share_pct: 100,
+          revenue_ratio_pct: 100,
+        };
+      }
+      unifiedIncome.total_amount += amt;
+      unifiedIncome.trx_count += cnt;
+      unifiedIncome.total_qty += qty;
+      unifiedIncome.cash_amount += cashAmt;
+      unifiedIncome.non_cash_amount += nonCashAmt;
+      chs.forEach((c) => unifiedIncome.channelSet.add(c));
+    } else {
+      mergedRows.push(row);
+    }
+  }
+
+  if (unifiedIncome) {
+    mergedRows.unshift({
+      ...unifiedIncome,
+      channels: Array.from(unifiedIncome.channelSet),
+    });
+  }
+
+  return mergedRows.map((row, idx) => {
     const isIncome = row.type !== 'expense';
-    const categoryName = String(
-      row.category || (isIncome ? 'Pemasukan Lainnya' : 'Lain-lain'),
-    ).trim();
-    const id = makeSlugId(row.type, categoryName);
+    const sellerId = !isIncome ? row.seller_id || row.sellerId || null : null;
+    const categoryName = isIncome
+      ? 'Penjualan Produk'
+      : String(row.category || 'Pengeluaran Seller').trim();
+    const id = makeSlugId(
+      row.type,
+      sellerId ? `${categoryName}_${sellerId}` : categoryName,
+    );
     const adjDelta = adjustmentDeltaByAccId[id] || 0;
     const amount = Math.max(0, Math.round(Number(row.total_amount ?? row.totalAmount ?? 0)) + adjDelta);
     const trxCount = Math.max(0, Math.round(Number(row.trx_count ?? row.trxCount ?? 0)));
     const totalQty = Math.max(0, Math.round(Number(row.total_qty ?? row.totalQty ?? 0)));
     const sharePct = Number(row.share_pct ?? row.sharePct ?? 0);
     const revRatioPct = Number(row.revenue_ratio_pct ?? row.revenueRatioPct ?? sharePct);
-    const isCogs = !isIncome && COGS_CATEGORY_KEYS.has(categoryName.toLowerCase());
     const channelsList = Array.isArray(row.channels) ? row.channels.filter(Boolean) : [];
     const channelSummaryId = isIncome
       ? channelsList.length > 0
         ? channelsList.join(', ')
         : 'Kasir & Pesanan Toko'
-      : isCogs
-        ? 'Pembelian Bahan & Kemasan'
-        : 'Pengeluaran Operasional Toko';
+      : 'Pengeluaran Seller';
     const channelSummaryEn = isIncome
       ? channelsList.length > 0
         ? channelsList.join(', ')
         : 'Store POS & Orders'
-      : isCogs
-        ? 'Raw Materials & Packaging'
-        : 'Store Operating Expenses';
+      : 'Seller Expenses';
 
     return {
       id,
+      sellerId,
       code: isIncome ? `4${String(idx + 1).padStart(3, '0')}` : `5${String(idx + 1).padStart(3, '0')}`,
       displayCode: isIncome ? `INC-${String(idx + 1).padStart(2, '0')}` : `EXP-${String(idx + 1).padStart(2, '0')}`,
       initials: makeInitials(categoryName),
-      avatarTone: isIncome ? 'emerald' : isCogs ? 'amber' : 'rose',
+      avatarTone: isIncome ? 'emerald' : 'rose',
       categoryName,
       nameId: categoryName,
-      nameEn: categoryName,
-      tagId: isIncome ? 'Pemasukan' : isCogs ? 'HPP / Bahan' : 'Pengeluaran',
-      tagEn: isIncome ? 'Income' : isCogs ? 'COGS' : 'Expense',
+      nameEn: isIncome ? 'Product Sales' : categoryName,
+      tagId: isIncome ? 'Pemasukan' : 'Pengeluaran Seller',
+      tagEn: isIncome ? 'Income' : 'Seller Expenses',
       sourceChannelId: channelSummaryId,
       sourceChannelEn: channelSummaryEn,
       categoryGroup: isIncome ? 'income' : 'expense',
       accountType: isIncome ? 'income' : 'expense',
-      subType: isIncome ? 'sales' : isCogs ? 'cogs' : 'opex',
-      categoryLabelId: isIncome ? 'Pemasukan' : 'Pengeluaran',
-      categoryLabelEn: isIncome ? 'Income' : 'Expense',
+      subType: isIncome ? 'sales' : 'opex',
+      categoryLabelId: isIncome ? 'Pemasukan' : 'Pengeluaran Seller',
+      categoryLabelEn: isIncome ? 'Income' : 'Seller Expenses',
       subCategoryLabelId: channelSummaryId,
       subCategoryLabelEn: channelSummaryEn,
       frequencyCount: trxCount,
@@ -181,7 +263,7 @@ function buildDynamicAccountsFromCategories(rawCategories = [], adjustments = []
       frequencyLabelEn: `${formatIntCount(trxCount, false)} transactions`,
       ratioPct: sharePct,
       revenueRatioPct: revRatioPct,
-      ratioSuffixId: `${formatPctLabel(sharePct, true)} ${isIncome ? 'omzet' : 'beban'}`,
+      ratioSuffixId: `${formatPctLabel(sharePct, true)} ${isIncome ? 'pendapatan' : 'pengeluaran'}`,
       ratioSuffixEn: `${formatPctLabel(sharePct, false)} of ${isIncome ? 'revenue' : 'expenses'}`,
       amount,
       signedAmount: isIncome ? amount : -amount,
@@ -193,50 +275,71 @@ function buildDynamicAccountsFromCategories(rawCategories = [], adjustments = []
       sourceType: 'transaction',
       mappedCategories: [categoryName],
       notesId: isIncome
-        ? `Akumulasi ${formatIntCount(trxCount, true)} transaksi aktif pada kategori ${categoryName}.`
-        : `Akumulasi ${formatIntCount(trxCount, true)} transaksi pengeluaran pada kategori ${categoryName}.`,
+        ? `Akumulasi ${formatIntCount(trxCount, true)} transaksi penjualan selesai.`
+        : `Akumulasi ${formatIntCount(trxCount, true)} transaksi pengeluaran seller ${categoryName}.`,
       notesEn: isIncome
-        ? `Accumulated ${formatIntCount(trxCount, false)} active transactions for ${categoryName}.`
-        : `Accumulated ${formatIntCount(trxCount, false)} expense entries for ${categoryName}.`,
+        ? `Accumulated ${formatIntCount(trxCount, false)} completed sales transactions.`
+        : `Accumulated ${formatIntCount(trxCount, false)} seller expense entries for ${categoryName}.`,
       hasLiveDelta: adjDelta !== 0,
     };
   });
 }
 
-function normalizeFinancialRpcPayload(raw, period, adjustments = []) {
+function normalizeFinancialRpcPayload(
+  raw,
+  period,
+  adjustments = [],
+  liveProducts = [],
+) {
   const kpi = raw?.kpi || {};
-  const cb = raw?.cash_bank || {};
+  const invRaw = raw?.inventory_valuation || null;
   const accounts = buildDynamicAccountsFromCategories(raw?.categories || [], adjustments);
 
   const netRevenue = Math.round(Number(kpi.total_income ?? 0));
   const totalExpense = Math.round(Number(kpi.total_expense ?? 0));
-  const totalCogs = Math.round(Number(kpi.total_cogs ?? 0));
-  const totalOpex = Math.round(Number(kpi.total_opex ?? Math.max(0, totalExpense - totalCogs)));
-  const grossProfit = Math.round(Number(kpi.gross_profit ?? netRevenue - totalCogs));
-  const netProfit = Math.round(Number(kpi.net_profit ?? netRevenue - totalExpense));
+  const totalOpex = Math.max(0, Math.round(Number(kpi.total_opex ?? totalExpense)));
+  const profit = netRevenue - totalOpex;
   const voidedAmount = Math.round(Number(kpi.voided_amount ?? 0));
   const totalDiscount = Math.round(Number(kpi.total_discount ?? 0));
 
-  const openingCash =
-    cb.opening_cash_balance !== null && cb.opening_cash_balance !== undefined
-      ? Math.round(Number(cb.opening_cash_balance))
-      : null;
-  const cashIncomeTotal = Math.round(Number(cb.cash_income_total ?? 0));
-  const cashExpenseTotal = Math.round(Number(cb.cash_expense_total ?? 0));
-  const transferIncomeTotal = Math.round(Number(cb.transfer_income_total ?? 0));
-  const transferExpenseTotal = Math.round(Number(cb.transfer_expense_total ?? 0));
-  const shopeeIncomeTotal = Math.round(Number(cb.shopee_income_total ?? 0));
-  const nonCashIncomeTotal = Math.round(
-    Number(cb.non_cash_income_total ?? transferIncomeTotal + shopeeIncomeTotal),
+  const fallbackInventory = computeInventoryValuationSummary(
+    liveProducts.length > 0 ? liveProducts : dbState.products || [],
   );
-  const nonCashExpenseTotal = Math.round(
-    Number(cb.non_cash_expense_total ?? transferExpenseTotal),
-  );
+  const inventoryValuation = invRaw
+    ? {
+        totalStock: Math.max(
+          0,
+          Math.round(Number(invRaw.total_stock ?? fallbackInventory.totalStock)),
+        ),
+        totalCostValue: Math.max(
+          0,
+          Math.round(Number(invRaw.total_cost_value ?? fallbackInventory.totalCostValue)),
+        ),
+        totalSellingValue: Math.max(
+          0,
+          Math.round(Number(invRaw.total_selling_value ?? fallbackInventory.totalSellingValue)),
+        ),
+        activeProductsCount: Math.max(
+          0,
+          Math.round(
+            Number(invRaw.active_products_count ?? fallbackInventory.activeProductsCount),
+          ),
+        ),
+        lowStockCount: Math.max(
+          0,
+          Math.round(Number(invRaw.low_stock_count ?? fallbackInventory.lowStockCount)),
+        ),
+        outOfStockCount: Math.max(
+          0,
+          Math.round(Number(invRaw.out_of_stock_count ?? fallbackInventory.outOfStockCount)),
+        ),
+      }
+    : fallbackInventory;
 
-  const physicalCashBalance =
-    openingCash !== null
-      ? Math.max(0, openingCash + cashIncomeTotal - cashExpenseTotal)
-      : Math.max(0, cashIncomeTotal - cashExpenseTotal);
+  const expenseRatioPct =
+    netRevenue > 0 ? Math.round((totalOpex / netRevenue) * 1000) / 10 : 0;
+  const profitMarginPct =
+    netRevenue > 0 ? Math.round((profit / netRevenue) * 1000) / 10 : 0;
 
   const summary = {
     grossRevenue: netRevenue + totalDiscount + voidedAmount,
@@ -246,92 +349,28 @@ function normalizeFinancialRpcPayload(raw, period, adjustments = []) {
     expenseOrdersCount: Math.round(Number(kpi.expense_count ?? 0)),
     totalActiveCount: Math.round(Number(kpi.total_active_count ?? 0)),
     voidedTransactionsCount: Math.round(Number(kpi.voided_count ?? 0)),
-    totalCogs,
     totalOpex,
-    totalCogsAndOpex: totalExpense,
-    grossProfit,
-    grossMarginPct: Number(kpi.gross_margin_pct ?? (netRevenue > 0 ? Math.round((grossProfit / netRevenue) * 1000) / 10 : 0)),
-    costToRevenueRatioPct: Number(kpi.cost_ratio_pct ?? (netRevenue > 0 ? Math.round((totalExpense / netRevenue) * 1000) / 10 : 0)),
-    operatingProfitBeforeTax: netProfit,
-    operatingMarginPct: Number(kpi.net_margin_pct ?? (netRevenue > 0 ? Math.round((netProfit / netRevenue) * 10000) / 100 : 0)),
-    netProfitAfterTax: netProfit,
-    netProfitMarginPct: Number(kpi.net_margin_pct ?? (netRevenue > 0 ? Math.round((netProfit / netRevenue) * 10000) / 100 : 0)),
+    costToRevenueRatioPct: expenseRatioPct,
+    operatingProfitBeforeTax: profit,
+    operatingMarginPct: profitMarginPct,
+    netProfitAfterTax: profit,
+    netProfitMarginPct: profitMarginPct,
     revenueDeltaPct:
       kpi.revenue_delta_pct !== null && kpi.revenue_delta_pct !== undefined
         ? Number(kpi.revenue_delta_pct)
         : null,
-    unusedStockValue: 0,
-  };
-
-  const cashBank = {
-    isShiftOpened: Boolean(cb.is_shift_opened),
-    openingCashBalance: openingCash,
-    cashIncomeTotal,
-    cashExpenseTotal,
-    cashNetTotal: cashIncomeTotal - cashExpenseTotal,
-    physicalCashBalance,
-    transferIncomeTotal,
-    transferExpenseTotal,
-    transferBcaTotal: Math.round(Number(cb.transfer_bca_total ?? 0)),
-    transferMandiriTotal: Math.round(Number(cb.transfer_mandiri_total ?? 0)),
-    shopeeIncomeTotal,
-    nonCashIncomeTotal,
-    nonCashExpenseTotal,
-    totalTransactionCount: Math.round(
-      Number(cb.total_transaction_count ?? kpi.total_active_count ?? 0),
-    ),
-  };
-
-  const cashFlowStatement = {
-    openingCashBalance: openingCash || 0,
-    totalCashInflow: netRevenue,
-    totalCashOutflow: totalExpense,
-    closingCashBalance: (openingCash || 0) + netRevenue - totalExpense,
-    operating: {
-      salesCashReceived: netRevenue,
-      rawMaterialPayments: totalCogs,
-      payrollPayments: accounts
-        .filter((a) => a.accountType === 'expense' && /upah|gaji/i.test(a.categoryName))
-        .reduce((s, a) => s + a.amount, 0),
-      opexPayments: Math.max(
-        0,
-        totalOpex -
-          accounts
-            .filter((a) => a.accountType === 'expense' && /upah|gaji/i.test(a.categoryName))
-            .reduce((s, a) => s + a.amount, 0),
-      ),
-      netOperatingCashFlow: netRevenue - totalExpense,
-    },
-    investing: {
-      equipmentPurchases: 0,
-      outletRenovation: 0,
-      netInvestingCashFlow: 0,
-    },
-    financing: {
-      ownerCapitalInjection: 0,
-      loanRepayment: 0,
-      ownerDrawings: 0,
-      netFinancingCashFlow: 0,
-    },
-    channels: {
-      physicalDrawerCash: cashBank.cashNetTotal,
-      bankBca: cashBank.transferBcaTotal,
-      bankMandiri: cashBank.transferMandiriTotal,
-      shopeeBalance: cashBank.shopeeIncomeTotal,
-    },
-    weeklyTrend: [],
+    unusedStockValue: inventoryValuation.totalCostValue,
   };
 
   return {
     period,
     accounts,
     summary,
-    cashBank,
-    cashFlowStatement,
+    inventoryValuation,
   };
 }
 
-async function computeFinancialReportFallback(client, params = {}) {
+async function computeFinancialReportFallback(client, params = {}, liveProductsInput = []) {
   const period = params.period || 'all';
   const bounds = getFinancialPeriodBounds(
     period,
@@ -343,9 +382,17 @@ async function computeFinancialReportFallback(client, params = {}) {
   let query = client
     .from('transactions')
     .select(
-      'type,category,amount,total_amount,discount_amount,qty,status,payment_method,bank_account,payment_account_id,channel,transaction_date',
+      'id,type,category,seller_id,seller_name,amount,total_amount,discount_amount,qty,menu_item_id,product_name,menu_items,status,payment_method,bank_account,payment_account_id,channel,transaction_date',
     )
     .eq('is_demo_seed', false);
+
+  const sellerById = new Map();
+  const { data: sellerRows } = await client.from('sellers').select('id, name');
+  for (const s of sellerRows || []) {
+    if (s?.id && s?.name) {
+      sellerById.set(s.id, String(s.name).trim());
+    }
+  }
 
   if (period !== 'all' && Number.isFinite(bounds.startMs) && Number.isFinite(bounds.endMs)) {
     query = query
@@ -374,22 +421,25 @@ async function computeFinancialReportFallback(client, params = {}) {
     if (batch.length < blockSize) break;
   }
 
+  let liveProducts = liveProductsInput;
+  if (!Array.isArray(liveProducts) || liveProducts.length === 0) {
+    const { data: prodRows } = await client
+      .from('menu_items')
+      .select('*')
+      .order('catalog_order', { ascending: true });
+    if (Array.isArray(prodRows)) {
+      liveProducts = prodRows.map(mapProductFromDb);
+      dbState.products = liveProducts;
+    }
+  }
+
   let totalIncome = 0;
   let totalExpense = 0;
-  let totalCogs = 0;
   let incomeCount = 0;
   let expenseCount = 0;
   let voidedCount = 0;
   let voidedAmount = 0;
   let totalDiscount = 0;
-  let cashIncome = 0;
-  let cashExpense = 0;
-  let cashTrxCount = 0;
-  let transferIncome = 0;
-  let transferExpense = 0;
-  let transferBca = 0;
-  let transferMandiri = 0;
-  let shopeeIncome = 0;
 
   const catMap = new Map();
 
@@ -400,49 +450,37 @@ async function computeFinancialReportFallback(client, params = {}) {
       voidedAmount += amt;
       continue;
     }
+    // Hanya hitung transaksi berstatus 'completed' (abaikan 'draft' dll)
+    if (row.status !== 'completed') {
+      continue;
+    }
 
     const type = row.type === 'expense' ? 'expense' : 'income';
+    const sellerId = type === 'expense' ? row.seller_id || null : null;
     const catName =
-      String(row.category || '').trim() ||
-      (type === 'income' ? 'Pemasukan Lainnya' : 'Lain-lain');
+      type === 'income'
+        ? 'Penjualan Produk'
+        : (sellerId && sellerById.get(sellerId)) ||
+          String(row.seller_name || '').trim() ||
+          'Pengeluaran Seller';
     const pm = String(row.payment_method || '').trim().toLowerCase();
     const isCash = pm === 'tunai' || pm === 'cash' || pm === 'tunai (laci kasir)';
-    const isShopee = pm === 'shopeepay/transfer shopee' || pm === 'shopee';
 
     if (type === 'income') {
       totalIncome += amt;
       incomeCount += 1;
       totalDiscount += Math.max(0, Math.round(Number(row.discount_amount || 0)));
-      if (isCash) {
-        cashIncome += amt;
-        cashTrxCount += 1;
-      } else if (isShopee) {
-        shopeeIncome += amt;
-      } else {
-        transferIncome += amt;
-        const bankHint = `${row.bank_account || ''} ${row.payment_account_id || ''}`.toLowerCase();
-        if (bankHint.includes('bca')) transferBca += amt;
-        else if (bankHint.includes('mandiri') || bankHint.includes('mdr')) transferMandiri += amt;
-      }
     } else {
       totalExpense += amt;
       expenseCount += 1;
-      if (COGS_CATEGORY_KEYS.has(catName.toLowerCase())) {
-        totalCogs += amt;
-      }
-      if (isCash) {
-        cashExpense += amt;
-        cashTrxCount += 1;
-      } else {
-        transferExpense += amt;
-      }
     }
 
-    const mapKey = `${type}::${catName}`;
+    const mapKey = `${type}::${sellerId || catName}`;
     let bucket = catMap.get(mapKey);
     if (!bucket) {
       bucket = {
         type,
+        seller_id: sellerId,
         category: catName,
         total_amount: 0,
         trx_count: 0,
@@ -461,12 +499,13 @@ async function computeFinancialReportFallback(client, params = {}) {
     if (row.channel) bucket.channelSet.add(String(row.channel).trim());
   }
 
-  const totalOpex = Math.max(0, totalExpense - totalCogs);
-  const grossProfit = totalIncome - totalCogs;
+  const totalOpex = Math.max(0, totalExpense);
   const netProfit = totalIncome - totalExpense;
+  const invValuation = computeInventoryValuationSummary(liveProducts);
   const categories = Array.from(catMap.values())
     .map((b) => ({
       type: b.type,
+      seller_id: b.seller_id || null,
       category: b.category,
       total_amount: b.total_amount,
       trx_count: b.trx_count,
@@ -489,26 +528,15 @@ async function computeFinancialReportFallback(client, params = {}) {
     }))
     .sort((a, b) => b.total_amount - a.total_amount || b.trx_count - a.trx_count);
 
-  const { data: shiftRow } = await client
-    .from('cash_register_shifts')
-    .select('opening_cash_balance')
-    .order('updated_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
   return {
     period,
     kpi: {
       total_income: totalIncome,
       total_expense: totalExpense,
-      total_cogs: totalCogs,
       total_opex: totalOpex,
-      gross_profit: grossProfit,
-      gross_margin_pct:
-        totalIncome > 0 ? Math.round((grossProfit / totalIncome) * 1000) / 10 : 0,
       net_profit: netProfit,
       net_margin_pct:
-        totalIncome > 0 ? Math.round((netProfit / totalIncome) * 10000) / 100 : 0,
+        totalIncome > 0 ? Math.round((netProfit / totalIncome) * 1000) / 10 : 0,
       cost_ratio_pct:
         totalIncome > 0 ? Math.round((totalExpense / totalIncome) * 1000) / 10 : 0,
       income_count: incomeCount,
@@ -520,23 +548,13 @@ async function computeFinancialReportFallback(client, params = {}) {
       previous_income: 0,
       revenue_delta_pct: null,
     },
-    cash_bank: {
-      is_shift_opened:
-        shiftRow?.opening_cash_balance !== null &&
-        shiftRow?.opening_cash_balance !== undefined,
-      opening_cash_balance: shiftRow?.opening_cash_balance ?? null,
-      cash_income_total: cashIncome,
-      cash_expense_total: cashExpense,
-      cash_net_total: cashIncome - cashExpense,
-      cash_trx_count: cashTrxCount,
-      transfer_income_total: transferIncome,
-      transfer_expense_total: transferExpense,
-      transfer_bca_total: transferBca,
-      transfer_mandiri_total: transferMandiri,
-      shopee_income_total: shopeeIncome,
-      non_cash_income_total: transferIncome + shopeeIncome,
-      non_cash_expense_total: transferExpense,
-      total_transaction_count: incomeCount + expenseCount,
+    inventory_valuation: {
+      total_stock: invValuation.totalStock,
+      total_cost_value: invValuation.totalCostValue,
+      total_selling_value: invValuation.totalSellingValue,
+      active_products_count: invValuation.activeProductsCount,
+      low_stock_count: invValuation.lowStockCount,
+      out_of_stock_count: invValuation.outOfStockCount,
     },
     categories,
   };
@@ -567,7 +585,7 @@ export async function fetchFinancialOverview(params = {}, { force = false } = {}
 
   const client = requireSupabaseClient();
 
-  const [rpcRes, adjRes] = await Promise.all([
+  const [rpcRes, adjRes, menuRes] = await Promise.all([
     client.rpc('get_financial_report_summary', {
       p_period: period,
       p_start_date: period === 'custom' ? customStartDate || null : null,
@@ -579,7 +597,18 @@ export async function fetchFinancialOverview(params = {}, { force = false } = {}
       .order('created_at', { ascending: false })
       .limit(150)
       .then((r) => (r.error ? { data: [] } : r)),
+    client
+      .from('menu_items')
+      .select('*')
+      .order('catalog_order', { ascending: true })
+      .then((r) => (r.error ? { data: null } : r)),
   ]);
+
+  let liveProducts = Array.isArray(dbState.products) ? dbState.products : [];
+  if (Array.isArray(menuRes?.data)) {
+    liveProducts = menuRes.data.map(mapProductFromDb);
+    dbState.products = liveProducts;
+  }
 
   let adjustments = [];
   if (Array.isArray(adjRes?.data)) {
@@ -600,19 +629,31 @@ export async function fetchFinancialOverview(params = {}, { force = false } = {}
   }
 
   let rawSummary = null;
-  if (!rpcRes.error && rpcRes.data) {
+  if (!rpcRes.error && rpcRes.data && rpcRes.data.inventory_valuation) {
     rawSummary = rpcRes.data;
   } else {
-    rawSummary = await computeFinancialReportFallback(client, {
-      period,
-      customStartDate,
-      customEndDate,
-    });
+    rawSummary = await computeFinancialReportFallback(
+      client,
+      {
+        period,
+        customStartDate,
+        customEndDate,
+      },
+      liveProducts,
+    );
   }
 
-  const normalized = normalizeFinancialRpcPayload(rawSummary, period, adjustments);
+  const normalized = normalizeFinancialRpcPayload(
+    rawSummary,
+    period,
+    adjustments,
+    liveProducts,
+  );
   const result = {
-    sourceMode: !rpcRes.error && rpcRes.data ? 'supabase_rpc' : 'supabase_full_scan',
+    sourceMode:
+      !rpcRes.error && rpcRes.data && rpcRes.data.inventory_valuation
+        ? 'supabase_rpc'
+        : 'supabase_full_scan',
     endpoint: FINANCIAL_API_ENDPOINTS.SUMMARY,
     params: { period, customStartDate, customEndDate },
     ...normalized,
@@ -636,13 +677,78 @@ export async function fetchTransactionsForCategoryAccount(
     .from('transactions')
     .select('*')
     .eq('is_demo_seed', false)
-    .neq('status', 'cancelled')
+    .eq('status', 'completed')
     .eq('type', account.accountType === 'expense' ? 'expense' : 'income')
-    .eq('category', account.categoryName || account.nameId)
     .order('transaction_date', { ascending: false })
     .limit(limit);
 
+  if (account.accountType === 'expense') {
+    if (account.sellerId) {
+      query = query.eq('seller_id', account.sellerId);
+    } else if (
+      account.categoryName &&
+      account.categoryName !== 'Pengeluaran Seller'
+    ) {
+      query = query.eq('seller_name', account.categoryName);
+    }
+  }
+
   if (period !== 'all' && Number.isFinite(bounds.startMs) && Number.isFinite(bounds.endMs)) {
+    query = query
+      .gte('transaction_date', new Date(bounds.startMs).toISOString())
+      .lte('transaction_date', new Date(bounds.endMs).toISOString());
+  }
+
+  const { data, error } = await query;
+  if (error) return [];
+  return (data || []).map(mapTransactionFromDb);
+}
+
+export async function fetchCompletedTransactionsForReport({
+  period = 'all',
+  customStartDate = '',
+  customEndDate = '',
+  categoryType = 'all',
+  categoryName = '',
+  sellerId = null,
+  sellerName = '',
+  limit = 500,
+} = {}) {
+  const client = requireSupabaseClient();
+  const bounds = getFinancialPeriodBounds(
+    period,
+    customStartDate,
+    customEndDate,
+    new Date(),
+  );
+
+  let query = client
+    .from('transactions')
+    .select('*')
+    .eq('is_demo_seed', false)
+    .eq('status', 'completed')
+    .order('transaction_date', { ascending: false })
+    .limit(limit);
+
+  if (categoryType === 'income') {
+    query = query.eq('type', 'income');
+  } else if (categoryType === 'expense') {
+    query = query.eq('type', 'expense');
+    if (sellerId) {
+      query = query.eq('seller_id', sellerId);
+    } else {
+      const targetSeller = String(sellerName || categoryName || '').trim();
+      if (targetSeller && targetSeller !== 'Pengeluaran Seller') {
+        query = query.eq('seller_name', targetSeller);
+      }
+    }
+  }
+
+  if (
+    period !== 'all' &&
+    Number.isFinite(bounds.startMs) &&
+    Number.isFinite(bounds.endMs)
+  ) {
     query = query
       .gte('transaction_date', new Date(bounds.startMs).toISOString())
       .lte('transaction_date', new Date(bounds.endMs).toISOString());

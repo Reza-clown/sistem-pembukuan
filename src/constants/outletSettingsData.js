@@ -77,6 +77,7 @@ export const SETTINGS_FIELD_ID_MAPS = {
     dailyRevenueTarget: 'settings-book-monthly-target',
     monthlyRevenueTarget: 'settings-book-monthly-target',
     netMarginTargetPct: 'settings-book-margin-target',
+    taxRate: 'settings-book-tax-rate',
   },
   hardware_alerts: {
     printerName: 'settings-hw-printer-name',
@@ -123,6 +124,7 @@ export const INITIAL_OUTLET_SETTINGS = {
     requirePinForVoid: true,
     requireVoidReason: true,
     autoDeductRecipeStock: true,
+    qrisImageUrl: '',
   },
   discountEnabled: true,
   allowCashierManualDiscount: true,
@@ -160,6 +162,8 @@ export const INITIAL_OUTLET_SETTINGS = {
     closingDayOfMonth: 28,
     shuReservePct: 30,
     shuDistributionPct: 70,
+    taxEnabled: false,
+    taxRate: 11,
   },
   hardware: {
     printerName: 'Epson TM-T82X Thermal',
@@ -202,16 +206,6 @@ export const OUTLET_SETTINGS_COPY = {
     saveSectionBtn: 'Simpan Pengaturan',
     savingBtn: 'Menyimpan...',
     errorSummaryTitle: 'Periksa kembali beberapa kolom berikut sebelum menyimpan:',
-    loadingLabel: 'Memuat pengaturan toko...',
-    errorTitle: 'Gagal memuat konfigurasi toko',
-    errorDesc:
-      'Terjadi gangguan saat membaca preferensi lokal toko. Muat ulang untuk melanjutkan.',
-    retryBtn: 'Muat Ulang Pengaturan',
-    emptyTitle: 'Konfigurasi toko belum diterapkan',
-    emptyDesc:
-      'Mode Simulasi Kosong sedang aktif. Terapkan konfigurasi standar PumpkinutFood Khas Cepu atau isi pengaturan baru dari awal.',
-    applyBaselineBtn: 'Terapkan Standar Khas Cepu',
-    startFreshBtn: 'Mulai Isi Manual',
     footerBrand: 'Pumpkinutfood Finance',
     footerCopyright: '© 2026. Pengaturan Operasional Toko Khas Cepu.',
     footerGuide: 'Panduan Pengaturan Toko',
@@ -228,16 +222,6 @@ export const OUTLET_SETTINGS_COPY = {
     saveSectionBtn: 'Save Settings',
     savingBtn: 'Saving...',
     errorSummaryTitle: 'Review the fields below before saving:',
-    loadingLabel: 'Loading store settings...',
-    errorTitle: 'Unable to load store configuration',
-    errorDesc:
-      'A temporary issue occurred while reading local store preferences. Retry to continue.',
-    retryBtn: 'Reload Settings',
-    emptyTitle: 'Store configuration not applied yet',
-    emptyDesc:
-      'Empty Simulation Mode is active. Apply the Khas Cepu Store baseline or configure settings manually.',
-    applyBaselineBtn: 'Apply Khas Cepu Baseline',
-    startFreshBtn: 'Configure Manually',
     footerBrand: 'Pumpkinutfood Finance',
     footerCopyright: '© 2026. Khas Cepu Store Operations Config.',
     footerGuide: 'Store Settings Guide',

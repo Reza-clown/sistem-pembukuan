@@ -1,31 +1,34 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { AlertCircle, Loader2 } from 'lucide-react';
+import { translateErrorMessage } from '../../lib/supabaseClient';
 import { formatRupiah } from '../../utils/currency';
-import {
-  getCompatibleRecipeUnits,
-  resolveStockStatus,
-} from '../../utils/inventoryCalculations';
+import { resolveStockStatus } from '../../utils/inventoryCalculations';
 import {
   computeAdjustedStock,
   validateStockAdjustment,
 } from '../../utils/stockValidation';
 import InventoryModalShell from './InventoryModalShell';
 
-const MUTATION_TYPES = [
-  { id: 'in', labelId: 'Stok Masuk', labelEn: 'Stock In' },
-  { id: 'out', labelId: 'Stok Keluar', labelEn: 'Stock Out' },
-  { id: 'opname', labelId: 'Stok Opname', labelEn: 'Stock Opname' },
-  { id: 'adjustment', labelId: 'Penyesuaian (+/-)', labelEn: 'Adjustment (+/-)' },
-  { id: 'return', labelId: 'Retur Masuk', labelEn: 'Return In' },
-  { id: 'waste', labelId: 'Waste / Rusak', labelEn: 'Waste / Spoiled' },
+const STOCK_ACTION_MODES = [
+  { id: 'in', labelId: 'Tambah Stok', labelEn: 'Add Stock' },
+  { id: 'out', labelId: 'Kurangi Stok', labelEn: 'Reduce Stock' },
+  { id: 'waste', labelId: 'Rusak / Basi', labelEn: 'Damaged / Spoiled' },
+  { id: 'opname', labelId: 'Sesuaikan Fisik', labelEn: 'Physical Count' },
 ];
+
+function resolveInitialMode(initialType) {
+  if (initialType === 'out') return 'out';
+  if (initialType === 'waste') return 'waste';
+  if (initialType === 'opname' || initialType === 'adjustment') return 'opname';
+  return 'in';
+}
 
 export default function StockAdjustmentModal({
   item,
   initialType = 'in',
   onSubmitAdjustment,
   onClose,
-  lang,
+  lang = 'ID',
 }) {
   const isId = lang === 'ID';
   const submitLockRef = useRef(false);
@@ -35,7 +38,7 @@ export default function StockAdjustmentModal({
       item?.kind === 'menu' ||
       item?.sellingPrice !== undefined ||
       item?.salesType !== undefined;
-    const unit = item?.unit || (isMenu ? 'pcs' : 'pcs');
+    const unit = item?.unit || 'pcs';
     const quantity = Math.max(
       0,
       Number(item?.stock ?? item?.stockQty ?? item?.quantity ?? 0) || 0,
@@ -59,20 +62,12 @@ export default function StockAdjustmentModal({
     };
   }, [item]);
 
-  const compatibleUnits = useMemo(
-    () =>
-      normalizedItem.isMenu
-        ? [normalizedItem.unit]
-        : getCompatibleRecipeUnits(normalizedItem.unit),
-    [normalizedItem.isMenu, normalizedItem.unit],
-  );
-
+  const initialMode = resolveInitialMode(initialType);
   const [formData, setFormData] = useState({
-    type: initialType,
-    quantity: initialType === 'opname' ? normalizedItem.quantity : 1,
+    type: initialMode,
+    quantity: initialMode === 'opname' ? String(normalizedItem.quantity) : '1',
     unit: normalizedItem.unit,
     reason: '',
-    referenceId: '',
   });
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
@@ -83,19 +78,45 @@ export default function StockAdjustmentModal({
       computeAdjustedStock(
         normalizedItem,
         formData.type,
-        formData.quantity,
-        formData.unit,
+        formData.quantity === '' ? Number.NaN : formData.quantity,
+        normalizedItem.unit,
       ),
-    [normalizedItem, formData.type, formData.quantity, formData.unit],
+    [normalizedItem, formData.type, formData.quantity],
   );
 
   const nextStatus = resolveStockStatus(preview.stockAfter, normalizedItem.minStock);
+
+  const quantityFieldLabel = useMemo(() => {
+    if (formData.type === 'in') return isId ? 'Jumlah Tambah' : 'Amount to Add';
+    if (formData.type === 'out') return isId ? 'Jumlah Kurang' : 'Amount to Reduce';
+    if (formData.type === 'waste') return isId ? 'Jumlah Rusak' : 'Damaged Amount';
+    return isId ? 'Stok Fisik di Rak' : 'Physical Stock on Shelf';
+  }, [formData.type, isId]);
+
+  const handleModeChange = (modeId) => {
+    setErrors({});
+    setFormData((prev) => ({
+      ...prev,
+      type: modeId,
+      quantity:
+        modeId === 'opname'
+          ? String(normalizedItem.quantity)
+          : prev.type === 'opname'
+            ? '1'
+            : prev.quantity || '1',
+      unit: normalizedItem.unit,
+    }));
+  };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (isSubmitting || submitLockRef.current) return;
 
-    const validation = validateStockAdjustment(formData, normalizedItem, lang);
+    const validation = validateStockAdjustment(
+      { ...formData, unit: normalizedItem.unit },
+      normalizedItem,
+      lang,
+    );
     if (!validation.isValid) {
       setErrors(validation.errors);
       return;
@@ -108,16 +129,19 @@ export default function StockAdjustmentModal({
     try {
       await onSubmitAdjustment(item.id, {
         ...formData,
+        quantity: Number(formData.quantity),
+        unit: normalizedItem.unit,
+        referenceId: '',
         itemType: normalizedItem.kind,
         lang,
       });
       onClose();
     } catch (err) {
       setSubmitError(
-        err?.message ||
-          (isId
-            ? 'Gagal mencatat mutasi stok.'
-            : 'Failed to record stock movement.'),
+        translateErrorMessage(err, {
+          fallback: 'Gagal menyimpan perubahan stok.',
+          context: 'Stock Adjustment',
+        }),
       );
     } finally {
       setIsSubmitting(false);
@@ -125,17 +149,23 @@ export default function StockAdjustmentModal({
     }
   };
 
+  const formattedDelta =
+    preview.valid && preview.delta !== 0
+      ? `${preview.delta > 0 ? '+' : ''}${preview.delta}`
+      : '';
+
   return (
     <InventoryModalShell
       titleId="stock-adjustment-title"
       title={
         isId
-          ? `Kelola & Mutasi Stok: ${item.name}`
-          : `Stock Adjustment: ${item.name}`
+          ? `Atur Stok: ${item.name}`
+          : `Adjust Stock: ${item.name}`
       }
-      subtitle={`${isId ? 'Stok saat ini' : 'Current stock'}: ${normalizedItem.quantity} ${normalizedItem.unit} (${isId ? 'Min' : 'Min'}: ${normalizedItem.minStock} ${normalizedItem.unit})`}
-      maxWidthClass="max-w-lg"
-      onClose={onClose}
+      subtitle={`${isId ? 'Stok saat ini' : 'Current stock'}: ${normalizedItem.quantity} ${normalizedItem.unit}`}
+      maxWidthClass="max-w-md"
+      disableEscapeClose={isSubmitting}
+      onClose={isSubmitting ? () => {} : onClose}
     >
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         {submitError && (
@@ -148,114 +178,67 @@ export default function StockAdjustmentModal({
           </div>
         )}
 
-        <div>
-          <p className="mb-1.5 text-xs font-bold text-[var(--app-text-primary)]">
-            {isId ? 'Tipe Mutasi Stok' : 'Mutation Type'} *
-          </p>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {MUTATION_TYPES.map((mt) => {
-              const active = formData.type === mt.id;
-              return (
-                <button
-                  key={mt.id}
-                  type="button"
-                  onClick={() =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      type: mt.id,
-                      quantity:
-                        mt.id === 'opname'
-                          ? normalizedItem.quantity
-                          : prev.quantity,
-                      unit: normalizedItem.unit,
-                    }))
-                  }
-                  aria-pressed={active}
-                  className={`min-h-[38px] rounded-xl border px-2.5 py-1.5 text-xs font-bold transition-colors ${
-                    active
-                      ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]'
-                      : 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)] hover:text-[var(--app-text-primary)]'
-                  }`}
-                >
-                  {isId ? mt.labelId : mt.labelEn}
-                </button>
-              );
-            })}
-          </div>
+        {/* 2x2 Mode Pills */}
+        <div className="grid grid-cols-2 gap-2" role="group" aria-label={isId ? 'Pilihan atur stok' : 'Stock adjustment modes'}>
+          {STOCK_ACTION_MODES.map((mode) => {
+            const active = formData.type === mode.id;
+            return (
+              <button
+                key={mode.id}
+                type="button"
+                onClick={() => handleModeChange(mode.id)}
+                aria-pressed={active}
+                className={`min-h-[40px] rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
+                  active
+                    ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)] shadow-2xs'
+                    : 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)] hover:text-[var(--app-text-primary)]'
+                }`}
+              >
+                {isId ? mode.labelId : mode.labelEn}
+              </button>
+            );
+          })}
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label
-              htmlFor="adj-qty-input"
-              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
-            >
-              {formData.type === 'opname'
-                ? isId
-                  ? 'Jumlah Fisik Aktual (Opname)'
-                  : 'Actual Physical Count'
-                : formData.type === 'adjustment'
-                  ? isId
-                    ? 'Selisih (+/-)'
-                    : 'Adjustment Delta (+/-)'
-                  : isId
-                    ? 'Kuantitas Mutasi'
-                    : 'Mutation Quantity'}{' '}
-              *
-            </label>
+        {/* Quantity Input with Inline Unit Suffix */}
+        <div>
+          <label
+            htmlFor="adj-qty-input"
+            className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
+          >
+            {quantityFieldLabel}
+          </label>
+          <div className="relative">
             <input
               id="adj-qty-input"
               type="number"
+              min={formData.type === 'opname' ? '0' : '1'}
               step={normalizedItem.isMenu ? '1' : 'any'}
               value={formData.quantity}
-              onChange={(e) =>
-                setFormData((prev) => ({ ...prev, quantity: e.target.value }))
-              }
-              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3.5 text-sm font-extrabold tabular-nums text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
+              onChange={(e) => {
+                setErrors({});
+                setFormData((prev) => ({ ...prev, quantity: e.target.value }));
+              }}
+              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] pl-3.5 pr-14 text-sm font-extrabold tabular-nums text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
             />
-            {errors.quantity && (
-              <p className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]">
-                {errors.quantity}
-              </p>
-            )}
+            <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[var(--app-text-muted)]">
+              {normalizedItem.unit}
+            </span>
           </div>
-
-          <div>
-            <label
-              htmlFor="adj-unit-select"
-              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
-            >
-              {isId ? 'Satuan Input (Konversi Otomatis)' : 'Input Unit'}
-            </label>
-            <select
-              id="adj-unit-select"
-              value={formData.unit}
-              disabled={normalizedItem.isMenu}
-              onChange={(e) =>
-                setFormData((prev) => ({ ...prev, unit: e.target.value }))
-              }
-              className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-sm font-semibold text-[var(--app-text-primary)] focus:border-[var(--app-primary-accent)] focus:outline-none disabled:opacity-75"
-            >
-              {compatibleUnits.map((u) => (
-                <option key={u} value={u}>
-                  {u}
-                </option>
-              ))}
-            </select>
-            {errors.unit && (
-              <p className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]">
-                {errors.unit}
-              </p>
-            )}
-          </div>
+          {errors.quantity && (
+            <p className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]">
+              {errors.quantity}
+            </p>
+          )}
         </div>
 
+        {/* Optional Note */}
         <div>
           <label
             htmlFor="adj-reason-input"
             className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
           >
-            {isId ? 'Alasan & Catatan Audit Trail' : 'Audit Reason'} *
+            {isId ? 'Catatan' : 'Note'}
           </label>
           <input
             id="adj-reason-input"
@@ -266,42 +249,18 @@ export default function StockAdjustmentModal({
             }
             placeholder={
               isId
-                ? 'Contoh: Pemakaian produksi batch siang / Penyesuaian opname gudang'
-                : 'Example: Afternoon batch production usage / Warehouse stock count'
+                ? 'Contoh: Produksi baru / kemasan rusak'
+                : 'Example: New batch / damaged packaging'
             }
-            className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3.5 text-sm font-medium text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
-          />
-          {errors.reason && (
-            <p className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]">
-              {errors.reason}
-            </p>
-          )}
-        </div>
-
-        <div>
-          <label
-            htmlFor="adj-ref-input"
-            className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
-          >
-            {isId ? 'Referensi Dokumen / PO / Batch (Opsional)' : 'Reference ID (Optional)'}
-          </label>
-          <input
-            id="adj-ref-input"
-            type="text"
-            value={formData.referenceId}
-            onChange={(e) =>
-              setFormData((prev) => ({ ...prev, referenceId: e.target.value }))
-            }
-            placeholder="BATCH-01 / PO-20261119-001"
-            className="h-11 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3.5 text-sm font-medium text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
+            className="h-10 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-medium text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
           />
         </div>
 
-        {/* Live Stock & Valuation Preview */}
+        {/* Compact 3-Column Preview: Stok Lama | Stok Baru | Nilai Modal */}
         <div className="grid grid-cols-3 gap-2 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3 text-xs">
           <div>
             <p className="text-[11px] font-medium text-[var(--app-text-secondary)]">
-              {isId ? 'Stok Sebelum' : 'Before'}
+              {isId ? 'Stok Lama' : 'Old Stock'}
             </p>
             <p className="mt-0.5 font-extrabold text-[var(--app-text-primary)] tabular-nums">
               {normalizedItem.quantity} {normalizedItem.unit}
@@ -310,29 +269,42 @@ export default function StockAdjustmentModal({
 
           <div>
             <p className="text-[11px] font-medium text-[var(--app-text-secondary)]">
-              {isId ? 'Stok Sesudah' : 'After'}
+              {isId ? 'Stok Baru' : 'New Stock'}
             </p>
-            <p
-              className={`mt-0.5 font-extrabold tabular-nums ${
-                !preview.valid
-                  ? 'text-[var(--app-danger-text)]'
-                  : nextStatus === 'safe'
-                    ? 'text-[var(--app-success-text)]'
-                    : 'text-[var(--app-warning-text)]'
-              }`}
-            >
-              {preview.stockAfter} {normalizedItem.unit}
-            </p>
+            <div className="mt-0.5 flex flex-wrap items-baseline gap-1">
+              <span
+                className={`font-extrabold tabular-nums ${
+                  !preview.valid
+                    ? 'text-[var(--app-danger-text)]'
+                    : nextStatus === 'safe'
+                      ? 'text-[var(--app-success-text)]'
+                      : 'text-[var(--app-warning-text)]'
+                }`}
+              >
+                {preview.valid ? preview.stockAfter : '-'} {normalizedItem.unit}
+              </span>
+              {formattedDelta && (
+                <span
+                  className={`text-[10px] font-bold tabular-nums ${
+                    preview.delta > 0
+                      ? 'text-[var(--app-success-text)]'
+                      : 'text-[var(--app-danger-text)]'
+                  }`}
+                >
+                  ({formattedDelta})
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="text-right">
             <p className="text-[11px] font-medium text-[var(--app-text-secondary)]">
-              {isId ? 'Nilai Stok Baru' : 'New Value'}
+              {isId ? 'Nilai Modal' : 'Cost Value'}
             </p>
             <p className="mt-0.5 font-extrabold text-[var(--app-text-primary)] tabular-nums">
               {formatRupiah(
-                Math.max(0, preview.stockAfter) * normalizedItem.costPerUnit,
-                true,
+                Math.max(0, preview.valid ? preview.stockAfter : normalizedItem.quantity) *
+                  normalizedItem.costPerUnit,
               )}
             </p>
           </div>
@@ -342,19 +314,20 @@ export default function StockAdjustmentModal({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-elevated)]"
+            disabled={isSubmitting}
+            className="min-h-[42px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-surface-elevated)] disabled:opacity-50"
           >
             {isId ? 'Batal' : 'Cancel'}
           </button>
           <button
             type="submit"
             disabled={isSubmitting || !preview.valid}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--app-primary)] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[var(--app-primary-hover)] disabled:opacity-60"
+            className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-[var(--app-primary)] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[var(--app-primary-hover)] disabled:opacity-60"
           >
-            {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-            <span>
-              {isId ? 'Simpan Mutasi Stok' : 'Record Stock Movement'}
-            </span>
+            {isSubmitting && (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            )}
+            <span>{isId ? 'Simpan Stok' : 'Save Stock'}</span>
           </button>
         </div>
       </form>

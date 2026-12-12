@@ -105,16 +105,34 @@ if (typeof window !== 'undefined') {
   });
 }
 
-function getAnalyticsCacheKey(period, chartMode) {
+function getAnalyticsCacheKey(
+  period,
+  chartMode,
+  customStartDate = '',
+  customEndDate = '',
+) {
   const p = period || 'year';
   const m = chartMode || getDefaultChartModeForPeriod(p);
+  if (p === 'custom') {
+    return `${p}::${m}::${customStartDate || ''}::${customEndDate || ''}`;
+  }
   return `${p}::${m}`;
 }
 
-export function getCachedDashboardAnalytics(period = 'year', chartMode = null) {
+export function getCachedDashboardAnalytics(
+  period = 'year',
+  chartMode = null,
+  customStartDate = '',
+  customEndDate = '',
+) {
   const resolvedPeriod = period || 'year';
   const resolvedMode = chartMode || getDefaultChartModeForPeriod(resolvedPeriod);
-  const key = getAnalyticsCacheKey(resolvedPeriod, resolvedMode);
+  const key = getAnalyticsCacheKey(
+    resolvedPeriod,
+    resolvedMode,
+    customStartDate,
+    customEndDate,
+  );
   const entry = dashboardAnalyticsCache.get(key);
   if (!entry) return null;
 
@@ -242,18 +260,294 @@ function normalizeRpcAnalytics(raw, period, chartMode) {
   };
 }
 
+async function computeCustomDashboardAnalytics({
+  client,
+  chartMode,
+  customStartDate = '',
+  customEndDate = '',
+  signal = null,
+}) {
+  const bounds = getPeriodBounds('custom', customStartDate, customEndDate, new Date());
+  const rangeStartMs =
+    Number.isFinite(bounds.prevStartMs) && bounds.prevStartMs !== null
+      ? Math.min(bounds.startMs, bounds.prevStartMs)
+      : bounds.startMs;
+
+  let menuQuery = client
+    .from('menu_items')
+    .select('id, name, selling_price, hpp, stock, stock_qty, min_stock, unit, track_stock, is_active, sales_type')
+    .eq('is_active', true);
+  if (signal && typeof menuQuery?.abortSignal === 'function') {
+    menuQuery = menuQuery.abortSignal(signal);
+  }
+
+  const fetchAllTxBatches = async () => {
+    const collected = [];
+    const blockSize = 1000;
+    for (let from = 0; from < 25000; from += blockSize) {
+      let pageQuery = client
+        .from('transactions')
+        .select('*')
+        .eq('status', 'completed')
+        .eq('is_demo_seed', false)
+        .order('transaction_date', { ascending: true })
+        .range(from, from + blockSize - 1);
+      if (Number.isFinite(rangeStartMs)) {
+        pageQuery = pageQuery.gte('transaction_date', new Date(rangeStartMs).toISOString());
+      }
+      if (Number.isFinite(bounds.endMs)) {
+        pageQuery = pageQuery.lte('transaction_date', new Date(bounds.endMs).toISOString());
+      }
+      if (signal && typeof pageQuery?.abortSignal === 'function') {
+        pageQuery = pageQuery.abortSignal(signal);
+      }
+      const { data, error } = await pageQuery;
+      if (error) {
+        return { data: null, error };
+      }
+      const batch = Array.isArray(data) ? data : [];
+      collected.push(...batch);
+      if (batch.length < blockSize) break;
+    }
+    return { data: collected, error: null };
+  };
+
+  const [txRes, menuRes] = await withDashboardTimeout(
+    Promise.all([fetchAllTxBatches(), menuQuery]),
+  );
+
+  if (signal?.aborted) {
+    const abortErr = new Error('Permintaan analitik dashboard dibatalkan.');
+    abortErr.name = 'AbortError';
+    throw abortErr;
+  }
+  if (txRes.error) {
+    throw new Error(
+      formatSupabaseError(
+        txRes.error,
+        'Gagal memuat data transaksi rentang tanggal dari PostgreSQL.',
+        'Failed to load custom date range analytics from PostgreSQL.',
+      ),
+    );
+  }
+
+  const allTrx = Array.isArray(txRes.data)
+    ? txRes.data.map(mapTransactionFromDb)
+    : [];
+  const menus = Array.isArray(menuRes?.data)
+    ? menuRes.data
+    : Array.isArray(dbState.products)
+      ? dbState.products
+      : [];
+
+  let totalIncome = 0;
+  let totalExpense = 0;
+  let incomeTrxCount = 0;
+  let expenseTrxCount = 0;
+  let totalUnitsSold = 0;
+  let prevIncome = 0;
+  let prevExpense = 0;
+  let prevIncomeCount = 0;
+  let prevTotalCount = 0;
+
+  const dailyBuckets = new Map();
+  const productAgg = new Map();
+
+  for (const trx of allTrx) {
+    if (trx.status !== 'completed' || trx.isDemoSeed) continue;
+    const ts = getTransactionTimestampMs(trx);
+    const amt = Math.max(0, Math.round(Number(trx.totalAmount ?? trx.amount) || 0));
+
+    if (
+      bounds.prevStartMs !== null &&
+      bounds.prevEndMs !== null &&
+      ts >= bounds.prevStartMs &&
+      ts <= bounds.prevEndMs
+    ) {
+      prevTotalCount += 1;
+      if (trx.type === 'expense') {
+        prevExpense += amt;
+      } else {
+        prevIncome += amt;
+        prevIncomeCount += 1;
+      }
+    }
+
+    if (ts < bounds.startMs || ts > bounds.endMs) continue;
+
+    const dateKey = getWibDateKey(new Date(ts));
+    if (!dailyBuckets.has(dateKey)) {
+      const [, mm, dd] = dateKey.split('-');
+      dailyBuckets.set(dateKey, {
+        periodKey: dateKey,
+        label: `${dd}/${mm}`,
+        sales: 0,
+        expense: 0,
+        profit: 0,
+      });
+    }
+    const bucket = dailyBuckets.get(dateKey);
+
+    if (trx.type === 'expense') {
+      totalExpense += amt;
+      expenseTrxCount += 1;
+      bucket.expense += amt;
+    } else {
+      totalIncome += amt;
+      incomeTrxCount += 1;
+      bucket.sales += amt;
+      const itemsList =
+        Array.isArray(trx.menuItems) && trx.menuItems.length > 0
+          ? trx.menuItems
+          : [
+              {
+                productId: trx.menuItemId || null,
+                productName: trx.productName || trx.description || 'Produk',
+                quantity: Math.max(1, Number(trx.qty) || 1),
+                subtotal: amt,
+              },
+            ];
+      for (const item of itemsList) {
+        const qty = Math.max(1, Number(item.quantity ?? item.qty) || 1);
+        totalUnitsSold += qty;
+        const prodKey = String(item.productId || item.productName || 'Produk');
+        if (!productAgg.has(prodKey)) {
+          const matched = menus.find(
+            (m) =>
+              (item.productId && m.id === item.productId) ||
+              String(m.name || '').trim().toLowerCase() ===
+                String(item.productName || '').trim().toLowerCase(),
+          );
+          productAgg.set(prodKey, {
+            id: item.productId || matched?.id || null,
+            name: String(item.productName || matched?.name || 'Produk'),
+            price: Number(matched?.selling_price ?? matched?.sellingPrice ?? item.unitPrice ?? 0),
+            hpp: Number(matched?.hpp ?? item.costPrice ?? 0),
+            totalQty: 0,
+            trxCount: 0,
+            totalRevenue: 0,
+          });
+        }
+        const entry = productAgg.get(prodKey);
+        entry.totalQty += qty;
+        entry.trxCount += 1;
+        entry.totalRevenue += Math.max(0, Number(item.subtotal ?? item.lineTotal ?? amt) || 0);
+      }
+    }
+    bucket.profit = bucket.sales - bucket.expense;
+  }
+
+  const points = Array.from(dailyBuckets.values()).sort((a, b) =>
+    a.periodKey.localeCompare(b.periodKey),
+  );
+  const netProfit = totalIncome - totalExpense;
+  const totalTrxCount = incomeTrxCount + expenseTrxCount;
+  const marginPercent =
+    totalIncome > 0 ? Number(((netProfit / totalIncome) * 100).toFixed(2)) : 0;
+  const aov = incomeTrxCount > 0 ? Math.round(totalIncome / incomeTrxCount) : 0;
+
+  const incomeChangePercent =
+    prevIncome > 0
+      ? Number((((totalIncome - prevIncome) / prevIncome) * 100).toFixed(1))
+      : null;
+  const trxChangePercent =
+    prevTotalCount > 0
+      ? Number((((totalTrxCount - prevTotalCount) / prevTotalCount) * 100).toFixed(1))
+      : null;
+
+  const sortedProducts = Array.from(productAgg.values()).sort(
+    (a, b) => b.totalQty - a.totalQty || b.totalRevenue - a.totalRevenue,
+  );
+  const lowStockItems = menus
+    .filter((m) => {
+      const stockVal = Number(m.stock ?? m.stock_qty ?? 0);
+      const minVal = Number(m.min_stock ?? m.minStock ?? 10);
+      return m.track_stock !== false && m.trackStock !== false && stockVal <= minVal;
+    })
+    .slice(0, 6)
+    .map((m) => ({
+      name: String(m.name || ''),
+      stock: Number(m.stock ?? m.stock_qty ?? 0),
+      minStock: Number(m.min_stock ?? m.minStock ?? 10),
+      unit: String(m.unit || 'pcs'),
+    }));
+
+  return {
+    sourceMode: 'supabase_custom',
+    period: 'custom',
+    chartMode: chartMode || 'custom',
+    kpi: {
+      totalIncome,
+      totalExpense,
+      netProfit,
+      marginPercent,
+      incomeTrxCount,
+      expenseTrxCount,
+      pendingTrxCount: 0,
+      totalTrxCount,
+      aov,
+      previous: {
+        totalIncome: prevIncome,
+        totalExpense: prevExpense,
+        netProfit: prevIncome - prevExpense,
+        incomeTrxCount: prevIncomeCount,
+        totalTrxCount: prevTotalCount,
+        incomeChangePercent,
+        trxChangePercent,
+      },
+    },
+    chart: {
+      mode: chartMode || 'custom',
+      totalIncome,
+      totalProfit: netProfit,
+      points,
+    },
+    highlights: {
+      topProduct: sortedProducts[0] || null,
+      lowestProduct:
+        sortedProducts.length > 1
+          ? sortedProducts[sortedProducts.length - 1]
+          : null,
+      productSales: sortedProducts,
+      lowStock: {
+        lowStockCount: lowStockItems.length,
+        lowStockItems,
+        activeMenuCount: menus.length,
+      },
+      activity: {
+        incomeTrxCount,
+        expenseTrxCount,
+        totalUnitsSold,
+        pendingCount: 0,
+      },
+    },
+  };
+}
+
 export async function fetchDashboardAnalytics({
   period = 'year',
   chartMode = null,
+  customStartDate = '',
+  customEndDate = '',
   force = false,
   signal = null,
 } = {}) {
   const resolvedPeriod = period || 'year';
   const resolvedMode = chartMode || getDefaultChartModeForPeriod(resolvedPeriod);
-  const cacheKey = getAnalyticsCacheKey(resolvedPeriod, resolvedMode);
+  const cacheKey = getAnalyticsCacheKey(
+    resolvedPeriod,
+    resolvedMode,
+    customStartDate,
+    customEndDate,
+  );
 
   if (!force) {
-    const cached = getCachedDashboardAnalytics(resolvedPeriod, resolvedMode);
+    const cached = getCachedDashboardAnalytics(
+      resolvedPeriod,
+      resolvedMode,
+      customStartDate,
+      customEndDate,
+    );
     if (cached?.isFresh) {
       return cached.data;
     }
@@ -266,31 +560,43 @@ export async function fetchDashboardAnalytics({
 
   const client = requireSupabaseClient();
   const promise = (async () => {
-    let query = client.rpc('get_dashboard_analytics', {
-      p_period: resolvedPeriod,
-      p_chart_mode: resolvedMode,
-    });
-    if (signal && typeof query?.abortSignal === 'function') {
-      query = query.abortSignal(signal);
+    let normalized;
+    if (resolvedPeriod === 'custom') {
+      normalized = await computeCustomDashboardAnalytics({
+        client,
+        chartMode: resolvedMode,
+        customStartDate,
+        customEndDate,
+        signal,
+      });
+    } else {
+      let query = client.rpc('get_dashboard_analytics', {
+        p_period: resolvedPeriod,
+        p_chart_mode: resolvedMode,
+      });
+      if (signal && typeof query?.abortSignal === 'function') {
+        query = query.abortSignal(signal);
+      }
+
+      const { data, error } = await withDashboardTimeout(query);
+      if (signal?.aborted) {
+        const abortErr = new Error('Permintaan analitik dashboard dibatalkan.');
+        abortErr.name = 'AbortError';
+        throw abortErr;
+      }
+      if (error) {
+        throw new Error(
+          formatSupabaseError(
+            error,
+            'Gagal memuat ringkasan analitik dashboard dari PostgreSQL.',
+            'Failed to load dashboard analytics from PostgreSQL.',
+          ),
+        );
+      }
+
+      normalized = normalizeRpcAnalytics(data, resolvedPeriod, resolvedMode);
     }
 
-    const { data, error } = await withDashboardTimeout(query);
-    if (signal?.aborted) {
-      const abortErr = new Error('Permintaan analitik dashboard dibatalkan.');
-      abortErr.name = 'AbortError';
-      throw abortErr;
-    }
-    if (error) {
-      throw new Error(
-        formatSupabaseError(
-          error,
-          'Gagal memuat ringkasan analitik dashboard dari PostgreSQL.',
-          'Failed to load dashboard analytics from PostgreSQL.',
-        ),
-      );
-    }
-
-    const normalized = normalizeRpcAnalytics(data, resolvedPeriod, resolvedMode);
     if (requestEpoch === analyticsCacheEpoch) {
       const nowMs = Date.now();
       dashboardAnalyticsCache.set(cacheKey, {
@@ -339,58 +645,40 @@ export function buildKpiCardsForExport(analytics, lang = 'ID') {
   const isId = lang === 'ID';
   const expenseRatio =
     k.totalIncome > 0 ? ((k.totalExpense / k.totalIncome) * 100).toFixed(1) : '0.0';
-  const trxDelta = k.previous?.trxChangePercent;
-  const trxDeltaText =
-    trxDelta != null
-      ? `${trxDelta > 0 ? '+' : ''}${String(trxDelta).replace('.', isId ? ',' : '.')}%`
-      : '0%';
 
   return [
     {
       id: 'revenue',
-      titleId: 'Total Omzet',
+      titleId: 'Total Pendapatan',
       titleEn: 'Total Revenue',
       value: k.totalIncome,
       format: 'currency',
-      change: `${k.incomeTrxCount} trx`,
-      changeEn: `${k.incomeTrxCount} trx`,
-      secondaryId: `Beban ${formatCompactRupiah(k.totalExpense)}`,
+      change: `${k.incomeTrxCount} transaksi`,
+      changeEn: `${k.incomeTrxCount} transactions`,
+      secondaryId: `Pengeluaran ${formatCompactRupiah(k.totalExpense)}`,
       secondaryEn: `Exp ${formatCompactRupiah(k.totalExpense)}`,
     },
     {
-      id: 'net_profit',
-      titleId: 'Laba Bersih',
-      titleEn: 'Net Profit',
-      value: k.netProfit,
-      format: 'currency',
-      change: `${k.marginPercent.toFixed(1).replace('.', isId ? ',' : '.')}%`,
-      changeEn: `${k.marginPercent.toFixed(1)}%`,
-      secondaryId: 'Margin Laba',
-      secondaryEn: 'Profit Margin',
-    },
-    {
       id: 'expense',
-      titleId: 'Total Pengeluaran',
-      titleEn: 'Total Expenses',
+      titleId: 'Pengeluaran',
+      titleEn: 'Expenses',
       value: k.totalExpense,
       format: 'currency',
       change: `${isId ? expenseRatio.replace('.', ',') : expenseRatio}%`,
       changeEn: `${expenseRatio}%`,
-      secondaryId: isId ? 'dari omzet' : 'of revenue',
+      secondaryId: isId ? 'dari pendapatan' : 'of revenue',
       secondaryEn: 'of revenue',
     },
     {
-      id: 'transactions',
-      titleId: 'Jumlah Transaksi',
-      titleEn: 'Transactions',
-      value: k.totalTrxCount,
-      format: 'orders',
-      unitId: 'Nota',
-      unitEn: 'Orders',
-      change: trxDeltaText,
-      changeEn: trxDeltaText,
-      secondaryId: k.previous ? 'vs periode lalu' : 'data periode terpilih',
-      secondaryEn: k.previous ? 'vs previous period' : 'selected period',
+      id: 'profit',
+      titleId: 'Profit',
+      titleEn: 'Profit',
+      value: k.netProfit,
+      format: 'currency',
+      change: `${k.marginPercent.toFixed(1).replace('.', isId ? ',' : '.')}%`,
+      changeEn: `${k.marginPercent.toFixed(1)}%`,
+      secondaryId: 'Margin Profit',
+      secondaryEn: 'Profit Margin',
     },
   ];
 }
@@ -509,7 +797,7 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
         change: incomeCount > 0 ? `${incomeCount} trx` : '0%',
         changeEn: incomeCount > 0 ? `${incomeCount} trx` : '0%',
         isPositive: incomeTotal >= 0,
-        secondaryId: expenseTotal > 0 ? `Beban ${formatCompactRupiah(expenseTotal)}` : '-',
+        secondaryId: expenseTotal > 0 ? `Pengeluaran ${formatCompactRupiah(expenseTotal)}` : '-',
         secondaryEn: expenseTotal > 0 ? `Exp ${formatCompactRupiah(expenseTotal)}` : '-',
       };
     }
@@ -553,8 +841,8 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
         change: '0%',
         changeEn: '0%',
         isPositive: netProfit >= 0,
-        secondaryId: netProfit >= 0 ? 'Laba +' : 'Defisit',
-        secondaryEn: netProfit >= 0 ? 'Profit +' : 'Deficit',
+        secondaryId: netProfit >= 0 ? 'Profit +' : 'Rugi',
+        secondaryEn: netProfit >= 0 ? 'Profit +' : 'Loss',
       };
     }
     return { ...kpi, value: 0, change: '0%', changeEn: '0%', secondaryId: '-', secondaryEn: '-' };
@@ -650,8 +938,6 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
   }
 
   const dbProducts = Array.isArray(dbState.products) ? dbState.products : [];
-  const dbRecipes = Array.isArray(dbState.recipes) ? dbState.recipes : [];
-  const dbInventory = Array.isArray(dbState.inventoryItems) ? dbState.inventoryItems : [];
   const topMenus =
     dbProducts.length > 0
       ? [...dbProducts]
@@ -668,27 +954,9 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
           .sort((a, b) => b.soldQty - a.soldQty)
           .slice(0, 6)
           .map(({ product: p, soldQty }, idx) => {
-            const linkedRecipe = dbRecipes.find(
-              (r) => r.id === p.recipeId || r.productId === p.id,
-            );
-            const recipeIngredients =
-              linkedRecipe && Array.isArray(linkedRecipe.ingredients) && linkedRecipe.ingredients.length > 0
-                ? linkedRecipe.ingredients.map((ing) => {
-                    const invMatch = dbInventory.find((inv) => inv.id === ing.inventoryItemId);
-                    const label = ing.name || invMatch?.name || 'Bahan Baku';
-                    const qtyText = ing.quantity ? ` ${ing.quantity}${ing.unit || invMatch?.unit || ''}` : '';
-                    return `${label}${qtyText}`;
-                  })
-                : ['Belum ada komposisi resep terhubung'];
-
-            const hasLowIngredient =
-              linkedRecipe && Array.isArray(linkedRecipe.ingredients)
-                ? linkedRecipe.ingredients.some((ing) => {
-                    const invMatch = dbInventory.find((inv) => inv.id === ing.inventoryItemId);
-                    return invMatch ? Number(invMatch.quantity) <= Number(invMatch.minStock) : false;
-                  })
-                : false;
-
+            const productStock = Math.max(0, Number(p.stock ?? p.stockQty ?? 0));
+            const minStock = Math.max(0, Number(p.minStock ?? 10));
+            const isLow = productStock <= minStock;
             const displaySoldQty = soldQty;
             return {
               id: p.id,
@@ -700,11 +968,10 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
               unitEn: 'Sold',
               price: Number(p.sellingPrice) || 0,
               hpp: Number(p.hpp) || 0,
-              stockStatusId: hasLowIngredient ? 'Stok Menipis' : 'Tersedia',
-              stockStatusEn: hasLowIngredient ? 'Low Stock' : 'In Stock',
-              isLowStock: hasLowIngredient,
+              stockStatusId: isLow ? 'Stok Menipis' : 'Tersedia',
+              stockStatusEn: isLow ? 'Low Stock' : 'In Stock',
+              isLowStock: isLow,
               highlightOrange: idx === 0,
-              ingredients: recipeIngredients,
               catalogProduct: p,
             };
           })
@@ -726,7 +993,7 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
       cashier: trx.cashierName || 'Kasir Toko',
       channel:
         trx.type === 'expense'
-          ? `Beban Toko (${trx.categoryBadgeId || 'Operasional'})`
+          ? `Pengeluaran (${trx.categoryBadgeId || 'Seller'})`
           : trx.channel || 'Kasir POS',
     };
   });
@@ -793,8 +1060,8 @@ export function exportDashboardCsv({
   });
   rows.push([]);
 
-  rows.push(['ARUS KAS & PENJUALAN']);
-  rows.push(['Periode / Tanggal', 'Total Penjualan (IDR)', 'Laba Bersih (IDR)']);
+  rows.push(['TREN PENDAPATAN & PROFIT']);
+  rows.push(['Periode / Tanggal', 'Total Pendapatan (IDR)', 'Profit (IDR)']);
   chartPoints.forEach((point) => {
     rows.push([point.label, point.sales, point.profit]);
   });

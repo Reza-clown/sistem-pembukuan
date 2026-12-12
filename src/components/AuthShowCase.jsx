@@ -147,10 +147,10 @@ export default function AuthShowcase({ lang }) {
               </span>
               <div>
                 <p className="text-[10px] font-bold leading-tight text-[var(--app-text-primary)]">
-                  Ringkasan Kas
+                  Laporan Toko
                 </p>
                 <p className="text-[9px] leading-tight text-[var(--app-text-muted)]">
-                  Pumpkin Bakery • Shift Pagi
+                  Pumpkin Bakery • Harian
                 </p>
               </div>
             </div>
@@ -158,7 +158,7 @@ export default function AuthShowcase({ lang }) {
             <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-[var(--app-success-border)] bg-[var(--app-success-bg)] px-2.5 py-2">
               <div>
                 <p className="text-[8.5px] font-semibold uppercase tracking-wider text-[var(--app-text-secondary)]">
-                  TOTAL OMZET BERSIH
+                  TOTAL PENDAPATAN
                 </p>
                 <p className="text-sm font-extrabold text-[var(--app-text-primary)] tabular-nums">
                   Rp 4.250.000

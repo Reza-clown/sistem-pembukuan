@@ -11,13 +11,18 @@ import {
   Plus,
   Printer,
   RotateCcw,
+  Search,
+  Truck,
   User,
   X,
   Zap,
 } from 'lucide-react';
+import { translateErrorMessage } from '../../lib/supabaseClient';
 import TransactionTypeSelector from './TransactionTypeSelector';
 import TransactionAmountInput from './TransactionAmountInput';
 import PaymentMethodSelector from './PaymentMethodSelector';
+import { SellerFormModal } from '../sellers/SellerModals';
+import { matchesSellerSearch } from '../../services/sellerService';
 import {
   CATEGORY_ICON_REGISTRY,
   getCategoryIconKey,
@@ -80,6 +85,8 @@ export default function TransactionForm({
   formData,
   onChangeFormData,
   categories,
+  sellers = [],
+  onCreateSeller = null,
   onAddCategory,
   existingTransactions,
   onSubmitTransaction,
@@ -99,6 +106,9 @@ export default function TransactionForm({
   const isId = lang === 'ID';
   const [errors, setErrors] = useState({});
   const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
+  const [sellerMenuOpen, setSellerMenuOpen] = useState(false);
+  const [sellerSearch, setSellerSearch] = useState('');
+  const [addSellerModalOpen, setAddSellerModalOpen] = useState(false);
   const [liveWibDateTime, setLiveWibDateTime] = useState(() =>
     getCurrentWibDateTimeLocal(),
   );
@@ -154,6 +164,7 @@ export default function TransactionForm({
     discountModeOverride || effectiveDiscountSettings.defaultType;
 
   const categoryDropdownRef = useRef(null);
+  const sellerDropdownRef = useRef(null);
   const errorSummaryRef = useRef(null);
   const notesTextareaRef = useRef(null);
   const receiptInputRef = useRef(null);
@@ -165,6 +176,48 @@ export default function TransactionForm({
     () => categories.find((cat) => cat.id === formData.category) || categories[0],
     [categories, formData.category],
   );
+
+  const activeSellers = useMemo(
+    () => (Array.isArray(sellers) ? sellers.filter((s) => s && s.isActive !== false) : []),
+    [sellers],
+  );
+
+  const selectedSeller = useMemo(
+    () =>
+      formData.sellerId
+        ? activeSellers.find((s) => s.id === formData.sellerId) || null
+        : null,
+    [activeSellers, formData.sellerId],
+  );
+
+  const filteredSellerOptions = useMemo(() => {
+    const q = sellerSearch.trim();
+    if (!q) return activeSellers;
+    return activeSellers.filter((s) => matchesSellerSearch(s, q));
+  }, [activeSellers, sellerSearch]);
+
+  useEffect(() => {
+    if (!sellerMenuOpen) return undefined;
+    const handleOutside = (event) => {
+      if (
+        sellerDropdownRef.current &&
+        !sellerDropdownRef.current.contains(event.target)
+      ) {
+        setSellerMenuOpen(false);
+      }
+    };
+    const handleEsc = (event) => {
+      if (event.key === 'Escape') {
+        setSellerMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [sellerMenuOpen]);
 
   // Close category dropdown on Escape or outside click.
   useEffect(() => {
@@ -265,8 +318,10 @@ export default function TransactionForm({
       clearFieldError('category');
     } catch (err) {
       setCategoryAddError(
-        err?.message ||
-          (isId ? 'Gagal menambahkan kategori.' : 'Unable to add category.'),
+        translateErrorMessage(err, {
+          fallback: 'Gagal menambahkan kategori.',
+          context: 'Add Transaction Category',
+        }),
       );
     }
   };
@@ -335,6 +390,7 @@ export default function TransactionForm({
   const errorEntries = Object.entries(errors);
   const fieldTargetMap = {
     type: '#cash-flow-type-label',
+    sellerId: '#transaction-seller-button',
     amount: '#transaction-amount-input',
     category: '#transaction-category-button',
     description: '#transaction-description-input',
@@ -804,10 +860,13 @@ export default function TransactionForm({
     if (submitError) onClearSubmitError();
   };
 
+  const isExpenseFlow = formData.type === 'expense';
   const showCatalogPicker = formData.type === 'income';
   const hasResettableData = Boolean(
     Number(formData.amount) > 0 ||
       formData.productName ||
+      formData.sellerId ||
+      String(formData.sellerName || '').trim() ||
       String(formData.description || '').trim() ||
       String(formData.receiptNumber || '').trim() ||
       String(formData.customerName || '').trim() ||
@@ -821,8 +880,10 @@ export default function TransactionForm({
         currentDiscount > 0 &&
         grossSubtotal > 0 &&
         Number(syncedFinalAmount) === 0));
+  const hasSeller = Boolean(formData.sellerId || String(formData.sellerName || '').trim());
   const hasCategory = Boolean(formData.category);
-  const hasDescription = String(formData.description || '').trim().length >= 3;
+  const hasDescription =
+    isExpenseFlow || String(formData.description || '').trim().length >= 3;
   const needsBankAccount =
     formData.paymentMethod === 'Transfer' || formData.paymentMethod === 'non_cash';
   const hasPaymentValid =
@@ -830,7 +891,7 @@ export default function TransactionForm({
     (!needsBankAccount || Boolean(formData.paymentAccountId));
   const isFormReadyToSave =
     hasValidAmount &&
-    hasCategory &&
+    (isExpenseFlow ? hasSeller : hasCategory) &&
     hasDescription &&
     hasPaymentValid &&
     !hasDiscountLimitError;
@@ -957,36 +1018,23 @@ export default function TransactionForm({
       )}
 
       <div className="space-y-4">
-        {/* Top Row: Flow Type Pill + Automatic WIB Clock Indicator (or Expense Section Title when lifted to page header) */}
+        {/* Top Row: Flow Type Pill + Automatic WIB Clock Indicator (or Pengeluaran Seller title when lifted to page header) */}
         {hideFlowHeader ? (
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--tx-divider)] pb-3">
-            <div>
-              <h2 className="text-base font-extrabold tracking-tight text-[var(--tx-text-primary)]">
-                {formData.type === 'expense'
-                  ? isId
-                    ? 'Catat Pengeluaran'
-                    : 'Record Store Expense'
-                  : isId
-                    ? 'Catat Pemasukan'
-                    : 'Record Store Income'}
-              </h2>
-              <p className="mt-0.5 text-xs text-[var(--tx-text-secondary)]">
-                {formData.type === 'expense'
-                  ? isId
-                    ? 'Catat belanja bahan baku, kemasan, utilitas, atau beban operasional toko.'
-                    : 'Record raw ingredients, packaging, utilities, or operational expenses.'
-                  : copy.pageSubtitle}
-              </p>
-            </div>
-            <span
-              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
-                formData.type === 'expense'
-                  ? 'border-[var(--tx-danger-border)] bg-[var(--tx-danger-bg)] text-[var(--tx-danger-text)]'
-                  : 'border-[var(--tx-success-border)] bg-[var(--tx-success-bg)] text-[var(--tx-success-text)]'
-              }`}
-            >
-              {formData.type === 'expense' ? copy.cashOutBadge : copy.cashInBadge}
-            </span>
+            <h2 className="text-base font-extrabold tracking-tight text-[var(--tx-text-primary)]">
+              {formData.type === 'expense'
+                ? isId
+                  ? 'Pengeluaran Seller'
+                  : 'Seller Expense'
+                : isId
+                  ? 'Catat Pemasukan'
+                  : 'Record Store Income'}
+            </h2>
+            {formData.type !== 'expense' && (
+              <span className="inline-flex items-center rounded-full border border-[var(--tx-success-border)] bg-[var(--tx-success-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--tx-success-text)]">
+                {copy.cashInBadge}
+              </span>
+            )}
           </div>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -1079,6 +1127,314 @@ export default function TransactionForm({
           }}
           className={`space-y-4 overflow-x-clip ${tabSlideClass}`}
         >
+        {isExpenseFlow ? (
+          <div className="space-y-4">
+            {/* 1. Pilih Seller (Wajib) + Tombol + Seller Baru */}
+            <div className="rounded-2xl border border-[var(--tx-border-soft)] bg-[var(--tx-surface-secondary)] p-4 sm:p-5">
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <label
+                  htmlFor="transaction-seller-button"
+                  className="text-xs font-bold text-[var(--tx-text-secondary)]"
+                >
+                  Seller *
+                </label>
+                {onCreateSeller && (
+                  <button
+                    type="button"
+                    onClick={() => setAddSellerModalOpen(true)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-[var(--tx-primary-light)] px-2.5 py-1 text-[11px] font-extrabold text-[var(--tx-primary-accent)] transition-colors hover:bg-[var(--tx-primary)] hover:text-white"
+                  >
+                    <Plus className="h-3 w-3" aria-hidden="true" />
+                    <span>{isId ? 'Seller Baru' : 'New Seller'}</span>
+                  </button>
+                )}
+              </div>
+
+              <div ref={sellerDropdownRef} className="relative">
+                <button
+                  id="transaction-seller-button"
+                  type="button"
+                  onClick={() => setSellerMenuOpen((prev) => !prev)}
+                  aria-haspopup="listbox"
+                  aria-expanded={sellerMenuOpen}
+                  aria-invalid={Boolean(errors.sellerId)}
+                  className={`flex min-h-[46px] w-full items-center justify-between gap-2 rounded-xl border bg-[var(--tx-input-bg)] px-3.5 py-2 text-left text-xs font-semibold transition-colors hover:bg-[var(--tx-card-bg)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] sm:text-[13px] ${
+                    errors.sellerId
+                      ? 'border-[var(--tx-danger-text)]'
+                      : 'border-[var(--tx-border)]'
+                  }`}
+                >
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <Truck
+                      aria-hidden="true"
+                      className="h-4 w-4 shrink-0 text-[var(--tx-primary-accent)]"
+                    />
+                    <span
+                      className={`truncate ${
+                        selectedSeller || formData.sellerName
+                          ? 'font-bold text-[var(--tx-text-primary)]'
+                          : 'text-[var(--tx-text-muted)]'
+                      }`}
+                    >
+                      {selectedSeller?.name ||
+                        formData.sellerName ||
+                        (isId ? 'Pilih seller...' : 'Select seller...')}
+                    </span>
+                    {selectedSeller?.phone && (
+                      <span className="hidden truncate text-[11px] font-medium text-[var(--tx-text-muted)] sm:inline tabular-nums">
+                        • {selectedSeller.phone}
+                      </span>
+                    )}
+                  </span>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={`h-4 w-4 shrink-0 text-[var(--tx-text-muted)] transition-transform ${
+                      sellerMenuOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {errors.sellerId && (
+                  <p role="alert" className="mt-1 text-xs font-semibold text-[var(--tx-danger-text)]">
+                    {errors.sellerId}
+                  </p>
+                )}
+
+                {sellerMenuOpen && (
+                  <div className="anim-pop-in absolute left-0 right-0 top-[calc(100%+6px)] z-30 rounded-2xl border border-[var(--tx-border)] bg-[var(--tx-surface-elevated)] p-2 shadow-xl">
+                    <div className="relative mb-2">
+                      <Search
+                        className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--tx-text-muted)]"
+                        aria-hidden="true"
+                      />
+                      <input
+                        type="text"
+                        value={sellerSearch}
+                        onChange={(e) => setSellerSearch(e.target.value)}
+                        placeholder={
+                          isId
+                            ? 'Cari nama, WA, atau email...'
+                            : 'Search name, WA, or email...'
+                        }
+                        className="h-9 w-full rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] pl-8 pr-2.5 text-xs text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] focus:border-[var(--tx-primary-accent)] focus:outline-none"
+                        autoFocus
+                      />
+                    </div>
+
+                    <ul
+                      role="listbox"
+                      aria-label={isId ? 'Daftar Seller' : 'Seller List'}
+                      className="max-h-52 space-y-0.5 overflow-y-auto"
+                    >
+                      {filteredSellerOptions.length === 0 ? (
+                        <li className="px-3 py-4 text-center text-xs text-[var(--tx-text-muted)]">
+                          {activeSellers.length === 0
+                            ? isId
+                              ? 'Belum ada seller. Klik + Seller Baru.'
+                              : 'No sellers yet. Click + New Seller.'
+                            : isId
+                              ? 'Seller tidak ditemukan.'
+                              : 'No matching sellers.'}
+                        </li>
+                      ) : (
+                        filteredSellerOptions.map((seller) => {
+                          const isSelected = seller.id === formData.sellerId;
+                          return (
+                            <li key={seller.id} role="option" aria-selected={isSelected}>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onChangeFormData({
+                                    category: 'Pengeluaran Seller',
+                                    sellerId: seller.id,
+                                    sellerName: seller.name,
+                                  });
+                                  clearFieldError('sellerId');
+                                  setSellerMenuOpen(false);
+                                  setSellerSearch('');
+                                }}
+                                className={`flex min-h-[38px] w-full items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-left text-xs transition-colors ${
+                                  isSelected
+                                    ? 'bg-[var(--tx-primary-light)] font-bold text-[var(--tx-primary-accent)]'
+                                    : 'font-semibold text-[var(--tx-text-primary)] hover:bg-[var(--tx-surface-secondary)]'
+                                }`}
+                              >
+                                <span className="min-w-0 flex-1">
+                                  <span className="block truncate">{seller.name}</span>
+                                  {(seller.phone || seller.notes) && (
+                                    <span className="block truncate text-[10px] font-normal text-[var(--tx-text-muted)]">
+                                      {[seller.phone, seller.notes]
+                                        .filter(Boolean)
+                                        .join(' • ')}
+                                    </span>
+                                  )}
+                                </span>
+                                {isSelected && (
+                                  <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                )}
+                              </button>
+                            </li>
+                          );
+                        })
+                      )}
+                    </ul>
+                  </div>
+                )}
+              </div>
+
+              {/* 2. Nominal (Rp) + Quick Chips */}
+              <div className="mt-4">
+                <TransactionAmountInput
+                  amount={syncedFinalAmount}
+                  onChangeAmount={(nextAmount) => {
+                    const safeNext = Math.max(0, Math.round(Number(nextAmount) || 0));
+                    onChangeFormData({
+                      amount: safeNext,
+                      subtotalAmount: safeNext,
+                    });
+                    clearFieldError('amount');
+                  }}
+                  onClearAmount={() => {
+                    onChangeFormData({
+                      amount: 0,
+                      subtotalAmount: 0,
+                    });
+                    clearFieldError('amount');
+                  }}
+                  flowType="expense"
+                  error={errors.amount}
+                  lang={lang}
+                  copy={copy}
+                />
+              </div>
+            </div>
+
+            {/* 3. Metode Pembayaran (Tunai | Transfer | QRIS) + 4. Catatan (Opsional) */}
+            <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
+              <PaymentMethodSelector
+                flowType="expense"
+                channel={null}
+                paymentMethod={formData.paymentMethod}
+                paymentAccountId={formData.paymentAccountId}
+                paymentStatus={formData.paymentStatus || 'Lunas'}
+                paymentReference={formData.paymentReference || ''}
+                onChangeMethod={(methodId) => {
+                  onChangeFormData({
+                    paymentMethod: methodId,
+                    paymentAccountId:
+                      methodId === 'Transfer'
+                        ? formData.paymentAccountId || 'ACC-BCA-8821'
+                        : null,
+                    paymentStatus: 'Lunas',
+                  });
+                  clearFieldError('paymentMethod');
+                  clearFieldError('paymentAccountId');
+                }}
+                onChangeAccount={(accountId) => {
+                  onChangeFormData({ paymentAccountId: accountId });
+                  clearFieldError('paymentAccountId');
+                }}
+                onChangePaymentStatus={(nextStatus) => {
+                  onChangeFormData({ paymentStatus: nextStatus });
+                }}
+                onChangePaymentReference={(nextRef) => {
+                  onChangeFormData({ paymentReference: nextRef });
+                }}
+                error={errors.paymentAccountId || errors.paymentMethod}
+                lang={lang}
+                copy={copy}
+              />
+
+              <div>
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="transaction-notes-input"
+                    className="text-xs font-bold text-[var(--tx-text-secondary)]"
+                  >
+                    {isId ? 'Catatan' : 'Notes'}
+                  </label>
+                  <span className="text-[11px] text-[var(--tx-text-muted)] tabular-nums">
+                    {notesLength}/160
+                  </span>
+                </div>
+                <textarea
+                  ref={notesTextareaRef}
+                  id="transaction-notes-input"
+                  name="notes"
+                  rows={3}
+                  maxLength={160}
+                  value={formData.notes}
+                  onChange={(e) => {
+                    onChangeFormData({
+                      notes: e.target.value,
+                      description: e.target.value,
+                    });
+                    clearFieldError('notes');
+                    clearFieldError('description');
+                  }}
+                  placeholder={
+                    isId
+                      ? 'Barang yang dibeli atau nomor nota seller...'
+                      : 'Purchased items or seller receipt...'
+                  }
+                  className="w-full resize-none rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] p-3 text-xs text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] focus:border-[var(--tx-primary-accent)] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            {/* 5. Bottom Action Row: Reset + Simpan Pengeluaran */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--tx-divider)] pt-4">
+              <button
+                type="button"
+                onClick={handleSafeResetClick}
+                disabled={isSubmitting}
+                aria-label={resetArmed ? (isId ? 'Yakin reset?' : 'Confirm reset?') : 'Reset'}
+                className={`btn-press inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] disabled:opacity-50 ${
+                  resetArmed
+                    ? 'border-[var(--tx-danger-border)] bg-[var(--tx-danger-bg)] text-[var(--tx-danger-text)]'
+                    : 'border-[var(--tx-border)] bg-[var(--tx-card-bg)] text-[var(--tx-text-secondary)] hover:border-[var(--tx-danger-border)] hover:bg-[var(--tx-danger-bg)]/60 hover:text-[var(--tx-danger-text)]'
+                }`}
+              >
+                <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  {resetArmed ? (isId ? 'Yakin reset?' : 'Confirm?') : 'Reset'}
+                </span>
+              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="submit"
+                  disabled={isSubmitting || !isFormReadyToSave}
+                  className="btn-press inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-[var(--app-danger-solid)] px-5 py-2 text-xs font-bold text-white shadow-2xs transition-colors hover:bg-[var(--app-danger-solid-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tx-primary-accent)] disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      <span>{copy.savingBtn}</span>
+                    </>
+                  ) : (
+                    <span>{copy.saveExpenseBtn}</span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void handleSubmitWithMode(true)}
+                  disabled={isSubmitting || !isFormReadyToSave}
+                  aria-label={isId ? 'Simpan & Cetak Struk' : 'Save & Print Receipt'}
+                  title={isId ? 'Simpan & Cetak Struk' : 'Save & Print Receipt'}
+                  className="btn-press inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)] px-3.5 py-2 text-xs font-bold text-[var(--tx-text-primary)] transition-colors hover:border-[var(--tx-primary-border)] hover:bg-[var(--tx-primary-subtle)] hover:text-[var(--tx-primary-accent)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  <Printer className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="hidden sm:inline">
+                    {isId ? 'Cetak' : 'Print'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+        <>
         {/* Warm Recessed Box: Pilih Produk (Income) + Nominal + Kategori */}
         <div className="space-y-4 rounded-2xl border border-[var(--tx-border)] bg-[var(--tx-surface-secondary)] p-4 sm:p-5">
           {/* Pilih Produk dari Database (Income only) */}
@@ -1539,133 +1895,148 @@ export default function TransactionForm({
               </div>
             )}
 
-            {/* Kategori Transaksi */}
-            <div ref={categoryDropdownRef} className="relative">
-              <label
-                htmlFor="transaction-category-button"
-                className="mb-1.5 block text-xs font-bold text-[var(--tx-text-secondary)]"
-              >
-                {copy.categoryLabel}
-              </label>
-
-              <button
-                id="transaction-category-button"
-                type="button"
-                onClick={() => setCategoryMenuOpen((prev) => !prev)}
-                aria-haspopup="listbox"
-                aria-expanded={categoryMenuOpen}
-                aria-invalid={Boolean(errors.category)}
-                className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl border bg-[var(--tx-input-bg)] px-3 py-2 text-left text-xs font-semibold text-[var(--tx-text-primary)] transition-colors hover:bg-[var(--tx-card-bg)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] sm:text-[13px] ${
-                  errors.category
-                    ? 'border-[var(--tx-danger-text)]'
-                    : 'border-[var(--tx-border)]'
-                }`}
-              >
-                <span className="flex min-w-0 items-center gap-2">
+            {/* Kategori Transaksi: Penjualan disatukan ke 'Penjualan Produk', Pengeluaran pakai dropdown */}
+            {formData.type === 'income' ? (
+              <div>
+                <span className="mb-1.5 block text-xs font-bold text-[var(--tx-text-secondary)]">
+                  {copy.categoryLabel}
+                </span>
+                <div className="flex min-h-[44px] w-full items-center gap-2 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-surface-secondary)] px-3 py-2 text-xs font-bold text-[var(--tx-text-primary)] sm:text-[13px]">
                   <SelectedCategoryIcon
                     aria-hidden="true"
                     className="h-4 w-4 shrink-0 text-[var(--tx-primary-accent)]"
                   />
-                  <span className="truncate">
-                    {selectedCategory
-                      ? isId
-                        ? selectedCategory.labelId
-                        : selectedCategory.labelEn
-                      : '-'}
-                  </span>
-                </span>
-                <ChevronDown
-                  aria-hidden="true"
-                  className={`h-4 w-4 shrink-0 text-[var(--tx-text-muted)] transition-transform ${
-                    categoryMenuOpen ? 'rotate-180' : ''
-                  }`}
-                />
-              </button>
-
-              {errors.category && (
-                <p role="alert" className="mt-1 text-xs font-semibold text-[var(--tx-danger-text)]">
-                  {errors.category}
-                </p>
-              )}
-
-              {categoryMenuOpen && (
-                <div className="absolute left-0 right-0 top-[70px] z-30 rounded-2xl border border-[var(--tx-border)] bg-[var(--tx-surface-elevated)] p-2 shadow-xl">
-                  <ul
-                    role="listbox"
-                    aria-label={copy.categoryLabel}
-                    className="max-h-56 space-y-0.5 overflow-y-auto"
-                  >
-                    {categories.map((cat) => {
-                      const CatIcon =
-                        CATEGORY_ICON_REGISTRY[
-                          getCategoryIconKey(cat, formData.type)
-                        ] || CATEGORY_ICON_REGISTRY.ShoppingBag;
-                      const isSelected = cat.id === formData.category;
-                      return (
-                        <li
-                          key={cat.id}
-                          role="option"
-                          aria-selected={isSelected}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => handleCategorySelect(cat)}
-                            className={`flex min-h-[38px] w-full items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-left text-xs font-semibold transition-colors ${
-                              isSelected
-                                ? 'bg-[var(--tx-primary-light)] text-[var(--tx-primary-accent)]'
-                                : 'text-[var(--tx-text-primary)] hover:bg-[var(--tx-surface-secondary)]'
-                            }`}
-                          >
-                            <span className="flex min-w-0 items-center gap-2">
-                              <CatIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                              <span className="truncate">
-                                {isId ? cat.labelId : cat.labelEn}
-                              </span>
-                            </span>
-                            {isSelected && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-
-                  <div className="mt-2 border-t border-[var(--tx-divider)] pt-2">
-                    <div className="flex items-center gap-1.5">
-                      <input
-                        type="text"
-                        value={newCategoryName}
-                        onChange={(e) => {
-                          setNewCategoryName(e.target.value);
-                          setCategoryAddError('');
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            handleAddCustomCategorySubmit();
-                          }
-                        }}
-                        placeholder={isId ? 'Kategori baru...' : 'New category...'}
-                        aria-label={copy.addCategoryBtn}
-                        className="h-9 min-w-0 flex-1 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] px-2.5 text-xs text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] focus:border-[var(--tx-primary-accent)] focus:outline-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleAddCustomCategorySubmit}
-                        className="flex h-9 shrink-0 items-center gap-1 rounded-xl bg-[var(--tx-primary)] px-2.5 text-xs font-bold text-white hover:bg-[var(--tx-primary-hover)]"
-                      >
-                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{isId ? 'Tambah' : 'Add'}</span>
-                      </button>
-                    </div>
-                    {categoryAddError && (
-                      <p className="mt-1 text-[11px] font-semibold text-[var(--tx-danger-text)]">
-                        {categoryAddError}
-                      </p>
-                    )}
-                  </div>
+                  <span>{isId ? 'Penjualan Produk' : 'Product Sales'}</span>
                 </div>
-              )}
-            </div>
+              </div>
+            ) : (
+              <div ref={categoryDropdownRef} className="relative">
+                <label
+                  htmlFor="transaction-category-button"
+                  className="mb-1.5 block text-xs font-bold text-[var(--tx-text-secondary)]"
+                >
+                  {copy.categoryLabel}
+                </label>
+
+                <button
+                  id="transaction-category-button"
+                  type="button"
+                  onClick={() => setCategoryMenuOpen((prev) => !prev)}
+                  aria-haspopup="listbox"
+                  aria-expanded={categoryMenuOpen}
+                  aria-invalid={Boolean(errors.category)}
+                  className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl border bg-[var(--tx-input-bg)] px-3 py-2 text-left text-xs font-semibold text-[var(--tx-text-primary)] transition-colors hover:bg-[var(--tx-card-bg)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] sm:text-[13px] ${
+                    errors.category
+                      ? 'border-[var(--tx-danger-text)]'
+                      : 'border-[var(--tx-border)]'
+                  }`}
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <SelectedCategoryIcon
+                      aria-hidden="true"
+                      className="h-4 w-4 shrink-0 text-[var(--tx-primary-accent)]"
+                    />
+                    <span className="truncate">
+                      {selectedCategory
+                        ? isId
+                          ? selectedCategory.labelId
+                          : selectedCategory.labelEn
+                        : '-'}
+                    </span>
+                  </span>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={`h-4 w-4 shrink-0 text-[var(--tx-text-muted)] transition-transform ${
+                      categoryMenuOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {errors.category && (
+                  <p role="alert" className="mt-1 text-xs font-semibold text-[var(--tx-danger-text)]">
+                    {errors.category}
+                  </p>
+                )}
+
+                {categoryMenuOpen && (
+                  <div className="absolute left-0 right-0 top-[70px] z-30 rounded-2xl border border-[var(--tx-border)] bg-[var(--tx-surface-elevated)] p-2 shadow-xl">
+                    <ul
+                      role="listbox"
+                      aria-label={copy.categoryLabel}
+                      className="max-h-56 space-y-0.5 overflow-y-auto"
+                    >
+                      {categories.map((cat) => {
+                        const CatIcon =
+                          CATEGORY_ICON_REGISTRY[
+                            getCategoryIconKey(cat, formData.type)
+                          ] || CATEGORY_ICON_REGISTRY.ShoppingBag;
+                        const isSelected = cat.id === formData.category;
+                        return (
+                          <li
+                            key={cat.id}
+                            role="option"
+                            aria-selected={isSelected}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => handleCategorySelect(cat)}
+                              className={`flex min-h-[38px] w-full items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-left text-xs font-semibold transition-colors ${
+                                isSelected
+                                  ? 'bg-[var(--tx-primary-light)] text-[var(--tx-primary-accent)]'
+                                  : 'text-[var(--tx-text-primary)] hover:bg-[var(--tx-surface-secondary)]'
+                              }`}
+                            >
+                              <span className="flex min-w-0 items-center gap-2">
+                                <CatIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                <span className="truncate">
+                                  {isId ? cat.labelId : cat.labelEn}
+                                </span>
+                              </span>
+                              {isSelected && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+
+                    <div className="mt-2 border-t border-[var(--tx-divider)] pt-2">
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={newCategoryName}
+                          onChange={(e) => {
+                            setNewCategoryName(e.target.value);
+                            setCategoryAddError('');
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleAddCustomCategorySubmit();
+                            }
+                          }}
+                          placeholder={isId ? 'Kategori baru...' : 'New category...'}
+                          aria-label={copy.addCategoryBtn}
+                          className="h-9 min-w-0 flex-1 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] px-2.5 text-xs text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] focus:border-[var(--tx-primary-accent)] focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleAddCustomCategorySubmit}
+                          className="flex h-9 shrink-0 items-center gap-1 rounded-xl bg-[var(--tx-primary)] px-2.5 text-xs font-bold text-white hover:bg-[var(--tx-primary-hover)]"
+                        >
+                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{isId ? 'Tambah' : 'Add'}</span>
+                        </button>
+                      </div>
+                      {categoryAddError && (
+                        <p className="mt-1 text-[11px] font-semibold text-[var(--tx-danger-text)]">
+                          {categoryAddError}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
@@ -1991,8 +2362,31 @@ export default function TransactionForm({
             </button>
           </div>
         </div>
+        </>
+        )}
         </div>
       </div>
+
+      {onCreateSeller && (
+        <SellerFormModal
+          open={addSellerModalOpen}
+          seller={null}
+          onSubmit={async (sellerPayload) => {
+            const created = await onCreateSeller(sellerPayload, lang);
+            if (created) {
+              onChangeFormData({
+                category: 'Pengeluaran Seller',
+                sellerId: created.id,
+                sellerName: created.name,
+              });
+              clearFieldError('sellerId');
+            }
+            return created;
+          }}
+          onClose={() => setAddSellerModalOpen(false)}
+          lang={lang}
+        />
+      )}
     </form>
   );
 }

@@ -1,20 +1,9 @@
-import { PERIOD_HISTORICAL_BENCHMARKS } from '../constants/financialData';
+import { PERIOD_HISTORICAL_BENCHMARKS } from '../constants/financialData.js';
 import {
   getPeriodBounds,
   getTransactionTimestampMs,
-} from './transactionFilters';
-import { getWibDateParts } from './transactionValidation';
-import { calculateRecipeHpp } from './inventoryCalculations';
-
-const MONTHS_SHORT_ID = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-  'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
-];
-
-const MONTHS_SHORT_EN = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-];
+} from './transactionFilters.js';
+import { getWibDateParts } from './transactionValidation.js';
 
 function pad2(num) {
   return String(num).padStart(2, '0');
@@ -60,33 +49,20 @@ export function getFinancialPeriodBounds(
 export function getFinancialPeriodOptions(lang = 'ID', referenceDate = new Date()) {
   const isId = lang === 'ID';
   const parts = getWibDateParts(referenceDate);
-  const year = Number.parseInt(parts.year, 10);
+  const year = Number.parseInt(parts.year, 10) || 2026;
   const month = Number.parseInt(parts.month, 10);
-  const prevMonth = month === 1 ? 12 : month - 1;
-  const prevYear = month === 1 ? year - 1 : year;
-  const quarterNum = Math.floor((month - 1) / 3) + 1;
-  const monthNames = isId ? MONTHS_SHORT_ID : MONTHS_SHORT_EN;
-
-  const curMonthLabel = `${monthNames[month - 1]} ${year}`;
-  const prevMonthLabel = `${monthNames[prevMonth - 1]} ${prevYear}`;
-  const uniqueYears = Array.from(new Set([year, 2026, 2025])).sort((a, b) => b - a);
-  const yearOptions = uniqueYears.map((yr) => ({
-    id: `year_${yr}`,
-    label: isId ? `Tahun ${yr}` : `Year ${yr}`,
-    shortLabel: `${yr}`,
-    comparisonLabel: `vs ${yr - 1}`,
-    periodCode: `${yr}`,
-  }));
+  const monthNamesId = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  const monthNamesEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const monthShort = (isId ? monthNamesId : monthNamesEn)[Math.max(0, month - 1)] || 'Des';
 
   return [
     {
       id: 'all',
-      label: isId ? 'Semua Periode' : 'All Periods',
+      label: isId ? 'Semua' : 'All',
       shortLabel: isId ? 'Semua' : 'All',
       comparisonLabel: isId ? 'seluruh histori' : 'full history',
-      periodCode: '2025-2026',
+      periodCode: `ALL-${year}`,
     },
-    ...yearOptions,
     {
       id: 'today',
       label: isId ? 'Hari Ini' : 'Today',
@@ -95,44 +71,23 @@ export function getFinancialPeriodOptions(lang = 'ID', referenceDate = new Date(
       periodCode: `${year}-${pad2(month)}-${parts.day}`,
     },
     {
-      id: '7d',
-      label: isId ? '7 Hari Terakhir' : 'Last 7 Days',
-      shortLabel: isId ? '7 Hari' : '7 Days',
-      comparisonLabel: isId ? 'vs 7 hari lalu' : 'vs prior 7d',
-      periodCode: `${year}-${pad2(month)}-7D`,
-    },
-    {
-      id: '30d',
-      label: isId ? '30 Hari Terakhir' : 'Last 30 Days',
-      shortLabel: isId ? '30 Hari' : '30 Days',
-      comparisonLabel: isId ? 'vs 30 hari lalu' : 'vs prior 30d',
-      periodCode: `${year}-${pad2(month)}-30D`,
-    },
-    {
       id: 'month',
-      label: isId ? `Bulan Ini (${curMonthLabel})` : `This Month (${curMonthLabel})`,
-      shortLabel: isId ? 'Bulan Ini' : 'This Month',
+      label: `${monthShort} ${year}`,
+      shortLabel: `${monthShort} ${year}`,
       comparisonLabel: isId ? 'vs bln lalu' : 'vs last mo',
       periodCode: `${year}-${pad2(month)}`,
     },
     {
-      id: 'last_month',
-      label: isId ? `Bulan Lalu (${prevMonthLabel})` : `Last Month (${prevMonthLabel})`,
-      shortLabel: prevMonthLabel,
-      comparisonLabel: isId ? 'vs 2 bln lalu' : 'vs prior mo',
-      periodCode: `${prevYear}-${pad2(prevMonth)}`,
-    },
-    {
-      id: 'quarter',
-      label: isId ? `Triwulan Ini (Q${quarterNum} ${year})` : `This Quarter (Q${quarterNum} ${year})`,
-      shortLabel: `Q${quarterNum} ${year}`,
-      comparisonLabel: isId ? 'vs kuartal lalu' : 'vs last qtr',
-      periodCode: `${year}-Q${quarterNum}`,
+      id: 'year',
+      label: `${year}`,
+      shortLabel: `${year}`,
+      comparisonLabel: `vs ${year - 1}`,
+      periodCode: `${year}`,
     },
     {
       id: 'custom',
-      label: isId ? 'Rentang Kustom' : 'Custom Range',
-      shortLabel: isId ? 'Kustom' : 'Custom',
+      label: isId ? 'Atur' : 'Range',
+      shortLabel: isId ? 'Atur' : 'Range',
       comparisonLabel: isId ? 'vs periode lalu' : 'vs prior period',
       periodCode: `${year}-${pad2(month)}-CUSTOM`,
     },
@@ -154,9 +109,9 @@ function resolveAccountIdForLiveTransaction(trx) {
   if (!trx) return null;
   if (trx.type === 'income') {
     if (
-      trx.channel === 'Shopee' ||
       trx.channel === 'WhatsApp' ||
-      trx.paymentMethod === 'ShopeePay/Transfer Shopee' ||
+      trx.paymentMethod === 'QRIS' ||
+      trx.paymentMethod === 'Transfer' ||
       trx.category === 'package_sales' ||
       trx.category === 'online_sales'
     ) {
@@ -205,48 +160,7 @@ export function calculateProfitLossStatement({
   customStartDate = '',
   customEndDate = '',
   referenceDate = new Date(),
-  isEmptySimulation = false,
 }) {
-  if (isEmptySimulation) {
-    return {
-      accounts: [],
-      summary: {
-        grossRevenue: 0,
-        discountsAndReturns: 0,
-        netRevenue: 0,
-        posRevenue: 0,
-        onlineRevenue: 0,
-        completedOrdersCount: 0,
-        voidedTransactionsCount: 0,
-        totalCogs: 0,
-        inventoryPurchasesTotal: 0,
-        unusedStockValue: 0,
-        grossProfit: 0,
-        grossMarginPct: 0,
-        totalOpex: 0,
-        opexBreakdown: {
-          payroll: 0,
-          utilities: 0,
-          rent: 0,
-          transport: 0,
-          maintenance: 0,
-          marketing: 0,
-          admin: 0,
-          supplies: 0,
-          other: 0,
-        },
-        totalCogsAndOpex: 0,
-        costToRevenueRatioPct: 0,
-        operatingProfitBeforeTax: 0,
-        operatingMarginPct: 0,
-        netProfitAfterTax: 0,
-        netProfitMarginPct: 0,
-        shuAllocationsTotal: 0,
-        revenueDeltaPct: null,
-      },
-    };
-  }
-
   const bounds = getFinancialPeriodBounds(period, customStartDate, customEndDate, referenceDate);
   const scale = getScaleForPeriod(period, customStartDate, customEndDate, referenceDate);
   const isExactBaseMonth = period === 'month' || period === '30d';
@@ -263,6 +177,7 @@ export function calculateProfitLossStatement({
   let voidedAmount = 0;
 
   for (const trx of scopedTransactions) {
+    if (trx.status === 'draft') continue;
     if (trx.status === 'cancelled') {
       voidedCount += 1;
       voidedAmount += Math.max(0, Math.round(Number(trx.amount) || 0));
@@ -382,7 +297,7 @@ export function calculateProfitLossStatement({
       ratioSuffixEn = `${ratioPct.toFixed(1)}% of COGS`;
     } else if (acc.categoryGroup === 'opex') {
       ratioPct = safePercent(finalAmount, netRevenue, 1);
-      ratioSuffixId = `${ratioPct.toFixed(1).replace('.', ',')}% dr Omzet`;
+      ratioSuffixId = `${ratioPct.toFixed(1).replace('.', ',')}% dr Pendapatan`;
       ratioSuffixEn = `${ratioPct.toFixed(1)}% of Rev`;
     } else if (acc.id === 'ACC-017') {
       finalAmount = shuReserveAmount + (accountAmountDeltas['ACC-017'] || 0);
@@ -455,32 +370,21 @@ export function calculateProfitLossStatement({
 
 export function buildCogsProductBreakdown({
   products = [],
-  recipes = [],
-  inventoryItems = [],
   periodScale = 1,
 }) {
-  const invMap = Object.fromEntries(inventoryItems.map((item) => [item.id, item]));
-  const recipeByProduct = Object.fromEntries(recipes.map((r) => [r.productId, r]));
-
   return products
     .filter((p) => p.isActive !== false)
     .slice(0, 12)
     .map((product) => {
-      const recipe = recipeByProduct[product.id];
-      const unitCogs = recipe ? calculateRecipeHpp(recipe, invMap) : Number(product.hpp) || 0;
+      const unitCost = Math.max(0, Number(product.hpp) || 0);
       const unitsSold = Math.max(1, Math.round((Number(product.monthlySold) || 0) * periodScale));
-      const totalCogs = unitCogs * unitsSold;
-      const ingredientNames = recipe?.ingredients?.length
-        ? recipe.ingredients.map((i) => i.displayName).join(', ')
-        : 'Resep standar dapur';
+      const totalCogs = unitCost * unitsSold;
 
       return {
         productId: product.id,
         productName: product.name,
-        recipeName: recipe?.name || product.name,
-        ingredientsSummary: ingredientNames,
-        usageQuantityLabel: `${unitsSold} ${recipe?.yieldUnit || 'Porsi'}`,
-        unitCost: unitCogs,
+        usageQuantityLabel: `${unitsSold} ${product.unit || 'pcs'}`,
+        unitCost,
         unitsSold,
         totalCogs,
         sellingPrice: product.sellingPrice,

@@ -2,14 +2,17 @@ import {
   formatSupabaseError,
   requireSupabaseClient,
   supabase,
+  translateErrorMessage,
 } from './supabaseClient';
 import {
   mapAuditLogFromDb,
+  mapCustomerFromDb,
   mapInventoryItemFromDb,
   mapNotificationFromDb,
   mapProductFromDb,
   mapRecipeFromDb,
   mapRoleFromDb,
+  mapSellerFromDb,
   mapStockMovementFromDb,
   mapStoreSettingsFromDb,
   mapSupportTicketFromDb,
@@ -46,6 +49,8 @@ function createInitialDbState() {
         : {},
     accessAuditLogs: [],
     products: Array.isArray(cached?.products) ? cached.products : [],
+    customers: Array.isArray(cached?.customers) ? cached.customers : [],
+    sellers: Array.isArray(cached?.sellers) ? cached.sellers : [],
     inventoryItems: Array.isArray(cached?.inventoryItems)
       ? cached.inventoryItems
       : [],
@@ -60,7 +65,7 @@ function createInitialDbState() {
     transactions: Array.isArray(cached?.recentTransactions)
       ? cached.recentTransactions
       : [],
-    cashRegisterShift: cached?.cashRegisterShift || null,
+    draftTransactions: [],
     financialAdjustments: Array.isArray(cached?.financialAdjustments)
       ? cached.financialAdjustments
       : [],
@@ -82,6 +87,7 @@ export async function fetchRecentTransactionsFromSupabase(client, limit = 50) {
   const res = await client
     .from('transactions')
     .select('*')
+    .neq('status', 'draft')
     .order('transaction_date', { ascending: false })
     .order('id', { ascending: false })
     .limit(limit);
@@ -98,6 +104,7 @@ export async function fetchAllTransactionsFromSupabase(client) {
   const firstRes = await client
     .from('transactions')
     .select('*', { count: 'exact' })
+    .neq('status', 'draft')
     .order('transaction_date', { ascending: false })
     .order('id', { ascending: false })
     .range(0, pageSize - 1);
@@ -116,6 +123,7 @@ export async function fetchAllTransactionsFromSupabase(client) {
         client
           .from('transactions')
           .select('*')
+          .neq('status', 'draft')
           .order('transaction_date', { ascending: false })
           .order('id', { ascending: false })
           .range(from, Math.min(totalCount - 1, from + pageSize - 1)),
@@ -335,7 +343,6 @@ export async function hydrateWorkspaceData({
         movementsRes,
         trxCatsRes,
         trxRes,
-        shiftStateRes,
         adjRes,
         accOverrideRes,
         ticketsRes,
@@ -346,6 +353,8 @@ export async function hydrateWorkspaceData({
         profilesRes,
         accessAuditRes,
         monthlySummaryRes,
+        customersRes,
+        sellersRes,
       ] = await withSyncTimeout(
         Promise.all([
           client.from('store_settings').select('*').eq('id', 1).maybeSingle(),
@@ -375,7 +384,6 @@ export async function hydrateWorkspaceData({
           includeAllTransactions
             ? fetchAllTransactionsFromSupabase(client)
             : fetchRecentTransactionsFromSupabase(client, 10),
-          client.from('cash_register_shifts').select('*').limit(1).maybeSingle(),
           client
             .from('financial_adjustments')
             .select('*')
@@ -435,6 +443,16 @@ export async function hydrateWorkspaceData({
             .select('*')
             .order('periode', { ascending: true })
             .then((res) => (res.error ? { data: [], error: null } : res)),
+          client
+            .from('customers')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .then((res) => (res.error ? { data: [], error: null } : res)),
+          client
+            .from('sellers')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .then((res) => (res.error ? { data: [], error: null } : res)),
         ]),
         8000,
         'memuat data workspace',
@@ -485,6 +503,8 @@ export async function hydrateWorkspaceData({
       dbState.rolePermissionsMatrix = matrix;
 
       dbState.products = (productsRes.data || []).map(mapProductFromDb);
+      dbState.customers = (customersRes?.data || []).map(mapCustomerFromDb);
+      dbState.sellers = (sellersRes?.data || []).map(mapSellerFromDb);
       dbState.inventoryItems = (inventoryRes.data || []).map(mapInventoryItemFromDb);
       dbState.inventoryCustomCategories = (invCatsRes.data || []).map((row) => ({
         id: row.id,
@@ -505,24 +525,11 @@ export async function hydrateWorkspaceData({
         icon: row.icon || 'Tag',
         isCustom: row.is_custom !== false,
       }));
-      dbState.transactions = (trxRes.data || []).map(mapTransactionFromDb);
-
-      const sr = shiftStateRes.data;
-      dbState.cashRegisterShift = sr
-        ? {
-            id: sr.id ?? 1,
-            openingCashBalance:
-              sr.opening_cash_balance != null
-                ? Number(sr.opening_cash_balance)
-                : null,
-            includePriorBaseline: sr.include_prior_baseline !== false,
-            drawerCode: sr.drawer_code || 'Laci #01',
-            openedAt: sr.opened_at || null,
-            openingNote: sr.opening_note || '',
-            history: Array.isArray(sr.history) ? sr.history : [],
-            updatedAt: sr.updated_at,
-          }
-        : null;
+      const mappedAllTrx = (trxRes.data || []).map(mapTransactionFromDb);
+      dbState.transactions = mappedAllTrx.filter((t) => t.status !== 'draft');
+      if (mappedAllTrx.some((t) => t.status === 'draft')) {
+        dbState.draftTransactions = mappedAllTrx.filter((t) => t.status === 'draft');
+      }
 
       dbState.financialAdjustments = (adjRes.data || []).map((row) => ({
         id: row.id,
@@ -602,7 +609,10 @@ export async function hydrateWorkspaceData({
       emitDataSync(force ? 'all' : 'bootstrap');
       return dbState;
     } catch (err) {
-      dbState.lastError = err?.message || 'Gagal memuat data workspace.';
+      dbState.lastError = translateErrorMessage(err, {
+        fallback: 'Gagal memuat data workspace.',
+        context: 'Workspace Hydration',
+      });
       throw err;
     } finally {
       dbState.hydrating = false;

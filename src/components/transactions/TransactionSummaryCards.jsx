@@ -1,10 +1,5 @@
 import React from 'react';
-import {
-  ArrowDownLeft,
-  ArrowUpRight,
-  BookOpen,
-  Wallet,
-} from 'lucide-react';
+import { BookOpen, ReceiptText, Wallet } from 'lucide-react';
 import KpiCard from '../ui/KpiCard';
 import { formatRupiah } from '../../utils/currency';
 
@@ -14,23 +9,10 @@ function formatNumber(value, lang = 'ID') {
   );
 }
 
-function formatPercent(value, lang = 'ID') {
-  return new Intl.NumberFormat(lang === 'ID' ? 'id-ID' : 'en-US', {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  }).format(Number(value) || 0);
-}
-
-function formatSurplusCurrency(value) {
-  const numeric = Math.round(Number(value) || 0);
-  if (numeric < 0) {
-    return `-${formatRupiah(Math.abs(numeric))}`;
-  }
-  return formatRupiah(numeric);
-}
-
 export default function TransactionSummaryCards({
   kpis,
+  periodShortLabel,
+  periodLabel,
   lang,
   copy,
 }) {
@@ -40,46 +22,20 @@ export default function TransactionSummaryCards({
   const expenseCount = Number(kpis.expenseCount ?? 0) || 0;
   const incomeTotal = Number(kpis.incomeTotal ?? kpis.totalIncome ?? 0) || 0;
   const expenseTotal = Number(kpis.expenseTotal ?? kpis.totalExpense ?? 0) || 0;
-  const netSurplus =
-    Number(kpis.netSurplus ?? kpis.netCashFlow ?? incomeTotal - expenseTotal) || 0;
   const avgIncome =
     kpis.avgIncome != null
       ? Math.round(Number(kpis.avgIncome) || 0)
       : incomeCount > 0
         ? Math.round(incomeTotal / incomeCount)
         : 0;
-  const expenseRatioPct =
-    kpis.expenseRatioPct != null
-      ? Number(kpis.expenseRatioPct) || 0
-      : incomeTotal > 0
-        ? Math.round((expenseTotal / incomeTotal) * 1000) / 10
-        : 0;
-  const marginPercent =
-    kpis.marginPercent != null
-      ? Number(kpis.marginPercent) || 0
-      : incomeTotal > 0
-        ? Math.round((netSurplus / incomeTotal) * 1000) / 10
-        : 0;
 
-  const formattedMargin = formatPercent(incomeTotal > 0 ? marginPercent : 0, lang);
-  const formattedExpenseRatio = formatPercent(
-    incomeTotal > 0 ? expenseRatioPct : 0,
-    lang,
-  );
-
-  const surplusBadge =
-    netSurplus < 0
-      ? { label: isId ? 'Defisit' : 'Deficit', tone: 'negative' }
-      : incomeTotal === 0
-        ? { label: isId ? 'Netral' : 'Neutral', tone: 'neutral' }
-        : marginPercent < 20
-          ? { label: isId ? 'Perlu Pantau' : 'Watch Margin', tone: 'warning' }
-          : { label: isId ? 'Aman' : 'Healthy', tone: 'positive' };
+  const activePeriodText =
+    periodLabel || periodShortLabel || (isId ? 'Semua' : 'All');
 
   return (
     <section
-      aria-label={isId ? 'Ringkasan Finansial Transaksi' : 'Transaction Financial Summary'}
-      className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+      aria-label={isId ? 'Ringkasan Transaksi' : 'Transaction Summary'}
+      className="grid grid-cols-1 gap-4 md:grid-cols-3"
     >
       <KpiCard
         label={copy.kpiTotalTitle}
@@ -87,19 +43,13 @@ export default function TransactionSummaryCards({
         iconTone="primary"
         value={formatNumber(activeCount, lang)}
         valueSuffix={copy.transactionsUnit}
-        footerText={
-          isId
-            ? `${formatNumber(incomeCount, lang)} pemasukan • ${formatNumber(expenseCount, lang)} pengeluaran`
-            : `${formatNumber(incomeCount, lang)} income • ${formatNumber(expenseCount, lang)} expense`
-        }
+        footerText={activePeriodText}
       />
 
       <KpiCard
         label={copy.kpiIncomeTitle}
-        icon={ArrowDownLeft}
-        iconTone="positive"
-        valuePrefix="+"
-        valuePrefixTone="positive"
+        icon={Wallet}
+        iconTone="primary"
         value={formatRupiah(incomeTotal)}
         footerText={
           isId
@@ -109,26 +59,16 @@ export default function TransactionSummaryCards({
       />
 
       <KpiCard
-        label={copy.kpiExpenseTitle}
-        icon={ArrowUpRight}
-        iconTone="negative"
-        valuePrefix="-"
-        valuePrefixTone="negative"
+        label={copy.kpiExpenseTitle || (isId ? 'Total Pengeluaran' : 'Total Expenses')}
+        icon={ReceiptText}
+        iconTone={expenseTotal > 0 ? 'negative' : 'muted'}
         value={formatRupiah(expenseTotal)}
-        badgeText={`${formattedExpenseRatio}%`}
-        badgeTone={expenseRatioPct >= 80 ? 'warning' : 'neutral'}
-        footerText={isId ? 'dari arus masuk' : 'of cash inflow'}
-      />
-
-      <KpiCard
-        label={copy.kpiSurplusTitle}
-        icon={Wallet}
-        iconTone={netSurplus < 0 ? 'negative' : 'primary'}
-        value={formatSurplusCurrency(netSurplus)}
-        valueTone={netSurplus < 0 ? 'negative' : 'default'}
-        badgeText={surplusBadge.label}
-        badgeTone={surplusBadge.tone}
-        footerText={`Margin ${formattedMargin}%`}
+        valueTone={expenseTotal > 0 ? 'negative' : 'default'}
+        footerText={
+          isId
+            ? `${formatNumber(expenseCount, lang)} transaksi • ${activePeriodText}`
+            : `${formatNumber(expenseCount, lang)} transactions • ${activePeriodText}`
+        }
       />
     </section>
   );

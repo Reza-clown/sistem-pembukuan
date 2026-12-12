@@ -196,7 +196,7 @@ export default function HeroPanel({ lang }) {
                 <small>PumpkinutFood • Shift Pagi</small>
               </div>
               <div className="login-kpi-box">
-                <small>TOTAL OMZET BERSIH</small>
+                <small>TOTAL PENDAPATAN</small>
                 <strong>{slide.revenue}</strong>
                 <svg className="login-sparkline" viewBox="0 0 70 28">
                   <path d="M2 24 C14 22 18 8 30 14 S48 18 68 4" />

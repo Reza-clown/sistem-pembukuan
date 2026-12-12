@@ -25,14 +25,6 @@ const AVATAR_STYLES = {
   slate: 'border border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]',
 };
 
-const TAG_STYLES = {
-  income: 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]',
-  revenue: 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]',
-  expense: 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]',
-  cogs: 'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]',
-  opex: 'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]',
-};
-
 function getPageNumbers(currentPage, totalPages) {
   if (totalPages <= 1) return [1];
   if (totalPages <= 5) {
@@ -48,65 +40,54 @@ function getPageNumbers(currentPage, totalPages) {
   return pages;
 }
 
-function ProfitLossStatementView({ summary, onReturnToLedger, lang }) {
+function ProfitLossStatementView({
+  summary,
+  expenseAccounts = [],
+  onReturnToLedger,
+  lang,
+}) {
   const isId = lang === 'ID';
   const fmtPct = (n, d = 1) =>
     new Intl.NumberFormat(isId ? 'id-ID' : 'en-US', {
       minimumFractionDigits: d,
       maximumFractionDigits: d,
-    }).format(Number(n) || 0);
+    }).format(Number.isFinite(Number(n)) ? Number(n) : 0);
+
+  const netRevenue = Number(summary.netRevenue) || 0;
+  const totalExpense = Number(summary.totalOpex ?? 0) || 0;
+  const profit = netRevenue - totalExpense;
+  const expenseRatioPct =
+    netRevenue > 0 ? Math.round((totalExpense / netRevenue) * 1000) / 10 : 0;
+  const profitMarginPct =
+    netRevenue > 0 ? Math.round((profit / netRevenue) * 1000) / 10 : 0;
+  const isProfitPositive = profit >= 0;
 
   const lines = [
     {
-      step: 'A',
-      label: isId ? 'Total Pendapatan Kotor Penjualan' : 'Gross Sales Revenue',
-      value: summary.grossRevenue,
-      isIncome: true,
-      note: isId ? 'Penjualan kasir & online' : 'POS & online orders',
-    },
-    {
-      step: 'B',
-      label: isId ? 'Diskon, Retur & Pembatalan (Void)' : 'Discounts, Returns & Voids',
-      value: -summary.discountsAndReturns,
-      isIncome: false,
-      note: `${summary.voidedTransactionsCount} ${isId ? 'transaksi dibatalkan' : 'voided entries'}`,
-    },
-    {
-      step: 'C',
-      label: isId ? 'Pendapatan Bersih (Net Sales)' : 'Net Revenue',
-      value: summary.netRevenue,
+      step: '1',
+      label: isId ? 'Total Pendapatan' : 'Total Revenue',
+      value: netRevenue,
       isSubtotal: true,
-      note: `${summary.completedOrdersCount} ${isId ? 'pesanan lunas' : 'completed orders'}`,
-    },
-    {
-      step: 'D',
-      label: isId ? 'Harga Pokok Penjualan (HPP Produksi Terpakai)' : 'Cost of Goods Sold (Used COGS)',
-      value: -summary.totalCogs,
-      isIncome: false,
       note: isId
-        ? `Stok belum terpakai (${formatRupiah(summary.unusedStockValue, true)}) tetap di persediaan`
-        : `Unused stock (${formatRupiah(summary.unusedStockValue, true)}) stays in inventory`,
+        ? `${summary.completedOrdersCount || 0} transaksi selesai`
+        : `${summary.completedOrdersCount || 0} completed transactions`,
     },
     {
-      step: 'E',
-      label: isId ? 'Laba Kotor (Gross Profit)' : 'Gross Profit',
-      value: summary.grossProfit,
+      step: '2',
+      label: isId ? 'Pengeluaran' : 'Expenses',
+      value: -totalExpense,
+      isExpense: true,
+      note: isId
+        ? `${summary.expenseOrdersCount || 0} transaksi (${fmtPct(expenseRatioPct, 1)}% dari pendapatan)`
+        : `${summary.expenseOrdersCount || 0} entries (${fmtPct(expenseRatioPct, 1)}% of revenue)`,
+    },
+    {
+      step: '3',
+      label: 'Profit',
+      value: profit,
       isHighlight: true,
-      note: `Gross Margin ${fmtPct(summary.grossMarginPct, 1)}%`,
-    },
-    {
-      step: 'F',
-      label: isId ? 'Total Beban Operasional Toko' : 'Total Store Operating Expenses',
-      value: -summary.totalOpex,
-      isIncome: false,
-      note: isId ? 'Upah karyawan, listrik & gas, ongkir, dll.' : 'Payroll, utilities, shipping, and other OPEX',
-    },
-    {
-      step: 'G',
-      label: isId ? 'Laba Bersih Toko' : 'Store Net Profit',
-      value: summary.netProfitAfterTax,
-      isHighlight: true,
-      note: `Net Profit Margin ${fmtPct(summary.netProfitMarginPct, 2)}%`,
+      isProfitPositive,
+      note: `Margin ${fmtPct(profitMarginPct, 1)}%`,
     },
   ];
 
@@ -115,12 +96,12 @@ function ProfitLossStatementView({ summary, onReturnToLedger, lang }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-extrabold text-[var(--app-text-primary)]">
-            {isId ? 'Laporan Laba Rugi Terstruktur (Profit & Loss)' : 'Structured Profit & Loss Statement'}
+            {isId ? 'Ringkasan Profit' : 'Profit Summary'}
           </h3>
           <p className="text-xs text-[var(--app-text-secondary)]">
             {isId
-              ? 'Dihitung dari pendapatan terverifikasi, pemakaian aktual bahan resep (HPP), dan beban operasional.'
-              : 'Computed from verified revenue, actual recipe COGS consumption, and operating expenses.'}
+              ? 'Total Pendapatan dikurangi Pengeluaran (otomatis).'
+              : 'Total Revenue minus Expenses (automatic).'}
           </p>
         </div>
         <button
@@ -128,47 +109,72 @@ function ProfitLossStatementView({ summary, onReturnToLedger, lang }) {
           onClick={onReturnToLedger}
           className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 py-1.5 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-card-bg)]"
         >
-          {isId ? 'Kembali ke Tabel Pos Keuangan' : 'Back to Accounts Table'}
+          {isId ? 'Kembali ke Tabel' : 'Back to Table'}
         </button>
       </div>
 
       <div className="divide-y divide-[var(--app-divider)] rounded-2xl border border-[var(--app-border)]">
         {lines.map((row) => (
-          <div
-            key={row.step}
-            className={`flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between ${
-              row.isHighlight
-                ? 'bg-[var(--app-success-bg)]'
-                : row.isSubtotal
-                  ? 'bg-[var(--app-surface-secondary)]'
-                  : ''
-            }`}
-          >
-            <div>
-              <p
-                className={`text-xs ${
-                  row.isHighlight || row.isSubtotal
-                    ? 'font-extrabold text-[var(--app-text-primary)]'
-                    : 'font-semibold text-[var(--app-text-primary)]'
-                }`}
-              >
-                {row.step}. {row.label}
-              </p>
-              <p className="text-[11px] text-[var(--app-text-secondary)]">{row.note}</p>
-            </div>
-            <span
-              className={`text-sm font-extrabold tabular-nums ${
-                row.value < 0
-                  ? 'text-[var(--app-danger-text)]'
-                  : row.isHighlight
-                    ? 'text-[var(--app-success-text)]'
-                    : 'text-[var(--app-text-primary)]'
+          <div key={row.step}>
+            <div
+              className={`flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between ${
+                row.isHighlight
+                  ? row.isProfitPositive
+                    ? 'bg-[var(--app-success-bg)]'
+                    : 'bg-[var(--app-danger-bg)]'
+                  : row.isSubtotal
+                    ? 'bg-[var(--app-surface-secondary)]'
+                    : ''
               }`}
             >
-              {row.value < 0
-                ? `-${formatRupiah(Math.abs(row.value), true)}`
-                : `${row.value > 0 && row.isHighlight ? '+' : ''}${formatRupiah(row.value, true)}`}
-            </span>
+              <div>
+                <p
+                  className={`text-xs ${
+                    row.isHighlight || row.isSubtotal
+                      ? 'font-extrabold text-[var(--app-text-primary)]'
+                      : 'font-semibold text-[var(--app-text-primary)]'
+                  }`}
+                >
+                  {row.step}. {row.label}
+                </p>
+                <p className="text-[11px] text-[var(--app-text-secondary)]">{row.note}</p>
+              </div>
+              <span
+                className={`text-sm font-extrabold tabular-nums ${
+                  row.value < 0
+                    ? 'text-[var(--app-danger-text)]'
+                    : row.isHighlight
+                      ? row.isProfitPositive
+                        ? 'text-[var(--app-success-text)]'
+                        : 'text-[var(--app-danger-text)]'
+                      : 'text-[var(--app-text-primary)]'
+                }`}
+              >
+                {row.value < 0
+                  ? `-${formatRupiah(Math.abs(row.value), true)}`
+                  : `${row.value > 0 && row.isHighlight ? '+' : ''}${formatRupiah(row.value, true)}`}
+              </span>
+            </div>
+
+            {row.isExpense && expenseAccounts.length > 0 && (
+              <div className="border-t border-[var(--app-divider)] bg-[var(--app-surface-secondary)]/50 px-4 py-2.5">
+                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+                  {expenseAccounts.map((acc) => (
+                    <div
+                      key={acc.id}
+                      className="flex items-center justify-between gap-2 rounded-lg bg-[var(--app-card-bg)] px-2.5 py-1.5 text-[11px]"
+                    >
+                      <span className="truncate font-medium text-[var(--app-text-secondary)]">
+                        {isId ? acc.nameId : acc.nameEn}
+                      </span>
+                      <span className="shrink-0 font-bold text-[var(--app-danger-text)] tabular-nums">
+                        {formatRupiah(acc.amount, true)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         ))}
       </div>
@@ -176,276 +182,18 @@ function ProfitLossStatementView({ summary, onReturnToLedger, lang }) {
   );
 }
 
-function CashFlowStatementView({ cashFlow, onReturnToLedger, lang }) {
-  const isId = lang === 'ID';
-  const cf = cashFlow;
-  const maxBar = Math.max(
-    1,
-    ...(cf.weeklyTrend || []).map((w) => Math.max(w.inflow, w.outflow)),
-  );
-
-  return (
-    <div className="p-5 space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 className="text-sm font-extrabold text-[var(--app-text-primary)]">
-            {isId ? 'Laporan Arus Kas (Cash Flow Statement)' : 'Cash Flow Statement'}
-          </h3>
-          <p className="text-xs text-[var(--app-text-secondary)]">
-            {isId
-              ? 'Terpisah dari laba akrual: menunjukkan pergerakan kas nyata di laci kasir dan rekening bank.'
-              : 'Separated from accrual profit: tracks real cash movement across drawer and bank accounts.'}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={onReturnToLedger}
-          className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 py-1.5 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-card-bg)]"
-        >
-          {isId ? 'Kembali ke Rincian Pos Keuangan' : 'Back to Category Breakdown'}
-        </button>
-      </div>
-
-      {/* Top Cash Summary Grid */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3">
-          <p className="text-[10px] font-bold uppercase text-[var(--app-text-secondary)]">
-            {isId ? 'Saldo Kas Awal' : 'Opening Cash'}
-          </p>
-          <p className="mt-1 text-sm font-extrabold text-[var(--app-text-primary)] tabular-nums">
-            {formatRupiah(cf.openingCashBalance, true)}
-          </p>
-        </div>
-        <div className="rounded-xl border border-[var(--app-success-border)] bg-[var(--app-success-bg)] p-3">
-          <p className="text-[10px] font-bold uppercase text-[var(--app-success-text)]">
-            {isId ? 'Total Kas Masuk' : 'Total Inflow'}
-          </p>
-          <p className="mt-1 text-sm font-extrabold text-[var(--app-success-text)] tabular-nums">
-            +{formatRupiah(cf.totalCashInflow, true)}
-          </p>
-        </div>
-        <div className="rounded-xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] p-3">
-          <p className="text-[10px] font-bold uppercase text-[var(--app-danger-text)]">
-            {isId ? 'Total Kas Keluar' : 'Total Outflow'}
-          </p>
-          <p className="mt-1 text-sm font-extrabold text-[var(--app-danger-text)] tabular-nums">
-            -{formatRupiah(cf.totalCashOutflow, true)}
-          </p>
-        </div>
-        <div className="rounded-xl border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] p-3">
-          <p className="text-[10px] font-bold uppercase text-[var(--app-primary-accent)]">
-            {isId ? 'Saldo Kas Akhir' : 'Closing Cash'}
-          </p>
-          <p className="mt-1 text-sm font-extrabold text-[var(--app-text-primary)] tabular-nums">
-            {formatRupiah(cf.closingCashBalance, true)}
-          </p>
-        </div>
-      </div>
-
-      {/* 3 Activity Sections */}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <div className="rounded-2xl border border-[var(--app-border)] p-4">
-          <h4 className="text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]">
-            {isId ? 'A. Arus Kas Operasional' : 'A. Operating Cash Flow'}
-          </h4>
-          <dl className="mt-2.5 space-y-1.5 text-[11px] tabular-nums">
-            <div className="flex justify-between gap-2">
-              <dt className="text-[var(--app-text-secondary)]">{isId ? 'Penerimaan Penjualan' : 'Sales Received'}</dt>
-              <dd className="font-bold text-[var(--app-success-text)]">
-                +{formatRupiah(cf.operating.salesCashReceived, true)}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-[var(--app-text-secondary)]">{isId ? 'Pembelian Bahan Baku' : 'Materials Paid'}</dt>
-              <dd className="font-bold text-[var(--app-danger-text)]">
-                -{formatRupiah(cf.operating.rawMaterialPayments, true)}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-[var(--app-text-secondary)]">{isId ? 'Gaji & Insentif' : 'Payroll'}</dt>
-              <dd className="font-bold text-[var(--app-danger-text)]">
-                -{formatRupiah(cf.operating.payrollPayments, true)}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-[var(--app-text-secondary)]">{isId ? 'Biaya Operasional' : 'OPEX Paid'}</dt>
-              <dd className="font-bold text-[var(--app-danger-text)]">
-                -{formatRupiah(cf.operating.opexPayments, true)}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-2 border-t border-[var(--app-divider)] pt-1.5 font-extrabold">
-              <dt className="text-[var(--app-text-primary)]">{isId ? 'Kas Bersih Operasi' : 'Net Operating'}</dt>
-              <dd className="text-[var(--app-success-text)]">
-                +{formatRupiah(cf.operating.netOperatingCashFlow, true)}
-              </dd>
-            </div>
-          </dl>
-        </div>
-
-        <div className="rounded-2xl border border-[var(--app-border)] p-4">
-          <h4 className="text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]">
-            {isId ? 'B. Arus Kas Investasi' : 'B. Investing Cash Flow'}
-          </h4>
-          <dl className="mt-2.5 space-y-1.5 text-[11px] tabular-nums">
-            <div className="flex justify-between gap-2">
-              <dt className="text-[var(--app-text-secondary)]">{isId ? 'Pembelian Peralatan' : 'Equipment CapEx'}</dt>
-              <dd className="font-bold text-[var(--app-danger-text)]">
-                -{formatRupiah(cf.investing.equipmentPurchases, true)}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-[var(--app-text-secondary)]">{isId ? 'Renovasi Toko' : 'Store Renovation'}</dt>
-              <dd className="font-bold text-[var(--app-danger-text)]">
-                -{formatRupiah(cf.investing.outletRenovation, true)}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-2 border-t border-[var(--app-divider)] pt-1.5 font-extrabold">
-              <dt className="text-[var(--app-text-primary)]">{isId ? 'Kas Bersih Investasi' : 'Net Investing'}</dt>
-              <dd className="text-[var(--app-danger-text)]">
-                -{formatRupiah(Math.abs(cf.investing.netInvestingCashFlow), true)}
-              </dd>
-            </div>
-          </dl>
-        </div>
-
-        <div className="rounded-2xl border border-[var(--app-border)] p-4">
-          <h4 className="text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]">
-            {isId ? 'C. Arus Kas Pendanaan' : 'C. Financing Cash Flow'}
-          </h4>
-          <dl className="mt-2.5 space-y-1.5 text-[11px] tabular-nums">
-            <div className="flex justify-between gap-2">
-              <dt className="text-[var(--app-text-secondary)]">{isId ? 'Tambahan Modal Owner' : 'Owner Capital'}</dt>
-              <dd className="font-bold text-[var(--app-success-text)]">
-                +{formatRupiah(cf.financing.ownerCapitalInjection, true)}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-[var(--app-text-secondary)]">{isId ? 'Pengembalian Pinjaman' : 'Loan Repayment'}</dt>
-              <dd className="font-bold text-[var(--app-danger-text)]">
-                -{formatRupiah(cf.financing.loanRepayment, true)}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-[var(--app-text-secondary)]">{isId ? 'Penarikan Prive Owner' : 'Owner Drawings'}</dt>
-              <dd className="font-bold text-[var(--app-danger-text)]">
-                -{formatRupiah(cf.financing.ownerDrawings, true)}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-2 border-t border-[var(--app-divider)] pt-1.5 font-extrabold">
-              <dt className="text-[var(--app-text-primary)]">{isId ? 'Kas Bersih Pendanaan' : 'Net Financing'}</dt>
-              <dd
-                className={
-                  cf.financing.netFinancingCashFlow >= 0
-                    ? 'text-[var(--app-success-text)]'
-                    : 'text-[var(--app-danger-text)]'
-                }
-              >
-                {cf.financing.netFinancingCashFlow >= 0 ? '+' : '-'}
-                {formatRupiah(Math.abs(cf.financing.netFinancingCashFlow), true)}
-              </dd>
-            </div>
-          </dl>
-        </div>
-      </div>
-
-      {/* Separated Balances + Weekly Cash Visualization */}
-      <div
-        className={`grid grid-cols-1 gap-4 ${
-          (cf.weeklyTrend || []).length > 0 ? 'lg:grid-cols-2' : ''
-        }`}
-      >
-        <div className="rounded-2xl border border-[var(--app-border)] p-4">
-          <h4 className="mb-3 text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]">
-            {isId ? 'Pemisahan Saldo per Kanal Kas' : 'Separated Channel Balances'}
-          </h4>
-          <div
-            className={`grid grid-cols-1 gap-2.5 text-xs tabular-nums ${
-              (cf.channels?.shopeeBalance || 0) > 0
-                ? 'sm:grid-cols-2 xl:grid-cols-4'
-                : 'sm:grid-cols-3'
-            }`}
-          >
-            <div className="rounded-xl bg-[var(--app-surface-secondary)] p-2.5">
-              <p className="text-[10px] font-bold text-[var(--app-text-secondary)]">{isId ? 'Kas Fisik Laci' : 'Physical Cash'}</p>
-              <p className="mt-1 font-extrabold text-[var(--app-text-primary)]">
-                {formatRupiah(cf.channels.physicalDrawerCash, true)}
-              </p>
-            </div>
-            <div className="rounded-xl bg-[var(--app-surface-secondary)] p-2.5">
-              <p className="text-[10px] font-bold text-[var(--app-text-secondary)]">Rekening Bank BCA</p>
-              <p className="mt-1 font-extrabold text-[var(--app-text-primary)]">
-                {formatRupiah(cf.channels.bankBca, true)}
-              </p>
-            </div>
-            <div className="rounded-xl bg-[var(--app-surface-secondary)] p-2.5">
-              <p className="text-[10px] font-bold text-[var(--app-text-secondary)]">Rekening Bank Mandiri</p>
-              <p className="mt-1 font-extrabold text-[var(--app-text-primary)]">
-                {formatRupiah(cf.channels.bankMandiri, true)}
-              </p>
-            </div>
-            {(cf.channels?.shopeeBalance || 0) > 0 && (
-              <div className="rounded-xl bg-[var(--app-surface-secondary)] p-2.5">
-                <p className="text-[10px] font-bold text-[var(--app-text-secondary)]">
-                  ShopeePay / Transfer Shopee
-                </p>
-                <p className="mt-1 font-extrabold text-[var(--app-text-primary)]">
-                  {formatRupiah(cf.channels.shopeeBalance, true)}
-                </p>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {(cf.weeklyTrend || []).length > 0 && (
-          <div className="rounded-2xl border border-[var(--app-border)] p-4">
-            <h4 className="mb-3 text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]">
-              {isId ? 'Visualisasi Arus Kas Mingguan (Masuk vs Keluar)' : 'Weekly Cash Flow (Inflow vs Outflow)'}
-            </h4>
-            <div className="space-y-2.5">
-              {(cf.weeklyTrend || []).map((w) => (
-                <div key={w.labelId} className="space-y-1 text-[11px] tabular-nums">
-                  <div className="flex justify-between font-semibold text-[var(--app-text-secondary)]">
-                    <span>{isId ? w.labelId : w.labelEn}</span>
-                    <span>
-                      +{formatRupiah(w.inflow, false)} / -{formatRupiah(w.outflow, false)}
-                    </span>
-                  </div>
-                  <div className="flex gap-1.5">
-                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--app-surface-secondary)]">
-                      <div
-                        className="h-full rounded-full bg-[var(--chart-profit)]"
-                        style={{ width: `${Math.round((w.inflow / maxBar) * 100)}%` }}
-                      />
-                    </div>
-                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--app-surface-secondary)]">
-                      <div
-                        className="h-full rounded-full bg-[var(--app-danger)]"
-                        style={{ width: `${Math.round((w.outflow / maxBar) * 100)}%` }}
-                      />
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
 function ProfitLossTable({
   rows,
+  expenseAccounts = [],
   allAccountsCount,
   totalEntries,
   page,
   pageSize,
   totalPages,
   onChangePage,
-  activeViewMode, // 'ledger' | 'pnl_statement' | 'cash_flow'
+  activeViewMode, // 'ledger' | 'pnl_statement'
   onChangeViewMode,
   summary,
-  cashFlowStatement,
   onViewDetail,
   onViewSourceTransactions,
   onViewHistory,
@@ -522,22 +270,13 @@ function ProfitLossTable({
             {totalEntries} {isId ? 'pos' : 'items'}
           </span>
         </div>
-
-        <span className="text-[11px] text-[var(--app-text-muted)]">
-          {isId ? 'Klik baris untuk detail' : 'Click row for details'}
-        </span>
       </div>
 
-      {/* Switchable P&L Statement or Cash Flow Statement Views */}
+      {/* Switchable Profit Summary View */}
       {activeViewMode === 'pnl_statement' ? (
         <ProfitLossStatementView
           summary={summary}
-          onReturnToLedger={() => onChangeViewMode('ledger')}
-          lang={lang}
-        />
-      ) : activeViewMode === 'cash_flow' ? (
-        <CashFlowStatementView
-          cashFlow={cashFlowStatement}
+          expenseAccounts={expenseAccounts}
           onReturnToLedger={() => onChangeViewMode('ledger')}
           lang={lang}
         />
@@ -588,17 +327,14 @@ function ProfitLossTable({
         <>
           {/* Desktop & Tablet Table */}
           <div className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[680px] border-collapse text-left">
+            <table className="w-full min-w-[540px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-[var(--app-divider)] bg-[var(--app-surface-secondary)] text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
                   <th scope="col" className="whitespace-nowrap py-3.5 pl-5 pr-3">
                     {copy.colAccount}
                   </th>
-                  <th scope="col" className="whitespace-nowrap px-3 py-3.5">
-                    {copy.colCategory}
-                  </th>
                   <th scope="col" className="whitespace-nowrap px-3 py-3.5 text-center">
-                    {copy.colRatio}
+                    {copy.colTransactions}
                   </th>
                   <th scope="col" className="whitespace-nowrap px-3 py-3.5 text-right">
                     {copy.colAmount}
@@ -612,7 +348,6 @@ function ProfitLossTable({
               <tbody className="divide-y divide-[var(--app-divider)]">
                 {rows.map((acc) => {
                   const avatarCls = AVATAR_STYLES[acc.avatarTone] || AVATAR_STYLES.slate;
-                  const tagCls = TAG_STYLES[acc.categoryGroup] || TAG_STYLES.expense;
                   const isIncome = acc.accountType === 'income';
                   const RowIcon = getCategoryIcon(acc.nameId || acc.categoryName, acc.accountType);
                   const formattedValue = `${isIncome ? '+ ' : '- '}${formatRupiah(
@@ -625,7 +360,7 @@ function ProfitLossTable({
                       key={acc.id}
                       className="group transition-colors hover:bg-[var(--app-primary-subtle)]"
                     >
-                      {/* Pos Keuangan & Kode */}
+                      {/* Nama Pos Keuangan + Ikon Warna Indikator */}
                       <td className="py-3.5 pl-5 pr-3 align-middle">
                         <button
                           type="button"
@@ -634,46 +369,24 @@ function ProfitLossTable({
                         >
                           <div
                             aria-hidden="true"
-                            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold ${avatarCls}`}
+                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold ${avatarCls}`}
                           >
                             <RowIcon className="h-4 w-4" aria-hidden="true" />
                           </div>
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-xs font-bold text-[var(--app-text-primary)] transition-colors group-hover:text-[var(--app-primary-accent)]">
-                                {isId ? acc.nameId : acc.nameEn}
-                              </span>
-                              <span
-                                className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-bold ${tagCls}`}
-                              >
-                                {isId ? acc.tagId : acc.tagEn}
-                              </span>
-                            </div>
-                            <p className="mt-0.5 text-[11px] text-[var(--app-text-muted)]">
-                              {isId ? acc.sourceChannelId : acc.sourceChannelEn}
-                            </p>
-                          </div>
+                          <span className="text-xs font-bold text-[var(--app-text-primary)] transition-colors group-hover:text-[var(--app-primary-accent)] sm:text-sm">
+                            {isId ? acc.nameId : acc.nameEn}
+                          </span>
                         </button>
                       </td>
 
-                      {/* Kategori / Akun */}
-                      <td className="px-3 py-3 align-middle">
-                        <span className="text-xs font-semibold text-[var(--app-text-secondary)]">
-                          {isId ? acc.categoryLabelId : acc.categoryLabelEn}
-                        </span>
-                      </td>
-
-                      {/* Rasio / Frekuensi */}
-                      <td className="px-3 py-3 text-center align-middle">
+                      {/* Jumlah Transaksi */}
+                      <td className="whitespace-nowrap px-3 py-3.5 text-center align-middle">
                         <span className="text-xs font-semibold text-[var(--app-text-secondary)] tabular-nums">
-                          {isId ? acc.frequencyLabelId : acc.frequencyLabelEn}{' '}
-                          <span className="text-[11px] text-[var(--app-text-muted)]">
-                            ({isId ? acc.ratioSuffixId : acc.ratioSuffixEn})
-                          </span>
+                          {isId ? acc.frequencyLabelId : acc.frequencyLabelEn}
                         </span>
                       </td>
 
-                      {/* Nilai Nominal */}
+                      {/* Nominal Total */}
                       <td className="whitespace-nowrap px-3 py-3.5 text-right align-middle">
                         <span
                           className={`text-xs font-extrabold tabular-nums sm:text-sm ${
@@ -714,6 +427,7 @@ function ProfitLossTable({
             {rows.map((acc) => {
               const avatarCls = AVATAR_STYLES[acc.avatarTone] || AVATAR_STYLES.slate;
               const isIncome = acc.accountType === 'income';
+              const RowIcon = getCategoryIcon(acc.nameId || acc.categoryName, acc.accountType);
               const formattedValue = `${isIncome ? '+ ' : '- '}${formatRupiah(
                 acc.amount,
                 true,
@@ -721,7 +435,7 @@ function ProfitLossTable({
 
               return (
                 <li key={acc.id} className="p-4">
-                  <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center justify-between gap-3">
                     <button
                       type="button"
                       onClick={() => onViewDetail(acc)}
@@ -729,47 +443,42 @@ function ProfitLossTable({
                     >
                       <div
                         aria-hidden="true"
-                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-extrabold ${avatarCls}`}
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold ${avatarCls}`}
                       >
-                        {acc.initials}
+                        <RowIcon className="h-4 w-4" aria-hidden="true" />
                       </div>
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-extrabold text-[var(--app-text-primary)]">
+                        <p className="truncate text-sm font-bold text-[var(--app-text-primary)]">
                           {isId ? acc.nameId : acc.nameEn}
                         </p>
                         <p className="mt-0.5 text-xs font-medium text-[var(--app-text-secondary)] tabular-nums">
-                          {acc.displayCode} • {isId ? acc.categoryLabelId : acc.categoryLabelEn}
+                          {isId ? acc.frequencyLabelId : acc.frequencyLabelEn}
                         </p>
                       </div>
                     </button>
 
-                    <button
-                      type="button"
-                      data-finance-menu-root="true"
-                      onClick={(e) => handleToggleMenu(acc, e)}
-                      aria-label={`${isId ? 'Aksi pos' : 'Account actions'}: ${
-                        isId ? acc.nameId : acc.nameEn
-                      }`}
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]"
-                    >
-                      <MoreVertical className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </div>
-
-                  <div className="mt-3 flex items-center justify-between gap-2">
-                    <span className="rounded-lg bg-[var(--app-surface-secondary)] px-2 py-1 text-[11px] font-semibold text-[var(--app-text-primary)] tabular-nums">
-                      {isId ? acc.frequencyLabelId : acc.frequencyLabelEn} (
-                      {isId ? acc.ratioSuffixId : acc.ratioSuffixEn})
-                    </span>
-                    <span
-                      className={`text-sm font-extrabold tabular-nums ${
-                        isIncome
-                          ? 'text-[var(--app-success-text)]'
-                          : 'text-[var(--app-danger-text)]'
-                      }`}
-                    >
-                      {formattedValue}
-                    </span>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <span
+                        className={`text-sm font-extrabold tabular-nums ${
+                          isIncome
+                            ? 'text-[var(--app-success-text)]'
+                            : 'text-[var(--app-danger-text)]'
+                        }`}
+                      >
+                        {formattedValue}
+                      </span>
+                      <button
+                        type="button"
+                        data-finance-menu-root="true"
+                        onClick={(e) => handleToggleMenu(acc, e)}
+                        aria-label={`${isId ? 'Aksi pos' : 'Account actions'}: ${
+                          isId ? acc.nameId : acc.nameEn
+                        }`}
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)]"
+                      >
+                        <MoreVertical className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
                 </li>
               );
@@ -845,7 +554,7 @@ function ProfitLossTable({
                 className="flex w-full min-h-[38px] items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[var(--app-primary-accent)] hover:bg-[var(--app-primary-light)]"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{isId ? 'Ekspor Rincian Pos' : 'Export Account Detail'}</span>
+                <span>{isId ? 'Unduh Rincian Pos' : 'Download Account Detail'}</span>
               </button>
             </div>
           )}

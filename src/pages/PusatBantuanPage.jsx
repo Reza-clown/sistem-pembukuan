@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  AlertTriangle,
   BarChart3,
   ChevronDown,
   Compass,
@@ -10,7 +9,6 @@ import {
   Package,
   Plus,
   Receipt,
-  RefreshCw,
   Settings,
   ShieldCheck,
 } from 'lucide-react';
@@ -62,7 +60,6 @@ export default function PusatBantuanPage({
     registerMainInputRef,
   } = useHelpAssistant();
 
-  const [uiState, setUiState] = useState('ready');
   const [topbarSearch, setTopbarSearch] = useState('');
   const [outletSettings] = useState(() => getOutletSettings());
   const [posTransactions] = useState(() => getRecentTransactions());
@@ -77,7 +74,7 @@ export default function PusatBantuanPage({
   useEffect(() => {
     registerMainInputRef(promptInputRef.current);
     return () => registerMainInputRef(null);
-  }, [registerMainInputRef, hasActiveConversation, uiState]);
+  }, [registerMainInputRef, hasActiveConversation]);
 
   // Close "Pintasan Menu" dropdown on outside click or Escape key.
   useEffect(() => {
@@ -108,13 +105,14 @@ export default function PusatBantuanPage({
 
   const handleSidebarNavigation = (menuId) => {
     if (menuId === 'help-center') {
-      setUiState('ready');
       return;
     }
     const routeByMenu = {
       dashboard: '/dashboard',
       'pos-entry': '/catat-transaksi',
       transactions: '/riwayat-transaksi',
+      customers: '/pelanggan',
+      sellers: '/seller',
       inventory: '/menu-inventaris',
       reports: '/laporan-keuangan',
       'outlet-settings': '/pengaturan-gerai',
@@ -156,9 +154,6 @@ export default function PusatBantuanPage({
       transactions={topbarTransactions}
       menus={INITIAL_TOP_MENUS}
       onInspectTransaction={() => navigate('/riwayat-transaksi')}
-      onOpenRecipeModal={() => navigate('/menu-inventaris')}
-      uiState={uiState}
-      onChangeUiState={setUiState}
       scrollAreaClassName="overflow-y-hidden!"
       disableAutoStagger
     >
@@ -261,37 +256,7 @@ export default function PusatBantuanPage({
         </header>
 
         {/* Main Chat Body */}
-        {uiState === 'error' ? (
-          <div className="flex flex-1 min-h-0 items-center justify-center px-4">
-            <div className="max-w-sm rounded-3xl border border-[var(--app-danger-border)] bg-[var(--app-card-bg)] p-6 text-center shadow-xs">
-              <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]">
-                <AlertTriangle className="h-5 w-5" aria-hidden="true" />
-              </div>
-              <h2 className="text-sm font-bold text-[var(--app-text-primary)]">
-                Gagal memuat ruang obrolan
-              </h2>
-              <p className="mt-1 text-xs text-[var(--app-text-muted)]">
-                Silakan muat ulang halaman Pusat Bantuan untuk melanjutkan percakapan.
-              </p>
-              <button
-                type="button"
-                onClick={() => setUiState('ready')}
-                className="btn-press mt-4 inline-flex items-center gap-1.5 rounded-full bg-[var(--app-primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--app-primary-hover)]"
-              >
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Coba Lagi</span>
-              </button>
-            </div>
-          </div>
-        ) : uiState === 'loading' ? (
-          <div className="flex flex-1 min-h-0 items-center justify-center px-4">
-            <div className="w-full max-w-xl space-y-4">
-              <div className="mx-auto h-5 w-32 animate-pulse rounded-full bg-[var(--app-surface-secondary)]" />
-              <div className="mx-auto h-9 w-80 max-w-full animate-pulse rounded-2xl bg-[var(--app-surface-secondary)]" />
-              <div className="h-24 w-full animate-pulse rounded-3xl border border-[var(--app-border)] bg-[var(--app-card-bg)]" />
-            </div>
-          </div>
-        ) : !hasActiveConversation || uiState === 'empty' ? (
+        {!hasActiveConversation ? (
           <HelpWelcomeScreen
             userName={userName}
             userRole={rawRoleId}

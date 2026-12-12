@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Eye, EyeOff, Mail } from 'lucide-react';
+import { translateErrorMessage } from '../../lib/supabaseClient';
 import TopRightControls from '../TopRightControls';
 import {
   EMAIL_PATTERN,
@@ -164,12 +165,15 @@ export default function LoginForm({
       doneTimerRef.current = window.setTimeout(() => {
         onAuthSuccess(result);
       }, delayMs);
-    } catch {
+    } catch (err) {
       setSubmitState('idle');
       setAuthError(
         isEn
           ? 'Unable to verify credentials right now.'
-          : 'Tidak dapat memverifikasi akun saat ini.',
+          : translateErrorMessage(err, {
+              fallback: 'Tidak dapat memverifikasi akun saat ini.',
+              context: 'Login Submit',
+            }),
       );
     }
   };

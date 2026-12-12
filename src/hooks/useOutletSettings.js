@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { translateErrorMessage } from '../lib/supabaseClient';
 import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
 import {
   fetchOutletSettings,
@@ -27,7 +28,12 @@ export function useOutletSettings({ autoFetch = false } = {}) {
       setSettings(fresh);
       return fresh;
     } catch (err) {
-      setError(err?.message || 'Gagal memuat pengaturan toko dari database.');
+      setError(
+        translateErrorMessage(err, {
+          fallback: 'Gagal memuat pengaturan toko dari database.',
+          context: 'OutletSettings Refresh',
+        }),
+      );
       throw err;
     } finally {
       setIsLoading(false);
@@ -72,7 +78,12 @@ export function useOutletSettings({ autoFetch = false } = {}) {
       })
       .catch((err) => {
         if (!active) return;
-        setError(err?.message || 'Gagal memuat pengaturan toko dari database.');
+        setError(
+          translateErrorMessage(err, {
+            fallback: 'Gagal memuat pengaturan toko dari database.',
+            context: 'OutletSettings AutoFetch',
+          }),
+        );
       });
 
     return () => {

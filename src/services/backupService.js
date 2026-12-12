@@ -209,11 +209,11 @@ function normalizeTransactionType(raw) {
 
 function normalizePaymentMethod(raw) {
   const val = String(raw ?? '').trim().toLowerCase();
+  if (val === 'qris') {
+    return 'QRIS';
+  }
   if (!val || val === 'tunai' || val === 'cash' || val.includes('laci')) {
     return 'Tunai';
-  }
-  if (val.includes('shopee')) {
-    return 'ShopeePay/Transfer Shopee';
   }
   return 'Transfer';
 }
@@ -222,7 +222,6 @@ function normalizeChannel(raw, type) {
   if (type === 'expense') return null;
   const val = String(raw ?? '').trim().toLowerCase();
   if (!val) return null;
-  if (val.includes('shopee')) return 'Shopee';
   if (val.includes('wa') || val.includes('whatsapp')) return 'WhatsApp';
   if (val.includes('toko') || val.includes('fisik') || val.includes('kasir') || val.includes('offline')) {
     return 'Toko Fisik';

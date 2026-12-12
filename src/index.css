@@ -1076,6 +1076,36 @@ input[type='month']::-webkit-calendar-picker-indicator:hover {
   }
 }
 
+@keyframes app-stock-toast-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes app-stock-toast-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(16px, 0, 0) scale(0.97);
+  }
+}
+
+.app-stock-toast-enter {
+  animation: app-stock-toast-in 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.app-stock-toast-exit {
+  animation: app-stock-toast-out 0.2s cubic-bezier(0.4, 0, 1, 1) both;
+}
+
 .app-menu-main > header,
 .app-menu-main > .transaction-page > header {
   position: relative;
@@ -1232,6 +1262,11 @@ input[type='month']::-webkit-calendar-picker-indicator:hover {
   .ai-drawer-backdrop,
   .ai-drawer-panel {
     transition: none !important;
+  }
+
+  .app-stock-toast-enter,
+  .app-stock-toast-exit {
+    animation: none !important;
   }
 }
 

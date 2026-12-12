@@ -76,13 +76,20 @@ export default function TransactionAmountInput({
       ? 'border-[var(--tx-border)] focus-within:border-[var(--tx-primary-accent)] focus-within:ring-2 focus-within:ring-[var(--app-primary-accent)]/15'
       : 'border-[var(--tx-border)] focus-within:border-[var(--tx-danger-text)] focus-within:ring-2 focus-within:ring-[var(--app-danger)]/15';
 
+  const isId = lang !== 'EN';
+  const amountFieldLabel = isIncome
+    ? copy.amountLabel
+    : isId
+      ? 'Total Pengeluaran'
+      : 'Total Expense';
+
   return (
     <div>
       <label
         htmlFor="transaction-amount-input"
         className="mb-2 block text-xs font-bold text-[var(--tx-text-secondary)]"
       >
-        {copy.amountLabel}
+        {amountFieldLabel}
       </label>
 
       {/* Prominent Rupiah numeric field */}

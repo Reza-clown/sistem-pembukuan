@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   UserPlus,
 } from 'lucide-react';
+import { translateErrorMessage } from '../../lib/supabaseClient';
 import InventoryModalShell from '../inventory/InventoryModalShell';
 import {
   PERMISSION_CAPABILITIES,
@@ -87,10 +88,10 @@ export default function CreateUserModal({
       onClose();
     } catch (err) {
       setSubmitError(
-        err?.message ||
-          (isId
-            ? 'Gagal menambahkan akun pengguna baru.'
-            : 'Failed to create user account.'),
+        translateErrorMessage(err, {
+          fallback: 'Gagal menambahkan akun pengguna baru.',
+          context: 'Create Staff User',
+        }),
       );
     } finally {
       setIsSaving(false);

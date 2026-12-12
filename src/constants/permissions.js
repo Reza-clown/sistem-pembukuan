@@ -20,8 +20,8 @@ export const PERMISSION_CAPABILITIES = [
     group: 'data',
     labelId: 'Ubah Data',
     labelEn: 'Update',
-    descId: 'Memperbarui entri transaksi, harga menu, resep, atau penyesuaian stok.',
-    descEn: 'Edit existing transactions, menu prices, recipes, or stock adjustments.',
+    descId: 'Memperbarui entri transaksi, harga produk, atau penyesuaian stok.',
+    descEn: 'Edit existing transactions, product prices, or stock adjustments.',
   },
   {
     id: 'archive',
@@ -42,10 +42,10 @@ export const PERMISSION_CAPABILITIES = [
   {
     id: 'financial_access',
     group: 'management',
-    labelId: 'Akses Finansial & Kas',
+    labelId: 'Akses Laporan Keuangan',
     labelEn: 'Financial Access',
-    descId: 'Membuka ringkasan usaha, laporan laba rugi, rekonsiliasi bank, dan arus kas toko.',
-    descEn: 'Access business overview, profit/loss reports, bank reconciliation, and cash flow.',
+    descId: 'Membuka ringkasan usaha, laporan laba rugi, dan nilai persediaan toko.',
+    descEn: 'Access business overview, profit/loss reports, and inventory valuation.',
   },
   {
     id: 'staff_management',
@@ -104,13 +104,15 @@ export const ROLE_DEFAULT_MENUS = {
     'dashboard',
     'pos-entry',
     'transactions',
+    'customers',
+    'sellers',
     'reports',
     'inventory',
     'outlet-settings',
     'access-control',
     'help-center',
   ],
-  cashier: ['pos-entry', 'transactions', 'inventory', 'help-center'],
+  cashier: ['pos-entry', 'transactions', 'customers', 'sellers', 'inventory', 'help-center'],
 };
 
 export const ROLE_DEFAULT_LANDING_ROUTE = {
@@ -122,6 +124,8 @@ export const ROUTE_TO_MENU_MAP = {
   '/dashboard': 'dashboard',
   '/catat-transaksi': 'pos-entry',
   '/riwayat-transaksi': 'transactions',
+  '/pelanggan': 'customers',
+  '/seller': 'sellers',
   '/laporan-keuangan': 'reports',
   '/menu-inventaris': 'inventory',
   '/pengaturan-gerai': 'outlet-settings',

@@ -420,7 +420,13 @@ function SalesChart({
               className="h-2.5 w-2.5 rounded-full bg-[var(--chart-profit)]"
             />
             <span>{copy.legendNetProfit}</span>
-            <span className="font-bold text-[var(--app-success-text)] tabular-nums">
+            <span
+              className={`font-bold tabular-nums ${
+                totals.profit < 0
+                  ? 'text-[var(--app-danger-text)]'
+                  : 'text-[var(--app-success-text)]'
+              }`}
+            >
               {isLoading ? '—' : formatCompactRupiah(totals.profit)}
             </span>
           </button>
@@ -795,7 +801,7 @@ function SalesChart({
                         <div className="flex items-center justify-between gap-4">
                           <span className="flex items-center gap-1.5 font-medium text-[var(--app-text-secondary)]">
                             <span className="h-2 w-2 rounded-full bg-[var(--chart-sales)]" />
-                            {lang === 'ID' ? 'Penjualan' : 'Sales'}
+                            {lang === 'ID' ? 'Total Pendapatan' : 'Total Revenue'}
                           </span>
                           <span className="font-extrabold text-[var(--app-text-primary)]">
                             {formatRupiah(activePoint.sales)}
@@ -806,9 +812,15 @@ function SalesChart({
                         <div className="flex items-center justify-between gap-4">
                           <span className="flex items-center gap-1.5 font-medium text-[var(--app-text-secondary)]">
                             <span className="h-2 w-2 rounded-full bg-[var(--chart-profit)]" />
-                            {lang === 'ID' ? 'Laba Bersih' : 'Net Profit'}
+                            Profit
                           </span>
-                          <span className="font-extrabold text-[var(--app-success-text)]">
+                          <span
+                            className={`font-extrabold ${
+                              activePoint.profit < 0
+                                ? 'text-[var(--app-danger-text)]'
+                                : 'text-[var(--app-success-text)]'
+                            }`}
+                          >
                             {formatRupiah(activePoint.profit)}
                           </span>
                         </div>

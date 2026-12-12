@@ -199,6 +199,44 @@ export async function uploadProductImage(file, { menuId, lang = 'ID' } = {}) {
   return { publicUrl, path };
 }
 
+export async function uploadQrisImage(file, { lang = 'ID' } = {}) {
+  const validation = validateProductImageFile(file, lang);
+  if (!validation.valid) {
+    throw new Error(validation.error);
+  }
+
+  const client = requireSupabaseClient();
+  const { blob, mimeType, extension } = await compressProductImage(file);
+  const path = `qris/store-qris-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.${extension}`;
+
+  const { error: uploadError } = await client.storage
+    .from(PRODUCT_IMAGES_BUCKET)
+    .upload(path, blob, {
+      contentType: mimeType,
+      cacheControl: '31536000',
+      upsert: false,
+    });
+
+  if (uploadError) {
+    throw new Error(formatStorageUploadError(uploadError, lang));
+  }
+
+  const { data: urlData } = client.storage
+    .from(PRODUCT_IMAGES_BUCKET)
+    .getPublicUrl(path);
+
+  const publicUrl = String(urlData?.publicUrl || '').trim();
+  if (!publicUrl) {
+    throw new Error(
+      lang === 'ID'
+        ? 'Gambar QRIS terunggah, tetapi URL publik tidak ditemukan.'
+        : 'QRIS image uploaded, but public URL could not be resolved.',
+    );
+  }
+
+  return { publicUrl, path };
+}
+
 export async function removeProductImageByUrl(publicUrl) {
   const path = extractStoragePathFromPublicUrl(publicUrl);
   if (!path || !supabase) return;

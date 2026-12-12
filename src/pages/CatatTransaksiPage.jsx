@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
-  AlertTriangle,
   BookOpen,
   Calendar,
   CheckCircle2,
@@ -9,9 +8,7 @@ import {
   HelpCircle,
   History,
   Receipt,
-  RefreshCw,
   RotateCcw,
-  Wallet,
   X,
 } from 'lucide-react';
 import DashboardLayout from '../components/layout/DashboardLayout';
@@ -19,7 +16,12 @@ import TransactionTypeSelector from '../components/transactions/TransactionTypeS
 import TransactionForm from '../components/transactions/TransactionForm';
 import PosProductCatalog from '../components/transactions/PosProductCatalog';
 import PosCurrentOrderPanel from '../components/transactions/PosCurrentOrderPanel';
-import CashRegisterSummary from '../components/transactions/CashRegisterSummary';
+import {
+  PosCancelOrderModal,
+  PosCustomerNoteModal,
+  PosDraftsModal,
+  PosQrisModal,
+} from '../components/transactions/PosModals';
 import RecentTransactions from '../components/transactions/RecentTransactions';
 import ReceiptPreview from '../components/transactions/ReceiptPreview';
 import { DASHBOARD_COPY } from '../constants/dashboardData';
@@ -29,7 +31,6 @@ import {
   PRODUCTS_UPDATED_EVENT,
 } from '../services/productService';
 import { fetchInventoryOverview } from '../services/inventoryService';
-import { fetchRecipes } from '../services/recipeService';
 import {
   fetchLatestDashboardTransactions,
   invalidateDashboardAnalyticsCache,
@@ -44,25 +45,30 @@ import {
 import { getCategoryIconName } from '../utils/categoryIcons';
 import {
   addCustomCategory,
+  completePosDraft,
   createTransaction,
+  deletePosDraft,
+  fetchDraftTransactions,
   getCategoriesForType,
   getCustomCategories,
+  getDraftTransactions,
   getRecentTransactions,
   getSharedNotifications,
   invalidateTransactionPageCache,
   markAllSharedNotificationsRead,
   markSharedNotificationRead,
+  savePosDraft,
 } from '../services/transactionService';
-import {
-  fetchCashRegisterData,
-  getCashRegisterSummary,
-  getShiftConfig,
-  updateOpeningCashBalance,
-} from '../services/cashRegisterService';
-import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
+import { DATA_SYNC_EVENT, dbState, emitDataSync } from '../lib/workspaceSync';
+import { supabase, translateErrorMessage } from '../lib/supabaseClient';
+import { mapProductFromDb, mapStoreSettingsFromDb } from '../lib/supabaseMappers';
+import { OUTLET_SETTINGS_UPDATED_EVENT } from '../services/outletSettingsService';
 import { useAuth } from '../context/authStore';
 import { normalizeRoleKey } from '../constants/permissions';
+import { useCustomers } from '../hooks/useCustomers';
+import { useSellers } from '../hooks/useSellers';
 import { useOutletSettings } from '../hooks/useOutletSettings';
+import { computeCustomerDirectoryStats } from '../services/customerService';
 import { formatRupiah } from '../utils/currency';
 import {
   formatWibDateTimeDisplay,
@@ -86,7 +92,7 @@ function createInitialExpenseFormState(initialType = 'income') {
     type: isExpense ? 'expense' : 'income',
     amount: 0,
     transactionDate: getCurrentWibDateTimeLocal(),
-    category: isExpense ? 'Bahan Baku' : 'Penjualan Brownies',
+    category: isExpense ? 'Pengeluaran Seller' : 'Penjualan Produk',
     menuItemId: null,
     productName: '',
     qty: 1,
@@ -102,6 +108,8 @@ function createInitialExpenseFormState(initialType = 'income') {
     paymentReference: '',
     receiptNumber: '',
     customerName: '',
+    sellerId: null,
+    sellerName: '',
     notes: '',
     menuItems: [],
   };
@@ -114,9 +122,15 @@ function createInitialPosOptions() {
     paymentAccountId: null,
     paymentStatus: 'Lunas',
     paymentReference: '',
+    customerId: null,
     customerName: '',
+    customerType: '',
+    customerPhone: '',
+    customerEmail: '',
     notes: '',
     receiptNumber: '',
+    cashExactMode: false,
+    cashAmountPaid: '',
   };
 }
 
@@ -186,45 +200,6 @@ function distributeProportionalDiscount(items, totalDiscount) {
     }));
 }
 
-function TransactionPageSkeleton({ isPosMode = true }) {
-  if (isPosMode) {
-    return (
-      <div
-        aria-busy="true"
-        aria-label="Memuat halaman POS kasir"
-        className="flex flex-col gap-6 lg:flex-row lg:items-start"
-      >
-        <div className="min-w-0 flex-1 space-y-4">
-          <div className="surface-card h-24 animate-pulse rounded-2xl p-4" />
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {[1, 2, 3, 4, 5].map((item) => (
-              <div
-                key={item}
-                className="surface-card h-52 animate-pulse rounded-2xl p-4"
-              />
-            ))}
-          </div>
-        </div>
-        <div className="surface-card h-[480px] w-full animate-pulse rounded-2xl p-5 lg:w-[370px] lg:shrink-0 xl:w-[400px]" />
-      </div>
-    );
-  }
-
-  return (
-    <div
-      aria-busy="true"
-      aria-label="Memuat halaman catat pengeluaran"
-      className="grid grid-cols-1 gap-6 lg:grid-cols-12"
-    >
-      <div className="surface-card h-[540px] animate-pulse rounded-2xl p-6 lg:col-span-8" />
-      <div className="space-y-5 lg:col-span-4">
-        <div className="surface-card h-[240px] animate-pulse rounded-2xl p-6" />
-        <div className="surface-card h-[240px] animate-pulse rounded-2xl p-6" />
-      </div>
-    </div>
-  );
-}
-
 function SimpleDialog({ titleId, title, onClose, children }) {
   useEffect(() => {
     const handleKeyDown = (event) => {
@@ -287,8 +262,21 @@ export default function CatatTransaksiPage({
   const { settings: liveSettings, error: settingsError } = useOutletSettings({
     autoFetch: true,
   });
+  const {
+    customers: registeredCustomers,
+    createCustomer: createPosCustomer,
+  } = useCustomers({
+    enabled: true,
+    channelKey: 'pos-customers',
+  });
+  const {
+    sellers: registeredSellers,
+    addSeller: createExpenseSeller,
+  } = useSellers({
+    enabled: true,
+    channelKey: 'pos-sellers',
+  });
 
-  const [uiState, setUiState] = useState('ready');
   const [searchQuery, setSearchQuery] = useState('');
   const [liveWibDateTime, setLiveWibDateTime] = useState(() =>
     getCurrentWibDateTimeLocal(),
@@ -301,8 +289,8 @@ export default function CatatTransaksiPage({
   const [transactions, setTransactions] = useState(() =>
     getRecentTransactions(),
   );
+  const [drafts, setDrafts] = useState(() => getDraftTransactions());
   const [catalogProducts, setCatalogProducts] = useState(() => getProducts());
-  const [shiftConfig, setShiftConfig] = useState(() => getShiftConfig());
   const [customCategories, setCustomCategories] = useState(() =>
     getCustomCategories(),
   );
@@ -316,15 +304,19 @@ export default function CatatTransaksiPage({
 
   // POS Multi-Item Cart State (Income mode)
   const [cartItems, setCartItems] = useState([]);
+  const [activeDraftId, setActiveDraftId] = useState(null);
   const [posOptions, setPosOptions] = useState(createInitialPosOptions);
   const [posDiscountState, setPosDiscountState] = useState(
     createInitialPosDiscountState,
   );
   const [posValidationErrors, setPosValidationErrors] = useState({});
-  const [posNotesOpen, setPosNotesOpen] = useState(false);
-  const [posManualReceiptOpen, setPosManualReceiptOpen] = useState(false);
+  const [customerModalOpen, setCustomerModalOpen] = useState(false);
+  const [draftsModalOpen, setDraftsModalOpen] = useState(false);
+  const [qrisModalOpen, setQrisModalOpen] = useState(false);
+  const [cancelOrderModalOpen, setCancelOrderModalOpen] = useState(false);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSavingDraft, setIsSavingDraft] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [toastState, setToastState] = useState(null);
 
@@ -336,6 +328,7 @@ export default function CatatTransaksiPage({
   const toastTimerRef = useRef(null);
   const headerPopoverRef = useRef(null);
   const posSubmitLockRef = useRef(false);
+  const realtimeRefreshTimerRef = useRef(null);
 
   const isPosIncomeMode = formData.type !== 'expense';
 
@@ -397,8 +390,8 @@ export default function CatatTransaksiPage({
     };
     const syncWorkspace = () => {
       setTransactions(getRecentTransactions());
+      setDrafts(getDraftTransactions());
       setCatalogProducts(getProducts());
-      setShiftConfig(getShiftConfig());
       setCustomCategories(getCustomCategories());
       setNotifications(getSharedNotifications());
     };
@@ -408,10 +401,9 @@ export default function CatatTransaksiPage({
     let active = true;
     Promise.all([
       fetchProducts(),
-      fetchRecipes().catch(() => null),
       fetchInventoryOverview().catch(() => null),
       fetchLatestDashboardTransactions(10).catch(() => null),
-      fetchCashRegisterData().catch(() => null),
+      fetchDraftTransactions().catch(() => null),
     ])
       .then(() => {
         if (active) syncWorkspace();
@@ -419,10 +411,10 @@ export default function CatatTransaksiPage({
       .catch((err) => {
         if (active) {
           setSubmitError(
-            err?.message ||
-              (lang === 'ID'
-                ? 'Gagal menyinkronkan data transaksi dari database Supabase.'
-                : 'Failed to sync transaction data from Supabase database.'),
+            translateErrorMessage(err, {
+              fallback: 'Gagal menyinkronkan data transaksi dari database.',
+              context: 'POS Sync',
+            }),
           );
         }
       });
@@ -433,6 +425,95 @@ export default function CatatTransaksiPage({
       window.removeEventListener(DATA_SYNC_EVENT, syncWorkspace);
     };
   }, [lang]);
+
+  // Supabase Realtime Sync for POS catalog stock, transactions/drafts, and store settings
+  useEffect(() => {
+    const authUserId = userIdentity?.authUserId || session?.authUserId;
+    if (!supabase || !authUserId) return undefined;
+
+    const scheduleTransactionsSync = () => {
+      if (realtimeRefreshTimerRef.current) {
+        window.clearTimeout(realtimeRefreshTimerRef.current);
+      }
+      realtimeRefreshTimerRef.current = window.setTimeout(() => {
+        invalidateDashboardAnalyticsCache();
+        invalidateTransactionPageCache();
+        Promise.all([
+          fetchLatestDashboardTransactions(10).catch(() => null),
+          fetchDraftTransactions().catch(() => null),
+        ]).then(() => {
+          setTransactions(getRecentTransactions());
+          setDrafts(getDraftTransactions());
+        });
+      }, 300);
+    };
+
+    const channel = supabase
+      .channel('pos-realtime-sync')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'menu_items' },
+        (payload) => {
+          if (payload.eventType === 'DELETE' && payload.old?.id) {
+            const nextList = getProducts().filter((p) => p.id !== payload.old.id);
+            dbState.products = nextList;
+            setCatalogProducts(nextList);
+            window.dispatchEvent(
+              new CustomEvent(PRODUCTS_UPDATED_EVENT, { detail: nextList }),
+            );
+            return;
+          }
+          if (payload.new?.id) {
+            const mapped = mapProductFromDb(payload.new);
+            const current = getProducts();
+            const exists = current.some((p) => p.id === mapped.id);
+            const nextList = exists
+              ? current.map((p) => (p.id === mapped.id ? mapped : p))
+              : [...current, mapped].sort(
+                  (a, b) => (a.catalogOrder ?? 999) - (b.catalogOrder ?? 999),
+                );
+            dbState.products = nextList;
+            setCatalogProducts(nextList);
+            window.dispatchEvent(
+              new CustomEvent(PRODUCTS_UPDATED_EVENT, { detail: nextList }),
+            );
+            return;
+          }
+          void fetchProducts();
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'transactions' },
+        () => {
+          scheduleTransactionsSync();
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'store_settings' },
+        (payload) => {
+          if (payload.new?.id === 1) {
+            const mapped = mapStoreSettingsFromDb(payload.new);
+            if (mapped) {
+              dbState.storeSettings = mapped;
+              emitDataSync('storeSettings');
+              window.dispatchEvent(
+                new CustomEvent(OUTLET_SETTINGS_UPDATED_EVENT, { detail: mapped }),
+              );
+            }
+          }
+        },
+      )
+      .subscribe();
+
+    return () => {
+      if (realtimeRefreshTimerRef.current) {
+        window.clearTimeout(realtimeRefreshTimerRef.current);
+      }
+      supabase.removeChannel(channel);
+    };
+  }, [userIdentity?.authUserId, session?.authUserId]);
 
   useEffect(() => {
     return () => {
@@ -551,6 +632,9 @@ export default function CatatTransaksiPage({
       const unitPrice = liveProd
         ? Math.max(0, Math.round(Number(liveProd.sellingPrice) || 0))
         : Math.max(0, Math.round(Number(entry.unitPrice) || 0));
+      const hpp = liveProd
+        ? Math.max(0, Math.round(Number(liveProd.hpp) || 0))
+        : Math.max(0, Math.round(Number(entry.hpp ?? entry.costPrice) || 0));
       const availableStock = liveProd
         ? Math.max(
             0,
@@ -558,23 +642,23 @@ export default function CatatTransaksiPage({
           )
         : Math.max(0, Math.round(Number(entry.availableStock ?? 0) || 0));
       const productName = liveProd?.name || entry.productName;
-      const category = liveProd
-        ? resolveProductCategoryId(liveProd)
-        : entry.category || `Penjualan ${productName}`;
       return {
         productId: liveProd?.id || entry.productId,
         productName,
-        category,
+        category: 'Penjualan Produk',
         unitPrice,
+        hpp,
         unit: liveProd?.unit || entry.unit || 'pcs',
         qty: Math.max(1, Math.min(999, Math.round(Number(entry.qty) || 1))),
         availableStock,
+        trackStock: liveProd ? liveProd.trackStock !== false : entry.trackStock !== false,
+        itemNote: entry.itemNote || '',
         imageUrl: liveProd ? liveProd.imageUrl || null : entry.imageUrl || null,
       };
     });
-  }, [cartItems, catalogProducts, resolveProductCategoryId]);
+  }, [cartItems, catalogProducts]);
 
-  // Derived POS Discount Summary obeying 100% Supabase store_settings & RBAC
+  // Derived POS Discount & Tax Summary obeying 100% Supabase store_settings & RBAC
   const posDiscountSummary = useMemo(() => {
     const discCfg = liveSettings?.discount;
     const enabled =
@@ -667,7 +751,22 @@ export default function CatatTransaksiPage({
       }
     }
 
-    const finalTotal = Math.max(0, subtotal - discountAmount);
+    const taxEnabled = Boolean(
+      liveSettings?.taxEnabled ?? liveSettings?.bookkeeping?.taxEnabled ?? false,
+    );
+    const taxRate = taxEnabled
+      ? Math.max(
+          0,
+          Math.min(
+            100,
+            Number(liveSettings?.taxRate ?? liveSettings?.bookkeeping?.taxRate ?? 11) || 0,
+          ),
+        )
+      : 0;
+    const taxableBase = Math.max(0, subtotal - discountAmount);
+    const taxAmount =
+      taxEnabled && taxRate > 0 ? Math.round((taxableBase * taxRate) / 100) : 0;
+    const finalTotal = taxableBase + taxAmount;
     const discountLimitWarning = hasDiscountLimitError
       ? isId
         ? `Maksimal diskon untuk Kasir adalah ${maxCashierPercent}% dari subtotal.`
@@ -687,6 +786,9 @@ export default function CatatTransaksiPage({
       discountLabel,
       hasDiscountLimitError,
       discountLimitWarning,
+      taxEnabled,
+      taxRate,
+      taxAmount,
       finalTotal,
     };
   }, [
@@ -697,27 +799,17 @@ export default function CatatTransaksiPage({
     isId,
   ]);
 
-  const effectiveTransactions = useMemo(
-    () => (uiState === 'empty' ? [] : transactions),
-    [uiState, transactions],
-  );
-
-  const effectiveShiftConfig = useMemo(
-    () =>
-      uiState === 'empty'
-        ? {
-            ...shiftConfig,
-            openingCashBalance: null,
-            includePriorBaseline: false,
-          }
-        : shiftConfig,
-    [uiState, shiftConfig],
-  );
-
-  const cashSummary = useMemo(
-    () => getCashRegisterSummary(effectiveTransactions, effectiveShiftConfig),
-    [effectiveTransactions, effectiveShiftConfig],
-  );
+  const customerTxCounts = useMemo(() => {
+    const { byCustomerId } = computeCustomerDirectoryStats(
+      registeredCustomers,
+      transactions,
+    );
+    const counts = {};
+    byCustomerId.forEach((stat, id) => {
+      counts[id] = stat.completedCount;
+    });
+    return counts;
+  }, [registeredCustomers, transactions]);
 
   const topbarTransactions = useMemo(
     () =>
@@ -743,16 +835,8 @@ export default function CatatTransaksiPage({
         type: nextType,
         category: nextList[0]?.id || '',
         channel: nextType === 'income' ? 'Toko Fisik' : null,
-        paymentMethod:
-          nextType === 'expense' &&
-          prev.paymentMethod === 'ShopeePay/Transfer Shopee'
-            ? 'Tunai'
-            : prev.paymentMethod,
-        paymentAccountId:
-          nextType === 'expense' &&
-          prev.paymentMethod === 'ShopeePay/Transfer Shopee'
-            ? null
-            : prev.paymentAccountId,
+        paymentMethod: prev.paymentMethod,
+        paymentAccountId: prev.paymentAccountId,
       };
     });
   };
@@ -762,6 +846,20 @@ export default function CatatTransaksiPage({
     (product) => {
       if (!product) return;
       setSubmitError('');
+      const trackStock = product.trackStock !== false;
+      const availableStock = Math.max(
+        0,
+        Math.round(Number(product.stock ?? product.stockQty ?? 0) || 0),
+      );
+      if (trackStock && availableStock <= 0) {
+        setSubmitError(
+          isId
+            ? `Stok ${product.name} sedang habis (0 ${product.unit || 'pcs'}).`
+            : `${product.name} is currently out of stock.`,
+        );
+        return;
+      }
+
       setCartItems((prev) => {
         const existingIdx = prev.findIndex(
           (item) =>
@@ -770,9 +868,25 @@ export default function CatatTransaksiPage({
               String(product.name || '').toLowerCase(),
         );
         if (existingIdx >= 0) {
+          const currentQty = Math.max(1, Number(prev[existingIdx].qty) || 1);
+          if (trackStock && currentQty >= availableStock) {
+            setSubmitError(
+              isId
+                ? `Stok ${product.name} tidak mencukupi (tersisa ${availableStock} ${product.unit || 'pcs'}).`
+                : `Insufficient stock for ${product.name} (${availableStock} ${product.unit || 'pcs'} left).`,
+            );
+            return prev;
+          }
           return prev.map((item, idx) =>
             idx === existingIdx
-              ? { ...item, qty: Math.min(999, item.qty + 1) }
+              ? {
+                  ...item,
+                  availableStock,
+                  trackStock,
+                  qty: trackStock
+                    ? Math.min(availableStock, item.qty + 1)
+                    : Math.min(999, item.qty + 1),
+                }
               : item,
           );
         }
@@ -781,35 +895,67 @@ export default function CatatTransaksiPage({
           {
             productId: product.id,
             productName: product.name,
-            category: resolveProductCategoryId(product),
+            category: 'Penjualan Produk',
+            hpp: Math.max(0, Math.round(Number(product.hpp) || 0)),
             unitPrice: Math.max(0, Math.round(Number(product.sellingPrice) || 0)),
             unit: product.unit || 'pcs',
             qty: 1,
-            availableStock: Math.max(
-              0,
-              Math.round(Number(product.stock ?? product.stockQty ?? 0) || 0),
-            ),
+            availableStock,
+            trackStock,
+            itemNote: '',
             imageUrl: product.imageUrl || null,
           },
         ];
       });
     },
-    [resolveProductCategoryId],
+    [isId],
   );
 
-  const handleUpdateCartItemQty = useCallback((productId, nextQty) => {
+  const handleUpdateCartItemQty = useCallback(
+    (productId, nextQty) => {
+      setSubmitError('');
+      const cleanQty = Math.round(Number(nextQty) || 0);
+      setCartItems((prev) => {
+        if (cleanQty <= 0) {
+          return prev.filter((item) => item.productId !== productId);
+        }
+        return prev.map((item) => {
+          if (item.productId !== productId) return item;
+          const liveProd = catalogProducts.find((p) => p.id === productId);
+          const trackStock = liveProd
+            ? liveProd.trackStock !== false
+            : item.trackStock !== false;
+          const availableStock = liveProd
+            ? Math.max(0, Math.round(Number(liveProd.stock ?? liveProd.stockQty ?? 0) || 0))
+            : Math.max(0, Math.round(Number(item.availableStock ?? 0) || 0));
+          if (trackStock && cleanQty > availableStock) {
+            setSubmitError(
+              isId
+                ? `Stok ${item.productName} tidak mencukupi (tersisa ${availableStock} ${item.unit || 'pcs'}).`
+                : `Insufficient stock for ${item.productName} (${availableStock} ${item.unit || 'pcs'} left).`,
+            );
+          }
+          const cappedQty = trackStock
+            ? Math.max(1, Math.min(availableStock || 1, cleanQty))
+            : Math.min(999, cleanQty);
+          return { ...item, qty: cappedQty, availableStock, trackStock };
+        });
+      });
+    },
+    [catalogProducts, isId],
+  );
+
+  const handleUpdateCartItemNote = useCallback((productId, itemNote) => {
+    setCartItems((prev) =>
+      prev.map((item) =>
+        item.productId === productId ? { ...item, itemNote } : item,
+      ),
+    );
+  }, []);
+
+  const handleRemoveCartItem = useCallback((productId) => {
     setSubmitError('');
-    const cleanQty = Math.round(Number(nextQty) || 0);
-    setCartItems((prev) => {
-      if (cleanQty <= 0) {
-        return prev.filter((item) => item.productId !== productId);
-      }
-      return prev.map((item) =>
-        item.productId === productId
-          ? { ...item, qty: Math.min(999, cleanQty) }
-          : item,
-      );
-    });
+    setCartItems((prev) => prev.filter((item) => item.productId !== productId));
   }, []);
 
   const handleApplyPosPreset = useCallback(
@@ -825,6 +971,19 @@ export default function CatatTransaksiPage({
             posOptions.paymentAccountId ||
             'ACC-BCA-8821'
           : null;
+      const trackStock = prod ? prod.trackStock !== false : false;
+      const availableStock = prod
+        ? Math.max(0, Math.round(Number(prod.stock ?? prod.stockQty ?? 0) || 0))
+        : 0;
+
+      if (trackStock && availableStock <= 0) {
+        setSubmitError(
+          isId
+            ? `Stok ${prod?.name || preset.productName} sedang habis.`
+            : `${prod?.name || preset.productName} is out of stock.`,
+        );
+        return;
+      }
 
       setPosOptions((prev) => ({
         ...prev,
@@ -835,7 +994,6 @@ export default function CatatTransaksiPage({
       }));
 
       setCartItems((prev) => {
-        // If cart only holds this exact product & preset qty, keep qty and just switch channel/payment
         if (
           prev.length === 1 &&
           (prev[0].productId === targetId ||
@@ -853,11 +1011,18 @@ export default function CatatTransaksiPage({
               String(preset.productName || '').toLowerCase(),
         );
         if (existingIdx >= 0) {
-          return prev.map((item, idx) =>
-            idx === existingIdx
-              ? { ...item, qty: Math.min(999, item.qty + preset.qty) }
-              : item,
-          );
+          return prev.map((item, idx) => {
+            if (idx !== existingIdx) return item;
+            const targetQty = item.qty + preset.qty;
+            return {
+              ...item,
+              availableStock,
+              trackStock,
+              qty: trackStock
+                ? Math.max(1, Math.min(availableStock, targetQty))
+                : Math.min(999, targetQty),
+            };
+          });
         }
 
         return [
@@ -865,22 +1030,20 @@ export default function CatatTransaksiPage({
           {
             productId: targetId,
             productName: prod?.name || preset.productName,
-            category: prod ? resolveProductCategoryId(prod) : preset.category,
+            category: 'Penjualan Produk',
             unitPrice: preset.unitPrice,
+            hpp: Math.max(0, Math.round(Number(prod?.hpp) || 0)),
             unit: prod?.unit || 'pcs',
-            qty: preset.qty,
-            availableStock: prod
-              ? Math.max(
-                  0,
-                  Math.round(Number(prod.stock ?? prod.stockQty ?? 0) || 0),
-                )
-              : 0,
+            qty: trackStock ? Math.min(availableStock, preset.qty) : preset.qty,
+            availableStock,
+            trackStock,
+            itemNote: '',
             imageUrl: prod?.imageUrl || null,
           },
         ];
       });
     },
-    [posOptions.paymentAccountId, resolveProductCategoryId],
+    [isId, posOptions.paymentAccountId],
   );
 
   const handleChangePosOptions = useCallback((patch) => {
@@ -902,11 +1065,10 @@ export default function CatatTransaksiPage({
 
   const handleResetPosOrder = useCallback(() => {
     setCartItems([]);
+    setActiveDraftId(null);
     setPosOptions(createInitialPosOptions());
     setPosDiscountState(createInitialPosDiscountState());
     setPosValidationErrors({});
-    setPosNotesOpen(false);
-    setPosManualReceiptOpen(false);
     setSubmitError('');
     showToast(
       isId
@@ -937,66 +1099,350 @@ export default function CatatTransaksiPage({
     [allCategoriesMap, isId],
   );
 
-  // Multi-Item & Single-Item POS Checkout Save -> public.transactions
-  const handleSubmitPosOrder = async ({ openReceiptOnSuccess = false } = {}) => {
+  const buildPosOrderPayload = useCallback(
+    ({ status = 'completed', txTimestamp }) => {
+      const safeTotalDiscount = posDiscountSummary.canUseDiscount
+        ? Math.max(0, Math.round(posDiscountSummary.discountAmount || 0))
+        : 0;
+      const safeDiscountLabel =
+        safeTotalDiscount > 0 ? posDiscountSummary.discountLabel : '';
+      const allocations = distributeProportionalDiscount(
+        resolvedCartItems,
+        safeTotalDiscount,
+      );
+
+      const menuItemsPayload = resolvedCartItems.map((item, idx) => ({
+        productId: item.productId,
+        productName: item.productName,
+        quantity: item.qty,
+        unitPrice: item.unitPrice,
+        costPrice: Math.max(0, Math.round(Number(item.hpp) || 0)),
+        lineSubtotal: allocations[idx].lineSubtotal,
+        discountAmount: allocations[idx].lineDiscount,
+        itemNote: String(item.itemNote || '').trim(),
+      }));
+
+      const totalQty = resolvedCartItems.reduce((sum, it) => sum + it.qty, 0);
+      const firstItem = resolvedCartItems[0];
+      const finalTotal = Math.max(0, Math.round(posDiscountSummary.finalTotal || 0));
+      const isCash = posOptions.paymentMethod === 'Tunai';
+      const cashReceived = posOptions.cashExactMode
+        ? finalTotal
+        : Math.max(0, Math.round(Number(posOptions.cashAmountPaid) || 0));
+      const amountPaid =
+        status === 'draft' ? 0 : isCash ? cashReceived : finalTotal;
+      const changeAmount =
+        status === 'draft' ? 0 : isCash ? Math.max(0, cashReceived - finalTotal) : 0;
+
+      const descriptionText = resolvedCartItems
+        .map((it) => `Penjualan ${it.qty} ${it.unit || 'pcs'} ${it.productName}`)
+        .join(', ');
+
+      return {
+        type: 'income',
+        status,
+        category: 'Penjualan Produk',
+        menuItemId: resolvedCartItems.length === 1 ? firstItem.productId : null,
+        productName:
+          resolvedCartItems.length === 1
+            ? firstItem.productName
+            : `${firstItem.productName} (+${resolvedCartItems.length - 1})`,
+        qty: totalQty,
+        unitPrice: resolvedCartItems.length === 1 ? firstItem.unitPrice : null,
+        subtotalAmount: posDiscountSummary.subtotal,
+        discountAmount: safeTotalDiscount,
+        discountLabel: safeDiscountLabel,
+        taxRate: posDiscountSummary.taxRate || 0,
+        taxAmount: posDiscountSummary.taxAmount || 0,
+        amount: finalTotal,
+        amountPaid,
+        changeAmount,
+        channel: posOptions.channel || 'Toko Fisik',
+        salesChannel: posOptions.channel || 'Toko Fisik',
+        paymentMethod: posOptions.paymentMethod || 'Tunai',
+        paymentAccountId: posOptions.paymentAccountId || null,
+        paymentStatus: status === 'draft' ? 'Draft' : posOptions.paymentStatus || 'Lunas',
+        paymentReference: posOptions.paymentReference || '',
+        paymentRef: posOptions.paymentReference || '',
+        description: descriptionText,
+        receiptNumber: String(posOptions.receiptNumber || '').trim(),
+        customerId: posOptions.customerId || null,
+        customerName: posOptions.customerId
+          ? String(posOptions.customerName || '').trim()
+          : String(posOptions.customerName || '').trim() || 'Pelanggan Umum',
+        notes: String(posOptions.notes || '').trim(),
+        transactionDate: txTimestamp,
+        menuItems: menuItemsPayload,
+      };
+    },
+    [posDiscountSummary, posOptions, resolvedCartItems],
+  );
+
+  const validatePosOrderBeforeSave = useCallback(
+    ({ isDraft = false } = {}) => {
+      const nextValidationErrors = {};
+      const trimmedReceipt = String(posOptions.receiptNumber || '').trim();
+      if (trimmedReceipt) {
+        if (!RECEIPT_PATTERN.test(trimmedReceipt)) {
+          nextValidationErrors.receiptNumber = isId
+            ? 'Nomor nota hanya boleh berisi huruf, angka, tanda hubung (-), garis miring (/), atau titik (min. 3 karakter).'
+            : 'Receipt number may only contain letters, numbers, hyphens, slashes, or dots (min. 3 chars).';
+        } else {
+          const duplicate = transactions.some(
+            (trx) =>
+              trx.id !== activeDraftId &&
+              trx.receiptNumber &&
+              trx.receiptNumber.toLowerCase() === trimmedReceipt.toLowerCase(),
+          );
+          if (duplicate) {
+            nextValidationErrors.receiptNumber = isId
+              ? `Nomor nota "${trimmedReceipt}" sudah pernah dicatat di toko ini.`
+              : `Receipt number "${trimmedReceipt}" has already been recorded in this store.`;
+          }
+        }
+      }
+
+      const trimmedNotes = String(posOptions.notes || '').trim();
+      if (trimmedNotes.length > 300) {
+        nextValidationErrors.notes = isId
+          ? 'Catatan tambahan maksimal 300 karakter.'
+          : 'Additional notes cannot exceed 300 characters.';
+      }
+
+      if (!isDraft) {
+        if (
+          posOptions.paymentMethod === 'Transfer' &&
+          !posOptions.paymentAccountId
+        ) {
+          nextValidationErrors.paymentAccountId = isId
+            ? 'Pilih rekening bank tujuan.'
+            : 'Please choose a destination bank account.';
+        }
+
+        if (posOptions.paymentMethod === 'Tunai') {
+          const cashVal = posOptions.cashExactMode
+            ? posDiscountSummary.finalTotal
+            : Math.max(0, Math.round(Number(posOptions.cashAmountPaid) || 0));
+          if (cashVal < posDiscountSummary.finalTotal) {
+            const shortfall = Math.max(0, posDiscountSummary.finalTotal - cashVal);
+            nextValidationErrors.cashAmountPaid = isId
+              ? `Uang dibayar masih kurang ${formatRupiah(shortfall, false)}.`
+              : `Cash received is short by ${formatRupiah(shortfall, false)}.`;
+          }
+        }
+      }
+
+      if (Object.keys(nextValidationErrors).length > 0) {
+        setPosValidationErrors(nextValidationErrors);
+        return false;
+      }
+      setPosValidationErrors({});
+      return true;
+    },
+    [activeDraftId, transactions, isId, posDiscountSummary.finalTotal, posOptions],
+  );
+
+  // Hold / Save Draft -> public.transactions (status = 'draft', NO stock deduction)
+  const handleSavePosDraft = async () => {
     if (
       isSubmitting ||
-      posSubmitLockRef.current ||
+      isSavingDraft ||
       resolvedCartItems.length === 0 ||
       posDiscountSummary.hasDiscountLimitError
     ) {
       return;
     }
+    if (!validatePosOrderBeforeSave({ isDraft: true })) return;
 
-    const nextValidationErrors = {};
-    const trimmedReceipt = String(posOptions.receiptNumber || '').trim();
-    if (trimmedReceipt) {
-      if (!RECEIPT_PATTERN.test(trimmedReceipt)) {
-        nextValidationErrors.receiptNumber = isId
-          ? 'Nomor nota hanya boleh berisi huruf, angka, tanda hubung (-), garis miring (/), atau titik (min. 3 karakter).'
-          : 'Receipt number may only contain letters, numbers, hyphens, slashes, or dots (min. 3 chars).';
-      } else {
-        const duplicate = effectiveTransactions.some(
-          (trx) =>
-            trx.receiptNumber &&
-            trx.receiptNumber.toLowerCase() === trimmedReceipt.toLowerCase(),
+    setSubmitError('');
+    setIsSavingDraft(true);
+    try {
+      const txTimestamp = getCurrentWibDateTimeLocal();
+      const payload = buildPosOrderPayload({ status: 'draft', txTimestamp });
+      const res = await savePosDraft(payload, activeDraftId);
+      setDrafts(res.drafts || getDraftTransactions());
+
+      const draftCode =
+        res.transaction?.invoiceNumber ||
+        res.transaction?.transactionCode ||
+        res.transaction?.id;
+
+      setCartItems([]);
+      setActiveDraftId(null);
+      setPosOptions(createInitialPosOptions());
+      setPosDiscountState(createInitialPosDiscountState());
+      setPosValidationErrors({});
+
+      showToast(
+        isId
+          ? `Draft ${draftCode} berhasil disimpan tanpa memotong stok.`
+          : `Draft ${draftCode} saved without deducting stock.`,
+      );
+    } catch (err) {
+      setSubmitError(
+        translateErrorMessage(err, {
+          fallback: 'Gagal menyimpan draft pesanan ke database.',
+          context: 'POS Save Draft',
+        }),
+      );
+    } finally {
+      setIsSavingDraft(false);
+    }
+  };
+
+  const handleLoadDraftToCart = useCallback(
+    (draft) => {
+      if (!draft) return;
+      setSubmitError('');
+      setPosValidationErrors({});
+
+      const items =
+        Array.isArray(draft.menuItems) && draft.menuItems.length > 0
+          ? draft.menuItems
+          : draft.productName
+            ? [
+                {
+                  productId: draft.menuItemId || draft.productName,
+                  productName: draft.productName,
+                  quantity: draft.qty || 1,
+                  unitPrice: draft.unitPrice || draft.amount || 0,
+                },
+              ]
+            : [];
+
+      const restoredCart = items.map((line) => {
+        const liveProd = catalogProducts.find(
+          (p) =>
+            (line.productId && p.id === line.productId) ||
+            (line.productName &&
+              String(p.name || '').toLowerCase() ===
+                String(line.productName || '').toLowerCase()),
         );
-        if (duplicate) {
-          nextValidationErrors.receiptNumber = isId
-            ? `Nomor nota "${trimmedReceipt}" sudah pernah dicatat di toko ini.`
-            : `Receipt number "${trimmedReceipt}" has already been recorded in this store.`;
-        }
+        return {
+          productId: liveProd?.id || line.productId || line.productName,
+          productName: liveProd?.name || line.productName || 'Produk',
+          category: 'Penjualan Produk',
+          unitPrice: liveProd
+            ? Math.max(0, Math.round(Number(liveProd.sellingPrice) || 0))
+            : Math.max(0, Math.round(Number(line.unitPrice) || 0)),
+          hpp: liveProd
+            ? Math.max(0, Math.round(Number(liveProd.hpp) || 0))
+            : Math.max(0, Math.round(Number(line.costPrice ?? line.hpp) || 0)),
+          unit: liveProd?.unit || 'pcs',
+          qty: Math.max(1, Math.round(Number(line.quantity ?? line.qty) || 1)),
+          availableStock: liveProd
+            ? Math.max(0, Math.round(Number(liveProd.stock ?? liveProd.stockQty ?? 0) || 0))
+            : 0,
+          trackStock: liveProd ? liveProd.trackStock !== false : true,
+          itemNote: line.itemNote ?? line.item_note ?? '',
+          imageUrl: liveProd?.imageUrl || null,
+        };
+      });
+
+      const method =
+        draft.paymentMethod === 'QRIS' || draft.paymentMethod === 'Transfer'
+          ? draft.paymentMethod
+          : 'Tunai';
+
+      const matchedCustomer = draft.customerId
+        ? registeredCustomers.find((c) => c.id === draft.customerId) || null
+        : null;
+      const restoredCustomerName = matchedCustomer
+        ? matchedCustomer.name
+        : draft.customerName &&
+            !/^walk-in\s+guest$/i.test(draft.customerName) &&
+            draft.customerName !== 'Pelanggan Umum'
+          ? draft.customerName
+          : '';
+
+      setCartItems(restoredCart);
+      setActiveDraftId(draft.id);
+      setPosOptions({
+        channel: draft.salesChannel || draft.channel || 'Toko Fisik',
+        paymentMethod: method,
+        paymentAccountId:
+          method === 'Transfer' ? draft.paymentAccountId || 'ACC-BCA-8821' : null,
+        paymentStatus: 'Lunas',
+        paymentReference: draft.paymentRef || draft.paymentReference || '',
+        customerId: draft.customerId || null,
+        customerName: restoredCustomerName,
+        customerType:
+          matchedCustomer?.customerType || (draft.customerId ? 'Reguler' : ''),
+        customerPhone: matchedCustomer?.phone || '',
+        customerEmail: matchedCustomer?.email || '',
+        notes: draft.notes || '',
+        receiptNumber:
+          draft.receiptNumber &&
+          draft.receiptNumber !== draft.invoiceNumber &&
+          draft.receiptNumber !== draft.id
+            ? draft.receiptNumber
+            : '',
+        cashExactMode: false,
+        cashAmountPaid: '',
+      });
+
+      if (Number(draft.discountAmount) > 0) {
+        setPosDiscountState({
+          open: true,
+          touchedManually: true,
+          mode: 'fixed',
+          rawValue: String(Math.round(Number(draft.discountAmount))),
+        });
+      } else {
+        setPosDiscountState(createInitialPosDiscountState());
       }
-    }
 
-    const trimmedNotes = String(posOptions.notes || '').trim();
-    if (trimmedNotes.length > 300) {
-      nextValidationErrors.notes = isId
-        ? 'Catatan tambahan maksimal 300 karakter.'
-        : 'Additional notes cannot exceed 300 characters.';
-    }
+      showToast(
+        isId
+          ? `Draft ${draft.invoiceNumber || draft.id} dimuat ke keranjang.`
+          : `Draft ${draft.invoiceNumber || draft.id} loaded to cart.`,
+      );
+    },
+    [catalogProducts, isId, registeredCustomers, showToast],
+  );
 
-    if (
-      posOptions.paymentMethod === 'Transfer' &&
-      !posOptions.paymentAccountId
-    ) {
-      nextValidationErrors.paymentAccountId = isId
-        ? 'Pilih rekening bank tujuan.'
-        : 'Please choose a destination bank account.';
-    }
-
-    if (Object.keys(nextValidationErrors).length > 0) {
-      setPosValidationErrors(nextValidationErrors);
-      if (nextValidationErrors.receiptNumber || nextValidationErrors.notes) {
-        setPosNotesOpen(true);
-        if (nextValidationErrors.receiptNumber) {
-          setPosManualReceiptOpen(true);
+  const handleDeleteDraft = useCallback(
+    async (draftId) => {
+      try {
+        const nextDrafts = await deletePosDraft(draftId);
+        setDrafts(nextDrafts);
+        if (activeDraftId === draftId) {
+          setActiveDraftId(null);
         }
+        showToast(isId ? 'Draft pesanan dihapus.' : 'Order draft deleted.');
+      } catch (err) {
+        setSubmitError(
+          translateErrorMessage(err, {
+            fallback: 'Gagal menghapus draft pesanan.',
+            context: 'POS Delete Draft',
+          }),
+        );
       }
+    },
+    [activeDraftId, isId, showToast],
+  );
+
+  // POS Checkout Save -> public.transactions (completed, deducts stock atomically)
+  const handleSubmitPosOrder = async ({ openReceiptOnSuccess = true } = {}) => {
+    if (isSubmitting || posSubmitLockRef.current) {
+      return;
+    }
+    if (resolvedCartItems.length === 0) {
+      setSubmitError(
+        isId
+          ? 'Pilih minimal 1 produk terlebih dahulu.'
+          : 'Please select at least 1 product first.',
+      );
+      return;
+    }
+    if (posDiscountSummary.hasDiscountLimitError) {
       return;
     }
 
-    setPosValidationErrors({});
+    if (!validatePosOrderBeforeSave({ isDraft: false })) {
+      return;
+    }
+
     setSubmitError('');
     setIsSubmitting(true);
     posSubmitLockRef.current = true;
@@ -1005,127 +1451,23 @@ export default function CatatTransaksiPage({
       const txTimestamp = getCurrentWibDateTimeLocal();
       setLiveWibDateTime(txTimestamp);
 
-      const safeTotalDiscount = posDiscountSummary.canUseDiscount
-        ? Math.max(0, Math.round(posDiscountSummary.discountAmount || 0))
-        : 0;
-      const safeDiscountLabel =
-        safeTotalDiscount > 0 ? posDiscountSummary.discountLabel : '';
+      const payload = buildPosOrderPayload({ status: 'completed', txTimestamp });
+      const result = activeDraftId
+        ? await completePosDraft(activeDraftId, payload)
+        : await createTransaction(payload);
 
-      const allocations = distributeProportionalDiscount(
-        resolvedCartItems,
-        safeTotalDiscount,
-      );
-
-      const savedResults = [];
-      for (let i = 0; i < resolvedCartItems.length; i += 1) {
-        const item = resolvedCartItems[i];
-        const alloc = allocations[i];
-
-        const result = await createTransaction(
-          {
-            type: 'income',
-            category: item.category,
-            menuItemId: item.productId,
-            productName: item.productName,
-            qty: item.qty,
-            unitPrice: item.unitPrice,
-            subtotalAmount: alloc.lineSubtotal,
-            discountAmount: alloc.lineDiscount,
-            discountLabel: alloc.lineDiscount > 0 ? safeDiscountLabel : '',
-            amount: alloc.lineFinalAmount,
-            channel: posOptions.channel || 'Toko Fisik',
-            paymentMethod: posOptions.paymentMethod || 'Tunai',
-            paymentAccountId: posOptions.paymentAccountId || null,
-            paymentStatus: posOptions.paymentStatus || 'Lunas',
-            paymentReference: posOptions.paymentReference || '',
-            description: `Penjualan ${item.qty} ${item.unit || 'pcs'} ${item.productName}`,
-            receiptNumber: trimmedReceipt,
-            customerName: posOptions.customerName || '',
-            notes: trimmedNotes,
-            transactionDate: txTimestamp,
-            menuItems: [
-              {
-                productId: item.productId,
-                productName: item.productName,
-                quantity: item.qty,
-                unitPrice: item.unitPrice,
-                lineSubtotal: alloc.lineSubtotal,
-                discountAmount: alloc.lineDiscount,
-              },
-            ],
-          },
-          { allowBatchReceiptReuse: i > 0 },
-        );
-        savedResults.push(result);
-      }
-
-      const lastResult = savedResults[savedResults.length - 1];
-      setTransactions(lastResult.transactions);
+      setTransactions(result.transactions);
+      setDrafts(getDraftTransactions());
       setCatalogProducts(getProducts());
-      setShiftConfig(getShiftConfig());
       setNotifications(getSharedNotifications());
       invalidateDashboardAnalyticsCache();
       invalidateTransactionPageCache();
-      if (uiState === 'empty') {
-        setUiState('ready');
-      }
 
-      const firstSaved = savedResults[0].transaction;
-      let receiptForSlip = firstSaved;
-      let receiptCatLabel = null;
-
-      if (savedResults.length > 1) {
-        const docCodes = savedResults.map(
-          (r) =>
-            r.transaction.invoiceNumber ||
-            r.transaction.transactionCode ||
-            r.transaction.receiptNumber ||
-            r.transaction.id,
-        );
-        const combinedDocNo =
-          trimmedReceipt || `${docCodes[0]} (+${docCodes.length - 1})`;
-        const combinedSubtotal = allocations.reduce(
-          (acc, a) => acc + a.lineSubtotal,
-          0,
-        );
-        const combinedDiscount = allocations.reduce(
-          (acc, a) => acc + a.lineDiscount,
-          0,
-        );
-        const combinedFinalTotal = Math.max(
-          0,
-          combinedSubtotal - combinedDiscount,
-        );
-
-        receiptCatLabel = resolvedCartItems
-          .map((it) => `Penjualan ${it.productName}`)
-          .join(', ');
-
-        receiptForSlip = {
-          ...firstSaved,
-          invoiceNumber: combinedDocNo,
-          transactionCode: combinedDocNo,
-          receiptNumber: trimmedReceipt || combinedDocNo,
-          subtotalAmount: combinedSubtotal,
-          subtotal: combinedSubtotal,
-          discountAmount: combinedDiscount,
-          discountLabel: combinedDiscount > 0 ? safeDiscountLabel : null,
-          amount: combinedFinalTotal,
-          finalAmount: combinedFinalTotal,
-          totalAmount: combinedFinalTotal,
-          description: resolvedCartItems
-            .map((it) => `Penjualan ${it.qty} ${it.unit || 'pcs'} ${it.productName}`)
-            .join(', '),
-          menuItems: resolvedCartItems.map((it, idx) => ({
-            productId: it.productId,
-            productName: it.productName,
-            quantity: it.qty,
-            unitPrice: it.unitPrice,
-            lineSubtotal: allocations[idx].lineSubtotal,
-            discountAmount: allocations[idx].lineDiscount,
-          })),
-        };
-      }
+      const receiptForSlip = result.transaction;
+      const receiptCatLabel =
+        resolvedCartItems.length > 1
+          ? resolvedCartItems.map((it) => `Penjualan ${it.productName}`).join(', ')
+          : null;
 
       const officialDocNo =
         receiptForSlip.invoiceNumber ||
@@ -1135,65 +1477,47 @@ export default function CatatTransaksiPage({
       const amountText = formatRupiah(receiptForSlip.amount, true);
 
       const stockParts = [];
-      if (savedResults.length === 1) {
-        const prodMut = savedResults[0].productStockMutation;
-        if (prodMut?.deducted > 0) {
-          stockParts.push(
-            isId
-              ? `Stok ${prodMut.productName} berkurang ${prodMut.deducted} pcs.`
-              : `${prodMut.productName} stock reduced by ${prodMut.deducted} pcs.`,
-          );
-        }
-      } else {
-        const mutatedCount = savedResults.filter(
-          (r) => (r.productStockMutation?.deducted || 0) > 0,
-        ).length;
-        if (mutatedCount > 0) {
-          stockParts.push(
-            isId
-              ? `Stok ${mutatedCount} produk menu otomatis diperbarui.`
-              : `Stock updated for ${mutatedCount} menu products.`,
-          );
-        }
-      }
-
-      const totalRecipeIngredients = savedResults.reduce(
-        (sum, r) => sum + (r.inventoryDeduction?.consumedRecords?.length || 0),
-        0,
-      );
-      if (totalRecipeIngredients > 0) {
+      const prodMut = result.productStockMutation;
+      if (resolvedCartItems.length === 1 && prodMut?.deducted > 0) {
         stockParts.push(
           isId
-            ? `Stok bahan resep otomatis terpotong.`
-            : `Recipe ingredients automatically deducted.`,
+            ? `Stok ${prodMut.productName} berkurang ${prodMut.deducted} pcs.`
+            : `${prodMut.productName} stock reduced by ${prodMut.deducted} pcs.`,
+        );
+      } else if (resolvedCartItems.length > 1 && prodMut?.deducted > 0) {
+        stockParts.push(
+          isId
+            ? `Stok produk menu otomatis diperbarui.`
+            : `Menu product stocks updated automatically.`,
         );
       }
 
       const stockSuffix = stockParts.length > 0 ? ` ${stockParts.join(' ')}` : '';
       showToast(
         (isId
-          ? `Transaksi ${officialDocNo} (${amountText} via ${firstSaved.paymentLabel}) berhasil dicatat.`
-          : `Transaction ${officialDocNo} (${amountText} via ${firstSaved.paymentLabel}) saved.`) +
+          ? `Transaksi ${officialDocNo} (${amountText} via ${receiptForSlip.paymentLabel}) berhasil dicatat.`
+          : `Transaction ${officialDocNo} (${amountText} via ${receiptForSlip.paymentLabel}) saved.`) +
           stockSuffix,
         receiptForSlip,
         receiptCatLabel,
       );
 
+      setQrisModalOpen(false);
       setCartItems([]);
+      setActiveDraftId(null);
       setPosOptions(createInitialPosOptions());
       setPosDiscountState(createInitialPosDiscountState());
-      setPosNotesOpen(false);
-      setPosManualReceiptOpen(false);
 
       if (openReceiptOnSuccess) {
         handleOpenSavedReceipt(receiptForSlip, receiptCatLabel);
       }
     } catch (err) {
       setSubmitError(
-        err?.message ||
-          (isId
-            ? 'Gagal menyimpan pesanan. Data keranjang tetap dipertahankan agar Anda dapat mencoba lagi.'
-            : 'Failed to save order. Cart items were preserved so you can retry.'),
+        translateErrorMessage(err, {
+          fallback:
+            'Gagal menyimpan pesanan. Data keranjang tetap dipertahankan agar Anda dapat mencoba lagi.',
+          context: 'POS Checkout',
+        }),
       );
     } finally {
       setIsSubmitting(false);
@@ -1207,6 +1531,8 @@ export default function CatatTransaksiPage({
       Boolean(
         formData.type === 'expense' &&
           (formData.amount > 0 ||
+            formData.sellerId ||
+            String(formData.sellerName || '').trim() ||
             formData.description.trim() ||
             formData.receiptNumber.trim() ||
             formData.customerName.trim() ||
@@ -1220,7 +1546,10 @@ export default function CatatTransaksiPage({
       const next = { ...prev, ...patch };
       if (patch.type && patch.type !== prev.type) {
         const nextList = getCategoriesForType(patch.type);
-        next.category = nextList[0]?.id || '';
+        next.category =
+          patch.type === 'expense'
+            ? 'Pengeluaran Seller'
+            : nextList[0]?.id || 'Penjualan Produk';
         next.menuItems = [];
         next.menuItemId = null;
         next.productName = '';
@@ -1231,14 +1560,9 @@ export default function CatatTransaksiPage({
         next.subtotalAmount = 0;
         next.amount = 0;
         next.description = '';
+        next.sellerId = null;
+        next.sellerName = '';
         next.channel = patch.type === 'income' ? 'Toko Fisik' : null;
-        if (
-          patch.type === 'expense' &&
-          next.paymentMethod === 'ShopeePay/Transfer Shopee'
-        ) {
-          next.paymentMethod = 'Tunai';
-          next.paymentAccountId = null;
-        }
       }
       return next;
     });
@@ -1271,13 +1595,9 @@ export default function CatatTransaksiPage({
 
       setTransactions(result.transactions);
       setCatalogProducts(getProducts());
-      setShiftConfig(getShiftConfig());
       setNotifications(getSharedNotifications());
       invalidateDashboardAnalyticsCache();
       invalidateTransactionPageCache();
-      if (uiState === 'empty') {
-        setUiState('ready');
-      }
 
       const saved = result.transaction;
       const officialDocNo =
@@ -1300,10 +1620,11 @@ export default function CatatTransaksiPage({
       }
     } catch (err) {
       setSubmitError(
-        err?.message ||
-          (isId
-            ? 'Gagal menyimpan pengeluaran. Data formulir tetap dipertahankan agar Anda dapat mencoba lagi.'
-            : 'Failed to save expense. Your form values were preserved so you can retry.'),
+        translateErrorMessage(err, {
+          fallback:
+            'Gagal menyimpan pengeluaran. Data formulir tetap dipertahankan agar Anda dapat mencoba lagi.',
+          context: 'Expense Submit',
+        }),
       );
     } finally {
       setIsSubmitting(false);
@@ -1334,12 +1655,12 @@ export default function CatatTransaksiPage({
       (acc) => acc.id === formData.paymentAccountId,
     );
     const paymentLabel =
-      formData.paymentMethod === 'Tunai' || formData.paymentMethod === 'cash'
-        ? isId
-          ? 'Tunai (Laci Kasir)'
-          : 'Cash (Drawer)'
-        : formData.paymentMethod === 'ShopeePay/Transfer Shopee'
-          ? 'ShopeePay / Transfer Shopee'
+      formData.paymentMethod === 'QRIS'
+        ? 'QRIS'
+        : formData.paymentMethod === 'Tunai' || formData.paymentMethod === 'cash'
+          ? isId
+            ? 'Tunai'
+            : 'Cash'
           : accountObj
             ? accountObj.shortLabel
             : 'Transfer Bank';
@@ -1371,7 +1692,6 @@ export default function CatatTransaksiPage({
 
   const handleSidebarNavigation = (menuId) => {
     if (menuId === 'pos-entry') {
-      setUiState('ready');
       return;
     }
     if (menuId === 'transactions') {
@@ -1380,6 +1700,14 @@ export default function CatatTransaksiPage({
     }
     if (menuId === 'inventory') {
       navigate('/menu-inventaris');
+      return;
+    }
+    if (menuId === 'customers') {
+      navigate('/pelanggan');
+      return;
+    }
+    if (menuId === 'sellers') {
+      navigate('/seller');
       return;
     }
     if (menuId === 'reports') {
@@ -1405,29 +1733,12 @@ export default function CatatTransaksiPage({
     navigate('/dashboard', { state: { openSection: menuId } });
   };
 
-  const handleUpdateOpeningCash = (amountOrNull) => {
-    const updated = updateOpeningCashBalance(amountOrNull);
-    setShiftConfig(updated);
-    if (uiState === 'empty' && amountOrNull !== null) {
-      setUiState('ready');
-    }
-    showToast(
-      amountOrNull === null
-        ? isId
-          ? 'Laci kas ditandai belum dibuka.'
-          : 'Drawer marked as not opened yet.'
-        : isId
-          ? `Saldo awal kas laci diatur ke ${formatRupiah(amountOrNull, true)}.`
-          : `Opening drawer cash set to ${formatRupiah(amountOrNull, true)}.`,
-    );
-  };
-
   const footerTopicContent = {
     guide: {
       title: copy.footerGuide,
       body: isId
-        ? 'Gunakan menu Pemasukan untuk setiap penjualan produk di meja kasir, dan menu Pengeluaran untuk kas keluar operasional seperti bahan baku mendadak. Periksa ulang metode pembayaran agar transaksi transfer bank tidak masuk ke perhitungan kas fisik laci.'
-        : 'Use Income for all store product sales and Expense for operational costs such as urgent ingredient purchases. Verify payment methods so bank transfers never mix with physical drawer cash.',
+        ? 'Gunakan menu Pemasukan untuk penjualan produk di meja kasir, dan menu Pengeluaran untuk mencatat pengeluaran seller toko.'
+        : 'Use Income for store product sales and Expense to record store operational costs.',
     },
     privacy: {
       title: copy.footerPrivacy,
@@ -1438,7 +1749,7 @@ export default function CatatTransaksiPage({
   };
 
   const compactDateLabel = formatCompactDateBadge(liveWibDateTime, lang);
-  const recentCountBadge = Math.min(5, effectiveTransactions.length);
+  const recentCountBadge = Math.min(5, transactions.length);
 
   return (
     <DashboardLayout
@@ -1466,12 +1777,9 @@ export default function CatatTransaksiPage({
           handleOpenSavedReceipt(item.rawTransaction);
         }
       }}
-      onOpenRecipeModal={() => navigate('/menu-inventaris')}
       onInspectStaff={() =>
         navigate('/dashboard', { state: { openSection: 'staff' } })
       }
-      uiState={uiState}
-      onChangeUiState={setUiState}
       scrollAreaClassName="bg-[var(--app-page-bg)]"
     >
       <div className="transaction-page text-[var(--tx-text-primary)]">
@@ -1501,7 +1809,7 @@ export default function CatatTransaksiPage({
                   }
                   className="rounded-lg border border-[var(--tx-success-border)] bg-[var(--tx-card-bg)] px-2.5 py-1 text-[11px] font-bold text-[var(--tx-success-text)] transition-colors hover:bg-[var(--tx-surface-secondary)]"
                 >
-                  {isId ? 'Lihat Slip' : 'View Slip'}
+                  {isId ? 'Lihat Nota' : 'View Receipt'}
                 </button>
               )}
               <button
@@ -1537,69 +1845,6 @@ export default function CatatTransaksiPage({
                   onClick={() => setActiveHeaderPopover(null)}
                   aria-hidden="true"
                 />
-              )}
-
-              {/* Quick Drawer Cash Pill + Popover (POS Pemasukan mode) */}
-              {isPosIncomeMode && (
-                <div className="relative">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setActiveHeaderPopover((prev) =>
-                        prev === 'cash' ? null : 'cash',
-                      )
-                    }
-                    aria-expanded={activeHeaderPopover === 'cash'}
-                    aria-haspopup="dialog"
-                    className={`btn-press inline-flex min-h-[38px] items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] tabular-nums ${
-                      !cashSummary.isShiftOpened
-                        ? 'border-[var(--tx-warning-border)] bg-[var(--tx-warning-bg)] text-[var(--tx-warning-text)] hover:border-[var(--tx-warning-text)]/50'
-                        : activeHeaderPopover === 'cash'
-                          ? 'border-[var(--tx-primary-border)] bg-[var(--tx-primary-light)] text-[var(--tx-primary-accent)]'
-                          : 'border-[var(--tx-border)] bg-[var(--tx-card-bg)] text-[var(--tx-text-primary)] hover:border-[var(--tx-primary-border)] hover:bg-[var(--tx-surface-secondary)]'
-                    }`}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={`h-2 w-2 shrink-0 rounded-full ${
-                        cashSummary.isShiftOpened
-                          ? 'bg-[var(--app-success)]'
-                          : 'bg-[var(--app-warning)]'
-                      }`}
-                    />
-                    <Wallet className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>
-                      {!cashSummary.isShiftOpened
-                        ? isId
-                          ? 'Kas Laci: Belum Buka'
-                          : 'Drawer: Closed'
-                        : isId
-                          ? `Kas Laci: ${formatRupiah(cashSummary.physicalCashBalance, true)}`
-                          : `Drawer: ${formatRupiah(cashSummary.physicalCashBalance, true)}`}
-                    </span>
-                    <ChevronDown
-                      aria-hidden="true"
-                      className={`h-3.5 w-3.5 shrink-0 opacity-75 transition-transform ${
-                        activeHeaderPopover === 'cash' ? 'rotate-180' : ''
-                      }`}
-                    />
-                  </button>
-
-                  {activeHeaderPopover === 'cash' && (
-                    <div
-                      role="dialog"
-                      aria-label={copy.cashRegisterTitle}
-                      className="ai-popover-in fixed inset-x-4 top-20 z-40 rounded-2xl shadow-[var(--app-shadow-popover)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[360px]"
-                    >
-                      <CashRegisterSummary
-                        summary={cashSummary}
-                        onUpdateOpeningCash={handleUpdateOpeningCash}
-                        lang={lang}
-                        copy={copy}
-                      />
-                    </div>
-                  )}
-                </div>
               )}
 
               {/* Quick Recent Transactions Button + Popover (POS Pemasukan mode) */}
@@ -1645,7 +1890,7 @@ export default function CatatTransaksiPage({
                       className="ai-popover-in fixed inset-x-4 top-20 z-40 rounded-2xl shadow-[var(--app-shadow-popover)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[375px]"
                     >
                       <RecentTransactions
-                        transactions={effectiveTransactions}
+                        transactions={transactions}
                         maxItems={5}
                         onViewAll={() => {
                           setActiveHeaderPopover(null);
@@ -1720,60 +1965,7 @@ export default function CatatTransaksiPage({
           </div>
         </header>
 
-        {/* UI States (R-27) */}
-        {uiState === 'loading' && (
-          <TransactionPageSkeleton isPosMode={isPosIncomeMode} />
-        )}
-
-        {uiState === 'error' && (
-          <section
-            role="alert"
-            className="flex flex-col items-center justify-center rounded-3xl border border-[var(--tx-danger-border)] bg-[var(--tx-card-bg)] px-6 py-14 text-center shadow-2xs"
-          >
-            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--tx-danger-border)] bg-[var(--tx-danger-bg)] text-[var(--tx-danger-text)]">
-              <AlertTriangle className="h-6 w-6" aria-hidden="true" />
-            </div>
-            <h2 className="text-base font-bold text-[var(--tx-text-primary)]">
-              {isId
-                ? 'Gagal memuat layanan pencatatan kasir'
-                : 'Unable to load cashier recording service'}
-            </h2>
-            <p className="mt-1 max-w-md text-xs text-[var(--tx-text-secondary)]">
-              {isId
-                ? 'Koneksi ke buku kas toko terganggu sementara. Muat ulang untuk melanjutkan pencatatan transaksi.'
-                : 'Temporary connection issue with the store ledger. Retry to continue recording transactions.'}
-            </p>
-            <button
-              type="button"
-              onClick={() => setUiState('ready')}
-              className="mt-5 inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[var(--tx-primary)] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[var(--tx-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tx-primary-accent)]"
-            >
-              <RefreshCw className="h-4 w-4" aria-hidden="true" />
-              <span>{shellCopy.retryBtn}</span>
-            </button>
-          </section>
-        )}
-
-        {(uiState === 'ready' || uiState === 'empty') && (
-          <>
-            {uiState === 'empty' && (
-              <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--tx-warning-border)] bg-[var(--tx-warning-bg)] px-4 py-3 text-xs font-semibold text-[var(--tx-warning-text)]">
-                <span>
-                  {isId
-                    ? 'Mode Simulasi Kosong aktif: laci kasir belum dibuka dan riwayat transaksi masih kosong.'
-                    : 'Empty Simulation Mode active: drawer is unopened and recent history is empty.'}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setUiState('ready')}
-                  className="rounded-xl bg-[var(--tx-primary)] px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[var(--tx-primary-hover)]"
-                >
-                  {isId ? 'Kembalikan Data Demo' : 'Restore Demo Data'}
-                </button>
-              </div>
-            )}
-
-            {isPosIncomeMode ? (
+        {isPosIncomeMode ? (
               /* Mode Pemasukan: Modern 2-Column POS Catalog (Left) + Sticky Current Order Checkout (Right) */
               <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
                 <div className="min-w-0 flex-1">
@@ -1791,27 +1983,47 @@ export default function CatatTransaksiPage({
 
                 <aside
                   aria-label={isId ? 'Panel Checkout Pesanan Saat Ini' : 'Current Order Checkout Panel'}
-                  className="w-full lg:sticky lg:top-4 lg:w-[370px] lg:shrink-0 xl:w-[400px]"
+                  className="w-full lg:sticky lg:top-4 lg:w-[395px] lg:shrink-0 xl:w-[425px]"
                 >
                   <PosCurrentOrderPanel
                     cartItems={resolvedCartItems}
                     onUpdateItemQty={handleUpdateCartItemQty}
+                    onUpdateItemNote={handleUpdateCartItemNote}
+                    onRemoveItem={handleRemoveCartItem}
                     posOptions={posOptions}
                     onChangePosOptions={handleChangePosOptions}
                     discountState={posDiscountState}
                     onChangeDiscountState={handleChangePosDiscountState}
                     discountSummary={posDiscountSummary}
-                    onResetOrder={handleResetPosOrder}
+                    draftsCount={drafts.length}
+                    activeDraftId={activeDraftId}
+                    onOpenDraftsModal={() => setDraftsModalOpen(true)}
+                    onOpenCustomerModal={() => setCustomerModalOpen(true)}
+                    onResetCustomer={() =>
+                      handleChangePosOptions({
+                        customerId: null,
+                        customerName: '',
+                        customerType: '',
+                        customerPhone: '',
+                        customerEmail: '',
+                      })
+                    }
+                    onSaveDraft={handleSavePosDraft}
+                    onRequestCancelOrder={() => {
+                      if (cartItems.length > 0 || activeDraftId) {
+                        setCancelOrderModalOpen(true);
+                      } else {
+                        handleResetPosOrder();
+                      }
+                    }}
                     onSubmitOrder={handleSubmitPosOrder}
+                    onOpenQrisModal={() => setQrisModalOpen(true)}
                     isSubmitting={isSubmitting}
+                    isSavingDraft={isSavingDraft}
                     submitError={submitError || settingsError}
                     onClearSubmitError={() => setSubmitError('')}
                     validationErrors={posValidationErrors}
                     onClearValidationError={handleClearPosValidationError}
-                    notesSectionOpen={posNotesOpen}
-                    onToggleNotesSection={setPosNotesOpen}
-                    manualReceiptOpen={posManualReceiptOpen}
-                    onToggleManualReceipt={setPosManualReceiptOpen}
                     lang={lang}
                     copy={copy}
                   />
@@ -1825,8 +2037,12 @@ export default function CatatTransaksiPage({
                     formData={formData}
                     onChangeFormData={handleChangeFormData}
                     categories={activeCategories}
+                    sellers={registeredSellers}
+                    onCreateSeller={(sellerPayload, langCode) =>
+                      createExpenseSeller(sellerPayload, langCode)
+                    }
                     onAddCategory={handleAddCategory}
-                    existingTransactions={effectiveTransactions}
+                    existingTransactions={transactions}
                     onSubmitTransaction={handleSubmitExpenseTransaction}
                     onSaveAndPrint={() =>
                       handleSubmitExpenseTransaction({
@@ -1850,20 +2066,13 @@ export default function CatatTransaksiPage({
                 <aside
                   aria-label={
                     isId
-                      ? 'Ringkasan Kas dan Aktivitas Terakhir'
-                      : 'Cash Register Summary and Recent Activity'
+                      ? 'Aktivitas Terakhir'
+                      : 'Recent Activity'
                   }
                   className="space-y-5 lg:col-span-4"
                 >
-                  <CashRegisterSummary
-                    summary={cashSummary}
-                    onUpdateOpeningCash={handleUpdateOpeningCash}
-                    lang={lang}
-                    copy={copy}
-                  />
-
                   <RecentTransactions
-                    transactions={effectiveTransactions}
+                    transactions={transactions}
                     onViewAll={() => navigate('/riwayat-transaksi')}
                     onSelectTransaction={handleOpenSavedReceipt}
                     copy={copy}
@@ -1871,8 +2080,6 @@ export default function CatatTransaksiPage({
                 </aside>
               </div>
             )}
-          </>
-        )}
 
         {/* Page Footer */}
         <footer className="mt-10 flex flex-col gap-3 border-t border-[var(--tx-divider)] pt-5 text-xs text-[var(--tx-text-secondary)] sm:flex-row sm:items-center sm:justify-between">
@@ -1900,6 +2107,60 @@ export default function CatatTransaksiPage({
             </button>
           </div>
         </footer>
+
+        {/* POS Modals: Customer/Note, Saved Drafts, QRIS Confirmation, Cancel Confirm */}
+        <PosCustomerNoteModal
+          open={customerModalOpen}
+          customerId={posOptions.customerId}
+          customerName={posOptions.customerName}
+          customerType={posOptions.customerType}
+          customerPhone={posOptions.customerPhone}
+          customerEmail={posOptions.customerEmail}
+          notes={posOptions.notes}
+          receiptNumber={posOptions.receiptNumber}
+          customers={registeredCustomers}
+          customerTxCounts={customerTxCounts}
+          onCreateCustomer={(custPayload) => createPosCustomer(custPayload, lang)}
+          onSave={(patch) => handleChangePosOptions(patch)}
+          onClose={() => setCustomerModalOpen(false)}
+          lang={lang}
+        />
+
+        <PosDraftsModal
+          open={draftsModalOpen}
+          drafts={drafts}
+          activeDraftId={activeDraftId}
+          onSelectDraft={handleLoadDraftToCart}
+          onDeleteDraft={handleDeleteDraft}
+          onClose={() => setDraftsModalOpen(false)}
+          lang={lang}
+        />
+
+        <PosQrisModal
+          open={qrisModalOpen}
+          totalAmount={posDiscountSummary.finalTotal}
+          qrisImageUrl={liveSettings?.pos?.qrisImageUrl || ''}
+          paymentReference={posOptions.paymentReference || ''}
+          onChangeReference={(val) =>
+            handleChangePosOptions({ paymentReference: val })
+          }
+          isSubmitting={isSubmitting}
+          isOwnerRole={activeUserRole === 'owner'}
+          onOpenQrisSettings={() => {
+            setQrisModalOpen(false);
+            navigate('/pengaturan-gerai', { state: { initialTab: 'pos_receipt' } });
+          }}
+          onConfirmPaid={() => handleSubmitPosOrder({ openReceiptOnSuccess: true })}
+          onClose={() => setQrisModalOpen(false)}
+          lang={lang}
+        />
+
+        <PosCancelOrderModal
+          open={cancelOrderModalOpen}
+          onConfirm={handleResetPosOrder}
+          onClose={() => setCancelOrderModalOpen(false)}
+          lang={lang}
+        />
 
         {/* Receipt Preview & Print Modal */}
         {receiptModalState && (

@@ -25,7 +25,8 @@ import {
   mapStockMovementToDb,
   mapStoreSettingsFromDb,
 } from '../lib/supabaseMappers';
-import { PRODUCTS_UPDATED_EVENT } from './productService';
+import { getProducts, PRODUCTS_UPDATED_EVENT } from './productService';
+import { syncProductStockNotificationToDb } from './notificationService';
 import { formatRupiah } from '../utils/currency';
 import {
   formatWibDateOnly,
@@ -33,11 +34,7 @@ import {
   getWibDateKey,
   toWibIsoString,
 } from '../utils/transactionValidation';
-import { getPeriodBounds, ledgerKpis } from '../utils/transactionFilters';
-import {
-  consumeInventoryForTransaction,
-  reverseInventoryForVoidedTransaction,
-} from './recipeService';
+import { getPeriodBounds, resolvePaymentMethodInfo } from '../utils/transactionFilters';
 
 const PAGINATED_CACHE_TTL_MS = 60_000;
 const paginatedPageCache = new Map();
@@ -73,21 +70,26 @@ function buildFilterSignature(filters = {}) {
 
 function applyServerTransactionFilters(query, filters = {}) {
   let q = query.eq('is_demo_seed', false);
+  if (filters.completedOnly) {
+    q = q.eq('status', 'completed');
+  } else {
+    q = q.neq('status', 'draft');
+  }
 
   if (filters.typeFilter && filters.typeFilter !== 'all') {
     q = q.eq('type', filters.typeFilter);
   }
 
   if (filters.paymentFilter && filters.paymentFilter !== 'all') {
-    if (filters.paymentFilter === 'cash') {
+    if (filters.paymentFilter === 'qris') {
+      q = q.in('payment_method', ['QRIS', 'qris']);
+    } else if (filters.paymentFilter === 'cash') {
       q = q.in('payment_method', ['Tunai', 'cash', 'Tunai (Laci Kasir)']);
-    } else if (filters.paymentFilter === 'shopee') {
-      q = q.in('payment_method', ['ShopeePay/Transfer Shopee', 'shopee']);
     } else if (filters.paymentFilter === 'transfer') {
       q = q.not(
         'payment_method',
         'in',
-        '("Tunai","cash","Tunai (Laci Kasir)","ShopeePay/Transfer Shopee","shopee")',
+        '("QRIS","qris","Tunai","cash","Tunai (Laci Kasir)")',
       );
     }
   }
@@ -111,7 +113,7 @@ function applyServerTransactionFilters(query, filters = {}) {
     const safeSearch = rawSearch.replace(/[%(),]/g, ' ').trim();
     if (safeSearch) {
       q = q.or(
-        `description.ilike.%${safeSearch}%,product_name.ilike.%${safeSearch}%,category.ilike.%${safeSearch}%,customer_name.ilike.%${safeSearch}%,invoice_number.ilike.%${safeSearch}%,receipt_number.ilike.%${safeSearch}%,transaction_code.ilike.%${safeSearch}%,cashier_name.ilike.%${safeSearch}%`,
+        `description.ilike.%${safeSearch}%,product_name.ilike.%${safeSearch}%,category.ilike.%${safeSearch}%,customer_name.ilike.%${safeSearch}%,seller_name.ilike.%${safeSearch}%,invoice_number.ilike.%${safeSearch}%,receipt_number.ilike.%${safeSearch}%,transaction_code.ilike.%${safeSearch}%,cashier_name.ilike.%${safeSearch}%`,
       );
     }
   }
@@ -358,20 +360,71 @@ export async function fetchFilteredTransactionKpis(filters = {}, { force = false
     return kpis;
   }
 
-  let totalIncome = 0;
-  let totalExpense = 0;
-  let completedCount = 0;
+  // 2. Resilient fallback if RPC is not yet deployed: paginate in 1,000-row chunks (no PostgREST truncation)
+  const chunkSize = 1000;
+  const maxChunks = 25;
+  let incomeTotal = 0;
+  let expenseTotal = 0;
+  let incomeCount = 0;
+  let expenseCount = 0;
+  let activeCount = 0;
+  let voidCount = 0;
 
-  for (const row of data || []) {
-    if (row.status === 'cancelled') continue;
-    completedCount += 1;
-    const amt = Math.max(0, Math.round(Number(row.amount) || 0));
-    if (row.type === 'expense') totalExpense += amt;
-    else totalIncome += amt;
+  for (let chunk = 0; chunk < maxChunks; chunk += 1) {
+    const from = chunk * chunkSize;
+    const to = from + chunkSize - 1;
+    const baseQuery = applyServerTransactionFilters(
+      client
+        .from('transactions')
+        .select('type,amount,total_amount,status')
+        .order('transaction_date', { ascending: false })
+        .order('id', { ascending: false }),
+      filters,
+    );
+    const { data, error } = await baseQuery.range(from, to);
+    if (error) {
+      throw new Error(
+        formatSupabaseError(
+          error,
+          'Gagal menghitung ringkasan transaksi dari database.',
+          'Failed to summarize transactions from database.',
+        ),
+      );
+    }
+
+    const batch = Array.isArray(data) ? data : [];
+    for (const row of batch) {
+      if (row.status === 'draft') continue;
+      if (row.status === 'cancelled') {
+        voidCount += 1;
+        continue;
+      }
+      activeCount += 1;
+      const amt = Math.round(Number(row.total_amount) || Number(row.amount) || 0);
+      if (row.type === 'expense') {
+        expenseTotal += amt;
+        expenseCount += 1;
+      } else {
+        incomeTotal += amt;
+        incomeCount += 1;
+      }
+    }
+
+    if (batch.length < chunkSize) {
+      break;
+    }
   }
 
-  // Same counting as calculateTransactionKpis: cancelled rows are not counted.
-  const kpis = ledgerKpis(completedCount, totalIncome, totalExpense);
+  const kpis = normalizeHistoryKpis({
+    totalRows: activeCount + voidCount,
+    activeCount,
+    voidCount,
+    incomeCount,
+    expenseCount,
+    incomeTotal,
+    expenseTotal,
+    netSurplus: incomeTotal - expenseTotal,
+  });
 
   summaryKpiCache.set(sig, { kpis, fetchedAt: Date.now() });
   return kpis;
@@ -379,32 +432,41 @@ export async function fetchFilteredTransactionKpis(filters = {}, { force = false
 
 export async function fetchFilteredTransactionsForExport(filters = {}) {
   const client = requireSupabaseClient();
-  let query = applyServerTransactionFilters(
-    client.from('transactions').select('*'),
-    filters,
-  );
-  if (filters.sortBy === 'highest') {
-    query = query
-      .order('amount', { ascending: false })
-      .order('transaction_date', { ascending: false });
-  } else if (filters.sortBy === 'lowest') {
-    query = query
-      .order('amount', { ascending: true })
-      .order('transaction_date', { ascending: false });
-  } else if (filters.sortBy === 'oldest') {
-    query = query
-      .order('transaction_date', { ascending: true })
-      .order('id', { ascending: true });
-  } else {
-    query = query
-      .order('transaction_date', { ascending: false })
-      .order('id', { ascending: false });
-  }
+  const effectiveFilters = {
+    ...filters,
+    completedOnly: filters.completedOnly !== false,
+  };
+
+  const buildOrderedQuery = () => {
+    let query = applyServerTransactionFilters(
+      client.from('transactions').select('*'),
+      effectiveFilters,
+    );
+    if (effectiveFilters.sortBy === 'highest') {
+      query = query
+        .order('amount', { ascending: false })
+        .order('transaction_date', { ascending: false });
+    } else if (effectiveFilters.sortBy === 'lowest') {
+      query = query
+        .order('amount', { ascending: true })
+        .order('transaction_date', { ascending: false });
+    } else if (effectiveFilters.sortBy === 'oldest') {
+      query = query
+        .order('transaction_date', { ascending: true })
+        .order('id', { ascending: true });
+    } else {
+      query = query
+        .order('transaction_date', { ascending: false })
+        .order('id', { ascending: false });
+    }
+    return query;
+  };
 
   const rows = [];
   const pageSize = 1000;
-  for (let from = 0; from < 5000; from += pageSize) {
-    const { data, error } = await query.range(from, from + pageSize - 1);
+  let from = 0;
+  while (true) {
+    const { data, error } = await buildOrderedQuery().range(from, from + pageSize - 1);
     if (error) {
       throw new Error(
         formatSupabaseError(
@@ -414,11 +476,81 @@ export async function fetchFilteredTransactionsForExport(filters = {}) {
         ),
       );
     }
-    const batch = (data || []).map(mapTransactionFromDb);
+    const batch = (data || []).filter(Boolean).map(mapTransactionFromDb);
     rows.push(...batch);
     if (batch.length < pageSize) break;
+    from += pageSize;
   }
   return rows;
+}
+
+export async function fetchCompletedTransactionExportPreview(filters = {}) {
+  const client = requireSupabaseClient();
+  const effectiveFilters = {
+    ...filters,
+    completedOnly: true,
+  };
+  const pageSize = 1000;
+  let from = 0;
+  let count = 0;
+  let incomeCount = 0;
+  let expenseCount = 0;
+  let incomeTotal = 0;
+  let expenseTotal = 0;
+
+  while (true) {
+    const query = applyServerTransactionFilters(
+      client
+        .from('transactions')
+        .select('type,amount,total_amount')
+        .order('transaction_date', { ascending: false })
+        .order('id', { ascending: false }),
+      effectiveFilters,
+    );
+    const { data, error } = await query.range(from, from + pageSize - 1);
+    if (error) {
+      throw new Error(
+        formatSupabaseError(
+          error,
+          'Gagal menghitung pratinjau ekspor transaksi.',
+          'Failed to summarize transaction export preview.',
+        ),
+      );
+    }
+    const batch = Array.isArray(data) ? data : [];
+    for (const row of batch) {
+      if (!row) continue;
+      count += 1;
+      const amt = Math.round(Number(row.total_amount ?? row.amount ?? 0) || 0);
+      if (row.type === 'expense') {
+        expenseCount += 1;
+        expenseTotal += amt;
+      } else {
+        incomeCount += 1;
+        incomeTotal += amt;
+      }
+    }
+    if (batch.length < pageSize) break;
+    from += pageSize;
+  }
+
+  const netAmount = incomeTotal - expenseTotal;
+  let displayTotal = netAmount;
+  if (effectiveFilters.typeFilter === 'income') {
+    displayTotal = incomeTotal;
+  } else if (effectiveFilters.typeFilter === 'expense') {
+    displayTotal = expenseTotal;
+  }
+
+  return {
+    count,
+    incomeCount,
+    expenseCount,
+    incomeTotal,
+    expenseTotal,
+    netAmount,
+    displayTotal,
+  };
 }
 
 export const TRANSACTION_API_ENDPOINTS = {
@@ -445,15 +577,10 @@ export function getCustomCategories() {
   const list = Array.isArray(dbState.transactionCategories)
     ? dbState.transactionCategories
     : [];
-  const baseIncomeIds = new Set(TRANSACTION_CATEGORIES.income.map((c) => c.id.toLowerCase()));
   const baseExpenseIds = new Set(TRANSACTION_CATEGORIES.expense.map((c) => c.id.toLowerCase()));
   return {
-    income: list.filter(
-      (c) =>
-        c.type === 'income' &&
-        c.isCustom !== false &&
-        !baseIncomeIds.has(String(c.id || '').toLowerCase()),
-    ),
+    // Seluruh transaksi penjualan disatukan ke kategori tunggal 'Penjualan Produk'
+    income: [],
     expense: list.filter(
       (c) =>
         c.type === 'expense' &&
@@ -464,12 +591,18 @@ export function getCustomCategories() {
 }
 
 export function getCategoriesForType(type) {
+  if (type === 'income') {
+    return TRANSACTION_CATEGORIES.income;
+  }
   const base = TRANSACTION_CATEGORIES[type] || [];
   const custom = getCustomCategories()[type] || [];
   return [...base, ...custom];
 }
 
 export function addCustomCategory(type, labelId, labelEn = labelId) {
+  if (type === 'income') {
+    return TRANSACTION_CATEGORIES.income[0];
+  }
   const cleanIdLabel = String(labelId ?? '').trim();
   const cleanEnLabel = String(labelEn ?? cleanIdLabel).trim();
   if (!cleanIdLabel) {
@@ -523,27 +656,38 @@ export function addCustomCategory(type, labelId, labelEn = labelId) {
 
 export function getRecentTransactions() {
   const list = Array.isArray(dbState.transactions) ? dbState.transactions : [];
-  return sortByNewest(list);
+  return sortByNewest(list.filter((trx) => trx.status !== 'draft'));
+}
+
+export function getDraftTransactions() {
+  const drafts = Array.isArray(dbState.draftTransactions)
+    ? dbState.draftTransactions
+    : [];
+  if (drafts.length > 0) {
+    return sortByNewest(drafts.filter((trx) => trx.status === 'draft'));
+  }
+  const list = Array.isArray(dbState.transactions) ? dbState.transactions : [];
+  return sortByNewest(list.filter((trx) => trx.status === 'draft'));
 }
 
 function resolvePaymentLabel(paymentMethod, paymentAccountId) {
-  if (paymentMethod === 'Tunai' || paymentMethod === 'cash') {
-    return 'Tunai (Laci Kasir)';
+  if (paymentMethod === 'QRIS' || String(paymentMethod || '').toLowerCase() === 'qris') {
+    return 'QRIS';
   }
-  if (paymentMethod === 'ShopeePay/Transfer Shopee') {
-    return 'ShopeePay / Transfer Shopee';
+  if (paymentMethod === 'Tunai' || paymentMethod === 'cash') {
+    return 'Tunai';
   }
   const account = NON_CASH_ACCOUNTS.find((acc) => acc.id === paymentAccountId);
-  return account ? account.shortLabel : 'Transfer Bank';
+  return account ? account.shortLabel : 'Transfer';
 }
 
 function normalizePaymentMethodCanonical(rawMethod) {
   const val = String(rawMethod || '').trim().toLowerCase();
+  if (val === 'qris') {
+    return 'QRIS';
+  }
   if (val === 'cash' || val === 'tunai' || val === 'tunai (laci kasir)') {
     return 'Tunai';
-  }
-  if (val === 'shopeepay/transfer shopee' || val === 'shopee') {
-    return 'ShopeePay/Transfer Shopee';
   }
   return 'Transfer';
 }
@@ -612,170 +756,64 @@ export async function fetchTransactionLedger(filters = {}) {
   };
 }
 
-export async function createTransaction(payload, options = {}) {
-  const client = requireSupabaseClient();
-  const currentList = getRecentTransactions();
-  const trimmedReceipt = String(payload.receiptNumber ?? '').trim();
-
-  if (trimmedReceipt && !options.allowBatchReceiptReuse) {
-    const duplicate = currentList.some(
-      (trx) =>
-        trx.receiptNumber &&
-        trx.receiptNumber.toLowerCase() === trimmedReceipt.toLowerCase(),
-    );
-    if (duplicate) {
-      throw new Error(
-        `Nomor nota "${trimmedReceipt}" sudah tercatat di toko ini.`,
+async function syncTransactionItemsToDb(client, transactionId, menuItems = []) {
+  if (!client || !transactionId || !Array.isArray(menuItems) || menuItems.length === 0) {
+    return;
+  }
+  try {
+    const catalogProducts = getProducts();
+    await client.from('transaction_items').delete().eq('transaction_id', transactionId);
+    const rows = menuItems.map((line, idx) => {
+      const qty = Math.max(1, Math.round(Number(line.quantity ?? line.qty) || 1));
+      const unitPrice = Math.max(0, Math.round(Number(line.unitPrice ?? line.price) || 0));
+      const matchedProd = catalogProducts.find(
+        (p) =>
+          (line.productId && p.id === line.productId) ||
+          (line.productName &&
+            String(p.name || '').toLowerCase() ===
+              String(line.productName || '').toLowerCase()),
       );
+      const costPrice = Math.max(
+        0,
+        Math.round(
+          Number(
+            line.costPrice ??
+              line.cost_price ??
+              line.hpp ??
+              matchedProd?.hpp,
+          ) || 0,
+        ),
+      );
+      const lineSubtotal = Math.max(
+        0,
+        Math.round(Number(line.lineSubtotal ?? unitPrice * qty) || 0),
+      );
+      return {
+        id: `${transactionId}-ITM-${idx + 1}`,
+        transaction_id: transactionId,
+        menu_item_id: line.productId || matchedProd?.id || null,
+        product_name: String(line.productName || matchedProd?.name || 'Produk').trim(),
+        qty,
+        unit_price: unitPrice,
+        cost_price: costPrice,
+        line_subtotal: lineSubtotal,
+        discount_amount: Math.max(0, Math.round(Number(line.discountAmount) || 0)),
+        item_note: String(line.itemNote ?? line.item_note ?? '').trim() || null,
+      };
+    });
+    if (rows.length > 0) {
+      await client.from('transaction_items').insert(rows);
     }
+  } catch {
+    // Keep transaction committed if optional transaction_items table is not yet migrated.
   }
+}
 
-  const allCategories = getCategoriesForType(payload.type);
-  const selectedCat = allCategories.find((cat) => cat.id === payload.category);
-  const isoTransactionDate = toWibIsoString(payload.transactionDate);
-  const nowIso = toWibIsoString();
-  const canonicalMethod = normalizePaymentMethodCanonical(payload.paymentMethod);
-  const isTransfer = canonicalMethod === 'Transfer';
-  const isCash = canonicalMethod === 'Tunai';
-  const nonCashMeta = isTransfer
-    ? NON_CASH_ACCOUNTS.find((acc) => acc.id === payload.paymentAccountId)
-    : null;
-  const paymentStatusLabel = !isCash
-    ? payload.paymentStatus === 'pending' || payload.paymentStatus === 'Pending'
-      ? 'Pending'
-      : 'Lunas'
-    : 'Lunas';
-
-  let liveSettings = dbState.storeSettings;
-  if (!liveSettings) {
-    try {
-      const { data: settingsRow } = await client
-        .from('store_settings')
-        .select('*')
-        .eq('id', 1)
-        .maybeSingle();
-      if (settingsRow) {
-        liveSettings = mapStoreSettingsFromDb(settingsRow);
-        dbState.storeSettings = liveSettings;
-      }
-    } catch {
-      // Keep default settings fallback if lookup fails.
-    }
-  }
-  if (!Array.isArray(dbState.products) || dbState.products.length === 0) {
-    try {
-      const { data: prodRows } = await client
-        .from('menu_items')
-        .select('*')
-        .order('catalog_order', { ascending: true });
-      if (Array.isArray(prodRows)) {
-        dbState.products = prodRows.map(mapProductFromDb);
-      }
-    } catch {
-      // Ignore non-fatal product preload failure.
-    }
-  }
-  const liveCashierName =
-    dbState.profile?.full_name ||
-    liveSettings?.owner?.name ||
-    OUTLET_CASHIER_SESSION.cashierName;
-  const liveCashierId =
-    dbState.profile?.id || OUTLET_CASHIER_SESSION.cashierId;
-
-  const isIncome = payload.type !== 'expense';
-  const discountAmount = Math.max(
-    0,
-    Math.round(Number(payload.discountAmount) || 0),
-  );
-  const totalNumericAmount = Math.max(0, Math.round(Number(payload.amount) || 0));
-  const qty = isIncome && Number(payload.qty) > 0 ? Math.round(Number(payload.qty)) : null;
-  const unitPrice =
-    isIncome && Number(payload.unitPrice) > 0 ? Math.round(Number(payload.unitPrice)) : null;
-  const subtotalNumeric =
-    qty && unitPrice ? qty * unitPrice : totalNumericAmount + discountAmount;
-  const cleanRef = String(payload.paymentReference || payload.referenceCode || trimmedReceipt || '').trim() || null;
-
-  const draft = {
-    id: 'AUTO',
-    userId: dbState.activeUserId || null,
-    createdBy: dbState.activeUserId || null,
-    cashierId: liveCashierId,
-    cashierName: liveCashierName,
-    type: payload.type,
-    category: payload.category,
-    categoryBadgeId: selectedCat?.badgeId || payload.category,
-    categoryBadgeEn: selectedCat?.badgeEn || payload.category,
-    menuItemId: isIncome ? payload.menuItemId || payload.menuItems?.[0]?.productId || null : null,
-    productName: isIncome ? payload.productName || payload.menuItems?.[0]?.productName || null : null,
-    qty,
-    unitPrice,
-    discountAmount,
-    discountLabel:
-      discountAmount > 0 && payload.discountLabel
-        ? String(payload.discountLabel).trim()
-        : '',
-    amount: totalNumericAmount,
-    subtotalAmount: subtotalNumeric,
-    totalAmount: totalNumericAmount,
-    channel: isIncome ? payload.channel || 'Toko Fisik' : null,
-    paymentMethod: canonicalMethod,
-    bankAccount: isTransfer ? nonCashMeta?.bankCode || null : null,
-    paymentAccountId: isTransfer ? payload.paymentAccountId || null : null,
-    paymentChannelId: isTransfer ? nonCashMeta?.paymentChannelId || null : null,
-    paymentReference: !isCash ? cleanRef : null,
-    referenceCode: !isCash ? cleanRef : null,
-    paymentStatus: paymentStatusLabel,
-    settlementStatus: !isCash ? (paymentStatusLabel === 'Pending' ? 'pending' : 'settled') : null,
-    paymentDestinationLabel: nonCashMeta?.destinationLabel || null,
-    paymentLabel: resolvePaymentLabel(
-      canonicalMethod,
-      payload.paymentAccountId,
-    ),
-    transactionDate: isoTransactionDate,
-    description: String(payload.description ?? '').trim(),
-    receiptNumber: trimmedReceipt || null,
-    transactionCode: null,
-    invoiceNumber: null,
-    customerName: String(payload.customerName ?? '').trim(),
-    notes: String(payload.notes ?? '').trim(),
-    menuItems: Array.isArray(payload.menuItems) ? payload.menuItems : [],
-    status: paymentStatusLabel === 'Pending' ? 'pending' : 'completed',
-    auditTrail: [
-      {
-        action: 'created',
-        actor: liveCashierName,
-        at: nowIso,
-        noteId: 'Transaksi baru dicatat dari menu Catat Transaksi.',
-        noteEn: 'New transaction recorded from Record Transaction.',
-      },
-    ],
-    isDemoSeed: false,
-    isHistoricalImport: false,
-  };
-
-  const { data, error } = await client
-    .from('transactions')
-    .insert(mapTransactionToDb(draft))
-    .select('*')
-    .single();
-
-  if (error) {
-    throw new Error(
-      formatSupabaseError(
-        error,
-        'Gagal menyimpan transaksi baru ke database.',
-        'Failed to save new transaction to database.',
-      ),
-    );
-  }
-
-  let created = mapTransactionFromDb(data);
-
-  // Otomatis kurangi stok produk pada menu_items jika stok dilacak, serta catat mutasi stok
+async function deductStockForCompletedTransaction(client, created, liveSettings, nowIso) {
   let productStockMutation = null;
   const productMutations = [];
   const soldLines =
-    created.type === 'income' && created.status !== 'cancelled'
+    created.type === 'income' && created.status !== 'cancelled' && created.status !== 'draft'
       ? Array.isArray(created.menuItems) && created.menuItems.length > 0
         ? created.menuItems
         : created.menuItemId || created.productName
@@ -797,7 +835,7 @@ export async function createTransaction(payload, options = {}) {
           (line.productName &&
             p.name?.toLowerCase() === String(line.productName).trim().toLowerCase()),
       );
-      const soldQty = Math.max(0, Math.round(Number(line.quantity) || 0));
+      const soldQty = Math.max(0, Math.round(Number(line.quantity ?? line.qty) || 0));
       if (!targetProd || soldQty <= 0) continue;
 
       let latestProd = targetProd;
@@ -815,10 +853,10 @@ export async function createTransaction(payload, options = {}) {
       }
 
       let safeDeduct = 0;
-      const docCode = created.invoiceNumber || created.transactionCode || created.receiptNumber || created.id;
+      const docCode =
+        created.invoiceNumber || created.transactionCode || created.receiptNumber || created.id;
       const saleReason = `Penjualan #${docCode}`;
 
-      // Gunakan RPC SECURITY DEFINER atomik agar aman untuk Owner maupun Kasir
       const rpcRes = await client.rpc('adjust_menu_stock', {
         p_menu_item_id: latestProd.id,
         p_change_qty: -soldQty,
@@ -834,8 +872,11 @@ export async function createTransaction(payload, options = {}) {
       if (!rpcRes.error && rpcRes.data?.menu_item) {
         const updatedProd = mapProductFromDb(rpcRes.data.menu_item);
         const beforeStock = Math.max(0, Number(rpcRes.data.stock_before ?? 0));
-        const afterStock = Math.max(0, Number(rpcRes.data.stock_after ?? updatedProd.stock ?? 0));
-        safeDeduct = Math.abs(Number(rpcRes.data.change_qty ?? (beforeStock - afterStock)));
+        const afterStock = Math.max(
+          0,
+          Number(rpcRes.data.stock_after ?? updatedProd.stock ?? 0),
+        );
+        safeDeduct = Math.abs(Number(rpcRes.data.change_qty ?? beforeStock - afterStock));
         if (rpcRes.data.movement) {
           const mappedMov = mapStockMovementFromDb(rpcRes.data.movement);
           dbState.stockMovements = [mappedMov, ...(dbState.stockMovements || [])];
@@ -859,8 +900,10 @@ export async function createTransaction(payload, options = {}) {
             new CustomEvent(PRODUCTS_UPDATED_EVENT, { detail: dbState.products }),
           );
         }
+        void syncProductStockNotificationToDb(updatedProd, {
+          previousStock: beforeStock,
+        });
       } else {
-        // Fallback jika RPC belum dijalankan di SQL Editor
         const hasTrackedStock =
           latestProd.trackStock !== false ||
           (latestProd.stock !== null && latestProd.stock !== undefined) ||
@@ -937,6 +980,9 @@ export async function createTransaction(payload, options = {}) {
                 new CustomEvent(PRODUCTS_UPDATED_EVENT, { detail: dbState.products }),
               );
             }
+            void syncProductStockNotificationToDb(updatedProd, {
+              previousStock: latestProd.stock ?? latestProd.stockQty ?? null,
+            });
           }
         } catch {
           // Ignore non-fatal menu counter update errors.
@@ -952,42 +998,18 @@ export async function createTransaction(payload, options = {}) {
     }
   }
 
-  let inventoryDeduction = { skipped: true };
-  if (
-    soldLines.length > 0 &&
-    created.status !== 'cancelled' &&
-    liveSettings?.pos?.autoDeductRecipeStock !== false
-  ) {
-    try {
-      const txForRecipe =
-        Array.isArray(created.menuItems) && created.menuItems.length > 0
-          ? created
-          : { ...created, menuItems: soldLines };
-      inventoryDeduction = await consumeInventoryForTransaction(
-        txForRecipe,
-        created.cashierName,
-      );
-    } catch {
-      // Preserve saved ledger entry even if optional inventory deduction fails.
-    }
-  }
-
   const combinedInventoryConsumed =
-    !inventoryDeduction?.skipped && inventoryDeduction?.inventoryConsumed
+    productMutations.length > 0
       ? {
-          ...inventoryDeduction.inventoryConsumed,
+          consumed: true,
+          reversed: false,
+          items: [],
           productMutations,
+          consumedAt: nowIso,
         }
-      : productMutations.length > 0
-        ? {
-            consumed: true,
-            reversed: false,
-            items: [],
-            productMutations,
-            consumedAt: nowIso,
-          }
-        : null;
+      : null;
 
+  let nextCreated = created;
   if (combinedInventoryConsumed) {
     try {
       const { data: updatedRow } = await client
@@ -997,11 +1019,355 @@ export async function createTransaction(payload, options = {}) {
         .select('*')
         .single();
       if (updatedRow) {
-        created = mapTransactionFromDb(updatedRow);
+        nextCreated = mapTransactionFromDb(updatedRow);
       }
     } catch {
       // Keep saved transaction even if metadata backfill fails.
     }
+  }
+
+  return {
+    transaction: nextCreated,
+    productStockMutation,
+  };
+}
+
+async function resolveTransactionContext(client) {
+  let liveSettings = dbState.storeSettings;
+  if (!liveSettings) {
+    try {
+      const { data: settingsRow } = await client
+        .from('store_settings')
+        .select('*')
+        .eq('id', 1)
+        .maybeSingle();
+      if (settingsRow) {
+        liveSettings = mapStoreSettingsFromDb(settingsRow);
+        dbState.storeSettings = liveSettings;
+      }
+    } catch {
+      // Keep default settings fallback if lookup fails.
+    }
+  }
+  if (!Array.isArray(dbState.products) || dbState.products.length === 0) {
+    try {
+      const { data: prodRows } = await client
+        .from('menu_items')
+        .select('*')
+        .order('catalog_order', { ascending: true });
+      if (Array.isArray(prodRows)) {
+        dbState.products = prodRows.map(mapProductFromDb);
+      }
+    } catch {
+      // Ignore non-fatal product preload failure.
+    }
+  }
+  const liveCashierName =
+    dbState.profile?.full_name ||
+    liveSettings?.owner?.name ||
+    OUTLET_CASHIER_SESSION.cashierName;
+  const liveCashierId = dbState.profile?.id || OUTLET_CASHIER_SESSION.cashierId;
+
+  return { liveSettings, liveCashierName, liveCashierId };
+}
+
+function buildTransactionPayload(payload, { liveCashierId, liveCashierName, existing = null }) {
+  const isoTransactionDate = toWibIsoString(payload.transactionDate);
+  const nowIso = toWibIsoString();
+  const isDraft = payload.status === 'draft';
+  const canonicalMethod = normalizePaymentMethodCanonical(payload.paymentMethod);
+  const isTransfer = canonicalMethod === 'Transfer';
+  const isCash = canonicalMethod === 'Tunai';
+  const nonCashMeta = isTransfer
+    ? NON_CASH_ACCOUNTS.find((acc) => acc.id === payload.paymentAccountId)
+    : null;
+  const paymentStatusLabel = isDraft
+    ? 'Draft'
+    : !isCash
+      ? payload.paymentStatus === 'pending' || payload.paymentStatus === 'Pending'
+        ? 'Pending'
+        : 'Lunas'
+      : 'Lunas';
+
+  const isIncome = payload.type !== 'expense';
+  const discountAmount = Math.max(
+    0,
+    Math.round(Number(payload.discountAmount) || 0),
+  );
+  const taxRate = Math.max(0, Number(payload.taxRate) || 0);
+  const taxAmount = Math.max(0, Math.round(Number(payload.taxAmount) || 0));
+  const totalNumericAmount = Math.max(0, Math.round(Number(payload.amount) || 0));
+  const qty = isIncome && Number(payload.qty) > 0 ? Math.round(Number(payload.qty)) : null;
+  const unitPrice =
+    isIncome && Number(payload.unitPrice) > 0 ? Math.round(Number(payload.unitPrice)) : null;
+  const subtotalNumeric =
+    Number(payload.subtotalAmount) > 0
+      ? Math.round(Number(payload.subtotalAmount))
+      : qty && unitPrice
+        ? qty * unitPrice
+        : Math.max(0, totalNumericAmount - taxAmount + discountAmount);
+  const amountPaid = isDraft
+    ? 0
+    : payload.amountPaid !== undefined && payload.amountPaid !== null
+      ? Math.max(0, Math.round(Number(payload.amountPaid) || 0))
+      : totalNumericAmount;
+  const changeAmount = isDraft
+    ? 0
+    : payload.changeAmount !== undefined && payload.changeAmount !== null
+      ? Math.max(0, Math.round(Number(payload.changeAmount) || 0))
+      : Math.max(0, amountPaid - totalNumericAmount);
+  const trimmedReceipt = String(payload.receiptNumber ?? '').trim();
+  const cleanRef =
+    String(
+      payload.paymentRef || payload.paymentReference || payload.referenceCode || trimmedReceipt || '',
+    ).trim() || null;
+
+  const existingTrail = Array.isArray(existing?.auditTrail) ? existing.auditTrail : [];
+  const nextTrailEntry = {
+    action: existing ? (isDraft ? 'draft_updated' : 'completed') : isDraft ? 'draft_saved' : 'created',
+    actor: liveCashierName,
+    at: nowIso,
+    noteId: isDraft
+      ? 'Draft pesanan disimpan tanpa memotong stok.'
+      : existing
+        ? 'Draft pesanan dilanjutkan dan diselesaikan.'
+        : 'Transaksi baru dicatat dari menu Catat Transaksi.',
+    noteEn: isDraft
+      ? 'Order draft saved without deducting stock.'
+      : existing
+        ? 'Order draft resumed and completed.'
+        : 'New transaction recorded from Record Transaction.',
+  };
+
+  const catalogProducts =
+    isIncome && Array.isArray(payload.menuItems) ? getProducts() : [];
+  const normalizedMenuItems = isIncome && Array.isArray(payload.menuItems)
+    ? payload.menuItems.map((line) => {
+        const matchedProd = catalogProducts.find(
+          (p) =>
+            (line.productId && p.id === line.productId) ||
+            (line.productName &&
+              String(p.name || '').toLowerCase() ===
+                String(line.productName || '').toLowerCase()),
+        );
+        const costPrice = Math.max(
+          0,
+          Math.round(
+            Number(
+              line.costPrice ??
+                line.cost_price ??
+                line.hpp ??
+                matchedProd?.hpp,
+            ) || 0,
+          ),
+        );
+        return {
+          ...line,
+          productId: line.productId || matchedProd?.id || null,
+          costPrice,
+        };
+      })
+    : Array.isArray(payload.menuItems)
+      ? payload.menuItems
+      : [];
+
+  const resolvedSellerName = !isIncome
+    ? String(payload.sellerName ?? '').trim()
+    : '';
+  const fallbackExpenseDesc = resolvedSellerName
+    ? `Pengeluaran - ${resolvedSellerName}`
+    : 'Pengeluaran Seller';
+  const rawDescription = String(payload.description ?? '').trim();
+
+  return {
+    id: existing?.id || 'AUTO',
+    userId: existing?.userId || dbState.activeUserId || null,
+    createdBy: existing?.createdBy || dbState.activeUserId || null,
+    cashierId: liveCashierId,
+    cashierName: liveCashierName,
+    type: payload.type,
+    category: isIncome ? 'Penjualan Produk' : 'Pengeluaran Seller',
+    categoryBadgeId: isIncome ? 'Penjualan Produk' : 'Pengeluaran Seller',
+    categoryBadgeEn: isIncome ? 'Product Sales' : 'Seller Expenses',
+    menuItemId: isIncome ? payload.menuItemId || payload.menuItems?.[0]?.productId || null : null,
+    productName: isIncome ? payload.productName || payload.menuItems?.[0]?.productName || null : null,
+    qty,
+    unitPrice,
+    discountAmount,
+    discountLabel:
+      discountAmount > 0 && payload.discountLabel
+        ? String(payload.discountLabel).trim()
+        : '',
+    taxRate,
+    taxAmount,
+    amount: totalNumericAmount,
+    subtotal: subtotalNumeric,
+    subtotalAmount: subtotalNumeric,
+    totalAmount: totalNumericAmount,
+    amountPaid,
+    changeAmount,
+    channel: isIncome ? payload.salesChannel || payload.channel || 'Toko Fisik' : null,
+    salesChannel: isIncome ? payload.salesChannel || payload.channel || 'Toko Fisik' : null,
+    paymentMethod: canonicalMethod,
+    bankAccount: isTransfer ? nonCashMeta?.bankCode || null : null,
+    paymentAccountId: isTransfer ? payload.paymentAccountId || null : null,
+    paymentChannelId: isTransfer ? nonCashMeta?.paymentChannelId || null : null,
+    paymentReference: !isCash ? cleanRef : null,
+    paymentRef: !isCash ? cleanRef : null,
+    referenceCode: !isCash ? cleanRef : null,
+    paymentStatus: paymentStatusLabel,
+    settlementStatus: isDraft
+      ? null
+      : !isCash
+        ? paymentStatusLabel === 'Pending'
+          ? 'pending'
+          : 'settled'
+        : null,
+    paymentDestinationLabel: nonCashMeta?.destinationLabel || null,
+    paymentLabel: resolvePaymentLabel(canonicalMethod, payload.paymentAccountId),
+    transactionDate: isoTransactionDate,
+    description: isIncome ? rawDescription : rawDescription || fallbackExpenseDesc,
+    receiptNumber: trimmedReceipt || existing?.receiptNumber || null,
+    transactionCode: existing?.transactionCode || null,
+    invoiceNumber: existing?.invoiceNumber || null,
+    customerId: payload.customerId || null,
+    customerName:
+      String(payload.customerName ?? '').trim() ||
+      (payload.type === 'income' && !payload.customerId ? 'Pelanggan Umum' : ''),
+    sellerId: !isIncome ? payload.sellerId || null : null,
+    sellerName: resolvedSellerName,
+    notes: String(payload.notes ?? '').trim(),
+    menuItems: normalizedMenuItems,
+    status: isDraft ? 'draft' : paymentStatusLabel === 'Pending' ? 'pending' : 'completed',
+    auditTrail: [nextTrailEntry, ...existingTrail],
+    isDemoSeed: false,
+    isHistoricalImport: false,
+    updatedBy: liveCashierName,
+  };
+}
+
+export async function createTransaction(payload, options = {}) {
+  const client = requireSupabaseClient();
+  const currentList = getRecentTransactions();
+  const trimmedReceipt = String(payload.receiptNumber ?? '').trim();
+
+  if (trimmedReceipt && !options.allowBatchReceiptReuse) {
+    const duplicate = currentList.some(
+      (trx) =>
+        trx.receiptNumber &&
+        trx.receiptNumber.toLowerCase() === trimmedReceipt.toLowerCase(),
+    );
+    if (duplicate) {
+      throw new Error(
+        `Nomor nota "${trimmedReceipt}" sudah tercatat di toko ini.`,
+      );
+    }
+  }
+
+  const nowIso = toWibIsoString();
+  const { liveSettings, liveCashierName, liveCashierId } =
+    await resolveTransactionContext(client);
+
+  // Pre-validate live product stock before creating completed POS sale
+  if (
+    payload.type !== 'expense' &&
+    payload.status !== 'draft' &&
+    payload.status !== 'cancelled'
+  ) {
+    const saleLines =
+      Array.isArray(payload.menuItems) && payload.menuItems.length > 0
+        ? payload.menuItems
+        : payload.menuItemId || payload.productName
+          ? [
+              {
+                productId: payload.menuItemId || null,
+                productName: payload.productName || null,
+                quantity: payload.qty || 1,
+              },
+            ]
+          : [];
+    for (const line of saleLines) {
+      const requestedQty = Math.max(0, Math.round(Number(line.quantity ?? line.qty) || 0));
+      if (requestedQty <= 0) continue;
+      const targetProd = (dbState.products || []).find(
+        (p) =>
+          (line.productId && p.id === line.productId) ||
+          (line.productName &&
+            p.name?.toLowerCase() === String(line.productName).trim().toLowerCase()),
+      );
+      if (!targetProd || targetProd.trackStock === false) continue;
+
+      let availableStock = Math.max(0, Number(targetProd.stock ?? targetProd.stockQty ?? 0));
+      try {
+        const { data: freshRow } = await client
+          .from('menu_items')
+          .select('stock, stock_qty, track_stock, name, unit')
+          .eq('id', targetProd.id)
+          .maybeSingle();
+        if (freshRow) {
+          if (freshRow.track_stock === false) continue;
+          availableStock = Math.max(0, Number(freshRow.stock ?? freshRow.stock_qty ?? 0));
+        }
+      } catch {
+        // Fallback to cached product snapshot
+      }
+      if (availableStock < requestedQty) {
+        throw new Error(
+          `Stok ${targetProd.name} tidak mencukupi (tersisa ${availableStock} ${targetProd.unit || 'pcs'}).`,
+        );
+      }
+    }
+  }
+
+  const draft = buildTransactionPayload(payload, {
+    liveCashierId,
+    liveCashierName,
+  });
+
+  const { data, error } = await client
+    .from('transactions')
+    .insert(mapTransactionToDb(draft))
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal menyimpan transaksi baru ke database.',
+        'Failed to save new transaction to database.',
+      ),
+    );
+  }
+
+  let created = mapTransactionFromDb(data);
+  await syncTransactionItemsToDb(client, created.id, created.menuItems);
+
+  let productStockMutation = null;
+
+  // Transaksi draft TIDAK memotong stok sampai status menjadi completed
+  if (created.status !== 'draft' && created.status !== 'cancelled') {
+    const deducted = await deductStockForCompletedTransaction(
+      client,
+      created,
+      liveSettings,
+      nowIso,
+    );
+    created = deducted.transaction;
+    productStockMutation = deducted.productStockMutation;
+  }
+
+  if (created.status === 'draft') {
+    const nextDrafts = sortByNewest([created, ...getDraftTransactions()]);
+    dbState.draftTransactions = nextDrafts;
+    emitDataSync('drafts');
+    return {
+      transaction: created,
+      drafts: nextDrafts,
+      transactions: currentList,
+      productStockMutation,
+      endpoint: TRANSACTION_API_ENDPOINTS.CREATE_TRANSACTION,
+    };
   }
 
   const nextList = sortByNewest([created, ...currentList]);
@@ -1009,15 +1375,186 @@ export async function createTransaction(payload, options = {}) {
   emitDataSync('transactions');
   emitDataSync('cashRegister');
 
-  // Notifikasi "Transaksi Tercatat" / "Menunggu Verifikasi" dipicu otomatis oleh trigger PostgreSQL store_notifications.
-
   return {
     transaction: created,
     transactions: nextList,
-    inventoryDeduction,
     productStockMutation,
     endpoint: TRANSACTION_API_ENDPOINTS.CREATE_TRANSACTION,
   };
+}
+
+export async function fetchDraftTransactions() {
+  const client = requireSupabaseClient();
+  const { data, error } = await client
+    .from('transactions')
+    .select('*')
+    .eq('status', 'draft')
+    .eq('is_demo_seed', false)
+    .order('updated_at', { ascending: false })
+    .limit(50);
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal memuat daftar draft tersimpan.',
+        'Failed to load saved order drafts.',
+      ),
+    );
+  }
+
+  const mapped = sortByNewest((data || []).map(mapTransactionFromDb));
+  dbState.draftTransactions = mapped;
+  emitDataSync('drafts');
+  return mapped;
+}
+
+export async function savePosDraft(payload, existingDraftId = null) {
+  if (!existingDraftId) {
+    return createTransaction({ ...payload, status: 'draft' });
+  }
+
+  const client = requireSupabaseClient();
+  const existing = getDraftTransactions().find((d) => d.id === existingDraftId);
+  if (!existing) {
+    return createTransaction({ ...payload, status: 'draft' });
+  }
+
+  const { liveCashierName, liveCashierId } = await resolveTransactionContext(client);
+  const draftModel = buildTransactionPayload(
+    { ...payload, status: 'draft' },
+    { liveCashierId, liveCashierName, existing },
+  );
+  const dbRow = mapTransactionToDb(draftModel);
+  delete dbRow.id;
+  delete dbRow.transaction_code;
+  delete dbRow.invoice_number;
+
+  const { data, error } = await client
+    .from('transactions')
+    .update(dbRow)
+    .eq('id', existingDraftId)
+    .eq('status', 'draft')
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal memperbarui draft pesanan di database.',
+        'Failed to update order draft in database.',
+      ),
+    );
+  }
+
+  const updated = mapTransactionFromDb(data);
+  await syncTransactionItemsToDb(client, updated.id, updated.menuItems);
+
+  const nextDrafts = sortByNewest(
+    getDraftTransactions().map((d) => (d.id === updated.id ? updated : d)),
+  );
+  dbState.draftTransactions = nextDrafts;
+  emitDataSync('drafts');
+
+  return {
+    transaction: updated,
+    drafts: nextDrafts,
+    transactions: getRecentTransactions(),
+  };
+}
+
+export async function completePosDraft(draftId, payload) {
+  const client = requireSupabaseClient();
+  const existing = getDraftTransactions().find((d) => d.id === draftId);
+  if (!existing) {
+    return createTransaction({ ...payload, status: 'completed' });
+  }
+
+  const nowIso = toWibIsoString();
+  const { liveSettings, liveCashierName, liveCashierId } =
+    await resolveTransactionContext(client);
+  const completedModel = buildTransactionPayload(
+    { ...payload, status: 'completed' },
+    { liveCashierId, liveCashierName, existing },
+  );
+  const dbRow = mapTransactionToDb(completedModel);
+  delete dbRow.id;
+  delete dbRow.transaction_code;
+  delete dbRow.invoice_number;
+
+  const { data, error } = await client
+    .from('transactions')
+    .update(dbRow)
+    .eq('id', draftId)
+    .eq('status', 'draft')
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal menyelesaikan pembayaran draft pesanan.',
+        'Failed to complete draft order payment.',
+      ),
+    );
+  }
+
+  let completed = mapTransactionFromDb(data);
+  await syncTransactionItemsToDb(client, completed.id, completed.menuItems);
+
+  let productStockMutation = null;
+  if (completed.status !== 'draft' && completed.status !== 'cancelled') {
+    const deducted = await deductStockForCompletedTransaction(
+      client,
+      completed,
+      liveSettings,
+      nowIso,
+    );
+    completed = deducted.transaction;
+    productStockMutation = deducted.productStockMutation;
+  }
+
+  dbState.draftTransactions = getDraftTransactions().filter((d) => d.id !== draftId);
+  const nextList = sortByNewest([
+    completed,
+    ...getRecentTransactions().filter((t) => t.id !== completed.id),
+  ]);
+  dbState.transactions = nextList;
+  emitDataSync('drafts');
+  emitDataSync('transactions');
+  emitDataSync('cashRegister');
+
+  return {
+    transaction: completed,
+    transactions: nextList,
+    drafts: dbState.draftTransactions,
+    productStockMutation,
+  };
+}
+
+export async function deletePosDraft(draftId) {
+  const client = requireSupabaseClient();
+  const { error } = await client
+    .from('transactions')
+    .delete()
+    .eq('id', draftId)
+    .eq('status', 'draft');
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal menghapus draft pesanan.',
+        'Failed to delete order draft.',
+      ),
+    );
+  }
+
+  dbState.draftTransactions = getDraftTransactions().filter((d) => d.id !== draftId);
+  emitDataSync('drafts');
+  return dbState.draftTransactions;
 }
 
 export async function updateTransaction(
@@ -1137,7 +1674,18 @@ export async function updateTransaction(
     transactionDate: isoTransactionDate,
     description: String(payload.description ?? '').trim(),
     receiptNumber: trimmedReceipt,
-    customerName: String(payload.customerName ?? '').trim(),
+    customerId:
+      payload.customerId !== undefined ? payload.customerId : target.customerId || null,
+    customerName:
+      payload.customerName !== undefined
+        ? String(payload.customerName ?? '').trim()
+        : target.customerName || '',
+    sellerId:
+      payload.sellerId !== undefined ? payload.sellerId : target.sellerId || null,
+    sellerName:
+      payload.sellerName !== undefined
+        ? String(payload.sellerName ?? '').trim()
+        : target.sellerName || '',
     notes: String(payload.notes ?? '').trim(),
     updatedBy: actor,
     auditTrail: [auditEntry, ...existingTrail],
@@ -1229,12 +1777,6 @@ export async function voidTransaction(
     noteId: `Dibatalkan (Void): ${cleanReason}`,
     noteEn: `Voided: ${cleanReason}`,
   };
-
-  try {
-    await reverseInventoryForVoidedTransaction(trxId, actor);
-  } catch {
-    // Keep void status committed even if no linked recipe deductions existed.
-  }
 
   const nextConsumed = target.inventoryConsumed
     ? { ...target.inventoryConsumed, reversed: true, reversedAt: nowIso }
@@ -1338,6 +1880,7 @@ export async function voidTransaction(
               new CustomEvent(PRODUCTS_UPDATED_EVENT, { detail: dbState.products }),
             );
           }
+          void syncProductStockNotificationToDb(mappedProd);
           continue;
         }
 
@@ -1413,6 +1956,7 @@ export async function voidTransaction(
               new CustomEvent(PRODUCTS_UPDATED_EVENT, { detail: dbState.products }),
             );
           }
+          void syncProductStockNotificationToDb(mappedProd);
         }
       } catch {
         // Keep void status committed even if product counter reversal fails.

@@ -8,9 +8,8 @@ import {
   getAdjustingJournals,
   getBaseFinancialAccounts,
 } from './financialService';
-import { getInventoryItems, getStockMovements } from './inventoryService';
+import { getStockMovements } from './inventoryService';
 import { getProducts } from './productService';
-import { getRecipes } from './recipeService';
 import { getRecentTransactions } from './transactionService';
 
 export function getProfitLossReport({
@@ -18,7 +17,6 @@ export function getProfitLossReport({
   customStartDate = '',
   customEndDate = '',
   referenceDate = new Date(),
-  isEmptySimulation = false,
 } = {}) {
   const baseAccounts = getBaseFinancialAccounts();
   const transactions = getRecentTransactions();
@@ -34,12 +32,9 @@ export function getProfitLossReport({
     customStartDate,
     customEndDate,
     referenceDate,
-    isEmptySimulation,
   });
 
   const products = getProducts();
-  const recipes = getRecipes();
-  const inventoryItems = getInventoryItems();
   const stockMovements = getStockMovements();
 
   const periodScale =
@@ -47,14 +42,10 @@ export function getProfitLossReport({
       ? plResult.summary.netRevenue / 245450000
       : 0;
 
-  const cogsBreakdown = isEmptySimulation
-    ? []
-    : buildCogsProductBreakdown({
-        products,
-        recipes,
-        inventoryItems,
-        periodScale: periodScale || 1,
-      });
+  const cogsBreakdown = buildCogsProductBreakdown({
+    products,
+    periodScale: periodScale || 1,
+  });
 
   return {
     endpoint: FINANCIAL_API_ENDPOINTS.PROFIT_LOSS,

@@ -53,7 +53,7 @@ function shiftCalendarDays(year, month, day, deltaDays) {
   };
 }
 
-function getDaysInMonth(year, month) {
+export function getDaysInMonth(year, month) {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
@@ -62,6 +62,36 @@ function shiftMonth(year, month, deltaMonths) {
   return {
     year: utc.getUTCFullYear(),
     month: utc.getUTCMonth() + 1,
+  };
+}
+
+export function getWibTodayYmd(referenceDate = new Date()) {
+  const parts = getWibDateParts(referenceDate);
+  return `${parts.year}-${pad2(parts.month)}-${pad2(parts.day)}`;
+}
+
+export function shiftWibYmd(ymd, deltaDays = 0) {
+  const parsed = parseYmd(ymd);
+  if (!parsed) return ymd;
+  const shifted = shiftCalendarDays(parsed.year, parsed.month, parsed.day, deltaDays);
+  return `${shifted.year}-${pad2(shifted.month)}-${pad2(shifted.day)}`;
+}
+
+export function getMonthBoundsYmd(year, month) {
+  const y = Number(year) || 2026;
+  const m = Math.max(1, Math.min(12, Number(month) || 1));
+  const lastDay = getDaysInMonth(y, m);
+  return {
+    startDate: `${y}-${pad2(m)}-01`,
+    endDate: `${y}-${pad2(m)}-${pad2(lastDay)}`,
+  };
+}
+
+export function getYearBoundsYmd(year) {
+  const y = Number(year) || 2026;
+  return {
+    startDate: `${y}-01-01`,
+    endDate: `${y}-12-31`,
   };
 }
 
@@ -154,21 +184,13 @@ export function getPeriodBounds(
     };
   }
 
-  if (period === 'year_2026' || period === '2026') {
+  if (/^(year_)?(\d{4})$/.test(String(period))) {
+    const targetYear = Number.parseInt(String(period).replace('year_', ''), 10);
     return {
-      startMs: toWibDayStartMs(2026, 1, 1),
-      endMs: toWibDayEndMs(2026, 12, 31),
-      prevStartMs: toWibDayStartMs(2025, 1, 1),
-      prevEndMs: toWibDayEndMs(2025, 12, 31),
-    };
-  }
-
-  if (period === 'year_2025' || period === '2025') {
-    return {
-      startMs: toWibDayStartMs(2025, 1, 1),
-      endMs: toWibDayEndMs(2025, 12, 31),
-      prevStartMs: null,
-      prevEndMs: null,
+      startMs: toWibDayStartMs(targetYear, 1, 1),
+      endMs: toWibDayEndMs(targetYear, 12, 31),
+      prevStartMs: toWibDayStartMs(targetYear - 1, 1, 1),
+      prevEndMs: toWibDayEndMs(targetYear - 1, 12, 31),
     };
   }
 
@@ -236,74 +258,123 @@ export function getPeriodBounds(
   return getPeriodBounds('month', '', '', referenceDate);
 }
 
-export function getPeriodDropdownOptions(lang = 'ID', referenceDate = new Date()) {
-  const parts = getWibDateParts(referenceDate);
-  const year = Number.parseInt(parts.year, 10) || 2026;
-  const month = Number.parseInt(parts.month, 10);
-  const prevMonth = shiftMonth(year, month, -1);
+export function formatCompactDateRangeLabel(
+  startDateStr = '',
+  endDateStr = '',
+  lang = 'ID',
+) {
+  const s = parseYmd(startDateStr);
+  const e = parseYmd(endDateStr);
   const monthNames = lang === 'ID' ? MONTHS_SHORT_ID : MONTHS_SHORT_EN;
 
-  const currentMonthLabel = `${monthNames[month - 1]} ${year}`;
-  const lastMonthLabel = `${monthNames[prevMonth.month - 1]} ${prevMonth.year}`;
+  if (!s && !e) return '';
+  if (s && !e) {
+    return `${s.day} ${monthNames[s.month - 1]} ${s.year}`;
+  }
+  if (!s && e) {
+    return `${e.day} ${monthNames[e.month - 1]} ${e.year}`;
+  }
 
-  const uniqueYears = Array.from(new Set([year, 2026, 2025])).sort((a, b) => b - a);
-  const yearOptionsId = uniqueYears.map((yr) => ({
-    id: `year_${yr}`,
-    label: `Tahun ${yr}`,
-    comparisonLabel: `tahun ${yr - 1}`,
-  }));
-  const yearOptionsEn = uniqueYears.map((yr) => ({
-    id: `year_${yr}`,
-    label: `Year ${yr}`,
-    comparisonLabel: `year ${yr - 1}`,
-  }));
+  const sKey = `${s.year}-${pad2(s.month)}-${pad2(s.day)}`;
+  const eKey = `${e.year}-${pad2(e.month)}-${pad2(e.day)}`;
+  const [from, to] = sKey <= eKey ? [s, e] : [e, s];
+
+  if (from.year === to.year && from.month === to.month && from.day === to.day) {
+    return `${from.day} ${monthNames[from.month - 1]} ${from.year}`;
+  }
+  if (
+    from.year === to.year &&
+    from.month === 1 &&
+    from.day === 1 &&
+    to.month === 12 &&
+    to.day === 31
+  ) {
+    return `${from.year}`;
+  }
+  if (
+    from.year === to.year &&
+    from.month === to.month &&
+    from.day === 1 &&
+    to.day === getDaysInMonth(from.year, from.month)
+  ) {
+    return `${monthNames[from.month - 1]} ${from.year}`;
+  }
+  if (from.year === to.year && from.month === to.month) {
+    return `${from.day}–${to.day} ${monthNames[from.month - 1]} ${from.year}`;
+  }
+  if (from.year === to.year) {
+    return `${from.day} ${monthNames[from.month - 1]}–${to.day} ${monthNames[to.month - 1]} ${from.year}`;
+  }
+  return `${from.day} ${monthNames[from.month - 1]} ${from.year}–${to.day} ${monthNames[to.month - 1]} ${to.year}`;
+}
+
+export function resolvePeriodDisplayLabel({
+  period = 'all',
+  customStartDate = '',
+  customEndDate = '',
+  lang = 'ID',
+  referenceDate = new Date(),
+} = {}) {
+  const isId = lang === 'ID';
+  const monthNames = isId ? MONTHS_SHORT_ID : MONTHS_SHORT_EN;
+  const parts = getWibDateParts(referenceDate);
+  const currYear = Number.parseInt(parts.year, 10) || 2026;
+  const currMonth = Number.parseInt(parts.month, 10) || 1;
+  const todayKey = `${currYear}-${pad2(currMonth)}-${pad2(parts.day)}`;
+
+  if (period === 'all') {
+    return isId ? 'Semua' : 'All';
+  }
+  if (period === 'today') {
+    return isId ? 'Hari Ini' : 'Today';
+  }
+  if (period === '7d') {
+    return isId ? '7 Hari' : '7 Days';
+  }
+  if (period === 'month') {
+    return `${monthNames[currMonth - 1]} ${currYear}`;
+  }
+  if (period === 'year') {
+    return `${currYear}`;
+  }
+  if (/^(year_)?(\d{4})$/.test(String(period))) {
+    return String(period).replace('year_', '');
+  }
+  if (period === 'custom') {
+    if (customStartDate && customEndDate && customStartDate === customEndDate) {
+      if (customStartDate === todayKey) {
+        return isId ? 'Hari Ini' : 'Today';
+      }
+      return formatCompactDateRangeLabel(customStartDate, customEndDate, lang);
+    }
+    const formatted = formatCompactDateRangeLabel(customStartDate, customEndDate, lang);
+    return formatted || (isId ? 'Atur' : 'Custom');
+  }
+  return isId ? 'Semua' : 'All';
+}
+
+export function getPeriodDropdownOptions(lang = 'ID', referenceDate = new Date()) {
+  const parts = getWibDateParts(referenceDate);
+  const currYear = Number.parseInt(parts.year, 10) || 2026;
+  const currMonth = Number.parseInt(parts.month, 10) || 1;
+  const monthNames = lang === 'ID' ? MONTHS_SHORT_ID : MONTHS_SHORT_EN;
 
   if (lang === 'ID') {
     return [
-      { id: 'all', label: 'Semua Periode', comparisonLabel: 'seluruh data' },
-      ...yearOptionsId,
+      { id: 'all', label: 'Semua', comparisonLabel: 'seluruh data' },
       { id: 'today', label: 'Hari Ini', comparisonLabel: 'kemarin' },
-      { id: '7d', label: '7 Hari Terakhir', comparisonLabel: '7 hari sebelumnya' },
-      { id: '30d', label: '30 Hari Terakhir', comparisonLabel: '30 hari sebelumnya' },
-      {
-        id: 'month',
-        label: `Bulan Ini (${currentMonthLabel})`,
-        comparisonLabel: 'bulan lalu',
-      },
-      {
-        id: 'last_month',
-        label: `Bulan Lalu (${lastMonthLabel})`,
-        comparisonLabel: '2 bulan lalu',
-      },
-      {
-        id: 'custom',
-        label: 'Rentang Tanggal Kustom',
-        comparisonLabel: 'periode sebelumnya',
-      },
+      { id: 'month', label: `${monthNames[currMonth - 1]} ${currYear}`, comparisonLabel: 'bulan lalu' },
+      { id: 'year', label: `${currYear}`, comparisonLabel: 'tahun lalu' },
+      { id: 'custom', label: 'Atur', comparisonLabel: 'periode lalu' },
     ];
   }
 
   return [
-    { id: 'all', label: 'All Periods', comparisonLabel: 'all records' },
-    ...yearOptionsEn,
+    { id: 'all', label: 'All', comparisonLabel: 'all records' },
     { id: 'today', label: 'Today', comparisonLabel: 'yesterday' },
-    { id: '7d', label: 'Last 7 Days', comparisonLabel: 'prior 7 days' },
-    { id: '30d', label: 'Last 30 Days', comparisonLabel: 'prior 30 days' },
-    {
-      id: 'month',
-      label: `This Month (${currentMonthLabel})`,
-      comparisonLabel: 'last month',
-    },
-    {
-      id: 'last_month',
-      label: `Last Month (${lastMonthLabel})`,
-      comparisonLabel: 'prior month',
-    },
-    {
-      id: 'custom',
-      label: 'Custom Date Range',
-      comparisonLabel: 'prior period',
-    },
+    { id: 'month', label: `${monthNames[currMonth - 1]} ${currYear}`, comparisonLabel: 'last month' },
+    { id: 'year', label: `${currYear}`, comparisonLabel: 'last year' },
+    { id: 'custom', label: 'Range', comparisonLabel: 'prior period' },
   ];
 }
 
@@ -311,30 +382,33 @@ export function resolvePaymentMethodInfo(trx) {
   if (!trx) {
     return {
       filterKey: 'cash',
-      labelId: 'Tunai (Laci Kasir)',
-      labelEn: 'Cash Drawer',
+      labelId: 'Tunai',
+      labelEn: 'Cash',
     };
   }
   const methodRaw = String(trx.paymentMethod || '').trim().toLowerCase();
+  if (methodRaw === 'qris') {
+    return {
+      filterKey: 'qris',
+      labelId: 'QRIS',
+      labelEn: 'QRIS',
+    };
+  }
   if (methodRaw === 'tunai' || methodRaw === 'cash' || methodRaw === 'tunai (laci kasir)') {
     return {
       filterKey: 'cash',
-      labelId: 'Tunai (Laci Kasir)',
-      labelEn: 'Cash Drawer',
-    };
-  }
-  if (methodRaw === 'shopeepay/transfer shopee' || methodRaw === 'shopee') {
-    return {
-      filterKey: 'shopee',
-      labelId: 'ShopeePay / Transfer Shopee',
-      labelEn: 'ShopeePay / Shopee Transfer',
+      labelId: 'Tunai',
+      labelEn: 'Cash',
     };
   }
   const paymentLabel = String(trx.paymentLabel || '');
   return {
     filterKey: 'transfer',
-    labelId: paymentLabel || 'Transfer Bank',
-    labelEn: paymentLabel || 'Bank Transfer',
+    labelId:
+      paymentLabel && !/^tunai\s*\(laci kasir\)$/i.test(paymentLabel)
+        ? paymentLabel
+        : 'Transfer',
+    labelEn: paymentLabel || 'Transfer',
   };
 }
 
@@ -369,6 +443,7 @@ export function matchesNonDateFilters(
     trx.id,
     trx.receiptNumber,
     trx.customerName,
+    trx.sellerName,
     trx.cashierName,
     trx.notes,
     trx.categoryBadgeId,
@@ -450,7 +525,7 @@ function summarizeActiveLedger(items) {
   let expenseTotal = 0;
 
   for (const trx of items) {
-    if (trx.status === 'cancelled') continue;
+    if (trx.status === 'cancelled' || trx.status === 'draft') continue;
     totalCount += 1;
     const amount = Math.max(0, Math.round(Number(trx.amount) || 0));
     if (trx.type === 'expense') {
@@ -526,6 +601,7 @@ export function calculateTransactionKpis(
   );
 
   const currentFiltered = allTransactions.filter((trx) => {
+    if (trx.status === 'draft') return false;
     const ts = getTransactionTimestampMs(trx);
     if (ts < bounds.startMs || ts > bounds.endMs) return false;
     return matchesNonDateFilters(
@@ -543,6 +619,7 @@ export function calculateTransactionKpis(
   let prevStats = null;
   if (bounds.prevStartMs !== null && bounds.prevEndMs !== null) {
     const prevFiltered = allTransactions.filter((trx) => {
+      if (trx.status === 'draft') return false;
       const ts = getTransactionTimestampMs(trx);
       if (ts < bounds.prevStartMs || ts > bounds.prevEndMs) return false;
       return matchesNonDateFilters(

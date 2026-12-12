@@ -1,8 +1,4 @@
-import {
-  areUnitsCompatible,
-  convertUnitQuantity,
-  getUnitFamily,
-} from './inventoryCalculations';
+import { convertUnitQuantity } from './inventoryCalculations';
 
 export function validateProductForm(
   formData,
@@ -17,17 +13,17 @@ export function validateProductForm(
 
   const name = String(formData.name ?? '').trim();
   if (!name) {
-    errors.name = isId ? 'Nama menu wajib diisi.' : 'Menu name is required.';
-  } else if (name.length < 3) {
+    errors.name = isId ? 'Nama produk wajib diisi.' : 'Product name is required.';
+  } else if (name.length < 2) {
     errors.name = isId
-      ? 'Nama menu minimal 3 karakter.'
-      : 'Menu name must be at least 3 characters.';
+      ? 'Nama produk minimal 2 karakter.'
+      : 'Product name must be at least 2 characters.';
   }
 
   if (!formData.categoryId) {
     errors.categoryId = isId
-      ? 'Kategori menu wajib dipilih.'
-      : 'Menu category is required.';
+      ? 'Kategori produk wajib dipilih.'
+      : 'Product category is required.';
   }
 
   const sellingPrice = Number(formData.sellingPrice);
@@ -40,26 +36,28 @@ export function validateProductForm(
   const manualHpp = Number(formData.hpp);
   if (!Number.isFinite(manualHpp) || manualHpp < 0) {
     errors.hpp = isId
-      ? 'Estimasi HPP tidak boleh bernilai negatif.'
-      : 'Estimated COGS cannot be negative.';
+      ? 'Harga modal tidak boleh bernilai negatif.'
+      : 'Cost price cannot be negative.';
+  }
+
+  const stockQty = Number(formData.stockQty ?? formData.stock ?? 0);
+  if (!Number.isFinite(stockQty) || stockQty < 0) {
+    errors.stockQty = isId
+      ? 'Stok tidak boleh bernilai negatif.'
+      : 'Stock cannot be negative.';
+  }
+
+  const minStock = Number(formData.minStock ?? 0);
+  if (!Number.isFinite(minStock) || minStock < 0) {
+    errors.minStock = isId
+      ? 'Stok minimal tidak boleh bernilai negatif.'
+      : 'Minimum stock cannot be negative.';
   }
 
   if (!['ready', 'preorder', 'inactive'].includes(formData.salesType)) {
     errors.salesType = isId
-      ? 'Pilih jenis penjualan menu yang valid.'
-      : 'Select a valid sales type.';
-  }
-
-  if (Array.isArray(formData.recipeIngredients) && formData.recipeIngredients.length > 0) {
-    for (const ing of formData.recipeIngredients) {
-      const qty = Number(ing.quantity);
-      if (!ing.inventoryItemId || !Number.isFinite(qty) || qty <= 0) {
-        errors.recipeIngredients = isId
-          ? 'Setiap bahan pada resep wajib dipilih dengan takaran lebih dari 0.'
-          : 'Every recipe ingredient requires a valid item and quantity above 0.';
-        break;
-      }
-    }
+      ? 'Pilih status produk yang valid.'
+      : 'Select a valid product status.';
   }
 
   return {
@@ -212,15 +210,16 @@ export function validateStockAdjustment(formData, item, lang = 'ID') {
     errors.type = isId ? 'Pilih tipe mutasi stok.' : 'Select a mutation type.';
   }
 
-  const qty = Number(formData.quantity);
-  if (!Number.isFinite(qty)) {
+  const rawQtyText = String(formData.quantity ?? '').trim();
+  const qty = Number(rawQtyText);
+  if (rawQtyText === '' || !Number.isFinite(qty)) {
     errors.quantity = isId
-      ? 'Masukkan angka kuantitas yang valid.'
+      ? 'Masukkan angka stok yang valid.'
       : 'Enter a valid numeric quantity.';
   } else if (formData.type === 'opname' && qty < 0) {
     errors.quantity = isId
-      ? 'Hasil stok opname tidak boleh negatif.'
-      : 'Stock opname count cannot be negative.';
+      ? 'Stok fisik tidak boleh kurang dari 0.'
+      : 'Physical stock count cannot be negative.';
   } else if (formData.type === 'adjustment' && qty === 0) {
     errors.quantity = isId
       ? 'Selisih penyesuaian stok tidak boleh nol.'
@@ -238,8 +237,8 @@ export function validateStockAdjustment(formData, item, lang = 'ID') {
     qty <= 0
   ) {
     errors.quantity = isId
-      ? 'Kuantitas mutasi harus lebih besar dari 0.'
-      : 'Mutation quantity must be greater than 0.';
+      ? 'Jumlah stok harus lebih besar dari 0.'
+      : 'Stock quantity must be greater than 0.';
   } else {
     const result = computeAdjustedStock(
       item,
@@ -253,69 +252,8 @@ export function validateStockAdjustment(formData, item, lang = 'ID') {
         : `Unit cannot be converted to base unit (${item?.unit}).`;
     } else if (result.stockAfter < 0) {
       errors.quantity = isId
-        ? `Stok tidak mencukupi. Sisa tersedia saat ini: ${item?.quantity} ${item?.unit}.`
-        : `Insufficient stock. Current available stock: ${item?.quantity} ${item?.unit}.`;
-    }
-  }
-
-  const reason = String(formData.reason ?? '').trim();
-  if (reason.length < 3) {
-    errors.reason = isId
-      ? 'Alasan mutasi wajib diisi minimal 3 karakter untuk audit trail.'
-      : 'Mutation reason must be at least 3 characters for the audit trail.';
-  }
-
-  return {
-    isValid: Object.keys(errors).length === 0,
-    errors,
-  };
-}
-
-export function validateRecipeForm(formData, inventoryMap = {}, lang = 'ID') {
-  const errors = {};
-  const isId = lang === 'ID';
-
-  if (!formData.productId) {
-    errors.productId = isId
-      ? 'Produk menu untuk resep wajib dipilih.'
-      : 'Target menu product is required.';
-  }
-
-  const yieldQty = Number(formData.yieldQuantity);
-  if (!Number.isFinite(yieldQty) || yieldQty <= 0) {
-    errors.yieldQuantity = isId
-      ? 'Hasil produksi (yield) harus lebih besar dari 0.'
-      : 'Production yield must be greater than 0.';
-  }
-
-  if (!Array.isArray(formData.ingredients) || formData.ingredients.length === 0) {
-    errors.ingredients = isId
-      ? 'Tambahkan minimal 1 bahan baku atau kemasan ke dalam resep.'
-      : 'Add at least 1 ingredient or packaging item to the recipe.';
-  } else {
-    for (const ing of formData.ingredients) {
-      const invItem = inventoryMap[ing.inventoryItemId];
-      if (!invItem) {
-        errors.ingredients = isId
-          ? 'Ada baris bahan yang belum dipilih dari inventaris.'
-          : 'One or more ingredient rows do not reference a valid inventory item.';
-        break;
-      }
-      const qty = Number(ing.quantity);
-      if (!Number.isFinite(qty) || qty <= 0) {
-        errors.ingredients = isId
-          ? `Takaran untuk "${invItem.name}" harus lebih besar dari 0.`
-          : `Quantity for "${invItem.name}" must be greater than 0.`;
-        break;
-      }
-      const hasPackMassBypass =
-        Number(invItem.packMassGrams) > 0 && getUnitFamily(ing.unit) === 'mass';
-      if (!hasPackMassBypass && !areUnitsCompatible(ing.unit, invItem.unit)) {
-        errors.ingredients = isId
-          ? `Satuan "${ing.unit}" untuk "${invItem.name}" tidak cocok dengan satuan dasar "${invItem.unit}".`
-          : `Unit "${ing.unit}" for "${invItem.name}" is incompatible with base unit "${invItem.unit}".`;
-        break;
-      }
+        ? `Stok akhir tidak boleh negatif. Stok saat ini: ${item?.quantity} ${item?.unit}.`
+        : `Final stock cannot be negative. Current stock: ${item?.quantity} ${item?.unit}.`;
     }
   }
 

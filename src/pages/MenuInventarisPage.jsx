@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   AlertTriangle,
   Box,
   CheckCircle2,
   ChevronDown,
+  ClipboardCheck,
   Download,
   Package,
   Plus,
@@ -19,11 +20,10 @@ import InventoryCategoryTabs from '../components/inventory/InventoryCategoryTabs
 import InventoryFilterBar from '../components/inventory/InventoryFilterBar';
 import InventoryTable from '../components/inventory/InventoryTable';
 import RestockPanel from '../components/inventory/RestockPanel';
-import RecipeSimulation from '../components/inventory/RecipeSimulation';
 import AddProductModal from '../components/inventory/AddProductModal';
 import AddMaterialModal from '../components/inventory/AddMaterialModal';
 import StockAdjustmentModal from '../components/inventory/StockAdjustmentModal';
-import RecipeManagementModal from '../components/inventory/RecipeManagementModal';
+import StockOpnameModal from '../components/inventory/StockOpnameModal';
 import InventoryItemModal from '../components/inventory/InventoryItemModal';
 import { DASHBOARD_COPY } from '../constants/dashboardData';
 import { useAuth } from '../context/authStore';
@@ -53,21 +53,15 @@ import {
 import {
   adjustMenuProductStock,
   createProduct,
-  deleteProduct,
-  duplicateProduct,
   fetchProducts,
   getProducts,
   PRODUCTS_UPDATED_EVENT,
+  runBulkProductStockOpname,
   toggleProductStatus,
   updateProduct,
 } from '../services/productService';
 import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
-import {
-  fetchRecipes,
-  getRecipes,
-  saveRecipe,
-  syncProductHppFromRecipe,
-} from '../services/recipeService';
+import { supabase, translateErrorMessage } from '../lib/supabaseClient';
 import {
   getRecentTransactions,
   getSharedNotifications,
@@ -101,13 +95,7 @@ function InventoryPageSkeleton({ label }) {
 
       <div className="surface-card h-[72px] animate-pulse rounded-2xl p-4" />
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="surface-card h-[460px] animate-pulse rounded-2xl p-5 lg:col-span-8" />
-        <div className="space-y-5 lg:col-span-4">
-          <div className="surface-card h-[240px] animate-pulse rounded-2xl p-5" />
-          <div className="surface-card h-[200px] animate-pulse rounded-2xl p-5" />
-        </div>
-      </div>
+      <div className="surface-card h-[460px] animate-pulse rounded-2xl p-5" />
     </div>
   );
 }
@@ -174,6 +162,7 @@ export default function MenuInventarisPage({
   setDarkMode,
 }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const isId = lang === 'ID';
   const { permissions: authPermissions, userIdentity, session } = useAuth();
   const activeRoleKey = normalizeRoleKey(userIdentity?.roleId || session?.role);
@@ -193,7 +182,7 @@ export default function MenuInventarisPage({
   const shellCopy = DASHBOARD_COPY[lang] || DASHBOARD_COPY.ID;
   const copy = INVENTORY_COPY[lang] || INVENTORY_COPY.ID;
 
-  const [uiState, setUiState] = useState('ready');
+  const [fetchStatus, setFetchStatus] = useState('ready');
   const [topbarSearch, setTopbarSearch] = useState('');
   const [notifications, setNotifications] = useState(() =>
     getSharedNotifications(),
@@ -203,7 +192,6 @@ export default function MenuInventarisPage({
   const [inventoryItems, setInventoryItems] = useState(() =>
     getInventoryItems(),
   );
-  const [recipes, setRecipes] = useState(() => getRecipes());
   const [stockMovements, setStockMovements] = useState(() =>
     getStockMovements(),
   );
@@ -236,14 +224,14 @@ export default function MenuInventarisPage({
   const [productModalState, setProductModalState] = useState(null);
   const [materialModalState, setMaterialModalState] = useState(null);
   const [stockModalState, setStockModalState] = useState(null);
-  const [recipeModalProduct, setRecipeModalProduct] = useState(null);
+  const [opnameModalOpen, setOpnameModalOpen] = useState(false);
   const [detailModalState, setDetailModalState] = useState(null);
-  const [simulatedProductId, setSimulatedProductId] = useState('PRD-001');
   const [footerInfoTopic, setFooterInfoTopic] = useState(null);
   const [toastState, setToastState] = useState(null);
 
   const addMenuRef = useRef(null);
   const toastTimerRef = useRef(null);
+  const handledRestockNonceRef = useRef(null);
 
   const showToast = useCallback((message, variant = 'success') => {
     setToastState({ message, variant });
@@ -280,7 +268,6 @@ export default function MenuInventarisPage({
   const syncAllFromServices = useCallback(() => {
     setProducts(getProducts());
     setInventoryItems(getInventoryItems());
-    setRecipes(getRecipes());
     setStockMovements(getStockMovements());
     setCategories(getAllInventoryCategories());
     setNotifications(getSharedNotifications());
@@ -327,7 +314,6 @@ export default function MenuInventarisPage({
     void Promise.all([
       fetchInventoryOverview().catch(() => null),
       fetchProducts().catch(() => null),
-      fetchRecipes().catch(() => null),
     ]).then(() => {
       syncAllFromServices();
       void refreshProductSalesFromAnalytics();
@@ -339,46 +325,85 @@ export default function MenuInventarisPage({
     };
   }, [syncAllFromServices, refreshProductSalesFromAnalytics]);
 
+  // Sinkronisasi Realtime Supabase untuk Menu/Stok, Bahan Baku & Penjualan Selesai
+  useEffect(() => {
+    const authUserId = userIdentity?.authUserId || session?.authUserId;
+    if (!supabase || !authUserId) return undefined;
+
+    let refreshTimer = null;
+    const scheduleInventorySync = () => {
+      if (refreshTimer) window.clearTimeout(refreshTimer);
+      refreshTimer = window.setTimeout(() => {
+        void Promise.all([
+          fetchInventoryOverview().catch(() => null),
+          fetchProducts().catch(() => null),
+        ]).then(() => {
+          syncAllFromServices();
+          void refreshProductSalesFromAnalytics({ force: true });
+        });
+      }, 280);
+    };
+
+    const channel = supabase
+      .channel('inventory-page-realtime-sync')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'menu_items' },
+        scheduleInventorySync,
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'inventory_items' },
+        scheduleInventorySync,
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'stock_movements' },
+        scheduleInventorySync,
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'transactions' },
+        (payload) => {
+          const rowStatus = payload?.new?.status || payload?.old?.status;
+          if (rowStatus === 'draft') return;
+          scheduleInventorySync();
+        },
+      )
+      .subscribe();
+
+    return () => {
+      if (refreshTimer) window.clearTimeout(refreshTimer);
+      supabase.removeChannel(channel);
+    };
+  }, [
+    userIdentity?.authUserId,
+    session?.authUserId,
+    syncAllFromServices,
+    refreshProductSalesFromAnalytics,
+  ]);
+
   const reloadInventoryData = useCallback(async () => {
-    setUiState('loading');
+    setFetchStatus('loading');
     try {
       await Promise.all([
         fetchInventoryOverview(),
         fetchProducts(),
-        fetchRecipes(),
       ]);
       syncAllFromServices();
       await refreshProductSalesFromAnalytics({ force: true });
-      setUiState('ready');
+      setFetchStatus('ready');
     } catch {
-      setUiState('error');
+      setFetchStatus('error');
     }
   }, [syncAllFromServices, refreshProductSalesFromAnalytics]);
 
-  const effectiveProducts = useMemo(
-    () => (uiState === 'empty' ? [] : products),
-    [uiState, products],
-  );
-  const effectiveInventory = useMemo(
-    () => (uiState === 'empty' ? [] : inventoryItems),
-    [uiState, inventoryItems],
-  );
-  const effectiveRecipes = useMemo(
-    () => (uiState === 'empty' ? [] : recipes),
-    [uiState, recipes],
-  );
+  const effectiveProducts = useMemo(() => products, [products]);
+  const effectiveInventory = useMemo(() => inventoryItems, [inventoryItems]);
 
   const categoryMap = useMemo(
     () => Object.fromEntries(categories.map((c) => [c.id, c])),
     [categories],
-  );
-  const inventoryMap = useMemo(
-    () => Object.fromEntries(effectiveInventory.map((i) => [i.id, i])),
-    [effectiveInventory],
-  );
-  const recipesByProductId = useMemo(
-    () => Object.fromEntries(effectiveRecipes.map((r) => [r.productId, r])),
-    [effectiveRecipes],
   );
 
   const { settings: outletSettings } = useOutletSettings({ autoFetch: true });
@@ -397,10 +422,9 @@ export default function MenuInventarisPage({
       calculateInventoryKpis({
         products: effectiveProducts,
         inventoryItems: effectiveInventory,
-        recipes: effectiveRecipes,
         lowStockThreshold,
       }),
-    [effectiveProducts, effectiveInventory, effectiveRecipes, lowStockThreshold],
+    [effectiveProducts, effectiveInventory, lowStockThreshold],
   );
 
   const tabCounts = useMemo(
@@ -418,7 +442,7 @@ export default function MenuInventarisPage({
   const normalizedCatalogRows = useMemo(() => {
     const productRows = effectiveProducts.map((p) => {
       const cat = categoryMap[p.categoryId];
-      const hpp = resolveProductHpp(p, recipesByProductId, inventoryMap);
+      const hpp = resolveProductHpp(p);
       const marginPct = calculateGrossMargin(p.sellingPrice, hpp);
       const isActive = p.isActive !== false && p.salesType !== 'inactive';
       const hasTrackedStock = p.trackStock !== false;
@@ -453,14 +477,14 @@ export default function MenuInventarisPage({
         unit: unitLabel,
         trackStock: hasTrackedStock,
         stockDisplayValue: `${trackedQty} ${unitLabel}`,
-        unitDisplay: p.salesType === 'preorder' ? 'Pre-order' : 'Siap Saji',
+        unitDisplay: p.salesType === 'preorder' ? 'Pre-order' : 'Aktif',
         assetValue: Math.round(trackedQty * hpp),
         minStock: trackedMin,
         minStockValue: trackedMin,
         stockStatus: productStockStatus,
         statusLabel: !isActive
           ? isId
-            ? 'Tidak Aktif'
+            ? 'Nonaktif'
             : 'Inactive'
           : productStockStatus === 'empty'
             ? isId
@@ -470,11 +494,9 @@ export default function MenuInventarisPage({
               ? isId
                 ? 'Stok Menipis'
                 : 'Low Stock'
-              : p.salesType === 'preorder'
-                ? 'Pre-order'
-                : isId
-                  ? 'Siap Saji'
-                  : 'Ready',
+              : isId
+                ? 'Stok Aman'
+                : 'Safe Stock',
         salesType: p.salesType,
         isActive,
         vendorName: '-',
@@ -551,11 +573,73 @@ export default function MenuInventarisPage({
     effectiveProducts,
     effectiveInventory,
     categoryMap,
-    recipesByProductId,
-    inventoryMap,
     lowStockThreshold,
     productSalesMap,
     isId,
+  ]);
+
+  // Open Atur Stok modal or filter low-stock items when redirected from a Restok toast/notification
+  useEffect(() => {
+    const reqNonce = location.state?.nonce;
+    const targetId = location.state?.restockProductId;
+    const wantLowStockFilter = Boolean(location.state?.filterLowStock);
+    if (!targetId && !wantLowStockFilter) return undefined;
+
+    const actionKey = `${reqNonce || 'nav'}:${targetId || 'all'}`;
+    if (handledRestockNonceRef.current === actionKey) return undefined;
+
+    if (targetId) {
+      const targetProduct = products.find((p) => p.id === targetId);
+      const targetInventory = !targetProduct
+        ? inventoryItems.find((i) => i.id === targetId)
+        : null;
+      const targetItem = targetProduct || targetInventory;
+      if (!targetItem) return undefined;
+
+      handledRestockNonceRef.current = actionKey;
+      const timer = window.setTimeout(() => {
+        setActiveTab('all');
+        setCategoryFilter('all');
+        setStatusFilter('all');
+        setPage(1);
+        if (effectiveInventoryPermissions.canAdjustStock) {
+          setStockModalState({
+            item: targetProduct
+              ? { ...targetProduct, kind: 'menu' }
+              : targetInventory,
+            initialType: 'in',
+          });
+        } else {
+          setSearchQuery(targetItem.name || '');
+          const matchedRow = normalizedCatalogRows.find(
+            (r) => r.id === targetItem.id,
+          );
+          if (matchedRow) {
+            setDetailModalState({ mode: 'detail', row: matchedRow });
+          }
+        }
+      }, 0);
+      return () => window.clearTimeout(timer);
+    }
+
+    if (wantLowStockFilter) {
+      handledRestockNonceRef.current = actionKey;
+      const timer = window.setTimeout(() => {
+        setActiveTab('all');
+        setCategoryFilter('all');
+        setStatusFilter('low_stock');
+        setPage(1);
+      }, 0);
+      return () => window.clearTimeout(timer);
+    }
+
+    return undefined;
+  }, [
+    location.state,
+    products,
+    inventoryItems,
+    effectiveInventoryPermissions.canAdjustStock,
+    normalizedCatalogRows,
   ]);
 
   const categoryOptionsForTab = useMemo(() => {
@@ -704,10 +788,10 @@ export default function MenuInventarisPage({
       );
     } catch (err) {
       showToast(
-        err?.message ||
-          (isId
-            ? 'Gagal mengekspor laporan inventaris.'
-            : 'Failed to export inventory report.'),
+        translateErrorMessage(err, {
+          fallback: 'Gagal mengekspor laporan inventaris.',
+          context: 'Inventory Export',
+        }),
         'error',
       );
     }
@@ -762,24 +846,6 @@ export default function MenuInventarisPage({
     syncAllFromServices();
   };
 
-  const handleDuplicateProduct = async (prod) => {
-    try {
-      const res = await duplicateProduct(
-        prod.id,
-        INVENTORY_OUTLET_CONTEXT.actorName,
-      );
-      invalidateDashboardAnalyticsCache();
-      syncAllFromServices();
-      showToast(
-        isId
-          ? `Produk "${res.product.name}" berhasil diduplikasi.`
-          : `Product "${res.product.name}" duplicated.`,
-      );
-    } catch (err) {
-      showToast(err?.message || 'Gagal menduplikasi produk.', 'error');
-    }
-  };
-
   const handleToggleItemStatus = async (row) => {
     try {
       const nextActive = !row.isActive;
@@ -809,25 +875,11 @@ export default function MenuInventarisPage({
             : `"${row.name}" deactivated (archived).`,
       );
     } catch (err) {
-      showToast(err?.message || 'Gagal mengubah status item.', 'error');
-    }
-  };
-
-  const handleDeleteProduct = async (prod) => {
-    try {
-      await deleteProduct(prod.id);
-      invalidateDashboardAnalyticsCache();
-      syncAllFromServices();
-      void refreshProductSalesFromAnalytics({ force: true });
       showToast(
-        isId
-          ? `Produk "${prod.name}" berhasil dihapus dari database.`
-          : `Product "${prod.name}" deleted from database.`,
-      );
-    } catch (err) {
-      showToast(
-        err?.message ||
-          (isId ? 'Gagal menghapus produk.' : 'Failed to delete product.'),
+        translateErrorMessage(err, {
+          fallback: 'Gagal mengubah status item.',
+          context: 'Toggle Inventory Status',
+        }),
         'error',
       );
     }
@@ -859,35 +911,25 @@ export default function MenuInventarisPage({
     );
   };
 
-  const handleSaveRecipe = async (payload) => {
-    const res = await saveRecipe(payload, INVENTORY_OUTLET_CONTEXT.actorName);
-    invalidateDashboardAnalyticsCache();
-    syncAllFromServices();
-    setSimulatedProductId(payload.productId);
-    showToast(
-      isId
-        ? `Resep "${res.recipe.name}" tersimpan. HPP terbaru diperbarui.`
-        : `Recipe "${res.recipe.name}" saved and COGS recalculated.`,
-    );
-  };
-
-  const handleSyncHppFromSim = async (productId) => {
-    await syncProductHppFromRecipe(
-      productId,
+  const handleSubmitBulkOpname = async (entries, opnameNote) => {
+    const res = await runBulkProductStockOpname(
+      entries,
+      opnameNote,
       INVENTORY_OUTLET_CONTEXT.actorName,
     );
     invalidateDashboardAnalyticsCache();
     syncAllFromServices();
-    showToast(
-      isId
-        ? 'HPP produk berhasil disinkronkan dengan harga bahan terbaru (harga jual tetap).'
-        : 'Product COGS synced to latest material prices (selling price unchanged).',
-    );
+    if (res.changedCount > 0) {
+      showToast(
+        isId
+          ? `Stok opname tersimpan untuk ${res.changedCount} produk.`
+          : `Stock opname saved for ${res.changedCount} products.`,
+      );
+    }
   };
 
   const handleSidebarNavigation = (menuId) => {
     if (menuId === 'inventory') {
-      setUiState('ready');
       return;
     }
     if (menuId === 'pos-entry') {
@@ -896,6 +938,14 @@ export default function MenuInventarisPage({
     }
     if (menuId === 'transactions') {
       navigate('/riwayat-transaksi');
+      return;
+    }
+    if (menuId === 'customers') {
+      navigate('/pelanggan');
+      return;
+    }
+    if (menuId === 'sellers') {
+      navigate('/seller');
       return;
     }
     if (menuId === 'reports') {
@@ -949,14 +999,14 @@ export default function MenuInventarisPage({
     guide: {
       title: copy.footerGuide,
       body: isId
-        ? 'Setiap produk menu yang terhubung dengan resep akan memotong stok bahan baku dan kemasan secara otomatis saat transaksi penjualan dicatat di menu Catat Transaksi.'
-        : 'Menu products linked to active recipes automatically deduct raw materials and packaging when sales are recorded in Record Transaction.',
+        ? 'Setiap produk yang terjual di Catat Transaksi akan mengurangi stok produk secara otomatis dan tersinkron ke Laporan Keuangan.'
+        : 'Every product sold in Record Transaction deducts product stock automatically and syncs live to Financial Reports.',
     },
     privacy: {
       title: copy.footerPrivacy,
       body: isId
-        ? 'Katalog menu, resep HPP, dan mutasi stok tersimpan secara real-time di database toko.'
-        : 'Menu catalogs, COGS recipes, and stock movements are synced live in the store database.',
+        ? 'Daftar produk, harga modal, dan riwayat stok tersimpan secara real-time di database toko.'
+        : 'Product catalogs, cost prices, and stock movements are synced live in the store database.',
     },
   };
 
@@ -982,15 +1032,9 @@ export default function MenuInventarisPage({
         setNotifications(markSharedNotificationRead(id))
       }
       onInspectTransaction={() => navigate('/riwayat-transaksi')}
-      onOpenRecipeModal={(menuItem) => {
-        const prod = menuItem?.rawProduct || products[0];
-        if (prod) setRecipeModalProduct(prod);
-      }}
       onInspectStaff={() =>
         navigate('/dashboard', { state: { openSection: 'staff' } })
       }
-      uiState={uiState}
-      onChangeUiState={setUiState}
     >
       {/* Toast Banner */}
       {toastState && (
@@ -1073,7 +1117,7 @@ export default function MenuInventarisPage({
             <button
               type="button"
               onClick={handleExportCsv}
-              disabled={uiState === 'loading' || uiState === 'error'}
+              disabled={fetchStatus === 'loading' || fetchStatus === 'error'}
               className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] shadow-2xs transition-colors hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] disabled:opacity-50"
             >
               <Download
@@ -1081,6 +1125,21 @@ export default function MenuInventarisPage({
                 aria-hidden="true"
               />
               <span>{copy.exportExcelBtn}</span>
+            </button>
+          )}
+
+          {effectiveInventoryPermissions.canAdjustStock && (
+            <button
+              type="button"
+              onClick={() => setOpnameModalOpen(true)}
+              disabled={fetchStatus === 'loading' || fetchStatus === 'error'}
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] shadow-2xs transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-subtle)] hover:text-[var(--app-primary-accent)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] disabled:opacity-50"
+            >
+              <ClipboardCheck
+                className="h-4 w-4 text-[var(--app-primary-accent)]"
+                aria-hidden="true"
+              />
+              <span>{isId ? 'Stok Opname' : 'Stock Opname'}</span>
             </button>
           )}
 
@@ -1189,7 +1248,7 @@ export default function MenuInventarisPage({
       </header>
 
       {/* Main Content States */}
-      {uiState === 'loading' && (
+      {fetchStatus === 'loading' && (
         <InventoryPageSkeleton
           label={
             isId
@@ -1199,7 +1258,7 @@ export default function MenuInventarisPage({
         />
       )}
 
-      {uiState === 'error' && (
+      {fetchStatus === 'error' && (
         <section
           role="alert"
           className="flex flex-col items-center justify-center rounded-2xl border border-[var(--app-danger-border)] bg-[var(--app-card-bg)] px-6 py-16 text-center shadow-xs"
@@ -1228,25 +1287,8 @@ export default function MenuInventarisPage({
         </section>
       )}
 
-      {(uiState === 'ready' || uiState === 'empty') && (
+      {fetchStatus === 'ready' && (
         <div className="space-y-5">
-          {uiState === 'empty' && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-4 py-3 text-xs font-semibold text-[var(--app-warning-text)]">
-              <span>
-                {isId
-                  ? 'Mode Simulasi Kosong aktif untuk menguji tampilan saat katalog & stok belum memiliki data.'
-                  : 'Empty Simulation Mode active to verify zero-data catalog and inventory states.'}
-              </span>
-              <button
-                type="button"
-                onClick={() => setUiState('ready')}
-                className="min-h-[36px] rounded-xl bg-[var(--app-primary)] px-3 py-1.5 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
-              >
-                {isId ? 'Kembalikan Data Demo' : 'Restore Demo Data'}
-              </button>
-            </div>
-          )}
-
           {/* 4 KPI Summary Cards */}
           <InventorySummaryCards
             kpis={kpis}
@@ -1295,99 +1337,56 @@ export default function MenuInventarisPage({
             copy={copy}
           />
 
-          {/* Two-Column Main Workspace */}
-          <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
-            <div className="lg:col-span-8">
-              <InventoryTable
-                rows={paginatedRows}
-                allItemsCount={normalizedCatalogRows.length}
-                totalEntries={sortedRows.length}
-                activeTab={activeTab}
-                page={safePage}
-                pageSize={pageSize}
-                totalPages={totalPages}
-                onChangePage={(nextPage) =>
-                  setPage(Math.max(1, Math.min(totalPages, nextPage)))
-                }
-                onChangePageSize={(nextSize) => {
-                  setPageSize(nextSize);
-                  setPage(1);
-                }}
-                permissions={effectiveInventoryPermissions}
-                onViewDetail={(row) =>
-                  setDetailModalState({ mode: 'detail', row })
-                }
-                onEditItem={(row) => {
-                  if (row.kind === 'menu') {
-                    setProductModalState({ editing: row.raw });
-                  } else {
-                    setMaterialModalState({
-                      initialType: row.kind,
-                      editing: row.raw,
-                    });
-                  }
-                }}
-                onDuplicateProduct={handleDuplicateProduct}
-                onToggleStatus={handleToggleItemStatus}
-                onDeleteProduct={handleDeleteProduct}
-                onManageRecipe={(prod) => setRecipeModalProduct(prod)}
-                onSimulateHpp={(prod) => {
-                  setSimulatedProductId(prod.id);
-                  showToast(
-                    isId
-                      ? `Panel Simulasi HPP diperbarui ke "${prod.name}".`
-                      : `COGS simulation updated to "${prod.name}".`,
-                  );
-                }}
-                onAdjustStock={(item, initialType) =>
-                  setStockModalState({ item, initialType })
-                }
-                onViewMovements={(item) =>
-                  setDetailModalState({
-                    mode: 'report',
-                    row: { id: item.id, kind: item.kind || item.type },
-                  })
-                }
-                onClearFilters={handleResetFilters}
-                onOpenAddMenu={() => setProductModalState({ editing: null })}
-                lang={lang}
-                copy={copy}
-              />
-            </div>
-
-            <aside
-              aria-label={
-                isId
-                  ? 'Restock Dapur dan Simulasi HPP'
-                  : 'Kitchen Restock and COGS Simulation'
+          {/* Full-Width Catalog & Thin Conditional Low Stock Banner */}
+          <div className="space-y-4">
+            <RestockPanel
+              products={effectiveProducts}
+              inventoryItems={effectiveInventory}
+              canRestock={effectiveInventoryPermissions.canAdjustStock}
+              onRestockItem={(item) =>
+                setStockModalState({ item, initialType: 'in' })
               }
-              className="space-y-5 lg:col-span-4"
-            >
-              <RestockPanel
-                products={effectiveProducts}
-                inventoryItems={effectiveInventory}
-                canRestock={effectiveInventoryPermissions.canAdjustStock}
-                onRestockItem={(item) =>
-                  setStockModalState({ item, initialType: 'in' })
-                }
-                lang={lang}
-                copy={copy}
-              />
+              lang={lang}
+            />
 
-              {isOwnerRole && (
-                <RecipeSimulation
-                  products={effectiveProducts}
-                  recipes={effectiveRecipes}
-                  inventoryItems={effectiveInventory}
-                  selectedProductId={simulatedProductId}
-                  onSelectProductId={setSimulatedProductId}
-                  onSyncProductHpp={handleSyncHppFromSim}
-                  onOpenRecipeModal={(prod) => setRecipeModalProduct(prod)}
-                  lang={lang}
-                  copy={copy}
-                />
-              )}
-            </aside>
+            <InventoryTable
+              rows={paginatedRows}
+              allItemsCount={normalizedCatalogRows.length}
+              totalEntries={sortedRows.length}
+              activeTab={activeTab}
+              page={safePage}
+              pageSize={pageSize}
+              totalPages={totalPages}
+              onChangePage={(nextPage) =>
+                setPage(Math.max(1, Math.min(totalPages, nextPage)))
+              }
+              onChangePageSize={(nextSize) => {
+                setPageSize(nextSize);
+                setPage(1);
+              }}
+              permissions={effectiveInventoryPermissions}
+              onViewDetail={(row) =>
+                setDetailModalState({ mode: 'detail', row })
+              }
+              onEditItem={(row) => {
+                if (row.kind === 'menu') {
+                  setProductModalState({ editing: row.raw });
+                } else {
+                  setMaterialModalState({
+                    initialType: row.kind,
+                    editing: row.raw,
+                  });
+                }
+              }}
+              onToggleStatus={handleToggleItemStatus}
+              onAdjustStock={(item, initialType) =>
+                setStockModalState({ item, initialType })
+              }
+              onClearFilters={handleResetFilters}
+              onOpenAddMenu={() => setProductModalState({ editing: null })}
+              lang={lang}
+              copy={copy}
+            />
           </div>
         </div>
       )}
@@ -1461,14 +1460,11 @@ export default function MenuInventarisPage({
         />
       )}
 
-      {recipeModalProduct && (
-        <RecipeManagementModal
-          initialProduct={recipeModalProduct}
+      {opnameModalOpen && (
+        <StockOpnameModal
           products={products}
-          recipes={recipes}
-          inventoryItems={inventoryItems}
-          onSaveRecipe={handleSaveRecipe}
-          onClose={() => setRecipeModalProduct(null)}
+          onSubmitOpname={handleSubmitBulkOpname}
+          onClose={() => setOpnameModalOpen(false)}
           lang={lang}
         />
       )}
@@ -1476,10 +1472,15 @@ export default function MenuInventarisPage({
       {detailModalState && (
         <InventoryItemModal
           mode={detailModalState.mode}
-          selectedRow={detailModalState.row}
+          selectedRow={
+            detailModalState.row
+              ? normalizedCatalogRows.find(
+                  (r) => r.id === detailModalState.row.id,
+                ) || detailModalState.row
+              : null
+          }
           products={effectiveProducts}
           inventoryItems={inventoryItems}
-          recipes={recipes}
           stockMovements={stockMovements}
           categories={categories}
           permissions={effectiveInventoryPermissions}
@@ -1493,7 +1494,6 @@ export default function MenuInventarisPage({
               });
             }
           }}
-          onManageRecipe={(prod) => setRecipeModalProduct(prod)}
           onAdjustStock={(item, initialType) =>
             setStockModalState({ item, initialType })
           }

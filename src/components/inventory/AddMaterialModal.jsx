@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { AlertCircle, Loader2 } from 'lucide-react';
+import { translateErrorMessage } from '../../lib/supabaseClient';
 import { INVENTORY_UNITS } from '../../constants/inventoryData';
 import { formatRupiah, parseRupiahInput } from '../../utils/currency';
 import { validateMaterialForm } from '../../utils/stockValidation';
@@ -107,10 +108,10 @@ export default function AddMaterialModal({
       onClose();
     } catch (err) {
       setSubmitError(
-        err?.message ||
-          (isId
-            ? 'Gagal menyimpan item inventaris.'
-            : 'Failed to save inventory item.'),
+        translateErrorMessage(err, {
+          fallback: 'Gagal menyimpan item inventaris.',
+          context: 'Save Material',
+        }),
       );
     } finally {
       setIsSubmitting(false);

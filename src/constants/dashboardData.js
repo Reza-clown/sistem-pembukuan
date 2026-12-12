@@ -25,48 +25,25 @@ export const SIDEBAR_NAVIGATION = {
   ],
 };
 
-export function buildDashboardPeriodOptions(extraYears = [2026, 2025]) {
-  const currentYear =
-    Number.parseInt(getWibDateParts(new Date()).year, 10) || 2026;
-  const uniqueYears = Array.from(
-    new Set(
-      [currentYear, ...extraYears]
-        .map((y) => Number(y))
-        .filter((y) => Number.isInteger(y) && y >= 2020),
-    ),
-  ).sort((a, b) => b - a);
-
-  const rawOptions = [
-    { id: 'all', labelId: 'Semua Periode', labelEn: 'All Periods' },
-    ...uniqueYears.map((yr) => ({
-      id: `year_${yr}`,
-      year: yr,
-      labelId: `Tahun ${yr}`,
-      labelEn: `Year ${yr}`,
-    })),
-    { id: 'month', labelId: 'Bulan Ini', labelEn: 'This Month' },
+export function buildDashboardPeriodOptions() {
+  return [
     { id: 'today', labelId: 'Hari Ini', labelEn: 'Today' },
+    { id: '7d', labelId: '7 Hari', labelEn: '7 Days' },
+    { id: 'month', labelId: 'Bulan Ini', labelEn: 'This Month' },
+    { id: 'year', labelId: 'Tahun Ini', labelEn: 'This Year' },
+    { id: 'all', labelId: 'Semua', labelEn: 'All' },
+    { id: 'custom', labelId: 'Pilih Tanggal', labelEn: 'Pick Dates' },
   ];
-
-  const seenIds = new Set();
-  const seenYears = new Set();
-  return rawOptions.filter((opt) => {
-    if (seenIds.has(opt.id)) return false;
-    if (opt.year && seenYears.has(opt.year)) return false;
-    seenIds.add(opt.id);
-    if (opt.year) seenYears.add(opt.year);
-    return true;
-  });
 }
 
-export const PERIOD_OPTIONS = buildDashboardPeriodOptions([2026, 2025]);
+export const PERIOD_OPTIONS = buildDashboardPeriodOptions();
 
-export function buildDashboardChartOptions(extraYears = [2026, 2025]) {
+export function buildDashboardChartOptions(extraYears = []) {
   const currentYear =
     Number.parseInt(getWibDateParts(new Date()).year, 10) || 2026;
   const uniqueYears = Array.from(
     new Set(
-      [currentYear, ...extraYears]
+      [currentYear, currentYear - 1, ...extraYears]
         .map((y) => Number(y))
         .filter((y) => Number.isInteger(y) && y >= 2020),
     ),
@@ -77,11 +54,11 @@ export function buildDashboardChartOptions(extraYears = [2026, 2025]) {
     ...uniqueYears.map((yr) => ({
       id: `12m_${yr}`,
       year: yr,
-      labelId: `12 Bulan (${yr})`,
-      labelEn: `12 Months (${yr})`,
+      labelId: yr === currentYear ? 'Tahun Ini' : `Tahun ${yr}`,
+      labelEn: yr === currentYear ? 'This Year' : `Year ${yr}`,
     })),
-    { id: 'daily_month', labelId: 'Harian (Bulan Ini)', labelEn: 'Daily (This Month)' },
-    { id: '7d', labelId: 'Hari Ini (7 Hari)', labelEn: 'Today (7 Days)' },
+    { id: 'daily_month', labelId: 'Bulan Ini', labelEn: 'This Month' },
+    { id: '7d', labelId: '7 Hari', labelEn: '7 Days' },
   ];
 
   const seenIds = new Set();
@@ -95,13 +72,16 @@ export function buildDashboardChartOptions(extraYears = [2026, 2025]) {
   });
 }
 
-export const CHART_RANGE_OPTIONS = buildDashboardChartOptions([2026, 2025]);
+export const CHART_RANGE_OPTIONS = buildDashboardChartOptions();
 
 export function getDefaultChartModeForPeriod(period) {
+  const currentYear =
+    Number.parseInt(getWibDateParts(new Date()).year, 10) || 2026;
   switch (period) {
     case 'all':
       return 'all_months';
     case 'year':
+      return `12m_${currentYear}`;
     case 'year_2026':
     case '2026':
       return '12m_2026';
@@ -111,13 +91,14 @@ export function getDefaultChartModeForPeriod(period) {
     case 'month':
     case 'last_month':
       return 'daily_month';
+    case 'custom':
     case '30d':
       return '30d';
     case '7d':
     case 'today':
       return '7d';
     default:
-      return '12m_2026';
+      return `12m_${currentYear}`;
   }
 }
 
@@ -142,23 +123,22 @@ export const DASHBOARD_COPY = {
     profileManageAccount: 'Pengaturan Toko',
     profileAccessControl: 'Kelola Hak Akses',
     profileHelpCenter: 'Pusat Bantuan',
-    profileStatePreview: 'Simulasi State UI',
     profileSignOut: 'Keluar Sistem',
     greeting: 'Halo, Pengguna',
-    greetingSub: 'Ringkasan performa dan aktivitas toko.',
+    greetingSub: '',
     recordSaleBtn: 'Catat Transaksi',
     downloadReportBtn: 'Unduh Laporan',
-    salesChartTitle: 'Penjualan & Laba Bersih',
+    salesChartTitle: 'Pendapatan & Profit',
     salesChartSub: '',
-    legendTotalSales: 'Total Penjualan',
-    legendNetProfit: 'Laba Bersih',
+    legendTotalSales: 'Total Pendapatan',
+    legendNetProfit: 'Profit',
     topSellingTitle: 'Menu Paling Laris',
     topSellingTotalLabel: '32 Menu Aktif',
-    manageRecipesBtn: 'Lihat Resep & Modal',
+    manageRecipesBtn: 'Lihat Produk & Modal',
     sortByPopular: 'Urutkan: Paling Laris',
     sortByMargin: 'Urutkan: Untung Tertinggi',
     recentTransactionsTitle: 'Catatan Kasir Terbaru',
-    recentTransactionsSub: '4 transaksi terakhir di toko. Klik baris untuk melihat rincian.',
+    recentTransactionsSub: '',
     viewAllBtn: 'Lihat Semua',
     showCompactBtn: 'Ringkas',
     filterStatusAll: 'Semua',
@@ -170,7 +150,7 @@ export const DASHBOARD_COPY = {
     emptyTransactionsTitle: 'Tidak ada transaksi ditemukan',
     emptyTransactionsSub:
       'Ubah kata kunci pencarian atau pilih status pembayaran lainnya.',
-    resetFiltersBtn: 'Reset Filter',
+    resetFiltersBtn: 'Reset',
     loadingText: 'Memuat ringkasan data pembukuan...',
     errorTitle: 'Gagal memuat ringkasan data toko',
     errorSub:
@@ -202,23 +182,22 @@ export const DASHBOARD_COPY = {
     profileManageAccount: 'Store Settings',
     profileAccessControl: 'Access Control',
     profileHelpCenter: 'Help Center',
-    profileStatePreview: 'UI State Preview',
     profileSignOut: 'Sign Out',
     greeting: 'Hello, User',
-    greetingSub: 'Store performance and activity overview.',
+    greetingSub: '',
     recordSaleBtn: 'Record Sale',
-    downloadReportBtn: 'Download Report',
-    salesChartTitle: 'Sales & Net Profit',
+    downloadReportBtn: 'Export',
+    salesChartTitle: 'Revenue & Profit',
     salesChartSub: '',
-    legendTotalSales: 'Total Sales',
-    legendNetProfit: 'Net Profit',
+    legendTotalSales: 'Total Revenue',
+    legendNetProfit: 'Profit',
     topSellingTitle: 'Best-Selling Menu',
     topSellingTotalLabel: '32 Active Menu Items',
-    manageRecipesBtn: 'Recipes & Cost',
+    manageRecipesBtn: 'Products & Cost',
     sortByPopular: 'Sort: Most Sold',
     sortByMargin: 'Sort: Highest Profit',
     recentTransactionsTitle: 'Recent Register Entries',
-    recentTransactionsSub: 'Latest 4 store entries. Click any row to view receipt details.',
+    recentTransactionsSub: '',
     viewAllBtn: 'View All',
     showCompactBtn: 'Compact',
     filterStatusAll: 'All',
@@ -230,7 +209,7 @@ export const DASHBOARD_COPY = {
     emptyTransactionsTitle: 'No transactions matched',
     emptyTransactionsSub:
       'Try adjusting your search keywords or payment status filter.',
-    resetFiltersBtn: 'Reset Filters',
+    resetFiltersBtn: 'Reset',
     loadingText: 'Loading bookkeeping summary...',
     errorTitle: 'Unable to load store summary',
     errorSub:
@@ -249,7 +228,7 @@ export const DASHBOARD_DATASETS = {
     kpis: [
       {
         id: 'revenue',
-        titleId: 'Total Pendapatan / Omzet',
+        titleId: 'Total Pendapatan',
         titleEn: 'Total Revenue',
         value: 0,
         format: 'currency',
@@ -313,14 +292,14 @@ export const DASHBOARD_DATASETS = {
         secondaryEn: '(+Rp 15k)',
         tone: 'amber',
         tooltipId:
-          'Rata-rata nilai belanja per struk transaksi kasir (Total Omzet dibagi Total Struk Lunas).',
+          'Rata-rata nilai belanja per struk transaksi kasir (Total Pendapatan dibagi Total Struk Lunas).',
         tooltipEn:
           'Average basket value per cashier receipt (Total Revenue divided by paid receipts).',
       },
       {
         id: 'net_margin',
-        titleId: 'Margin Laba Bersih',
-        titleEn: 'Net Profit Margin',
+        titleId: 'Margin Profit',
+        titleEn: 'Profit Margin',
         value: 0,
         format: 'percent',
         change: '0%',
@@ -330,9 +309,9 @@ export const DASHBOARD_DATASETS = {
         secondaryEn: 'COGS ↑',
         tone: 'rose',
         tooltipId:
-          'Persentase laba bersih setelah dikurangi HPP bahan baku dapur dan beban operasional toko.',
+          'Persentase profit setelah dikurangi HPP bahan baku dapur dan pengeluaran operasional toko.',
         tooltipEn:
-          'Net profit percentage after deducting kitchen COGS and store operating expenses.',
+          'Profit percentage after deducting kitchen COGS and store operating expenses.',
       },
     ],
     incentive: {
@@ -344,7 +323,7 @@ export const DASHBOARD_DATASETS = {
     kpis: [
       {
         id: 'revenue',
-        titleId: 'Total Pendapatan / Omzet',
+        titleId: 'Total Pendapatan',
         titleEn: 'Total Revenue',
         value: 0,
         format: 'currency',
@@ -407,8 +386,8 @@ export const DASHBOARD_DATASETS = {
       },
       {
         id: 'net_margin',
-        titleId: 'Margin Laba Bersih',
-        titleEn: 'Net Profit Margin',
+        titleId: 'Margin Profit',
+        titleEn: 'Profit Margin',
         value: 0,
         format: 'percent',
         change: '0%',
@@ -417,7 +396,7 @@ export const DASHBOARD_DATASETS = {
         secondaryId: 'Efisiensi Kas ↑',
         secondaryEn: 'Cost Control ↑',
         tone: 'rose',
-        tooltipId: 'Rasio laba bersih toko pada bulan berjalan.',
+        tooltipId: 'Rasio profit toko pada bulan berjalan.',
         tooltipEn: 'Store net profit margin for the current month.',
       },
     ],
@@ -430,7 +409,7 @@ export const DASHBOARD_DATASETS = {
     kpis: [
       {
         id: 'revenue',
-        titleId: 'Total Pendapatan / Omzet',
+        titleId: 'Total Pendapatan',
         titleEn: 'Total Revenue',
         value: 0,
         format: 'currency',
@@ -440,7 +419,7 @@ export const DASHBOARD_DATASETS = {
         secondaryId: '(+Rp 1,1jt)',
         secondaryEn: '(+Rp 1.1M)',
         tone: 'orange',
-        tooltipId: 'Total pendapatan kotor toko dalam 7 hari terakhir.',
+        tooltipId: 'Total pendapatan toko dalam 7 hari terakhir.',
         tooltipEn: 'Total gross store revenue over the last 7 days.',
       },
       {
@@ -492,8 +471,8 @@ export const DASHBOARD_DATASETS = {
       },
       {
         id: 'net_margin',
-        titleId: 'Margin Laba Bersih',
-        titleEn: 'Net Profit Margin',
+        titleId: 'Margin Profit',
+        titleEn: 'Profit Margin',
         value: 0,
         format: 'percent',
         change: '0%',
@@ -502,7 +481,7 @@ export const DASHBOARD_DATASETS = {
         secondaryId: 'Bahan Baku ↑',
         secondaryEn: 'COGS ↑',
         tone: 'rose',
-        tooltipId: 'Margin laba bersih operasional 7 hari terakhir.',
+        tooltipId: 'Margin profit operasional 7 hari terakhir.',
         tooltipEn: 'Operational net margin over the last 7 days.',
       },
     ],
@@ -515,7 +494,7 @@ export const DASHBOARD_DATASETS = {
     kpis: [
       {
         id: 'revenue',
-        titleId: 'Total Pendapatan / Omzet',
+        titleId: 'Total Pendapatan',
         titleEn: 'Total Revenue',
         value: 0,
         format: 'currency',
@@ -525,7 +504,7 @@ export const DASHBOARD_DATASETS = {
         secondaryId: 'Kasir Toko',
         secondaryEn: 'Store POS',
         tone: 'orange',
-        tooltipId: 'Total omzet kasir toko yang tercatat hari ini.',
+        tooltipId: 'Total pendapatan kasir toko yang tercatat hari ini.',
         tooltipEn: 'Total store cashier revenue recorded today.',
       },
       {
@@ -577,8 +556,8 @@ export const DASHBOARD_DATASETS = {
       },
       {
         id: 'net_margin',
-        titleId: 'Margin Laba Bersih',
-        titleEn: 'Net Profit Margin',
+        titleId: 'Margin Profit',
+        titleEn: 'Profit Margin',
         value: 0,
         format: 'percent',
         change: '0%',
@@ -671,18 +650,18 @@ export const MODULE_CONTEXT_INFO = {
       'Showing full cashier ledger entries with payment status filters and receipt search.',
   },
   inventory: {
-    titleId: 'Menu & Inventaris Resep',
-    titleEn: 'Menu & Recipe Inventory',
+    titleId: 'Produk & Stok',
+    titleEn: 'Products & Stock',
     descId:
-      'Pantau HPP bahan baku kuliner, margin per porsi, dan ketersediaan stok toko.',
+      'Pantau harga modal, margin produk, stok opname, dan ketersediaan stok toko.',
     descEn:
-      'Monitor culinary ingredient COGS, portion margins, and active store stock.',
+      'Monitor cost price, product margins, stock opname, and active store stock.',
   },
   reports: {
     titleId: 'Laporan Keuangan & Laba-Rugi',
     titleEn: 'Financial & Profit-Loss Reports',
     descId:
-      'Rekapitulasi omzet, HPP, dan margin bersih toko yang siap diekspor dalam format CSV pembukuan.',
+      'Rekapitulasi total pendapatan, pengeluaran, dan profit toko yang siap diunduh dalam format PDF, Excel, dan CSV.',
     descEn:
       'Consolidated store revenue, COGS, and net margin ready for CSV bookkeeping export.',
   },

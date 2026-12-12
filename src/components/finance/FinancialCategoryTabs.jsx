@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpenCheck, FileSpreadsheet, Layers } from 'lucide-react';
+import { BookOpenCheck, FileSpreadsheet } from 'lucide-react';
 import { FINANCIAL_CATEGORY_TABS } from '../../constants/financialData';
 
 export default function FinancialCategoryTabs({
@@ -68,25 +68,7 @@ export default function FinancialCategoryTabs({
           }`}
         >
           <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{isId ? 'Laba Rugi' : 'P&L Statement'}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() =>
-            onChangeViewMode(
-              activeViewMode === 'cash_flow' ? 'ledger' : 'cash_flow',
-            )
-          }
-          aria-pressed={activeViewMode === 'cash_flow'}
-          className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
-            activeViewMode === 'cash_flow'
-              ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]'
-              : 'border-[var(--app-border)] bg-[var(--app-card-bg)] text-[var(--app-text-primary)] hover:bg-[var(--app-surface-secondary)]'
-          }`}
-        >
-          <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{isId ? 'Arus Kas' : 'Cash Flow'}</span>
+          <span>{isId ? 'Ringkasan Profit' : 'Profit Summary'}</span>
         </button>
 
         {canAdjust && hasAccounts && (

@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   Info,
-  Layers,
   ReceiptText,
   TrendingUp,
   Wallet,
@@ -13,7 +12,6 @@ function FinancialSummaryCards({
   summary,
   expenseAccounts = [],
   periodShortLabel,
-  comparisonLabel,
   lang,
 }) {
   const isId = lang === 'ID';
@@ -24,12 +22,20 @@ function FinancialSummaryCards({
     new Intl.NumberFormat(isId ? 'id-ID' : 'en-US', {
       minimumFractionDigits: decimals,
       maximumFractionDigits: decimals,
-    }).format(Number(num) || 0);
+    }).format(Number.isFinite(Number(num)) ? Number(num) : 0);
 
   const fmtCount = (num) =>
     new Intl.NumberFormat(isId ? 'id-ID' : 'en-US').format(
       Math.max(0, Math.round(Number(num) || 0)),
     );
+
+  const netRevenue = Number(summary.netRevenue) || 0;
+  const totalExpense = Number(summary.totalOpex ?? 0) || 0;
+  const profit = netRevenue - totalExpense;
+  const expenseRatio =
+    netRevenue > 0 ? Math.round((totalExpense / netRevenue) * 1000) / 10 : 0;
+  const profitMarginPct =
+    netRevenue > 0 ? Math.round((profit / netRevenue) * 1000) / 10 : 0;
 
   const revDelta = summary.revenueDeltaPct;
   const hasRevDelta =
@@ -37,23 +43,20 @@ function FinancialSummaryCards({
     revDelta !== undefined &&
     Number.isFinite(Number(revDelta));
   const isRevUp = !hasRevDelta || Number(revDelta) >= 0;
-
-  const costRatio = Number(summary.costToRevenueRatioPct) || 0;
-  const netProfit = Number(summary.netProfitAfterTax) || 0;
-  const grossMargin = Number(summary.grossMarginPct) || 0;
+  const isProfitPositive = profit >= 0;
 
   return (
     <section
-      aria-label={isId ? 'Ringkasan Laporan Keuangan' : 'Financial Summary'}
+      aria-label={isId ? 'Ringkasan Keuangan' : 'Financial Summary'}
       className="space-y-4"
     >
-      {/* 4 Unified Core KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {/* 3 Core KPI Cards: Total Pendapatan, Pengeluaran, Profit */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <KpiCard
           label={isId ? 'Total Pendapatan' : 'Total Revenue'}
           icon={Wallet}
           iconTone="primary"
-          value={formatRupiah(summary.netRevenue)}
+          value={formatRupiah(netRevenue)}
           badgeText={
             hasRevDelta
               ? `${Number(revDelta) >= 0 ? '+' : ''}${fmtPct(revDelta, 1)}%`
@@ -62,83 +65,58 @@ function FinancialSummaryCards({
           badgeTone={hasRevDelta ? (isRevUp ? 'positive' : 'negative') : 'neutral'}
           badgeTrend={hasRevDelta ? (isRevUp ? 'up' : 'down') : null}
           footerText={
-            hasRevDelta
-              ? comparisonLabel
-              : isId
-                ? `${fmtCount(summary.totalActiveCount || summary.completedOrdersCount)} transaksi aktif • ${periodShortLabel}`
-                : `${fmtCount(summary.totalActiveCount || summary.completedOrdersCount)} active entries • ${periodShortLabel}`
+            isId
+              ? `${fmtCount(summary.completedOrdersCount || 0)} transaksi • ${periodShortLabel}`
+              : `${fmtCount(summary.completedOrdersCount || 0)} transactions • ${periodShortLabel}`
           }
           tooltip={
             isId
-              ? 'Total pemasukan dari seluruh transaksi aktif (tidak dibatalkan) pada periode terpilih.'
-              : 'Total revenue from all active (non-cancelled) sales transactions in the selected period.'
+              ? 'Total penjualan berstatus selesai pada periode aktif (tidak termasuk draft dan dibatalkan).'
+              : 'Total revenue from completed sales in the active period (excludes drafts and cancelled orders).'
           }
         />
 
         <KpiCard
-          label={isId ? 'Total Beban' : 'Total Expenses'}
+          label={isId ? 'Pengeluaran' : 'Expenses'}
           icon={ReceiptText}
           iconTone="muted"
-          value={formatRupiah(summary.totalCogsAndOpex)}
+          value={formatRupiah(totalExpense)}
           footerAction={{
-            label: `${fmtPct(costRatio, 1)}% ${isId ? 'dari omzet' : 'of revenue'}`,
+            label: `${fmtPct(expenseRatio, 1)}% ${isId ? 'dari pendapatan' : 'of revenue'}`,
             onClick: () => setShowCostBreakdown((p) => !p),
-            tone: costRatio >= 80 ? 'warning' : 'neutral',
+            tone: expenseRatio >= 80 ? 'warning' : 'neutral',
             expanded: showCostBreakdown,
             showChevron: expenseAccounts.length > 0,
             disabled: expenseAccounts.length === 0,
           }}
           tooltip={
             isId
-              ? 'Seluruh pengeluaran tercatat meliputi bahan baku, kemasan, dan biaya operasional toko.'
-              : 'All recorded expenses including raw materials, packaging, and operating costs.'
+              ? 'Total seluruh pengeluaran tercatat pada periode aktif (sesuai daftar Pos Pengeluaran).'
+              : 'Total recorded expenses in the active period.'
           }
         />
 
         <KpiCard
-          label={isId ? 'Laba Bersih' : 'Net Profit'}
+          label="Profit"
           icon={TrendingUp}
-          iconTone={netProfit < 0 ? 'negative' : 'positive'}
+          iconTone={isProfitPositive ? 'positive' : 'negative'}
           value={
-            netProfit < 0
-              ? `-${formatRupiah(Math.abs(netProfit))}`
-              : formatRupiah(netProfit)
+            profit < 0
+              ? `-${formatRupiah(Math.abs(profit))}`
+              : formatRupiah(profit)
           }
-          valueTone={netProfit < 0 ? 'negative' : netProfit > 0 ? 'positive' : 'default'}
+          valueTone={isProfitPositive ? 'positive' : 'negative'}
           footerAction={{
-            label: `Margin ${fmtPct(summary.netProfitMarginPct, 1)}%`,
+            label: `Margin ${fmtPct(profitMarginPct, 1)}%`,
             onClick: () => setShowProfitNote((p) => !p),
-            tone: netProfit < 0 ? 'negative' : netProfit > 0 ? 'positive' : 'neutral',
+            tone: isProfitPositive ? 'positive' : 'negative',
             expanded: showProfitNote,
             showChevron: true,
           }}
           tooltip={
             isId
-              ? 'Total pendapatan dikurangi seluruh beban (bahan baku, kemasan, dan operasional) pada periode terpilih.'
-              : 'Total revenue minus all recorded expenses (materials, packaging, and operations) in the selected period.'
-          }
-        />
-
-        <KpiCard
-          label={isId ? 'Laba Kotor' : 'Gross Profit'}
-          icon={Layers}
-          iconTone="muted"
-          value={formatRupiah(summary.grossProfit)}
-          valueTone={summary.grossProfit < 0 ? 'negative' : 'default'}
-          badgeText={`Gross Margin ${fmtPct(grossMargin, 1)}%`}
-          badgeTone={
-            grossMargin < 0
-              ? 'negative'
-              : grossMargin >= 40
-                ? 'positive'
-                : grossMargin > 0
-                  ? 'warning'
-                  : 'neutral'
-          }
-          tooltip={
-            isId
-              ? 'Total pendapatan dikurangi pengeluaran bahan baku & kemasan sebelum biaya operasional lainnya.'
-              : 'Total revenue minus raw materials & packaging expenses before other operating costs.'
+              ? 'Profit otomatis dihitung dari Total Pendapatan dikurangi Pengeluaran.'
+              : 'Automatically calculated as Total Revenue minus Expenses.'
           }
         />
       </div>
@@ -153,12 +131,12 @@ function FinancialSummaryCards({
             />
             <div className="space-y-0.5">
               <p className="font-bold text-[var(--app-text-primary)]">
-                {isId ? 'Ringkasan Perhitungan Laba:' : 'Profit Calculation Summary:'}
+                {isId ? 'Perhitungan Profit Otomatis:' : 'Automatic Profit Formula:'}
               </p>
               <p className="text-[11px] leading-relaxed text-[var(--app-text-secondary)] tabular-nums">
                 {isId
-                  ? `Pendapatan ${formatRupiah(summary.netRevenue)} dikurangi Bahan & Kemasan ${formatRupiah(summary.totalCogs)} = Laba Kotor ${formatRupiah(summary.grossProfit)} (${fmtPct(summary.grossMarginPct, 1)}%). Dikurangi Beban Operasional ${formatRupiah(summary.totalOpex)} = Laba Bersih ${formatRupiah(summary.netProfitAfterTax)} (${fmtPct(summary.netProfitMarginPct, 2)}%).`
-                  : `Revenue ${formatRupiah(summary.netRevenue)} minus Materials ${formatRupiah(summary.totalCogs)} = Gross Profit ${formatRupiah(summary.grossProfit)}. Minus OPEX ${formatRupiah(summary.totalOpex)} = Net Profit ${formatRupiah(summary.netProfitAfterTax)}.`}
+                  ? `Total Pendapatan ${formatRupiah(netRevenue)} - Pengeluaran ${formatRupiah(totalExpense)} = Profit ${profit < 0 ? `-${formatRupiah(Math.abs(profit))}` : formatRupiah(profit)} (Margin ${fmtPct(profitMarginPct, 1)}%).`
+                  : `Total Revenue ${formatRupiah(netRevenue)} - Expenses ${formatRupiah(totalExpense)} = Profit ${profit < 0 ? `-${formatRupiah(Math.abs(profit))}` : formatRupiah(profit)} (Margin ${fmtPct(profitMarginPct, 1)}%).`}
               </p>
             </div>
           </div>
@@ -172,18 +150,18 @@ function FinancialSummaryCards({
         </div>
       )}
 
-      {/* Expandable Real Expense Category Breakdown */}
+      {/* Expandable Real Expense Breakdown */}
       {showCostBreakdown && expenseAccounts.length > 0 && (
         <div className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-primary)]">
-                {isId ? 'Rincian Beban per Kategori Riil' : 'Actual Expense Breakdown'}
+                {isId ? 'Rincian Pos Pengeluaran' : 'Expense Breakdown'}
               </h3>
               <p className="text-[11px] text-[var(--app-text-secondary)] tabular-nums">
                 {isId
-                  ? `Total ${formatRupiah(summary.totalCogsAndOpex)} dari ${expenseAccounts.length} kategori pengeluaran tercatat.`
-                  : `Total ${formatRupiah(summary.totalCogsAndOpex)} across ${expenseAccounts.length} recorded expense categories.`}
+                  ? `Total pengeluaran tercatat: ${formatRupiah(totalExpense)}`
+                  : `Total recorded expenses: ${formatRupiah(totalExpense)}`}
               </p>
             </div>
             <button

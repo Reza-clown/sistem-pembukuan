@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import { useAuth } from '../context/authStore';
+import { useCustomers } from '../hooks/useCustomers';
+import { useSellers } from '../hooks/useSellers';
 import TransactionSummaryCards from '../components/transactions/TransactionSummaryCards';
 import TransactionFilterBar from '../components/transactions/TransactionFilterBar';
 import TransactionTable from '../components/transactions/TransactionTable';
@@ -18,6 +20,7 @@ import ReceiptPreview from '../components/transactions/ReceiptPreview';
 import {
   TransactionDetailModal,
   TransactionEditModal,
+  TransactionExportModal,
   TransactionVoidModal,
 } from '../components/transactions/TransactionHistoryModals';
 import {
@@ -30,7 +33,6 @@ import {
   TRANSACTION_HISTORY_COPY,
 } from '../constants/transactionData';
 import {
-  exportTransactionsCsv,
   fetchFilteredTransactionKpis,
   fetchFilteredTransactionsForExport,
   fetchPaginatedTransactions,
@@ -44,13 +46,16 @@ import {
   updateTransaction,
   voidTransaction,
 } from '../services/transactionService';
+import { exportTransactionHistoryReport } from '../services/exportService';
 import {
   calculateTransactionKpis,
   getPeriodDropdownOptions,
   ledgerKpisFromDashboard,
+  resolvePeriodDisplayLabel,
 } from '../utils/transactionFilters';
 import { getWibDateKey } from '../utils/transactionValidation';
 import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
+import { supabase, translateErrorMessage } from '../lib/supabaseClient';
 import { normalizeTransactionDiscount } from '../lib/supabaseMappers';
 import {
   getCachedDashboardAnalytics,
@@ -60,8 +65,8 @@ import {
 function HistoryPageSkeleton({ label }) {
   return (
     <div aria-busy="true" aria-label={label} className="space-y-5">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, idx) => (
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        {Array.from({ length: 3 }).map((_, idx) => (
           <div
             key={idx}
             className="surface-card h-32 animate-pulse rounded-2xl p-5"
@@ -152,7 +157,7 @@ export default function RiwayatTransaksiPage({
   setDarkMode,
 }) {
   const navigate = useNavigate();
-  const { permissions: authPermissions } = useAuth();
+  const { userIdentity, session, permissions: authPermissions } = useAuth();
   const canCreateTx = authPermissions ? Boolean(authPermissions.create) : true;
   const canExportTx = authPermissions ? Boolean(authPermissions.export) : true;
   const txPermissions = useMemo(
@@ -168,7 +173,7 @@ export default function RiwayatTransaksiPage({
   const shellCopy = DASHBOARD_COPY[lang] || DASHBOARD_COPY.ID;
   const copy = TRANSACTION_HISTORY_COPY[lang] || TRANSACTION_HISTORY_COPY.ID;
 
-  const [uiState, setUiState] = useState('ready');
+  const [fetchStatus, setFetchStatus] = useState('ready');
   const [topbarSearch, setTopbarSearch] = useState('');
   const [notifications, setNotifications] = useState(() =>
     getSharedNotifications(),
@@ -226,11 +231,37 @@ export default function RiwayatTransaksiPage({
   const [editTransaction, setEditTransaction] = useState(null);
   const [voidModalTransaction, setVoidModalTransaction] = useState(null);
   const [receiptModalState, setReceiptModalState] = useState(null);
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [footerInfoTopic, setFooterInfoTopic] = useState(null);
   const [toastState, setToastState] = useState(null);
 
+  const { customers } = useCustomers({
+    enabled: true,
+    channelKey: 'history-customers',
+  });
+  const customerMap = useMemo(() => {
+    const map = {};
+    for (const c of customers || []) {
+      if (c?.id) map[c.id] = c;
+    }
+    return map;
+  }, [customers]);
+
+  const { sellers } = useSellers({
+    enabled: true,
+    channelKey: 'history-sellers',
+  });
+  const sellerMap = useMemo(() => {
+    const map = {};
+    for (const s of sellers || []) {
+      if (s?.id) map[s.id] = s;
+    }
+    return map;
+  }, [sellers]);
+
   const toastTimerRef = useRef(null);
   const pageReqIdRef = useRef(0);
+  const realtimeDebounceRef = useRef(null);
 
   const showToast = useCallback((message, variant = 'success') => {
     setToastState({ message, variant });
@@ -266,18 +297,6 @@ export default function RiwayatTransaksiPage({
     let active = true;
     const reqId = ++pageReqIdRef.current;
 
-    const canUseRpcKpi =
-      !debouncedSearch.trim() &&
-      typeFilter === 'all' &&
-      paymentFilter === 'all' &&
-      period !== 'custom';
-
-    const kpiPromise = canUseRpcKpi
-      ? fetchDashboardAnalytics({ period }).then((analytics) =>
-          analytics?.kpi ? ledgerKpisFromDashboard(analytics.kpi) : null,
-        )
-      : fetchFilteredTransactionKpis(activeFilters);
-
     Promise.all([
       fetchPaginatedTransactions({ ...activeFilters, page, pageSize }),
       fetchFilteredTransactionKpis(activeFilters).catch(() => null),
@@ -289,11 +308,11 @@ export default function RiwayatTransaksiPage({
         if (kpiRes) {
           setServerKpis(kpiRes);
         }
-        setUiState((prev) => (prev === 'loading' || prev === 'error' ? 'ready' : prev));
+        setFetchStatus((prev) => (prev === 'loading' || prev === 'error' ? 'ready' : prev));
       })
       .catch(() => {
         if (!active || reqId !== pageReqIdRef.current) return;
-        setUiState((prev) => (prev === 'loading' ? 'error' : prev));
+        setFetchStatus((prev) => (prev === 'loading' ? 'error' : prev));
       });
 
     return () => {
@@ -315,8 +334,57 @@ export default function RiwayatTransaksiPage({
     return () => {
       window.removeEventListener(DATA_SYNC_EVENT, syncLedger);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      if (realtimeDebounceRef.current) clearTimeout(realtimeDebounceRef.current);
     };
   }, []);
+
+  // Supabase Realtime sync for Riwayat Transaksi across tabs/devices
+  useEffect(() => {
+    const authUserId = userIdentity?.authUserId || session?.authUserId;
+    if (!supabase || typeof supabase.channel !== 'function' || !authUserId) {
+      return undefined;
+    }
+
+    const bumpRealtime = () => {
+      if (realtimeDebounceRef.current) {
+        window.clearTimeout(realtimeDebounceRef.current);
+      }
+      realtimeDebounceRef.current = window.setTimeout(() => {
+        invalidateTransactionPageCache();
+        invalidateDashboardAnalyticsCache();
+        setNotifications(getSharedNotifications());
+        setRefreshTick((v) => v + 1);
+      }, 400);
+    };
+
+    const channel = supabase
+      .channel('history-transactions-realtime')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'transactions' },
+        bumpRealtime,
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'customers' },
+        bumpRealtime,
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'sellers' },
+        bumpRealtime,
+      )
+      .subscribe();
+
+    return () => {
+      if (realtimeDebounceRef.current) {
+        window.clearTimeout(realtimeDebounceRef.current);
+      }
+      if (typeof supabase.removeChannel === 'function') {
+        supabase.removeChannel(channel);
+      }
+    };
+  }, [userIdentity?.authUserId, session?.authUserId]);
 
   // Debounce keyword search for API readiness without lagging keystrokes.
   useEffect(() => {
@@ -329,22 +397,18 @@ export default function RiwayatTransaksiPage({
 
   const reloadLedger = useCallback(async () => {
     invalidateTransactionPageCache();
-    setUiState('loading');
+    setFetchStatus('loading');
     try {
       const [pageRes, kpiRes] = await Promise.all([
         fetchPaginatedTransactions({ ...activeFilters, page, pageSize }, { force: true }),
-        canUseRpcKpi
-          ? fetchDashboardAnalytics({ period, force: true }).then((analytics) =>
-              analytics?.kpi ? ledgerKpisFromDashboard(analytics.kpi) : null,
-            )
-          : fetchFilteredTransactionKpis(activeFilters, { force: true }),
+        fetchFilteredTransactionKpis(activeFilters, { force: true }),
       ]);
       setTransactions(pageRes.rows || []);
       setTotalServerEntries(Number(pageRes.totalCount ?? 0));
       if (kpiRes) setServerKpis(kpiRes);
-      setUiState('ready');
+      setFetchStatus('ready');
     } catch {
-      setUiState('error');
+      setFetchStatus('error');
     }
   }, [activeFilters, page, pageSize]);
 
@@ -363,8 +427,8 @@ export default function RiwayatTransaksiPage({
   }, [customCategories]);
 
   const periodOptions = useMemo(
-    () => getPeriodDropdownOptions(lang, referenceDate),
-    [lang, referenceDate],
+    () => getPeriodDropdownOptions(lang),
+    [lang],
   );
 
   const activePeriodMeta = useMemo(
@@ -372,50 +436,37 @@ export default function RiwayatTransaksiPage({
     [periodOptions, period],
   );
 
-  const periodShortLabel = useMemo(() => {
-    if (period === 'all') return isId ? 'SEMUA PERIODE' : 'ALL PERIODS';
-    if (period === 'year_2026') return isId ? 'TAHUN 2026' : 'YEAR 2026';
-    if (period === 'year_2025') return isId ? 'TAHUN 2025' : 'YEAR 2025';
-    if (period === 'month') return isId ? 'BULAN INI' : 'THIS MONTH';
-    if (period === 'last_month') return isId ? 'BULAN LALU' : 'LAST MONTH';
-    if (period === 'today') return isId ? 'HARI INI' : 'TODAY';
-    if (period === '7d') return isId ? '7 HARI' : '7 DAYS';
-    if (period === '30d') return isId ? '30 HARI' : '30 DAYS';
-    if (period === 'year') return isId ? 'TAHUN INI' : 'THIS YEAR';
-    return isId ? 'KUSTOM' : 'CUSTOM';
-  }, [period, isId]);
+  const activePeriodLabel = useMemo(
+    () =>
+      resolvePeriodDisplayLabel({
+        period,
+        customStartDate,
+        customEndDate,
+        lang,
+        referenceDate,
+      }),
+    [period, customStartDate, customEndDate, lang, referenceDate],
+  );
+
+  const periodShortLabel = useMemo(
+    () => String(activePeriodLabel || '').toUpperCase(),
+    [activePeriodLabel],
+  );
 
   const cachedActivePage = getCachedPaginatedTransactions(
     activeFilters,
     page,
     pageSize,
   );
+  const cachedRows = Array.isArray(cachedActivePage?.rows)
+    ? cachedActivePage.rows
+    : null;
   const effectiveTransactions = useMemo(
-    () =>
-      uiState === 'empty'
-        ? []
-        : cachedActivePage?.rows || transactions,
-    [uiState, cachedActivePage?.rows, transactions],
+    () => cachedRows || transactions || [],
+    [cachedRows, transactions],
   );
 
   const kpis = useMemo(() => {
-    if (uiState === 'empty') {
-      return {
-        totalRows: 0,
-        activeCount: 0,
-        totalCount: 0,
-        completedCount: 0,
-        voidCount: 0,
-        incomeCount: 0,
-        expenseCount: 0,
-        incomeTotal: 0,
-        expenseTotal: 0,
-        netSurplus: 0,
-        avgIncome: 0,
-        expenseRatioPct: 0,
-        marginPercent: 0,
-      };
-    }
     if (serverKpis) return serverKpis;
     const local = calculateTransactionKpis(
       effectiveTransactions,
@@ -441,7 +492,6 @@ export default function RiwayatTransaksiPage({
           : 0,
     };
   }, [
-    uiState,
     serverKpis,
     effectiveTransactions,
     activeFilters,
@@ -449,10 +499,9 @@ export default function RiwayatTransaksiPage({
     referenceDate,
   ]);
 
-  const effectiveTotalEntries =
-    uiState === 'empty'
-      ? 0
-      : Number(cachedActivePage?.totalCount ?? totalServerEntries);
+  const effectiveTotalEntries = Number(
+    cachedActivePage?.totalCount ?? totalServerEntries,
+  );
   const totalPages = Math.max(1, Math.ceil(effectiveTotalEntries / pageSize));
   const safePage = Math.min(page, totalPages);
   const paginatedTransactions = effectiveTransactions;
@@ -479,7 +528,6 @@ export default function RiwayatTransaksiPage({
 
   const handleSidebarNavigation = (menuId) => {
     if (menuId === 'transactions') {
-      setUiState('ready');
       return;
     }
     if (menuId === 'pos-entry') {
@@ -488,6 +536,14 @@ export default function RiwayatTransaksiPage({
     }
     if (menuId === 'inventory') {
       navigate('/menu-inventaris');
+      return;
+    }
+    if (menuId === 'customers') {
+      navigate('/pelanggan');
+      return;
+    }
+    if (menuId === 'sellers') {
+      navigate('/seller');
       return;
     }
     if (menuId === 'reports') {
@@ -513,18 +569,42 @@ export default function RiwayatTransaksiPage({
     navigate('/dashboard', { state: { openSection: menuId } });
   };
 
-  const handleExportCsv = async () => {
+  const handleRunExport = async ({
+    format,
+    period: exportPeriod,
+    customStartDate: exportStart,
+    customEndDate: exportEnd,
+    periodLabel: exportPeriodLabel,
+    typeFilter: exportType,
+    paymentFilter: exportPayment,
+  }) => {
     try {
-      const exportRows =
-        effectiveTotalEntries > paginatedTransactions.length
-          ? await fetchFilteredTransactionsForExport(activeFilters)
-          : paginatedTransactions;
-      const result = exportTransactionsCsv({
-        transactions: exportRows,
-        categoriesMap,
-        periodLabel: activePeriodMeta?.label || 'Bulan Ini',
+      const exportRows = await fetchFilteredTransactionsForExport({
+        period: exportPeriod,
+        customStartDate: exportStart,
+        customEndDate: exportEnd,
+        typeFilter: exportType,
+        paymentFilter: exportPayment,
+        searchQuery: debouncedSearch,
+        sortBy,
+        completedOnly: true,
+      });
+
+      const result = await exportTransactionHistoryReport({
+        format,
+        outletName: userIdentity?.outletName || OUTLET_CASHIER_SESSION.outletName,
+        periodCode: exportPeriod,
+        periodLabel: exportPeriodLabel,
+        categoryType: exportType,
+        paymentFilter: exportPayment,
+        transactions: exportRows || [],
+        customerMap: customerMap || {},
+        sellerMap: sellerMap || {},
+        permissions: txPermissions,
         lang,
       });
+
+      setIsExportModalOpen(false);
       showToast(
         isId
           ? `Berhasil mengekspor ${result.exportedCount} transaksi ke ${result.filename}.`
@@ -532,13 +612,12 @@ export default function RiwayatTransaksiPage({
         'success',
       );
     } catch (err) {
-      showToast(
-        err?.message ||
-          (isId
-            ? 'Gagal mengekspor data transaksi.'
-            : 'Failed to export transactions.'),
-        'error',
-      );
+      const msg = translateErrorMessage(err, {
+        fallback: 'Gagal mengekspor data transaksi.',
+        context: 'Transaction History Export',
+      });
+      showToast(msg, 'error');
+      throw err instanceof Error ? err : new Error(msg);
     }
   };
 
@@ -612,12 +691,12 @@ export default function RiwayatTransaksiPage({
 
   const topbarTransactions = useMemo(
     () =>
-      transactions.map((trx) => ({
-        id: `#${trx.id}`,
-        menu: trx.description,
-        customer: trx.customerName || trx.paymentLabel,
-        cashier: trx.cashierName || OUTLET_CASHIER_SESSION.cashierName,
-        amount: trx.amount,
+      (transactions || []).map((trx) => ({
+        id: `#${trx?.id ?? ''}`,
+        menu: trx?.description || '-',
+        customer: trx?.customerName || trx?.sellerName || trx?.paymentLabel || '-',
+        cashier: trx?.cashierName || OUTLET_CASHIER_SESSION.cashierName,
+        amount: Number(trx?.amount) || 0,
         rawTransaction: trx,
       })),
     [transactions],
@@ -627,8 +706,8 @@ export default function RiwayatTransaksiPage({
     guide: {
       title: copy.footerGuide,
       body: isId
-        ? 'Gunakan filter Periode, Jenis Arus Kas, dan Metode Pembayaran untuk menelusuri mutasi kas toko. Gunakan aksi Batalkan (Void) jika terjadi kesalahan input agar jejak audit tetap tersimpan tanpa menghapus catatan keuangan.'
-        : 'Use the Period, Cash Flow Type, and Payment Method filters to audit store ledger entries. Use Void instead of hard deletion so financial audit trails remain intact.',
+        ? 'Gunakan filter Periode, Jenis Transaksi, dan Metode Pembayaran untuk menelusuri catatan transaksi toko. Gunakan aksi Batalkan (Void) jika terjadi kesalahan input agar jejak audit tetap tersimpan.'
+        : 'Use the Period, Transaction Type, and Payment Method filters to review store records. Use Void instead of hard deletion so audit trails remain intact.',
     },
     privacy: {
       title: copy.footerPrivacy,
@@ -664,12 +743,9 @@ export default function RiwayatTransaksiPage({
           setDetailTransaction(item.rawTransaction);
         }
       }}
-      onOpenRecipeModal={() => navigate('/menu-inventaris')}
       onInspectStaff={() =>
         navigate('/dashboard', { state: { openSection: 'staff' } })
       }
-      uiState={uiState}
-      onChangeUiState={setUiState}
     >
       {/* Toast Notification */}
       {toastState && (
@@ -732,17 +808,19 @@ export default function RiwayatTransaksiPage({
           <h1 className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] sm:text-[28px]">
             {copy.pageTitle}
           </h1>
-          <p className="mt-1 text-sm text-[var(--app-text-secondary)]">
-            {copy.pageSubtitle}
-          </p>
+          {copy.pageSubtitle ? (
+            <p className="mt-1 text-sm text-[var(--app-text-secondary)]">
+              {copy.pageSubtitle}
+            </p>
+          ) : null}
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           {canExportTx && (
             <button
               type="button"
-              onClick={handleExportCsv}
-              disabled={uiState === 'loading' || uiState === 'error'}
+              onClick={() => setIsExportModalOpen(true)}
+              disabled={fetchStatus === 'loading' || fetchStatus === 'error'}
               className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] shadow-2xs transition-colors hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] disabled:opacity-50"
             >
               <Download className="h-4 w-4 text-[var(--app-text-muted)]" aria-hidden="true" />
@@ -766,7 +844,7 @@ export default function RiwayatTransaksiPage({
       </header>
 
       {/* Main Content States */}
-      {uiState === 'loading' && (
+      {fetchStatus === 'loading' && (
         <HistoryPageSkeleton
           label={
             isId ? 'Memuat riwayat transaksi' : 'Loading transaction history'
@@ -774,7 +852,7 @@ export default function RiwayatTransaksiPage({
         />
       )}
 
-      {uiState === 'error' && (
+      {fetchStatus === 'error' && (
         <section
           role="alert"
           className="flex flex-col items-center justify-center rounded-2xl border border-[var(--app-danger-border)] bg-[var(--app-card-bg)] px-6 py-16 text-center shadow-xs"
@@ -796,29 +874,13 @@ export default function RiwayatTransaksiPage({
         </section>
       )}
 
-      {(uiState === 'ready' || uiState === 'empty') && (
+      {fetchStatus === 'ready' && (
         <div className="space-y-5">
-          {uiState === 'empty' && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-4 py-3 text-xs font-semibold text-[var(--app-warning-text)]">
-              <span>
-                {isId
-                  ? 'Mode Simulasi Kosong aktif untuk memverifikasi tampilan saat buku kas belum memiliki transaksi.'
-                  : 'Empty Simulation Mode active to preview the ledger before transactions are created.'}
-              </span>
-              <button
-                type="button"
-                onClick={() => setUiState('ready')}
-                className="min-h-[36px] rounded-xl bg-[var(--app-primary)] px-3 py-1.5 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
-              >
-                {isId ? 'Kembalikan Data Demo' : 'Restore Demo Data'}
-              </button>
-            </div>
-          )}
-
-          {/* 4 Dynamic Financial KPI Cards */}
+          {/* 3 Dynamic KPI Cards (Seragam dengan Laporan Keuangan) */}
           <TransactionSummaryCards
             kpis={kpis}
             periodShortLabel={periodShortLabel}
+            periodLabel={activePeriodLabel}
             comparisonLabel={activePeriodMeta?.comparisonLabel || (isId ? 'periode lalu' : 'prior period')}
             lang={lang}
             copy={copy}
@@ -883,6 +945,8 @@ export default function RiwayatTransaksiPage({
               setPage(1);
             }}
             categoriesMap={categoriesMap}
+            customerMap={customerMap}
+            sellerMap={sellerMap}
             permissions={txPermissions}
             onViewDetail={(trx) => setDetailTransaction(trx)}
             onPrintReceipt={handleOpenReceipt}
@@ -928,6 +992,8 @@ export default function RiwayatTransaksiPage({
         <TransactionDetailModal
           transaction={detailTransaction}
           categoriesMap={categoriesMap}
+          customerMap={customerMap}
+          sellerMap={sellerMap}
           permissions={txPermissions}
           onClose={() => setDetailTransaction(null)}
           onPrintReceipt={(trx) => {
@@ -977,6 +1043,23 @@ export default function RiwayatTransaksiPage({
           isDraft={false}
           categoryLabel={receiptModalState.categoryLabel}
           onClose={() => setReceiptModalState(null)}
+          lang={lang}
+        />
+      )}
+
+      {/* Export Data Modal (PDF / Excel / CSV) */}
+      {isExportModalOpen && (
+        <TransactionExportModal
+          initialPeriod={period}
+          initialCustomStartDate={customStartDate}
+          initialCustomEndDate={customEndDate}
+          initialTypeFilter={typeFilter}
+          initialPaymentFilter={paymentFilter}
+          initialSearchQuery={debouncedSearch}
+          realtimeVersion={refreshTick}
+          canExport={canExportTx}
+          onRunExport={handleRunExport}
+          onClose={() => setIsExportModalOpen(false)}
           lang={lang}
         />
       )}

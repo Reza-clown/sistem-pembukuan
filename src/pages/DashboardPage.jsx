@@ -3,9 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowLeft,
-  BookOpen,
   CheckCircle2,
-  FolderOpen,
   ReceiptText,
   RefreshCw,
   TrendingUp,
@@ -22,14 +20,13 @@ import DemandForecast from '../components/dashboard/DemandForecast';
 import SentimentChecker from '../components/dashboard/SentimentChecker';
 import RecentTransactions from '../components/dashboard/RecentTransactions';
 import {
-  RecipeModal,
   RecordSaleModal,
   TransactionDetailModal,
 } from '../components/dashboard/DashboardModals';
+import ReceiptPreview from '../components/transactions/ReceiptPreview';
 import {
   DASHBOARD_COPY,
   MODULE_CONTEXT_INFO,
-  PERIOD_OPTIONS,
   getDefaultChartModeForPeriod,
 } from '../constants/dashboardData';
 import {
@@ -43,7 +40,7 @@ import {
   getDashboardSnapshot,
   invalidateDashboardAnalyticsCache,
 } from '../services/dashboardService';
-import { supabase } from '../lib/supabaseClient';
+import { supabase, translateErrorMessage } from '../lib/supabaseClient';
 import {
   confirmTransactionPaid,
   createTransaction,
@@ -55,6 +52,9 @@ import {
 } from '../services/transactionService';
 import { useAuth } from '../context/authStore';
 import { getActiveActorName } from '../utils/userIdentity';
+import { getTodayWibKey } from '../utils/dateFormatter';
+import { validateCustomDateRange } from '../utils/financialValidation';
+import { resolvePeriodDisplayLabel } from '../utils/transactionFilters';
 import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
 import {
   fetchOutletSettings,
@@ -64,37 +64,6 @@ import {
 import { getProducts, PRODUCTS_UPDATED_EVENT } from '../services/productService';
 import { formatRupiah } from '../utils/currency';
 import { formatWibTimeOnly } from '../utils/transactionValidation';
-
-function DashboardSkeleton() {
-  return (
-    <div aria-busy="true" aria-label="Memuat data dashboard" className="space-y-6">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, idx) => (
-          <div
-            key={idx}
-            className="surface-card h-36 animate-pulse rounded-2xl p-6"
-          />
-        ))}
-      </div>
-
-      <div className="surface-card h-[340px] animate-pulse rounded-2xl p-6" />
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, idx) => (
-          <div
-            key={idx}
-            className="surface-card h-32 animate-pulse rounded-2xl p-5"
-          />
-        ))}
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="surface-card h-[320px] animate-pulse rounded-2xl p-6 lg:col-span-8" />
-        <div className="surface-card h-[320px] animate-pulse rounded-2xl p-6 lg:col-span-4" />
-      </div>
-    </div>
-  );
-}
 
 function findCatalogProductForItem(
   catalogProducts,
@@ -168,7 +137,7 @@ function buildSyncedDashboardTransactions(catalogProducts = getProducts()) {
         cashier: trx.cashierName || getActiveActorName(),
         channel:
           trx.type === 'expense'
-            ? `Beban Toko (${trx.categoryBadgeId || 'Operasional'})`
+            ? `Pengeluaran (${trx.categoryBadgeId || 'Seller'})`
             : trx.channel || 'Kasir POS',
         product: linkedProduct,
       };
@@ -203,17 +172,19 @@ export default function DashboardPage({
   const [activeMenu, setActiveMenu] = useState(
     () => location.state?.openSection || 'dashboard',
   );
-  const [period, setPeriod] = useState('year_2026');
+  const [period, setPeriod] = useState('year');
+  const [customStartDate, setCustomStartDate] = useState(() => getTodayWibKey());
+  const [customEndDate, setCustomEndDate] = useState(() => getTodayWibKey());
   const [chartRange, setChartRange] = useState(() =>
-    getDefaultChartModeForPeriod('year_2026'),
+    getDefaultChartModeForPeriod('year'),
   );
   const [searchQuery, setSearchQuery] = useState('');
-  const [uiState, setUiState] = useState('ready');
+  const [analyticsError, setAnalyticsError] = useState(false);
 
-  const initialChartRange = getDefaultChartModeForPeriod('year_2026');
-  const initialCachedAnalytics = getCachedDashboardAnalytics('year_2026', initialChartRange);
+  const initialChartRange = getDefaultChartModeForPeriod('year');
+  const initialCachedAnalytics = getCachedDashboardAnalytics('year', initialChartRange);
   const [analyticsState, setAnalyticsState] = useState(() => ({
-    key: `year_2026::${initialChartRange}`,
+    key: `year::${initialChartRange}`,
     data: initialCachedAnalytics?.data || null,
   }));
 
@@ -227,12 +198,8 @@ export default function DashboardPage({
     getSharedNotifications(),
   );
 
-  const [recipeModalMenuId, setRecipeModalMenuId] = useState(() =>
-    location.state?.openSection === 'inventory'
-      ? getProducts()[0]?.id || null
-      : null,
-  );
   const [activeTransaction, setActiveTransaction] = useState(null);
+  const [receiptTransaction, setReceiptTransaction] = useState(null);
   const [recordSaleOpen, setRecordSaleOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
   const [dbErrorMsg, setDbErrorMsg] = useState('');
@@ -244,16 +211,39 @@ export default function DashboardPage({
   const realtimeDebounceRef = useRef(null);
   const [forecastRefreshKey, setForecastRefreshKey] = useState(0);
   const hasRefreshedRecentRef = useRef(false);
-  const activeFilterRef = useRef({ period, chartRange });
+  const activeFilterRef = useRef({
+    period,
+    chartRange,
+    customStartDate,
+    customEndDate,
+  });
 
   useEffect(() => {
-    activeFilterRef.current = { period, chartRange };
-  }, [period, chartRange]);
+    activeFilterRef.current = {
+      period,
+      chartRange,
+      customStartDate,
+      customEndDate,
+    };
+  }, [period, chartRange, customStartDate, customEndDate]);
+
+  const dateRangeValidation = useMemo(() => {
+    if (period !== 'custom') return { isValid: true, message: '' };
+    return validateCustomDateRange(customStartDate, customEndDate, lang);
+  }, [period, customStartDate, customEndDate, lang]);
 
   const actorName = getActiveActorName();
 
-  const currentAnalyticsKey = `${period}::${chartRange}`;
-  const liveCachedAnalytics = getCachedDashboardAnalytics(period, chartRange);
+  const currentAnalyticsKey =
+    period === 'custom'
+      ? `${period}::${chartRange}::${customStartDate}::${customEndDate}`
+      : `${period}::${chartRange}`;
+  const liveCachedAnalytics = getCachedDashboardAnalytics(
+    period,
+    chartRange,
+    customStartDate,
+    customEndDate,
+  );
   const analytics =
     analyticsState.key === currentAnalyticsKey && analyticsState.data
       ? analyticsState.data
@@ -272,6 +262,8 @@ export default function DashboardPage({
     async ({
       targetPeriod,
       targetChartMode,
+      targetStartDate = '',
+      targetEndDate = '',
       force = false,
       silent = false,
       refreshRecent = false,
@@ -288,6 +280,8 @@ export default function DashboardPage({
           fetchDashboardAnalytics({
             period: targetPeriod,
             chartMode: targetChartMode,
+            customStartDate: targetStartDate,
+            customEndDate: targetEndDate,
             force,
             signal: controller.signal,
           }),
@@ -301,12 +295,16 @@ export default function DashboardPage({
         if (refreshRecent) {
           setTransactions(buildSyncedDashboardTransactions(getProducts()));
         }
+        const stateKey =
+          targetPeriod === 'custom'
+            ? `${targetPeriod}::${targetChartMode}::${targetStartDate}::${targetEndDate}`
+            : `${targetPeriod}::${targetChartMode}`;
         setAnalyticsState({
-          key: `${targetPeriod}::${targetChartMode}`,
+          key: stateKey,
           data,
         });
         setDbErrorMsg('');
-        setUiState((prev) => (prev === 'error' ? 'ready' : prev));
+        setAnalyticsError(false);
       } catch (err) {
         if (
           err?.name === 'AbortError' ||
@@ -316,8 +314,13 @@ export default function DashboardPage({
           return;
         }
         if (!silent) {
-          setDbErrorMsg(err?.message || copy.errorSub);
-          setUiState('error');
+          setDbErrorMsg(
+            translateErrorMessage(err, {
+              fallback: copy.errorSub || 'Gagal memuat ringkasan dashboard.',
+              context: 'Dashboard Analytics',
+            }),
+          );
+          setAnalyticsError(true);
         }
       }
     },
@@ -326,7 +329,16 @@ export default function DashboardPage({
 
   // Fetch aggregated PostgreSQL analytics with SWR caching & race-condition protection
   useEffect(() => {
-    const cached = getCachedDashboardAnalytics(period, chartRange);
+    if (period === 'custom' && !dateRangeValidation.isValid) {
+      return undefined;
+    }
+
+    const cached = getCachedDashboardAnalytics(
+      period,
+      chartRange,
+      customStartDate,
+      customEndDate,
+    );
     const shouldRefreshRecent = !hasRefreshedRecentRef.current;
     if (cached?.isFresh && !shouldRefreshRecent) {
       return undefined;
@@ -339,6 +351,8 @@ export default function DashboardPage({
       await runAnalyticsQuery({
         targetPeriod: period,
         targetChartMode: chartRange,
+        targetStartDate: customStartDate,
+        targetEndDate: customEndDate,
         force: Boolean(cached?.isStale),
         silent: Boolean(cached),
         refreshRecent: true,
@@ -352,7 +366,14 @@ export default function DashboardPage({
         abortControllerRef.current.abort();
       }
     };
-  }, [period, chartRange, runAnalyticsQuery]);
+  }, [
+    period,
+    chartRange,
+    customStartDate,
+    customEndDate,
+    dateRangeValidation.isValid,
+    runAnalyticsQuery,
+  ]);
 
   const scheduleRealtimeAnalyticsRefresh = useCallback(
     (delayMs = 650) => {
@@ -362,11 +383,17 @@ export default function DashboardPage({
       realtimeDebounceRef.current = setTimeout(() => {
         invalidateDashboardAnalyticsCache();
         setForecastRefreshKey((n) => n + 1);
-        const { period: currentPeriod, chartRange: currentMode } =
-          activeFilterRef.current;
+        const {
+          period: currentPeriod,
+          chartRange: currentMode,
+          customStartDate: currentStart,
+          customEndDate: currentEnd,
+        } = activeFilterRef.current;
         void runAnalyticsQuery({
           targetPeriod: currentPeriod,
           targetChartMode: currentMode,
+          targetStartDate: currentStart,
+          targetEndDate: currentEnd,
           force: true,
           silent: true,
           refreshRecent: true,
@@ -404,8 +431,7 @@ export default function DashboardPage({
         scope === 'inventory' ||
         scope === 'inventoryItems' ||
         scope === 'products' ||
-        scope === 'stockMovements' ||
-        scope === 'recipes'
+        scope === 'stockMovements'
       ) {
         scheduleRealtimeAnalyticsRefresh(250);
       }
@@ -447,8 +473,21 @@ export default function DashboardPage({
           schema: 'public',
           table: 'transactions',
         },
+        (payload) => {
+          const rowStatus = payload?.new?.status || payload?.old?.status;
+          if (rowStatus === 'draft') return;
+          scheduleRealtimeAnalyticsRefresh(450);
+        },
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'transaction_items',
+        },
         () => {
-          scheduleRealtimeAnalyticsRefresh(650);
+          scheduleRealtimeAnalyticsRefresh(450);
         },
       )
       .on(
@@ -459,7 +498,7 @@ export default function DashboardPage({
           table: 'inventory_items',
         },
         () => {
-          scheduleRealtimeAnalyticsRefresh(650);
+          scheduleRealtimeAnalyticsRefresh(450);
         },
       )
       .on(
@@ -470,7 +509,18 @@ export default function DashboardPage({
           table: 'menu_items',
         },
         () => {
-          scheduleRealtimeAnalyticsRefresh(650);
+          scheduleRealtimeAnalyticsRefresh(450);
+        },
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'sellers',
+        },
+        () => {
+          scheduleRealtimeAnalyticsRefresh(450);
         },
       )
       .subscribe();
@@ -522,15 +572,23 @@ export default function DashboardPage({
     const k = analytics?.kpi;
     const revenueVal = Number(k?.totalIncome || 0);
     const totalExpenses = Number(k?.totalExpense || 0);
-    const netProfit = Number(k?.netProfit || 0);
-    const marginVal = Number(k?.marginPercent || 0);
+    const netProfit = revenueVal - totalExpenses;
+    const marginVal =
+      revenueVal > 0 ? Math.round((netProfit / revenueVal) * 1000) / 10 : 0;
     const incomeTrxCount = Number(k?.incomeTrxCount || 0);
     const expenseTrxCount = Number(k?.expenseTrxCount || 0);
     const totalTransactionsCount = Number(k?.totalTrxCount || 0);
 
+    const activePeriodShortLabel = resolvePeriodDisplayLabel({
+      period,
+      customStartDate,
+      customEndDate,
+      lang,
+    });
+
     const expenseRatioNum =
       revenueVal > 0 ? Math.round((totalExpenses / revenueVal) * 1000) / 10 : 0;
-    const expenseRatioPct = expenseRatioNum.toFixed(1);
+    const expenseRatioPct = expenseRatioNum.toFixed(1).replace('.', lang === 'ID' ? ',' : '.');
     const marginPercentText = `${marginVal.toFixed(1).replace('.', lang === 'ID' ? ',' : '.')}%`;
 
     const revDeltaRaw = k?.previous?.incomeChangePercent;
@@ -667,12 +725,13 @@ export default function DashboardPage({
       hasPrevComparison,
       expenseBadgeCompact:
         totalExpenses > 0
-          ? `${lang === 'ID' ? 'Beban' : 'Exp'} ${formatCompactRupiah(totalExpenses)}`
+          ? `${lang === 'ID' ? 'Pengeluaran' : 'Exp'} ${formatCompactRupiah(totalExpenses)}`
           : '-',
+      activePeriodShortLabel,
       monthlyRevenueTarget,
       netMarginTargetPct,
     };
-  }, [analytics, lang, liveSettings, period, referenceDate]);
+  }, [analytics, customEndDate, customStartDate, lang, liveSettings, period, referenceDate]);
 
   const filteredTransactions = useMemo(() => {
     const combinedQuery = searchQuery.trim().toLowerCase();
@@ -706,6 +765,14 @@ export default function DashboardPage({
       navigate('/menu-inventaris');
       return;
     }
+    if (menuId === 'customers') {
+      navigate('/pelanggan');
+      return;
+    }
+    if (menuId === 'sellers') {
+      navigate('/seller');
+      return;
+    }
     if (menuId === 'reports') {
       navigate('/laporan-keuangan');
       return;
@@ -723,17 +790,15 @@ export default function DashboardPage({
       return;
     }
     setActiveMenu(menuId);
-    if (menuId === 'dashboard') {
-      setUiState('ready');
-    }
   };
 
   const handleDownloadReport = () => {
-    const periodObj =
-      PERIOD_OPTIONS.find((item) => item.id === period) ||
-      PERIOD_OPTIONS.find((item) => item.id === 'year_2026') ||
-      PERIOD_OPTIONS[0];
-    const periodLabel = lang === 'ID' ? periodObj.labelId : periodObj.labelEn;
+    const periodLabel = resolvePeriodDisplayLabel({
+      period,
+      customStartDate,
+      customEndDate,
+      lang,
+    });
 
     exportDashboardCsv({
       periodLabel,
@@ -753,11 +818,9 @@ export default function DashboardPage({
 
   const handleAddSale = async (saleData) => {
     try {
-      const productCategory = saleData.product?.name
-        ? `Penjualan ${saleData.product.name}`
-        : 'Penjualan Brownies';
+      const productCategory = 'Penjualan Produk';
       const payStr = String(saleData.paymentMethod || '');
-      const isShopee = payStr === 'ShopeePay/Transfer Shopee';
+      const isQris = payStr === 'QRIS';
       const isMandiri = payStr === 'Transfer Mandiri';
       const isTransfer = payStr === 'non_cash' || payStr.startsWith('Transfer');
       const qty = Math.max(1, Number(saleData.quantity) || 1);
@@ -772,7 +835,7 @@ export default function DashboardPage({
         discountAmount: 0,
         channel: saleData.channel || 'Toko Fisik',
         amount: saleData.amount,
-        paymentMethod: isShopee ? 'ShopeePay/Transfer Shopee' : isTransfer ? 'Transfer' : 'Tunai',
+        paymentMethod: isQris ? 'QRIS' : isTransfer ? 'Transfer' : 'Tunai',
         paymentAccountId: isTransfer ? (isMandiri ? 'ACC-MDR-4410' : 'ACC-BCA-8821') : null,
         description: saleData.menu,
         customerName: saleData.customer,
@@ -796,7 +859,7 @@ export default function DashboardPage({
         force: true,
         silent: true,
       });
-      setUiState('ready');
+      setAnalyticsError(false);
       showToast(
         lang === 'ID'
           ? `Transaksi ${res.transaction.receiptNumber || res.transaction.id} berhasil disimpan ke database.`
@@ -804,10 +867,10 @@ export default function DashboardPage({
       );
     } catch (err) {
       showToast(
-        err?.message ||
-          (lang === 'ID'
-            ? 'Gagal menyimpan transaksi penjualan ke database.'
-            : 'Failed to save sales transaction to database.'),
+        translateErrorMessage(err, {
+          fallback: 'Gagal menyimpan transaksi penjualan ke database.',
+          context: 'Dashboard Record Sale',
+        }),
       );
     }
   };
@@ -847,7 +910,12 @@ export default function DashboardPage({
         );
         return;
       } catch (err) {
-        showToast(err?.message || 'Gagal memperbarui status transaksi di database.');
+        showToast(
+          translateErrorMessage(err, {
+            fallback: 'Gagal memperbarui status transaksi di database.',
+            context: 'Dashboard Void Transaction',
+          }),
+        );
         return;
       }
     }
@@ -875,7 +943,12 @@ export default function DashboardPage({
         );
         return;
       } catch (err) {
-        showToast(err?.message || 'Gagal memperbarui status transaksi di database.');
+        showToast(
+          translateErrorMessage(err, {
+            fallback: 'Gagal memperbarui status transaksi di database.',
+            context: 'Dashboard Confirm Paid',
+          }),
+        );
         return;
       }
     }
@@ -892,26 +965,6 @@ export default function DashboardPage({
       lang === 'ID'
         ? `Status ${trxId} diperbarui menjadi ${copy.statusLabels[nextStatus]}.`
         : `${trxId} updated to ${copy.statusLabels[nextStatus]}.`,
-    );
-  };
-
-  const handleToggleStockStatus = (menuId) => {
-    setMenus((prev) =>
-      prev.map((item) => {
-        if (item.id !== menuId) return item;
-        const nextLow = !item.isLowStock;
-        return {
-          ...item,
-          isLowStock: nextLow,
-          stockStatusId: nextLow ? 'Stok Menipis' : 'Tersedia',
-          stockStatusEn: nextLow ? 'Low Stock' : 'In Stock',
-        };
-      }),
-    );
-    showToast(
-      lang === 'ID'
-        ? 'Status stok resep berhasil diperbarui.'
-        : 'Recipe stock status updated.',
     );
   };
 
@@ -946,11 +999,6 @@ export default function DashboardPage({
       onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
       onMarkNotificationRead={handleMarkNotificationRead}
       onInspectTransaction={(trx) => setActiveTransaction(trx)}
-      onOpenRecipeModal={(menu) =>
-        setRecipeModalMenuId(menu?.id || menus[0]?.id || 'menu-1')
-      }
-      uiState={uiState}
-      onChangeUiState={setUiState}
       disableAutoStagger={true}
     >
       {/* Toast Feedback */}
@@ -1032,16 +1080,19 @@ export default function DashboardPage({
         copy={copy}
         period={period}
         onChangePeriod={handleChangePeriod}
+        customStartDate={customStartDate}
+        onChangeCustomStartDate={setCustomStartDate}
+        customEndDate={customEndDate}
+        onChangeCustomEndDate={setCustomEndDate}
+        dateRangeError={dateRangeValidation.isValid ? '' : dateRangeValidation.message}
         onOpenRecordSale={() => navigate('/catat-transaksi')}
         onDownloadReport={handleDownloadReport}
         canCreateTransaction={canCreateTx}
         canExportReport={canExportReport}
       />
 
-      {/* Explicit Loading / Error / Empty States */}
-      {uiState === 'loading' && <DashboardSkeleton />}
-
-      {uiState === 'error' && (
+      {/* Analytics Error / Main Content */}
+      {analyticsError ? (
         <section
           role="alert"
           className="surface-card flex flex-col items-center justify-center rounded-2xl border-[var(--app-danger-border)] px-6 py-14 text-center"
@@ -1059,10 +1110,12 @@ export default function DashboardPage({
             type="button"
             onClick={() => {
               invalidateDashboardAnalyticsCache();
-              setUiState('ready');
+              setAnalyticsError(false);
               void runAnalyticsQuery({
                 targetPeriod: period,
                 targetChartMode: chartRange,
+                targetStartDate: customStartDate,
+                targetEndDate: customEndDate,
                 force: true,
                 silent: false,
                 refreshRecent: true,
@@ -1074,51 +1127,15 @@ export default function DashboardPage({
             <span>{copy.retryBtn}</span>
           </button>
         </section>
-      )}
-
-      {uiState === 'empty' && (
-        <section className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--app-border)] bg-[var(--app-card-bg)] px-6 py-14 text-center">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]">
-            <FolderOpen className="h-6 w-6" aria-hidden="true" />
-          </div>
-          <h2 className="text-base font-bold text-[var(--app-text-primary)]">
-            {isId
-              ? 'Belum ada data transaksi pada periode ini'
-              : 'No transactions recorded for this period'}
-          </h2>
-          <p className="mt-1 max-w-md text-xs text-[var(--app-text-secondary)]">
-            {isId
-              ? 'Catat transaksi kasir pertama Anda atau tampilkan kembali data ringkasan toko.'
-              : 'Record your first cashier sale or restore the store ledger.'}
-          </p>
-          <div className="mt-5 flex flex-wrap justify-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => navigate('/catat-transaksi')}
-              className="btn-press min-h-[42px] rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--app-primary-hover)]"
-            >
-              {copy.recordSaleBtn}
-            </button>
-            <button
-              type="button"
-              onClick={() => setUiState('ready')}
-              className="btn-press min-h-[42px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 py-2 text-xs font-semibold text-[var(--app-text-primary)] hover:bg-[var(--app-card-bg)]"
-            >
-              {isId ? 'Muat Data Ringkasan' : 'Load Summary Data'}
-            </button>
-          </div>
-        </section>
-      )}
-
-      {uiState === 'ready' && (
+      ) : (
         <div className="space-y-6 sm:space-y-7">
-          {/* SECTION 1: Business Overview (4 Unified Owner KPIs) */}
+          {/* SECTION 1: 3 Core KPI Cards (Total Pendapatan, Pengeluaran, Profit) */}
           <section
             aria-label={isId ? 'Ringkasan Bisnis Utama' : 'Business Overview'}
-            className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+            className="grid grid-cols-1 gap-4 md:grid-cols-3"
           >
             <KpiCard
-              label={isId ? 'Total Omzet' : 'Total Revenue'}
+              label={isId ? 'Total Pendapatan' : 'Total Revenue'}
               icon={Wallet}
               iconTone="primary"
               isLoading={isAnalyticsLoading && !analytics}
@@ -1144,46 +1161,20 @@ export default function DashboardPage({
                     : 'down'
                   : null
               }
-              footerText={ownerKpiSummary.revenueTargetFooter}
+              footerText={
+                isId
+                  ? `${ownerKpiSummary.incomeTrxCount.toLocaleString('id-ID')} transaksi • ${ownerKpiSummary.activePeriodShortLabel}`
+                  : `${ownerKpiSummary.incomeTrxCount.toLocaleString('en-US')} transactions • ${ownerKpiSummary.activePeriodShortLabel}`
+              }
               tooltip={
                 isId
-                  ? `Total uang masuk toko dari seluruh transaksi aktif pada periode terpilih (Target Bulanan: ${formatRupiah(ownerKpiSummary.monthlyRevenueTarget)}).`
-                  : `Total store sales revenue from all active transactions in the selected period (Monthly Target: ${formatRupiah(ownerKpiSummary.monthlyRevenueTarget)}).`
+                  ? 'Total pendapatan dari transaksi penjualan berstatus selesai pada periode aktif.'
+                  : 'Total revenue from completed sales transactions in the selected period.'
               }
             />
 
             <KpiCard
-              label={isId ? 'Laba Bersih' : 'Net Profit'}
-              icon={TrendingUp}
-              iconTone={ownerKpiSummary.netProfit < 0 ? 'negative' : 'positive'}
-              isLoading={isAnalyticsLoading && !analytics}
-              countTriggerKey={`${period}-${lang}`}
-              numericValue={ownerKpiSummary.netProfit}
-              formatNumericValue={(val) => formatRpcRupiah(val)}
-              valueTone={ownerKpiSummary.netProfit < 0 ? 'negative' : 'default'}
-              badgeText={
-                isId
-                  ? `Margin ${ownerKpiSummary.marginPercentText}`
-                  : `${ownerKpiSummary.marginPercentText} margin`
-              }
-              badgeTone={
-                ownerKpiSummary.netProfit < 0
-                  ? 'negative'
-                  : ownerKpiSummary.marginVal >= ownerKpiSummary.netMarginTargetPct &&
-                      ownerKpiSummary.revenueVal > 0
-                    ? 'positive'
-                    : 'warning'
-              }
-              footerText={`Target ${ownerKpiSummary.netMarginTargetPct}%`}
-              tooltip={
-                isId
-                  ? 'Keuntungan bersih setelah dikurangi modal bahan baku dan biaya operasional toko.'
-                  : 'Net profit after deducting ingredient costs and store operating expenses.'
-              }
-            />
-
-            <KpiCard
-              label={isId ? 'Total Pengeluaran' : 'Total Expenses'}
+              label={isId ? 'Pengeluaran' : 'Expenses'}
               icon={ReceiptText}
               iconTone="muted"
               isLoading={isAnalyticsLoading && !analytics}
@@ -1194,57 +1185,32 @@ export default function DashboardPage({
               badgeTone={
                 ownerKpiSummary.expenseRatioNum >= 80 ? 'warning' : 'neutral'
               }
-              footerText={isId ? 'dari omzet' : 'of revenue'}
+              footerText={isId ? 'dari pendapatan' : 'of revenue'}
               tooltip={
                 isId
-                  ? 'Gabungan pembelian bahan baku, kemasan, dan seluruh biaya operasional toko.'
-                  : 'Combined raw materials, packaging, and store operating expenses.'
+                  ? 'Total pengeluaran tercatat pada periode aktif.'
+                  : 'Total recorded expenses in the selected period.'
               }
             />
 
             <KpiCard
-              label={isId ? 'Jumlah Transaksi' : 'Transactions'}
-              icon={BookOpen}
-              iconTone="muted"
+              label="Profit"
+              icon={TrendingUp}
+              iconTone={ownerKpiSummary.netProfit >= 0 ? 'positive' : 'negative'}
               isLoading={isAnalyticsLoading && !analytics}
               countTriggerKey={`${period}-${lang}`}
-              numericValue={ownerKpiSummary.totalTransactionsCount}
-              formatNumericValue={(val) =>
-                val.toLocaleString(isId ? 'id-ID' : 'en-US')
-              }
-              valueSuffix={isId ? 'Nota' : 'Orders'}
-              badgeText={
-                ownerKpiSummary.hasPrevComparison
-                  ? ownerKpiSummary.trxDeltaText
-                  : null
-              }
-              badgeTone={
-                ownerKpiSummary.hasPrevComparison
-                  ? ownerKpiSummary.trxDeltaPositive
-                    ? 'positive'
-                    : 'negative'
-                  : 'neutral'
-              }
-              badgeTrend={
-                ownerKpiSummary.hasPrevComparison
-                  ? ownerKpiSummary.trxDeltaPositive
-                    ? 'up'
-                    : 'down'
-                  : null
-              }
+              numericValue={ownerKpiSummary.netProfit}
+              formatNumericValue={(val) => formatRpcRupiah(val)}
+              valueTone={ownerKpiSummary.netProfit >= 0 ? 'positive' : 'negative'}
+              badgeText={`Margin ${ownerKpiSummary.marginPercentText}`}
+              badgeTone={ownerKpiSummary.netProfit >= 0 ? 'positive' : 'negative'}
               footerText={
-                ownerKpiSummary.hasPrevComparison
-                  ? isId
-                    ? 'vs periode lalu'
-                    : 'vs previous period'
-                  : isId
-                    ? `${ownerKpiSummary.incomeTrxCount.toLocaleString('id-ID')} masuk • ${ownerKpiSummary.expenseTrxCount.toLocaleString('id-ID')} keluar`
-                    : `${ownerKpiSummary.incomeTrxCount.toLocaleString('en-US')} in • ${ownerKpiSummary.expenseTrxCount.toLocaleString('en-US')} out`
+                isId ? 'Total Pendapatan - Pengeluaran' : 'Total Revenue - Expenses'
               }
               tooltip={
                 isId
-                  ? 'Total nota transaksi aktif (pemasukan dan pengeluaran) pada periode terpilih.'
-                  : 'Total active sales and expense entries in the selected period.'
+                  ? 'Profit otomatis dihitung dari Total Pendapatan dikurangi Pengeluaran.'
+                  : 'Automatically calculated as Total Revenue minus Expenses.'
               }
             />
           </section>
@@ -1271,9 +1237,6 @@ export default function DashboardPage({
               analyticsKpi={analytics?.kpi || null}
               highlights={analytics?.highlights || null}
               isLoading={isAnalyticsLoading && !analytics}
-              onOpenRecipeModal={(menu) =>
-                setRecipeModalMenuId(menu?.id || syncedMenus[0]?.id || 'menu-1')
-              }
               onNavigateInventory={() => navigate('/menu-inventaris')}
               onNavigateHistory={() => navigate('/riwayat-transaksi')}
             />
@@ -1310,24 +1273,36 @@ export default function DashboardPage({
       )}
 
       {/* Interactive Modals */}
-      {recipeModalMenuId && (
-        <RecipeModal
-          lang={lang}
-          menus={syncedMenus}
-          selectedMenuId={recipeModalMenuId}
-          onSelectMenuId={setRecipeModalMenuId}
-          onToggleStockStatus={handleToggleStockStatus}
-          onClose={() => setRecipeModalMenuId(null)}
-        />
-      )}
-
       {activeTransaction && (
         <TransactionDetailModal
           lang={lang}
           copy={copy}
           transaction={activeTransaction}
           onUpdateStatus={handleUpdateTransactionStatus}
+          onOpenReceipt={(trx) => {
+            const fullTx = getRecentTransactions().find(
+              (t) =>
+                t.id === trx.rawId ||
+                t.id === trx.id ||
+                t.invoiceNumber === trx.id ||
+                t.transactionCode === trx.id ||
+                t.receiptNumber === trx.id,
+            );
+            setActiveTransaction(null);
+            if (fullTx) {
+              setReceiptTransaction(fullTx);
+            }
+          }}
           onClose={() => setActiveTransaction(null)}
+        />
+      )}
+
+      {receiptTransaction && (
+        <ReceiptPreview
+          receiptData={receiptTransaction}
+          isDraft={false}
+          onClose={() => setReceiptTransaction(null)}
+          lang={lang}
         />
       )}
 

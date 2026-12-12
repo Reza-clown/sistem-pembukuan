@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import {
+  AlertTriangle,
   Bell,
   Check,
   ChevronDown,
@@ -8,6 +9,8 @@ import {
   LogOut,
   Menu,
   Moon,
+  PackageX,
+  Receipt,
   Search,
   Settings,
   ShieldCheck,
@@ -42,10 +45,7 @@ export default function Topbar({
   onOpenMobileSidebar,
   onSelectMenu,
   onInspectTransaction,
-  onOpenRecipeModal,
   onLogout,
-  uiState,
-  onChangeUiState,
 }) {
   const {
     user,
@@ -323,7 +323,7 @@ export default function Topbar({
                             key={item.id}
                             type="button"
                             onClick={() => {
-                              onOpenRecipeModal(item);
+                              onSelectMenu?.('inventory');
                               setSearchOpen(false);
                             }}
                             className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition-colors hover:bg-[var(--app-surface-secondary)]"
@@ -539,47 +539,102 @@ export default function Topbar({
                     {copy.noNotifications}
                   </p>
                 ) : (
-                  <ul className="space-y-1.5 max-h-[300px] overflow-y-auto">
-                    {safeNotifications.map((notif, index) => (
-                      <li
-                        key={notif.id}
-                        style={{ '--notif-i': Math.min(index, 6) }}
-                        className="app-notif-item"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setNotifOpen(false);
-                            void openNotification(notif);
-                          }}
-                          className={`w-full rounded-xl p-2.5 text-left transition-colors ${
-                            notif.unread
-                              ? 'bg-[var(--app-primary-light)]/75 hover:bg-[var(--app-primary-light)]'
-                              : 'hover:bg-[var(--app-surface-secondary)]'
-                          }`}
+                  <ul className="space-y-1.5 max-h-[320px] overflow-y-auto">
+                    {safeNotifications.map((notif, index) => {
+                      const titleText = lang === 'ID' ? notif.titleId : notif.titleEn;
+                      const descText = lang === 'ID' ? notif.descId : notif.descEn;
+                      const isStockNotif =
+                        notif.type === 'stock' ||
+                        /stok\s*(menipis|habis)|low\s*stock|out\s*of\s*stock/i.test(
+                          titleText || '',
+                        );
+                      const isStockEmpty =
+                        isStockNotif &&
+                        (/stok\s*habis|out\s*of\s*stock/i.test(titleText || '') ||
+                          /\(0\s+/i.test(descText || ''));
+                      const isTransactionNotif =
+                        notif.type === 'transaction' ||
+                        notif.type === 'verification';
+
+                      return (
+                        <li
+                          key={notif.id}
+                          style={{ '--notif-i': Math.min(index, 6) }}
+                          className="app-notif-item"
                         >
-                          <div className="flex items-start justify-between gap-2">
-                            <p className="text-xs font-semibold text-[var(--app-text-primary)]">
-                              {lang === 'ID' ? notif.titleId : notif.titleEn}
-                            </p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNotifOpen(false);
+                              void openNotification(notif);
+                            }}
+                            className={`flex w-full items-start gap-2.5 rounded-xl p-2.5 text-left transition-colors ${
+                              notif.unread
+                                ? isStockEmpty
+                                  ? 'bg-[var(--app-danger-bg)]/75 hover:bg-[var(--app-danger-bg)]'
+                                  : 'bg-[var(--app-primary-light)]/75 hover:bg-[var(--app-primary-light)]'
+                                : 'hover:bg-[var(--app-surface-secondary)]'
+                            }`}
+                          >
                             <span
-                              aria-hidden="true"
-                              className={`mt-1 h-2 w-2 shrink-0 rounded-full bg-[var(--app-primary)] transition-[opacity,transform] duration-200 ${
-                                notif.unread
-                                  ? 'scale-100 opacity-100'
-                                  : 'scale-0 opacity-0'
+                              className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border ${
+                                isStockEmpty
+                                  ? 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
+                                  : isStockNotif
+                                    ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]'
+                                    : isTransactionNotif
+                                      ? 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-primary-accent)]'
+                                      : 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]'
                               }`}
-                            />
-                          </div>
-                          <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--app-text-secondary)]">
-                            {lang === 'ID' ? notif.descId : notif.descEn}
-                          </p>
-                          <p className="mt-1 text-[10px] font-medium text-[var(--app-text-muted)]">
-                            {lang === 'ID' ? notif.timeId : notif.timeEn}
-                          </p>
-                        </button>
-                      </li>
-                    ))}
+                            >
+                              {isStockEmpty ? (
+                                <PackageX className="h-3.5 w-3.5" aria-hidden="true" />
+                              ) : isStockNotif ? (
+                                <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                              ) : isTransactionNotif ? (
+                                <Receipt className="h-3.5 w-3.5" aria-hidden="true" />
+                              ) : (
+                                <Bell className="h-3.5 w-3.5" aria-hidden="true" />
+                              )}
+                            </span>
+
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-start justify-between gap-2">
+                                <p
+                                  className={`text-xs font-bold leading-snug ${
+                                    isStockEmpty
+                                      ? 'text-[var(--app-danger-text)]'
+                                      : isStockNotif
+                                        ? 'text-[var(--app-primary-accent)]'
+                                        : 'text-[var(--app-text-primary)]'
+                                  }`}
+                                >
+                                  {titleText}
+                                </p>
+                                <span
+                                  aria-hidden="true"
+                                  className={`mt-1 h-2 w-2 shrink-0 rounded-full transition-[opacity,transform] duration-200 ${
+                                    isStockEmpty
+                                      ? 'bg-[var(--app-danger)]'
+                                      : 'bg-[var(--app-primary)]'
+                                  } ${
+                                    notif.unread
+                                      ? 'scale-100 opacity-100'
+                                      : 'scale-0 opacity-0'
+                                  }`}
+                                />
+                              </div>
+                              <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--app-text-secondary)]">
+                                {descText}
+                              </p>
+                              <p className="mt-1 text-[10px] font-medium text-[var(--app-text-muted)]">
+                                {lang === 'ID' ? notif.timeId : notif.timeEn}
+                              </p>
+                            </div>
+                          </button>
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
               </div>
@@ -691,40 +746,6 @@ export default function Topbar({
                     <span>{copy.profileHelpCenter}</span>
                   </button>
                 </div>
-
-                <details className="group border-t border-[var(--app-divider)] px-3 py-2">
-                  <summary className="flex list-none items-center justify-between text-[11px] font-semibold text-[var(--app-text-secondary)] hover:text-[var(--app-text-primary)]">
-                    <span>{copy.profileStatePreview}</span>
-                    <ChevronDown
-                      aria-hidden="true"
-                      className="h-3.5 w-3.5 text-[var(--app-text-muted)] transition-transform duration-150 group-open:rotate-180"
-                    />
-                  </summary>
-                  <div className="mt-2 grid grid-cols-4 gap-1">
-                    {[
-                      { id: 'ready', label: 'Normal' },
-                      { id: 'loading', label: 'Load' },
-                      { id: 'empty', label: 'Empty' },
-                      { id: 'error', label: 'Error' },
-                    ].map((stateOption) => (
-                      <button
-                        key={stateOption.id}
-                        type="button"
-                        onClick={() => {
-                          onChangeUiState(stateOption.id);
-                          setProfileOpen(false);
-                        }}
-                        className={`rounded-lg py-1 text-[11px] font-semibold transition-colors ${
-                          uiState === stateOption.id
-                            ? 'bg-[var(--app-primary)] text-white'
-                            : 'bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)] hover:text-[var(--app-text-primary)]'
-                        }`}
-                      >
-                        {stateOption.label}
-                      </button>
-                    ))}
-                  </div>
-                </details>
 
                 <div className="border-t border-[var(--app-divider)] pt-1.5">
                   <button

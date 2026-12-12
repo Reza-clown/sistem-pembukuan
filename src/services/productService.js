@@ -6,12 +6,9 @@ import {
 import {
   mapProductFromDb,
   mapProductToDb,
-  mapRecipeFromDb,
-  mapRecipeToDb,
   mapStockMovementFromDb,
 } from '../lib/supabaseMappers';
 import { dbState, emitDataSync } from '../lib/workspaceSync';
-import { calculateRecipeHpp } from '../utils/inventoryCalculations';
 import {
   computeAdjustedStock,
   validateProductForm,
@@ -21,6 +18,7 @@ import { formatWibTimeOnly, toWibIsoString } from '../utils/transactionValidatio
 import { removeProductImageByUrl } from '../utils/productImageUpload';
 import { getInventoryItems } from './inventoryService';
 import { pushSharedNotification } from './inventoryStorage';
+import { syncProductStockNotificationToDb } from './notificationService';
 
 export const PRODUCT_API_ENDPOINTS = {
   LIST: '/api/v1/products',
@@ -92,19 +90,7 @@ export async function createProduct(
   }
 
   const nowIso = toWibIsoString();
-  const invMap = Object.fromEntries(inventoryItems.map((item) => [item.id, item]));
-  const hasIngredients =
-    Array.isArray(payload.recipeIngredients) &&
-    payload.recipeIngredients.length > 0;
-  const calculatedHpp = hasIngredients
-    ? calculateRecipeHpp(
-        {
-          yieldQuantity: payload.yieldQuantity || 1,
-          ingredients: payload.recipeIngredients,
-        },
-        invMap,
-      )
-    : Math.max(0, Math.round(Number(payload.hpp) || 0));
+  const directCostPrice = Math.max(0, Math.round(Number(payload.hpp) || 0));
 
   const resolvedCat = String(payload.category || payload.categoryId || '').trim();
   const draft = {
@@ -115,8 +101,8 @@ export async function createProduct(
     categoryId: resolvedCat,
     description: String(payload.description ?? '').trim(),
     sellingPrice: Math.max(0, Math.round(Number(payload.sellingPrice))),
-    hpp: calculatedHpp,
-    previousHpp: calculatedHpp,
+    hpp: directCostPrice,
+    previousHpp: directCostPrice,
     salesType: payload.salesType || 'ready',
     stock: Math.max(0, Math.round(Number(payload.stock ?? payload.stockQty ?? 0))),
     stockQty: Math.max(0, Math.round(Number(payload.stock ?? payload.stockQty ?? 0))),
@@ -135,8 +121,8 @@ export async function createProduct(
         id: `HIS-${Date.now()}`,
         at: nowIso,
         actor,
-        noteId: 'Produk menu baru ditambahkan ke katalog toko.',
-        noteEn: 'New menu product added to store catalog.',
+        noteId: 'Produk baru ditambahkan ke katalog toko.',
+        noteEn: 'New product added to store catalog.',
       },
     ],
   };
@@ -151,75 +137,17 @@ export async function createProduct(
     throw new Error(
       formatSupabaseError(
         error,
-        'Gagal menambahkan produk menu ke database.',
-        'Failed to create menu product in database.',
+        'Gagal menambahkan produk ke database.',
+        'Failed to create product in database.',
       ),
     );
   }
 
-  let created = mapProductFromDb(data);
-
-  if (hasIngredients) {
-    const assignedRecipeId = `RCP-${created.id.replace(/^MNU-/, '')}`;
-    const recipeDraft = {
-      id: assignedRecipeId,
-      productId: created.id,
-      name: created.name,
-      yieldQuantity: Math.max(1, Number(payload.yieldQuantity) || 1),
-      yieldUnit: payload.yieldUnit || 'Porsi',
-      isActive: true,
-      ingredients: payload.recipeIngredients.map((ing, idx) => {
-        const invItem = invMap[ing.inventoryItemId];
-        return {
-          id: `ING-${created.id}-${idx + 1}`,
-          inventoryItemId: ing.inventoryItemId,
-          displayName: invItem?.name || ing.displayName || 'Bahan',
-          groupKey: `g-${idx + 1}`,
-          groupLabelId: invItem?.name || 'Bahan Resep',
-          groupLabelEn: invItem?.name || 'Recipe Ingredient',
-          quantity: Number(ing.quantity),
-          unit: ing.unit || invItem?.unit || 'g',
-        };
-      }),
-      revisionHistory: [
-        {
-          id: `REV-${Date.now()}`,
-          changedAt: nowIso,
-          actor,
-          previousHpp: 0,
-          newHpp: calculatedHpp,
-          noteId: 'Resep awal dibuat saat pendaftaran menu baru.',
-          noteEn: 'Initial recipe created with new menu product.',
-        },
-      ],
-    };
-
-    const { data: recipeRow, error: recipeErr } = await client
-      .from('recipes')
-      .insert(mapRecipeToDb(recipeDraft))
-      .select('*')
-      .single();
-
-    if (recipeErr) {
-      throw new Error(
-        formatSupabaseError(
-          recipeErr,
-          'Produk tersimpan, namun gagal menyimpan resep HPP ke database.',
-          'Product saved, but failed to save COGS recipe to database.',
-        ),
-      );
-    }
-    await client
-      .from('menu_items')
-      .update({ recipe_id: recipeRow.id })
-      .eq('id', created.id);
-    created = { ...created, recipeId: recipeRow.id };
-    dbState.recipes = [mapRecipeFromDb(recipeRow), ...(dbState.recipes || [])];
-    emitDataSync('recipes');
-  }
+  const created = mapProductFromDb(data);
 
   const nextProducts = [created, ...currentProducts];
   dispatchProductsUpdated(nextProducts);
+  void syncProductStockNotificationToDb(created);
 
   pushSharedNotification({
     id: `notif-prd-${created.id}`,
@@ -286,6 +214,16 @@ export async function updateProduct(
         : null
       : target.imageUrl || null;
 
+  const nextStock =
+    merged.stockQty !== undefined || merged.stock !== undefined
+      ? Math.max(0, Math.round(Number(merged.stockQty ?? merged.stock) || 0))
+      : Math.max(0, Math.round(Number(target.stock ?? target.stockQty ?? 0)));
+  const nextMinStock =
+    merged.minStock !== undefined
+      ? Math.max(0, Math.round(Number(merged.minStock) || 0))
+      : Math.max(0, Math.round(Number(target.minStock ?? 10)));
+  const nextUnit = String(merged.unit || target.unit || 'pcs').trim() || 'pcs';
+
   const changeNotesId = [];
   const changeNotesEn = [];
   if (target.sellingPrice !== nextPrice) {
@@ -293,8 +231,12 @@ export async function updateProduct(
     changeNotesEn.push(`Selling price updated (${target.sellingPrice} -> ${nextPrice})`);
   }
   if (target.hpp !== nextHpp) {
-    changeNotesId.push(`HPP diperbarui (${target.hpp} -> ${nextHpp})`);
-    changeNotesEn.push(`COGS updated (${target.hpp} -> ${nextHpp})`);
+    changeNotesId.push(`Harga modal diperbarui (${target.hpp} -> ${nextHpp})`);
+    changeNotesEn.push(`Cost price updated (${target.hpp} -> ${nextHpp})`);
+  }
+  if (Math.round(Number(target.stock ?? target.stockQty ?? 0)) !== nextStock) {
+    changeNotesId.push(`Stok diperbarui (${target.stock ?? 0} -> ${nextStock})`);
+    changeNotesEn.push(`Stock updated (${target.stock ?? 0} -> ${nextStock})`);
   }
   if ((target.imageUrl || null) !== nextImageUrl) {
     changeNotesId.push(nextImageUrl ? 'Foto produk diperbarui' : 'Foto produk dihapus');
@@ -308,11 +250,11 @@ export async function updateProduct(
     noteId:
       changeNotesId.length > 0
         ? changeNotesId.join(', ')
-        : 'Detail informasi produk menu diperbarui.',
+        : 'Detail produk diperbarui.',
     noteEn:
       changeNotesEn.length > 0
         ? changeNotesEn.join(', ')
-        : 'Menu product details updated.',
+        : 'Product details updated.',
   };
 
   const resolvedCat = String(merged.category || merged.categoryId || '').trim();
@@ -327,6 +269,10 @@ export async function updateProduct(
     hpp: nextHpp,
     salesType: nextSalesType,
     isActive: nextIsActive,
+    stock: nextStock,
+    stockQty: nextStock,
+    minStock: nextMinStock,
+    unit: nextUnit,
     imageUrl: nextImageUrl,
     updatedBy: actor,
     history: [historyEntry, ...(target.history || [])],
@@ -358,6 +304,9 @@ export async function updateProduct(
   );
 
   dispatchProductsUpdated(nextProducts);
+  void syncProductStockNotificationToDb(updated, {
+    previousStock: target.stock ?? target.stockQty ?? null,
+  });
 
   return {
     product: updated,
@@ -378,12 +327,6 @@ export async function duplicateProduct(
   }
 
   const nowIso = toWibIsoString();
-  const sourceRecipe = target.recipeId
-    ? (dbState.recipes || []).find(
-        (r) => r.id === target.recipeId || r.productId === target.id,
-      )
-    : null;
-
   const draft = {
     ...target,
     id: 'AUTO',
@@ -414,38 +357,13 @@ export async function duplicateProduct(
     throw new Error(
       formatSupabaseError(
         error,
-        'Gagal menduplikasi produk menu di database.',
-        'Failed to duplicate menu product in database.',
+        'Gagal menduplikasi produk di database.',
+        'Failed to duplicate product in database.',
       ),
     );
   }
 
-  let duplicated = mapProductFromDb(data);
-
-  if (sourceRecipe) {
-    const clonedRecipeId = `RCP-${duplicated.id.replace(/^MNU-/, '')}`;
-    const clonedRecipeDraft = {
-      ...sourceRecipe,
-      id: clonedRecipeId,
-      productId: duplicated.id,
-      name: `${target.name} (Salinan)`,
-    };
-    const { data: rcpRow } = await client
-      .from('recipes')
-      .insert(mapRecipeToDb(clonedRecipeDraft))
-      .select('*')
-      .single();
-    if (rcpRow) {
-      await client
-        .from('menu_items')
-        .update({ recipe_id: rcpRow.id })
-        .eq('id', duplicated.id);
-      duplicated = { ...duplicated, recipeId: rcpRow.id };
-      dbState.recipes = [mapRecipeFromDb(rcpRow), ...(dbState.recipes || [])];
-      emitDataSync('recipes');
-    }
-  }
-
+  const duplicated = mapProductFromDb(data);
   const nextProducts = [duplicated, ...currentProducts];
   dispatchProductsUpdated(nextProducts);
 
@@ -517,6 +435,9 @@ export async function toggleProductStatus(
     p.id === productId ? updated : p,
   );
   dispatchProductsUpdated(nextProducts);
+  void syncProductStockNotificationToDb(updated, {
+    previousStock: target.stock ?? target.stockQty ?? null,
+  });
 
   return {
     product: updated,
@@ -576,8 +497,6 @@ export async function deleteProduct(productId) {
   }
 
   const nextProducts = currentProducts.filter((p) => p.id !== productId);
-  dbState.recipes = (dbState.recipes || []).filter((r) => r.productId !== productId);
-
   dispatchProductsUpdated(nextProducts);
 
   return {
@@ -627,11 +546,22 @@ export async function adjustMenuProductStock(
     throw new Error('Stok sesudah mutasi tidak boleh kurang dari 0.');
   }
 
+  const defaultReasonMap = {
+    in: 'Tambah stok',
+    out: 'Kurangi stok',
+    waste: 'Rusak / Basi',
+    opname: 'Sesuaikan fisik',
+  };
+  const resolvedReason =
+    String(adjustmentPayload.reason || '').trim() ||
+    defaultReasonMap[adjustmentPayload.type] ||
+    'Penyesuaian stok produk';
+
   const isOpname = adjustmentPayload.type === 'opname';
   const { data, error } = await client.rpc('adjust_menu_stock', {
     p_menu_item_id: productId,
     p_change_qty: isOpname ? 0 : Math.round(computed.delta),
-    p_reason: String(adjustmentPayload.reason || '').trim() || 'Penyesuaian stok produk',
+    p_reason: resolvedReason,
     p_reference_id: String(adjustmentPayload.referenceId || '').trim() || null,
     p_movement_type: adjustmentPayload.type,
     p_actor: actor,
@@ -661,6 +591,9 @@ export async function adjustMenuProductStock(
     p.id === productId ? updatedProduct : p,
   );
   dispatchProductsUpdated(nextProducts);
+  void syncProductStockNotificationToDb(updatedProduct, {
+    previousStock: normalizedItem.quantity,
+  });
 
   const mappedMovement = data?.movement
     ? mapStockMovementFromDb(data.movement)
@@ -677,7 +610,7 @@ export async function adjustMenuProductStock(
         unit: normalizedItem.unit,
         stockBefore: normalizedItem.quantity,
         stockAfter: Math.round(computed.stockAfter),
-        reason: String(adjustmentPayload.reason || '').trim(),
+        reason: resolvedReason,
         referenceId: String(adjustmentPayload.referenceId || '').trim() || null,
         createdBy: actor,
         createdAt: toWibIsoString(),
@@ -692,5 +625,132 @@ export async function adjustMenuProductStock(
     products: nextProducts,
     movement: mappedMovement,
     movements: nextMovements,
+  };
+}
+
+export async function runBulkProductStockOpname(
+  entries = [],
+  note = '',
+  actor = INVENTORY_OUTLET_CONTEXT.actorName,
+) {
+  const client = requireSupabaseClient();
+  const currentProducts = getProducts();
+  const productMap = new Map(currentProducts.map((p) => [p.id, p]));
+
+  const changedEntries = [];
+  for (const entry of entries || []) {
+    const target = productMap.get(entry?.productId);
+    if (!target) continue;
+    const currentStock = Math.max(
+      0,
+      Math.round(Number(target.stock ?? target.stockQty ?? 0) || 0),
+    );
+    const physicalStock = Math.max(
+      0,
+      Math.round(Number(entry?.physicalStock ?? currentStock) || 0),
+    );
+    if (physicalStock === currentStock) continue;
+    changedEntries.push({
+      target,
+      currentStock,
+      physicalStock,
+    });
+  }
+
+  if (changedEntries.length === 0) {
+    return {
+      changedCount: 0,
+      products: currentProducts,
+      movements: [],
+    };
+  }
+
+  const resolvedReason =
+    String(note || '').trim() || 'Stok opname cepat';
+  const batchRef = `OPN-${toWibIsoString().slice(0, 10).replace(/-/g, '')}`;
+
+  const results = await Promise.all(
+    changedEntries.map(async ({ target, currentStock, physicalStock }) => {
+      const { data, error } = await client.rpc('adjust_menu_stock', {
+        p_menu_item_id: target.id,
+        p_change_qty: 0,
+        p_reason: resolvedReason,
+        p_reference_id: batchRef,
+        p_movement_type: 'opname',
+        p_actor: actor,
+        p_is_opname: true,
+        p_new_stock: physicalStock,
+        p_sold_delta: 0,
+      });
+
+      if (error) {
+        throw new Error(
+          formatSupabaseError(
+            error,
+            `Gagal menyimpan stok opname untuk ${target.name}.`,
+            `Failed to save stock opname for ${target.name}.`,
+          ),
+        );
+      }
+
+      const updatedProduct = data?.menu_item
+        ? mapProductFromDb(data.menu_item)
+        : {
+            ...target,
+            stock: physicalStock,
+            stockQty: physicalStock,
+          };
+
+      const mappedMovement = data?.movement
+        ? mapStockMovementFromDb(data.movement)
+        : {
+            id: `STK-MNU-${Date.now()}-${target.id}`,
+            inventoryItemId: null,
+            menuItemId: target.id,
+            itemType: 'menu',
+            itemId: target.id,
+            itemName: target.name,
+            type: 'opname',
+            quantity: Math.abs(physicalStock - currentStock),
+            changeQty: physicalStock - currentStock,
+            unit: target.unit || 'pcs',
+            stockBefore: currentStock,
+            stockAfter: physicalStock,
+            reason: resolvedReason,
+            referenceId: batchRef,
+            createdBy: actor,
+            createdAt: toWibIsoString(),
+          };
+
+      return { updatedProduct, mappedMovement };
+    }),
+  );
+
+  const updatedMap = new Map(
+    results.map((r) => [r.updatedProduct.id, r.updatedProduct]),
+  );
+  const nextProducts = currentProducts.map(
+    (p) => updatedMap.get(p.id) || p,
+  );
+  const createdMovements = results.map((r) => r.mappedMovement);
+  const nextMovements = [...createdMovements, ...(dbState.stockMovements || [])];
+
+  dbState.stockMovements = nextMovements;
+  dispatchProductsUpdated(nextProducts);
+  emitDataSync('stockMovements');
+
+  for (const { target } of changedEntries) {
+    const updatedItem = updatedMap.get(target.id);
+    if (updatedItem) {
+      void syncProductStockNotificationToDb(updatedItem, {
+        previousStock: target.stock ?? target.stockQty ?? null,
+      });
+    }
+  }
+
+  return {
+    changedCount: results.length,
+    products: nextProducts,
+    movements: createdMovements,
   };
 }

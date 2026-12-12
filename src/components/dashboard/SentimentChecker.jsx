@@ -40,8 +40,8 @@ export default function SentimentChecker({ lang }) {
       <form onSubmit={analyze} className="surface-card space-y-3 rounded-2xl p-4">
         <label htmlFor="review-text" className="text-xs font-semibold text-[var(--app-text-secondary)]">
           {isId
-            ? 'Tempel ulasan dari Shopee atau WhatsApp'
-            : 'Paste a review from Shopee or WhatsApp'}
+            ? 'Tempel ulasan pelanggan dari WhatsApp atau catatan toko'
+            : 'Paste a customer review from WhatsApp or store notes'}
         </label>
         <textarea
           id="review-text"

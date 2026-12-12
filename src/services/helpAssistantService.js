@@ -14,7 +14,7 @@ export const HELP_QUICK_PROMPTS = {
   ],
   cashier: [
     'Cara catat transaksi penjualan baru',
-    'Perbedaan metode Tunai, Transfer & Shopee',
+    'Perbedaan metode QRIS, Tunai & Transfer',
     'Cara cek dan cari nota di Riwayat Transaksi',
     'Cara lihat harga & sisa stok produk',
   ],
@@ -118,7 +118,7 @@ function resolveLocalAssistantResponse({ prompt, userRole, userName }) {
         `1. Buka menu **Catat Transaksi** pada panel navigasi kiri.`,
         `2. Pastikan jenis transaksi berada di tab **Pemasukan**.`,
         `3. Pilih produk yang dibeli dari 5 menu aktif (**Brownies**, **Eggroll**, **Kecimpring**, **Opak**, atau **Stik**), lalu atur **jumlah (qty)** dan **diskon** jika ada. Nominal total akan terhitung otomatis.`,
-        `4. Pilih **Channel Penjualan** (**Toko Fisik**, **WhatsApp**, atau **Shopee**) — metode pembayaran akan menyesuaikan secara otomatis.`,
+        `4. Pilih **Channel Penjualan** (**Toko Fisik** atau **WhatsApp**) — metode pembayaran akan menyesuaikan secara otomatis.`,
         `5. Isi nama pelanggan atau nomor nota bila perlu, lalu klik **Simpan Transaksi**. Stok produk/bahan langsung diperbarui dan Anda bisa mencetak struk.`,
       ].join('\n\n'),
       suggestedRoute: {
@@ -127,20 +127,19 @@ function resolveLocalAssistantResponse({ prompt, userRole, userName }) {
         menuId: 'pos-entry',
       },
       followUps: [
-        'Perbedaan metode Tunai, Transfer & Shopee',
+        'Perbedaan metode QRIS, Tunai & Transfer',
         'Cara catat pengeluaran toko',
         'Cara cek dan cari nota di Riwayat Transaksi',
       ],
     };
   }
 
-  // 2. Perbedaan metode Tunai, Transfer & Shopee + Channel Penjualan
+  // 2. Perbedaan metode QRIS, Tunai & Transfer + Channel Penjualan
   if (
     matchesAny(q, [
+      'qris',
       'tunai',
       'transfer',
-      'shopee',
-      'shopeepay',
       'metode pembayaran',
       'channel',
       'whatsapp',
@@ -151,10 +150,10 @@ function resolveLocalAssistantResponse({ prompt, userRole, userName }) {
   ) {
     return {
       text: [
-        `PumpkinutFood menyediakan **3 channel penjualan** dan **3 metode pembayaran** yang saling terhubung agar pembukuan kas dan rekening tetap rapi:`,
-        `- **Tunai (Laci Kasir):** Digunakan untuk transaksi **Toko Fisik**. Uang langsung menambah saldo **Kas Fisik Laci** kasir.`,
-        `- **Transfer Bank (BCA / Mandiri):** Tersedia untuk **Toko Fisik** dan **WhatsApp**. Dana masuk langsung ke rekening bank toko sehingga **tidak mengubah** saldo kas fisik laci. Pastikan mutasi masuk sudah sesuai sebelum menyerahkan pesanan.`,
-        `- **ShopeePay / Transfer Shopee:** Khusus pemasukan dari channel **Shopee**. Dicatat sebagai saldo penjualan Shopee (hanya tersedia untuk transaksi pemasukan).`,
+        `PumpkinutFood menyediakan **2 channel penjualan** (**Toko Fisik** & **WhatsApp**) serta **3 metode pembayaran** yang rapi:`,
+        `- **QRIS:** Pembayaran scan QR toko. Nominal tagihan terisi pas secara otomatis.`,
+        `- **Tunai:** Pembayaran uang tunai di kasir dengan hitung kembalian otomatis.`,
+        `- **Transfer Bank (BCA / Mandiri):** Transfer ke rekening toko dengan kolom opsional nomor referensi.`,
       ].join('\n\n'),
       suggestedRoute: {
         path: '/catat-transaksi',
@@ -186,11 +185,11 @@ function resolveLocalAssistantResponse({ prompt, userRole, userName }) {
   ) {
     return {
       text: [
-        `Untuk mencatat biaya operasional atau belanja kebutuhan toko, Anda bisa menggunakan form **Pengeluaran**:`,
+        `Untuk mencatat belanja stok atau pengeluaran ke seller, gunakan form **Pengeluaran Seller**:`,
         `1. Buka menu **Catat Transaksi** lalu pilih tab **Pengeluaran**.`,
-        `2. Pilih salah satu dari **6 kategori pengeluaran** yang tersedia: **Bahan Baku**, **Kemasan**, **Upah Karyawan**, **Listrik & Gas**, **Ongkir & Biaya Platform**, atau **Lain-lain**.`,
-        `3. Masukkan nominal, pilih metode pembayaran (**Tunai** dari laci kasir atau **Transfer** dari rekening BCA/Mandiri), dan tulis deskripsi singkat.`,
-        `4. Klik **Simpan Pengeluaran** agar arus kas keluar langsung tercatat di pembukuan.`,
+        `2. Pilih **Seller** terdaftar (atau tambah seller baru), masukkan nominal, dan pilih metode pembayaran (**Tunai**, **Transfer**, atau **QRIS**).`,
+        `3. Tulis catatan singkat jika diperlukan.`,
+        `4. Klik **Simpan Pengeluaran** agar pengeluaran langsung tercatat di Laporan Keuangan dan memperbarui Profit.`,
       ].join('\n\n'),
       suggestedRoute: {
         path: '/catat-transaksi',
@@ -200,7 +199,7 @@ function resolveLocalAssistantResponse({ prompt, userRole, userName }) {
       followUps: [
         'Cara cek dan cari nota di Riwayat Transaksi',
         isOwner ? 'Cara baca Ringkasan Usaha & Laporan Keuangan' : 'Cara lihat harga & sisa stok produk',
-        'Perbedaan metode Tunai, Transfer & Shopee',
+        'Perbedaan metode QRIS, Tunai & Transfer',
       ],
     };
   }
@@ -228,7 +227,7 @@ function resolveLocalAssistantResponse({ prompt, userRole, userName }) {
         `Anda dapat memeriksa seluruh catatan penjualan dan pengeluaran di menu **Riwayat Transaksi**:`,
         `1. Buka **Riwayat Transaksi** pada sidebar.`,
         `2. Gunakan kolom pencarian untuk mencari **nomor nota/struk**, **nama produk**, **pelanggan**, atau **nama kasir**.`,
-        `3. Saring data berdasarkan jenis (**Semua / Pemasukan / Pengeluaran**), metode pembayaran (**Tunai / Transfer Bank / ShopeePay**), atau rentang tanggal.`,
+        `3. Saring data berdasarkan jenis (**Semua / Pemasukan / Pengeluaran**), metode pembayaran (**QRIS / Tunai / Transfer Bank**), atau rentang tanggal.`,
         ownerExtras,
         `- Klik ikon detail atau tombol **Cetak Struk** pada baris transaksi untuk melihat rincian lengkap dan mencetak ulang nota.`,
       ].join('\n\n'),
@@ -239,7 +238,7 @@ function resolveLocalAssistantResponse({ prompt, userRole, userName }) {
       },
       followUps: [
         'Cara catat transaksi penjualan baru',
-        'Perbedaan metode Tunai, Transfer & Shopee',
+        'Perbedaan metode QRIS, Tunai & Transfer',
         isOwner ? 'Cara baca Ringkasan Usaha & Laporan Keuangan' : 'Cara lihat harga & sisa stok produk',
       ],
     };
@@ -254,7 +253,6 @@ function resolveLocalAssistantResponse({ prompt, userRole, userName }) {
       'laba',
       'rugi',
       'omzet',
-      'arus kas',
       'hpp',
       'shu',
       'ekspor',
@@ -280,16 +278,16 @@ function resolveLocalAssistantResponse({ prompt, userRole, userName }) {
       };
     }
 
-    const asksReportSpecifically = matchesAny(q, ['laporan keuangan', 'laba', 'rugi', 'arus kas', 'shu', 'ekspor']);
+    const asksReportSpecifically = matchesAny(q, ['laporan keuangan', 'laba', 'rugi', 'hpp', 'ekspor']);
     return {
       text: [
         `Kedua halaman ini saling melengkapi untuk memantau kesehatan keuangan toko:`,
         `**1. Ringkasan Usaha**`,
-        `- Menampilkan **Total Penjualan**, **Pengeluaran**, **Laba Bersih**, grafik tren **Penjualan & Laba Bersih**, daftar **Menu Paling Laris**, serta **Catatan Kasir Terbaru**.`,
-        `- Gunakan pemilih periode di kanan atas (**Semua Periode**, **Tahun**, **Bulan Ini**, atau **Hari Ini**) untuk membandingkan performa.`,
+        `- Menampilkan **Total Pendapatan**, **Pengeluaran**, **Profit**, grafik tren **Pendapatan & Profit**, daftar **Menu Paling Laris**, serta **Catatan Kasir Terbaru**.`,
+        `- Gunakan pemilih periode di kanan atas (**Hari Ini**, **7 Hari**, **Bulan Ini**, **Tahun Ini**, **Semua**, atau **Pilih Tanggal**) untuk membandingkan performa.`,
         `**2. Laporan Keuangan**`,
-        `- Menampilkan rincian pos pembukuan dalam 5 tab: **Semua**, **Pemasukan**, **HPP** (biaya resep produk terjual), **Operasional** (6 kategori beban), dan **Cadangan & SHU**.`,
-        `- Cek panel **Ringkasan Kas & Bank** untuk memastikan saldo **Kas Fisik Laci** dan rekening bank sudah seimbang, lalu gunakan **Ekspor Laporan** untuk mengunduh rekap CSV/Excel/PDF.`,
+        `- Menampilkan rincian **Total Pendapatan**, **Pengeluaran**, **Profit** (otomatis), dan kartu **Posisi Stok & Nilai Persediaan** realtime.`,
+        `- Gunakan tombol **Ekspor** untuk mengunduh rekap CSV/Excel/PDF.`,
       ].join('\n\n'),
       suggestedRoute: asksReportSpecifically
         ? {
@@ -367,14 +365,14 @@ function resolveLocalAssistantResponse({ prompt, userRole, userName }) {
     };
   }
 
-  // 7. Menu, Harga, Produk, Resep & Stok Bahan
+  // 7. Menu, Harga, Produk & Stok
   if (
     matchesAny(q, [
       'harga',
       'stok',
       'bahan',
       'menu',
-      'resep',
+      'opname',
       'inventaris',
       'produk',
       'brownies',
@@ -389,11 +387,10 @@ function resolveLocalAssistantResponse({ prompt, userRole, userName }) {
     if (isOwner) {
       return {
         text: [
-          `Semua daftar produk, harga jual, resep HPP, dan stok bahan dikelola di menu **Menu & Stok Bahan**:`,
+          `Semua daftar produk, harga jual, harga modal, dan stok dikelola di menu **Menu & Stok Bahan**:`,
           `- **5 Produk Utama Toko:** **Brownies** (Rp18.500), **Eggroll** (Rp18.000), **Kecimpring** (Rp16.500), **Opak** (Rp13.500), dan **Stik** (Rp13.500).`,
-          `- **Cara Ubah Harga Menu:** Buka tab **Menu**, klik aksi **Edit** pada produk yang ingin diubah, perbarui **Harga Jual**, lalu simpan.`,
-          `- **Cara Cek Stok & Restock:** Buka tab **Bahan Baku** atau **Kemasan** untuk memantau sisa stok, atau lihat panel **Perlu Restock** untuk item yang menipis dan lakukan penyesuaian stok saat belanja baru.`,
-          `- **Kelola Resep HPP:** Klik **Kelola Resep** untuk mengatur komposisi bahan per produk sehingga HPP dan pengurangan stok berjalan otomatis.`,
+          `- **Cara Ubah Harga & Modal:** Klik aksi **Edit** pada produk untuk memperbarui **Harga Jual** atau **Harga Modal**.`,
+          `- **Cara Atur Stok & Stok Opname:** Gunakan tombol **Stok** di tabel atau **Stok Opname** di bagian atas halaman untuk menyesuaikan jumlah fisik secara cepat.`,
         ].join('\n\n'),
         suggestedRoute: {
           path: '/menu-inventaris',
@@ -423,7 +420,7 @@ function resolveLocalAssistantResponse({ prompt, userRole, userName }) {
       },
       followUps: [
         'Cara catat transaksi penjualan baru',
-        'Perbedaan metode Tunai, Transfer & Shopee',
+        'Perbedaan metode QRIS, Tunai & Transfer',
         'Cara cek dan cari nota di Riwayat Transaksi',
       ],
     };
@@ -465,8 +462,8 @@ function resolveLocalAssistantResponse({ prompt, userRole, userName }) {
       text: [
         `Seluruh konfigurasi toko tersedia di menu **Pengaturan Toko** yang terbagi menjadi 5 bagian:`,
         `1. **Profil Toko:** Mengatur nama toko, nomor WhatsApp/telepon, Instagram, jam buka, dan alamat toko yang tampil di aplikasi serta struk transaksi.`,
-        `2. **Kasir & Struk:** Mengatur laci kasir, aturan diskon, ukuran kertas (**58mm / 80mm**), serta pesan catatan di struk.`,
-        `3. **Target Usaha:** Mengatur target omzet bulanan dan target margin bersih sebagai acuan di Ringkasan Usaha.`,
+        `2. **Kasir & Struk:** Mengatur gambar QRIS, aturan diskon, ukuran kertas (**58mm / 80mm**), serta pesan catatan di struk.`,
+        `3. **Target Usaha:** Mengatur target pendapatan bulanan dan target margin profit sebagai acuan di Ringkasan Usaha.`,
         `4. **Perangkat & Notifikasi:** Mengatur printer thermal, peringatan stok menipis, dan notifikasi operasional.`,
         `5. **Akun, Tema & Backup:** Mengatur profil pemilik, tema & bahasa, serta mengunduh atau memulihkan cadangan data Excel (**Backup .xlsx**).`,
       ].join('\n\n'),
@@ -500,11 +497,11 @@ function resolveLocalAssistantResponse({ prompt, userRole, userName }) {
       text: isOwner
         ? [
             `Sebagai **Owner**, Anda memiliki akses penuh ke **8 menu utama** PumpkinutFood Finance:`,
-            `1. **Ringkasan Usaha:** Pantau omzet, laba bersih, grafik penjualan, dan menu terlaris.`,
+            `1. **Ringkasan Usaha:** Pantau total pendapatan, pengeluaran, profit otomatis, grafik penjualan, dan menu terlaris.`,
             `2. **Catat Transaksi:** Input pemasukan penjualan (5 produk, 3 channel, 3 metode pembayaran) dan 6 kategori pengeluaran.`,
             `3. **Riwayat Transaksi:** Cari nota, cetak ulang struk, edit/batalkan transaksi, dan ekspor CSV.`,
-            `4. **Laporan Keuangan:** Tinjau laba rugi, HPP resep, arus kas bank & laci, serta ekspor laporan.`,
-            `5. **Menu & Stok Bahan:** Kelola 5 menu produk, harga jual, resep HPP, bahan baku, dan kemasan.`,
+            `4. **Laporan Keuangan:** Tinjau total pendapatan, pengeluaran, profit otomatis, nilai aset stok, serta ekspor laporan.`,
+            `5. **Menu & Stok Bahan:** Kelola produk, harga jual, harga modal, bahan baku, dan stok opname.`,
             `6. **Pengaturan Toko:** Atur profil toko, jam buka, printer struk, notifikasi, dan backup JSON.`,
             `7. **Hak Akses Akun:** Tambah akun Kasir, atur izin peran, dan reset password.`,
             `8. **Pusat Bantuan:** Asisten AI ini untuk panduan operasional kapan saja.`,
@@ -529,7 +526,7 @@ function resolveLocalAssistantResponse({ prompt, userRole, userName }) {
           ]
         : [
             'Cara catat transaksi penjualan baru',
-            'Perbedaan metode Tunai, Transfer & Shopee',
+            'Perbedaan metode QRIS, Tunai & Transfer',
             'Cara lihat harga & sisa stok produk',
           ],
     };
@@ -564,7 +561,7 @@ function resolveLocalAssistantResponse({ prompt, userRole, userName }) {
           ]
         : [
             'Cara catat transaksi penjualan baru',
-            'Perbedaan metode Tunai, Transfer & Shopee',
+            'Perbedaan metode QRIS, Tunai & Transfer',
             'Cara cek dan cari nota di Riwayat Transaksi',
           ],
     };
@@ -575,8 +572,8 @@ function resolveLocalAssistantResponse({ prompt, userRole, userName }) {
     text: [
       `Maaf ${displayName}, saya belum menemukan panduan yang persis cocok dengan pertanyaan **"${String(prompt || '').trim()}"**.`,
       isOwner
-        ? `Saya siap membantu seputar operasional **PumpkinutFood Finance**, mulai dari pencatatan penjualan & pengeluaran, perbedaan metode **Tunai / Transfer / Shopee**, pelacakan nota, pengelolaan harga menu & stok bahan, pembacaan **Laporan Keuangan**, hingga **Pengaturan Toko** dan **Hak Akses Akun**.`
-        : `Saya siap membantu seputar operasional **Kasir PumpkinutFood Finance**, mulai dari cara mencatat transaksi penjualan & pengeluaran, perbedaan metode **Tunai / Transfer / Shopee**, pencarian nota di **Riwayat Transaksi**, hingga pengecekan harga & sisa stok produk.`,
+        ? `Saya siap membantu seputar operasional **PumpkinutFood Finance**, mulai dari pencatatan penjualan & pengeluaran, perbedaan metode **QRIS / Tunai / Transfer**, pelacakan nota, pengelolaan harga menu & stok bahan, pembacaan **Laporan Keuangan**, hingga **Pengaturan Toko** dan **Hak Akses Akun**.`
+        : `Saya siap membantu seputar operasional **Kasir PumpkinutFood Finance**, mulai dari cara mencatat transaksi penjualan & pengeluaran, perbedaan metode **QRIS / Tunai / Transfer**, pencarian nota di **Riwayat Transaksi**, hingga pengecekan harga & sisa stok produk.`,
       `Silakan pilih salah satu topik di bawah ini atau tulis pertanyaan Anda dengan kata kunci yang lebih spesifik.`,
     ].join('\n\n'),
     suggestedRoute: null,
@@ -588,7 +585,7 @@ function resolveLocalAssistantResponse({ prompt, userRole, userName }) {
         ]
       : [
           'Cara catat transaksi penjualan baru',
-          'Perbedaan metode Tunai, Transfer & Shopee',
+          'Perbedaan metode QRIS, Tunai & Transfer',
           'Cara lihat harga & sisa stok produk',
         ],
   };

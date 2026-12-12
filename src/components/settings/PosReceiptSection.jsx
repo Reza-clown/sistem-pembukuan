@@ -1,5 +1,6 @@
-import React, { useEffect } from 'react';
-import { Percent, Printer, Receipt, Wallet } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Loader2, Percent, Printer, QrCode, Receipt, Trash2, Upload, Wallet } from 'lucide-react';
+import { translateErrorMessage } from '../../lib/supabaseClient';
 import { BrandLogoMark } from '../BrandLogo';
 import { RECEIPT_WIDTH_OPTIONS } from '../../constants/outletSettingsData';
 import {
@@ -7,6 +8,7 @@ import {
   formatThousandDots,
   parseRupiahInput,
 } from '../../utils/currency';
+import { removeProductImageByUrl, uploadQrisImage } from '../../utils/productImageUpload';
 import {
   FieldError,
   SettingsAccordion,
@@ -33,6 +35,42 @@ export default function PosReceiptSection({
   lang,
 }) {
   const isId = lang === 'ID';
+  const [isUploadingQris, setIsUploadingQris] = useState(false);
+  const [qrisUploadError, setQrisUploadError] = useState('');
+  const qrisFileInputRef = useRef(null);
+
+  const handleSelectQrisFile = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setQrisUploadError('');
+    setIsUploadingQris(true);
+    try {
+      const previousUrl = String(pos.qrisImageUrl || '').trim();
+      const { publicUrl } = await uploadQrisImage(file, { lang });
+      onChangePos({ qrisImageUrl: publicUrl });
+      if (previousUrl && previousUrl !== publicUrl) {
+        void removeProductImageByUrl(previousUrl);
+      }
+    } catch (err) {
+      setQrisUploadError(
+        translateErrorMessage(err, {
+          fallback: 'Gagal mengunggah gambar QRIS toko.',
+          context: 'Upload QRIS Image',
+        }),
+      );
+    } finally {
+      setIsUploadingQris(false);
+    }
+  };
+
+  const handleRemoveQrisImage = () => {
+    const previousUrl = String(pos.qrisImageUrl || '').trim();
+    onChangePos({ qrisImageUrl: '' });
+    if (previousUrl) {
+      void removeProductImageByUrl(previousUrl);
+    }
+  };
 
   const discountEnabled =
     discount.enabled !== undefined
@@ -127,17 +165,6 @@ export default function PosReceiptSection({
               </p>
               <FieldError id="err-pos-opening" message={errors.posOpeningCash} />
             </div>
-
-            <SettingsToggleSwitch
-              id="settings-pos-auto-deduct"
-              label={
-                isId
-                  ? 'Potong stok otomatis saat transaksi'
-                  : 'Auto-deduct stock on transaction'
-              }
-              checked={pos.autoDeductRecipeStock !== false}
-              onChange={(val) => onChangePos({ autoDeductRecipeStock: val })}
-            />
           </div>
         </SettingsSectionCard>
 
@@ -257,7 +284,103 @@ export default function PosReceiptSection({
           </div>
         </SettingsSectionCard>
 
-        {/* Card 3: Thermal Receipt Format */}
+        {/* Card 3: Store QRIS Payment Image */}
+        <SettingsSectionCard
+          id="settings-card-qris"
+          icon={QrCode}
+          title={isId ? 'Pembayaran QRIS Toko' : 'Store QRIS Payment'}
+          subtitle={
+            isId
+              ? 'Unggah gambar kode QRIS resmi toko agar otomatis tampil di modal konfirmasi pembayaran QRIS kasir.'
+              : 'Upload your store QRIS code image so it displays automatically in the POS QRIS payment modal.'
+          }
+        >
+          <div className="space-y-3.5">
+            <input
+              ref={qrisFileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={handleSelectQrisFile}
+              className="hidden"
+              aria-label={isId ? 'Pilih file gambar QRIS' : 'Choose QRIS image file'}
+            />
+
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+              <div className="flex h-36 w-36 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-dashed border-[var(--app-border)] bg-white p-2 shadow-2xs">
+                {pos.qrisImageUrl ? (
+                  <img
+                    src={pos.qrisImageUrl}
+                    alt={isId ? 'Kode QRIS Toko' : 'Store QRIS Code'}
+                    className="h-full w-full object-contain"
+                  />
+                ) : (
+                  <div className="flex flex-col items-center gap-1.5 text-center text-stone-400">
+                    <QrCode className="h-8 w-8" aria-hidden="true" />
+                    <span className="text-[10px] font-bold leading-tight">
+                      {isId ? 'Belum ada QRIS' : 'No QRIS yet'}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="min-w-0 flex-1 space-y-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isUploadingQris}
+                    onClick={() => qrisFileInputRef.current?.click()}
+                    className="btn-press inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-3.5 py-2 text-xs font-bold text-white shadow-2xs transition-colors hover:bg-[var(--app-primary-hover)] disabled:opacity-50"
+                  >
+                    {isUploadingQris ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>
+                      {isUploadingQris
+                        ? isId
+                          ? 'Mengunggah...'
+                          : 'Uploading...'
+                        : pos.qrisImageUrl
+                          ? isId
+                            ? 'Ganti Gambar QRIS'
+                            : 'Replace QRIS Image'
+                          : isId
+                            ? 'Unggah Gambar QRIS'
+                            : 'Upload QRIS Image'}
+                    </span>
+                  </button>
+
+                  {pos.qrisImageUrl && (
+                    <button
+                      type="button"
+                      disabled={isUploadingQris}
+                      onClick={handleRemoveQrisImage}
+                      className="btn-press inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-3 py-2 text-xs font-bold text-[var(--app-danger-text)] transition-colors hover:opacity-90"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{isId ? 'Hapus' : 'Remove'}</span>
+                    </button>
+                  )}
+                </div>
+
+                <p className="text-[11px] leading-relaxed text-[var(--app-text-muted)]">
+                  {isId
+                    ? 'Format JPG, PNG, atau WebP (maks. 5 MB). Jangan lupa klik Simpan Pengaturan setelah mengunggah.'
+                    : 'JPG, PNG, or WebP format (max 5 MB). Remember to click Save Settings after uploading.'}
+                </p>
+
+                {qrisUploadError && (
+                  <p role="alert" className="text-xs font-semibold text-[var(--app-danger-text)]">
+                    {qrisUploadError}
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        </SettingsSectionCard>
+
+        {/* Card 4: Thermal Receipt Format */}
         <SettingsSectionCard
           id="settings-card-receipt"
           icon={Receipt}

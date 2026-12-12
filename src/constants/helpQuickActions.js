@@ -10,7 +10,7 @@ export const HELP_MENU_SHORTCUTS = [
     route: '/dashboard',
     icon: 'LayoutGrid',
     label: 'Ringkasan Usaha',
-    desc: 'Omzet, laba bersih & grafik toko',
+    desc: 'Pendapatan, pengeluaran & profit',
   },
   {
     menuId: 'pos-entry',
@@ -31,14 +31,14 @@ export const HELP_MENU_SHORTCUTS = [
     route: '/laporan-keuangan',
     icon: 'BarChart3',
     label: 'Laporan Keuangan',
-    desc: 'Laba rugi, HPP & arus kas',
+    desc: 'Pendapatan, pengeluaran, profit & stok',
   },
   {
     menuId: 'inventory',
     route: '/menu-inventaris',
     icon: 'Package',
     label: 'Menu & Stok Bahan',
-    desc: 'Harga menu, resep & sisa stok',
+    desc: 'Harga produk, modal & sisa stok',
   },
   {
     menuId: 'outlet-settings',
@@ -82,7 +82,7 @@ export const HELP_QUICK_TOPICS = {
     },
     {
       id: 'owner-reports',
-      title: 'Laporan & Omzet',
+      title: 'Laporan & Pendapatan',
       subtitle: 'Baca Ringkasan Usaha & ekspor Laporan Keuangan',
       prompt: 'Cara baca Ringkasan Usaha & Laporan Keuangan',
     },
@@ -103,8 +103,8 @@ export const HELP_QUICK_TOPICS = {
     {
       id: 'cashier-payment',
       title: 'Metode Pembayaran',
-      subtitle: 'Aturan Tunai, Transfer Bank & ShopeePay/Transfer Shopee',
-      prompt: 'Perbedaan metode Tunai, Transfer & Shopee',
+      subtitle: 'Aturan QRIS, Tunai & Transfer Bank',
+      prompt: 'Perbedaan metode QRIS, Tunai & Transfer',
     },
     {
       id: 'cashier-history',
@@ -139,12 +139,12 @@ export function getDrawerContextualSuggestions(pathname = '/', userRole = 'cashi
     return isOwner
       ? [
           'Cara catat penjualan & pilih produk',
-          'Perbedaan metode Tunai, Transfer & Shopee',
+          'Perbedaan metode QRIS, Tunai & Transfer',
           'Cara catat pengeluaran toko',
         ]
       : [
           'Cara catat transaksi penjualan baru',
-          'Perbedaan metode Tunai, Transfer & Shopee',
+          'Perbedaan metode QRIS, Tunai & Transfer',
           'Cara catat pengeluaran toko',
         ];
   }
@@ -154,12 +154,12 @@ export function getDrawerContextualSuggestions(pathname = '/', userRole = 'cashi
       ? [
           'Cara cek dan cari nota di Riwayat Transaksi',
           'Cara edit atau batalkan transaksi (Void)',
-          'Perbedaan metode Tunai, Transfer & Shopee',
+          'Perbedaan metode QRIS, Tunai & Transfer',
         ]
       : [
           'Cara cek dan cari nota di Riwayat Transaksi',
           'Cara catat transaksi penjualan baru',
-          'Perbedaan metode Tunai, Transfer & Shopee',
+          'Perbedaan metode QRIS, Tunai & Transfer',
         ];
   }
 
@@ -167,7 +167,7 @@ export function getDrawerContextualSuggestions(pathname = '/', userRole = 'cashi
     return isOwner
       ? [
           'Cara ubah harga menu & cek stok bahan',
-          'Cara kelola resep HPP & pantau restock',
+          'Cara stok opname & pantau stok menipis',
           'Cara catat penjualan & pilih produk',
         ]
       : [
@@ -180,7 +180,7 @@ export function getDrawerContextualSuggestions(pathname = '/', userRole = 'cashi
   if (isOwner && cleanPath === '/laporan-keuangan') {
     return [
       'Cara baca Ringkasan Usaha & Laporan Keuangan',
-      'Perbedaan metode Tunai, Transfer & Shopee',
+      'Perbedaan metode QRIS, Tunai & Transfer',
       'Cara catat pengeluaran toko',
     ];
   }
@@ -217,7 +217,7 @@ export function getDrawerContextualSuggestions(pathname = '/', userRole = 'cashi
       ]
     : [
         'Cara catat transaksi penjualan baru',
-        'Perbedaan metode Tunai, Transfer & Shopee',
+        'Perbedaan metode QRIS, Tunai & Transfer',
         'Cara cek dan cari nota di Riwayat Transaksi',
       ];
 }

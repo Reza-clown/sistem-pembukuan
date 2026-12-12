@@ -164,7 +164,7 @@ export function validateTransactionForm(
 
   if (formData.type !== 'income' && formData.type !== 'expense') {
     errors.type = isId
-      ? 'Pilih jenis arus kas pemasukan atau pengeluaran.'
+      ? 'Pilih jenis transaksi pemasukan atau pengeluaran.'
       : 'Please select income or expense flow type.';
   }
 
@@ -194,31 +194,47 @@ export function validateTransactionForm(
       : 'Transaction date is invalid or more than 24 hours in the future.';
   }
 
-  const categoryExists = categoriesForType.some(
-    (cat) => cat.id === formData.category,
-  );
-  if (!formData.category || !categoryExists) {
-    errors.category = isId
-      ? 'Pilih kategori transaksi yang sesuai jenis arus kas.'
-      : 'Select a valid category matching the transaction flow.';
+  if (formData.type === 'expense') {
+    const hasSeller =
+      Boolean(formData.sellerId) || Boolean(String(formData.sellerName ?? '').trim());
+    if (!hasSeller) {
+      errors.sellerId = isId
+        ? 'Pilih seller terlebih dahulu sebelum menyimpan.'
+        : 'Please select a seller first.';
+    }
+  } else {
+    const categoryExists = categoriesForType.some(
+      (cat) => cat.id === formData.category,
+    );
+    if (!formData.category || !categoryExists) {
+      errors.category = isId
+        ? 'Pilih kategori transaksi yang sesuai jenis transaksi.'
+        : 'Select a valid category matching the transaction type.';
+    }
   }
 
   const trimmedDescription = String(formData.description ?? '').trim();
-  if (!trimmedDescription) {
-    errors.description = isId
-      ? 'Deskripsi transaksi wajib diisi untuk keperluan audit.'
-      : 'Transaction description is required for audit records.';
-  } else if (trimmedDescription.length < 3) {
-    errors.description = isId
-      ? 'Deskripsi transaksi minimal 3 karakter.'
-      : 'Description must be at least 3 characters.';
+  if (formData.type !== 'expense') {
+    if (!trimmedDescription) {
+      errors.description = isId
+        ? 'Deskripsi transaksi wajib diisi untuk keperluan audit.'
+        : 'Transaction description is required for audit records.';
+    } else if (trimmedDescription.length < 3) {
+      errors.description = isId
+        ? 'Deskripsi transaksi minimal 3 karakter.'
+        : 'Description must be at least 3 characters.';
+    } else if (trimmedDescription.length > 160) {
+      errors.description = isId
+        ? 'Deskripsi transaksi maksimal 160 karakter.'
+        : 'Description must not exceed 160 characters.';
+    }
   } else if (trimmedDescription.length > 160) {
     errors.description = isId
-      ? 'Deskripsi transaksi maksimal 160 karakter.'
-      : 'Description must not exceed 160 characters.';
+      ? 'Catatan maksimal 160 karakter.'
+      : 'Notes must not exceed 160 characters.';
   }
 
-  const validMethods = ['Tunai', 'Transfer', 'ShopeePay/Transfer Shopee', 'cash', 'non_cash'];
+  const validMethods = ['QRIS', 'Tunai', 'Transfer', 'qris', 'cash', 'non_cash'];
   if (!validMethods.includes(formData.paymentMethod)) {
     errors.paymentMethod = isId
       ? 'Pilih salah satu metode pembayaran.'

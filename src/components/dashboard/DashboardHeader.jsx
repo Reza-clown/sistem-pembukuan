@@ -1,50 +1,23 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Calendar, Check, ChevronDown, Download, Plus } from 'lucide-react';
+import React from 'react';
+import { Download, Plus } from 'lucide-react';
 import { PERIOD_OPTIONS } from '../../constants/dashboardData';
+import PeriodDropdown from '../common/PeriodDropdown';
 
 export default function DashboardHeader({
   lang,
   copy,
   period,
   onChangePeriod,
+  customStartDate = '',
+  onChangeCustomStartDate,
+  customEndDate = '',
+  onChangeCustomEndDate,
+  dateRangeError = '',
   onOpenRecordSale,
   onDownloadReport,
   canCreateTransaction = true,
   canExportReport = true,
 }) {
-  const [periodMenuOpen, setPeriodMenuOpen] = useState(false);
-  const dropdownRef = useRef(null);
-
-  const normalizedPeriodId = period === 'year' ? 'year_2026' : period;
-  const selectedPeriod =
-    PERIOD_OPTIONS.find((item) => item.id === normalizedPeriodId) ||
-    PERIOD_OPTIONS.find((item) => item.id === 'year_2026') ||
-    PERIOD_OPTIONS[0];
-  const selectedLabel =
-    lang === 'ID' ? selectedPeriod.labelId : selectedPeriod.labelEn;
-
-  useEffect(() => {
-    if (!periodMenuOpen) return undefined;
-
-    const handleClickOutside = (event) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-        setPeriodMenuOpen(false);
-      }
-    };
-    const handleEscape = (event) => {
-      if (event.key === 'Escape') {
-        setPeriodMenuOpen(false);
-      }
-    };
-
-    document.addEventListener('mousedown', handleClickOutside);
-    window.addEventListener('keydown', handleEscape);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      window.removeEventListener('keydown', handleEscape);
-    };
-  }, [periodMenuOpen]);
-
   return (
     <header
       aria-label={lang === 'ID' ? 'Header Ringkasan' : 'Summary Header'}
@@ -54,72 +27,28 @@ export default function DashboardHeader({
         <h1 className="text-2xl font-extrabold tracking-tight text-[var(--app-text-primary)] sm:text-[28px]">
           {copy.greeting}
         </h1>
-        <p className="mt-1 text-sm text-[var(--app-text-secondary)]">
-          {copy.greetingSub}
-        </p>
+        {copy.greetingSub ? (
+          <p className="mt-1 text-sm text-[var(--app-text-secondary)]">
+            {copy.greetingSub}
+          </p>
+        ) : null}
       </div>
 
       <div className="flex shrink-0 flex-wrap items-center gap-2.5 anim-fade-in">
-        <div ref={dropdownRef} className="relative">
-          <button
-            type="button"
-            onClick={() => setPeriodMenuOpen((prev) => !prev)}
-            aria-expanded={periodMenuOpen}
-            aria-haspopup="listbox"
-            aria-label={
-              lang === 'ID'
-                ? `Filter periode: ${selectedLabel}`
-                : `Period filter: ${selectedLabel}`
-            }
-            className="btn-press inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3.5 py-2 text-xs font-bold text-[var(--app-text-primary)] shadow-2xs transition-colors hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
-          >
-            <Calendar
-              className="h-4 w-4 text-[var(--app-text-muted)]"
-              aria-hidden="true"
-            />
-            <span>{selectedLabel}</span>
-            <ChevronDown
-              className={`h-4 w-4 text-[var(--app-text-muted)] transition-transform duration-150 ${
-                periodMenuOpen ? 'rotate-180' : ''
-              }`}
-              aria-hidden="true"
-            />
-          </button>
-
-          {periodMenuOpen && (
-            <ul
-              role="listbox"
-              aria-label={lang === 'ID' ? 'Pilih periode data' : 'Select period'}
-              className="anim-pop-in absolute left-0 sm:left-auto sm:right-0 top-[calc(100%+6px)] z-30 min-w-[196px] rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-elevated)] p-1.5 shadow-xl"
-            >
-              {PERIOD_OPTIONS.map((option) => {
-                const label = lang === 'ID' ? option.labelId : option.labelEn;
-                const isSelected = option.id === normalizedPeriodId;
-                return (
-                  <li key={option.id} role="option" aria-selected={isSelected}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onChangePeriod(option.id);
-                        setPeriodMenuOpen(false);
-                      }}
-                      className={`flex w-full min-h-[40px] items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
-                        isSelected
-                          ? 'bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]'
-                          : 'text-[var(--app-text-primary)] hover:bg-[var(--app-surface-secondary)]'
-                      }`}
-                    >
-                      <span>{label}</span>
-                      {isSelected && (
-                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                      )}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
+        <PeriodDropdown
+          buttonId="dashboard-period-dropdown"
+          period={period}
+          onChangePeriod={onChangePeriod}
+          periodOptions={PERIOD_OPTIONS}
+          customStartDate={customStartDate}
+          onChangeCustomStartDate={onChangeCustomStartDate}
+          customEndDate={customEndDate}
+          onChangeCustomEndDate={onChangeCustomEndDate}
+          dateRangeError={dateRangeError}
+          lang={lang}
+          align="right"
+          className="min-w-[145px]"
+        />
 
         {canExportReport && (
           <button

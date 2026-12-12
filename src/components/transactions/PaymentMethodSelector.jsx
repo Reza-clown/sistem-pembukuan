@@ -35,7 +35,6 @@ export default function PaymentMethodSelector({
   });
 
   const isTransfer = paymentMethod === 'Transfer' || paymentMethod === 'non_cash';
-  const isShopee = paymentMethod === 'ShopeePay/Transfer Shopee';
 
   return (
     <div>
@@ -162,34 +161,6 @@ export default function PaymentMethodSelector({
             <p role="alert" className="mt-1.5 text-xs font-semibold text-[var(--tx-danger-text)]">
               {error}
             </p>
-          )}
-        </div>
-      )}
-
-      {isShopee && (
-        <div className="anim-pop-in mt-3 rounded-2xl border border-[var(--tx-primary-border)] bg-[var(--tx-primary-light)]/50 p-3 text-xs text-[var(--tx-text-primary)]">
-          <p className="font-bold">
-            {lang === 'ID'
-              ? 'Settlement otomatis melalui saldo penjual ShopeePay / Transfer Shopee.'
-              : 'Auto-settled via Shopee seller balance / ShopeePay transfer.'}
-          </p>
-          {onChangePaymentReference && (
-            <div className="mt-2">
-              <label
-                htmlFor="shopee-payment-ref-input"
-                className="mb-1 block text-[11px] font-bold text-[var(--tx-text-secondary)]"
-              >
-                {lang === 'ID' ? 'No. Pesanan Shopee (Opsional)' : 'Shopee Order Ref (Optional)'}
-              </label>
-              <input
-                id="shopee-payment-ref-input"
-                type="text"
-                value={paymentReference}
-                onChange={(e) => onChangePaymentReference(e.target.value)}
-                placeholder="SHP-261201-001"
-                className="min-h-[38px] w-full rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] focus:border-[var(--tx-primary-accent)] focus:outline-none"
-              />
-            </div>
           )}
         </div>
       )}

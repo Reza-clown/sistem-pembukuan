@@ -23,6 +23,7 @@ import { PERMISSION_ROLES } from '../constants/permissions';
 import { useAuth } from '../context/authStore';
 import { getActiveActorName } from '../utils/userIdentity';
 import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
+import { translateErrorMessage } from '../lib/supabaseClient';
 import {
   createSystemUserAccount,
   fetchAccessControlDirectory,
@@ -68,6 +69,8 @@ const ROUTE_BY_MENU = {
   dashboard: '/dashboard',
   'pos-entry': '/catat-transaksi',
   transactions: '/riwayat-transaksi',
+  customers: '/pelanggan',
+  sellers: '/seller',
   inventory: '/menu-inventaris',
   reports: '/laporan-keuangan',
   'outlet-settings': '/pengaturan-gerai',
@@ -85,7 +88,7 @@ export default function KelolaHakAksesPage({
   const isId = lang === 'ID';
   const shellCopy = DASHBOARD_COPY[lang] || DASHBOARD_COPY.ID;
 
-  const [uiState, setUiState] = useState('ready');
+  const [fetchStatus, setFetchStatus] = useState('ready');
   const [topbarSearch, setTopbarSearch] = useState('');
   const [notifications, setNotifications] = useState(() =>
     getSharedNotifications(),
@@ -168,13 +171,13 @@ export default function KelolaHakAksesPage({
   }, []);
 
   const reloadAccessWorkspace = useCallback(async () => {
-    setUiState('loading');
+    setFetchStatus('loading');
     try {
       await fetchAccessControlDirectory();
       syncAll();
-      setUiState('ready');
+      setFetchStatus('ready');
     } catch {
-      setUiState('error');
+      setFetchStatus('error');
     }
   }, [syncAll]);
 
@@ -200,10 +203,7 @@ export default function KelolaHakAksesPage({
     return getPermissionAuditLogs();
   }, [dataVersion]);
 
-  const effectiveUsers = useMemo(
-    () => (uiState === 'empty' ? [] : staffList),
-    [uiState, staffList],
-  );
+  const effectiveUsers = useMemo(() => staffList, [staffList]);
 
   const summaryStats = useMemo(() => {
     void dataVersion;
@@ -304,7 +304,6 @@ export default function KelolaHakAksesPage({
 
   const handleSidebarNavigation = (menuId) => {
     if (menuId === 'access-control') {
-      setUiState('ready');
       return;
     }
     const route = ROUTE_BY_MENU[menuId];
@@ -322,7 +321,7 @@ export default function KelolaHakAksesPage({
       lang,
     );
     syncAll();
-    setUiState('ready');
+    setFetchStatus('ready');
     setActiveTab('users');
     setPage(1);
     showToast(
@@ -418,7 +417,13 @@ export default function KelolaHakAksesPage({
           : `Role "${roleId}" permission updated.`,
       );
     } catch (err) {
-      showToast(err?.message || 'Gagal memperbarui matriks role.', 'error');
+      showToast(
+        translateErrorMessage(err, {
+          fallback: 'Gagal memperbarui matriks hak akses.',
+          context: 'Update Role Matrix',
+        }),
+        'error',
+      );
     } finally {
       setMatrixBusyKey(null);
     }
@@ -478,12 +483,9 @@ export default function KelolaHakAksesPage({
         setNotifications(markSharedNotificationRead(id))
       }
       onInspectTransaction={() => navigate('/riwayat-transaksi')}
-      onOpenRecipeModal={() => navigate('/menu-inventaris')}
       onInspectStaff={(person) =>
         setEditorState({ userId: person.id, initialTab: 'basic' })
       }
-      uiState={uiState}
-      onChangeUiState={setUiState}
     >
       {/* Toast Notification */}
       {toastState && (
@@ -570,7 +572,7 @@ export default function KelolaHakAksesPage({
       </header>
 
       {/* Main Content States */}
-      {uiState === 'loading' && (
+      {fetchStatus === 'loading' && (
         <AccessPageSkeleton
           label={
             isId
@@ -580,7 +582,7 @@ export default function KelolaHakAksesPage({
         />
       )}
 
-      {uiState === 'error' && (
+      {fetchStatus === 'error' && (
         <section
           role="alert"
           className="flex flex-col items-center justify-center rounded-2xl border border-[var(--app-danger-border)] bg-[var(--app-card-bg)] px-6 py-16 text-center shadow-xs"
@@ -604,25 +606,8 @@ export default function KelolaHakAksesPage({
         </section>
       )}
 
-      {(uiState === 'ready' || uiState === 'empty') && (
+      {fetchStatus === 'ready' && (
         <div className="space-y-5">
-          {uiState === 'empty' && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-4 py-3 text-xs font-semibold text-[var(--app-warning-text)]">
-              <span>
-                {isId
-                  ? 'Mode Simulasi Kosong aktif untuk menguji tampilan sebelum akun pengguna ditambahkan.'
-                  : 'Empty Simulation Mode active to verify zero-user state.'}
-              </span>
-              <button
-                type="button"
-                onClick={() => setUiState('ready')}
-                className="min-h-[40px] rounded-xl bg-[var(--app-primary)] px-3.5 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
-              >
-                {isId ? 'Kembalikan Data Demo' : 'Restore Demo Data'}
-              </button>
-            </div>
-          )}
-
           {/* 3-Metric Clean Summary Strip */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div className="surface-card rounded-2xl p-4">

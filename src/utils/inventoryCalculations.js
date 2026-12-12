@@ -49,13 +49,6 @@ export function convertUnitQuantity(quantity, fromUnit, toUnit) {
   return null;
 }
 
-export function getCompatibleRecipeUnits(baseUnit) {
-  const fam = getUnitFamily(baseUnit);
-  if (fam === 'mass') return ['g', 'kg'];
-  if (fam === 'volume') return ['ml', 'L'];
-  return [String(baseUnit || 'Unit').trim()];
-}
-
 export function resolveEffectiveMinStock(item) {
   if (typeof item === 'number') {
     return Math.max(0, Number(item) || 0);
@@ -88,42 +81,6 @@ export function calculateRecommendedRestock(item, pendingPoQty = 0) {
   return Math.max(0, Number(needed.toFixed(2)));
 }
 
-export function calculateIngredientCost(ingredient, inventoryItem) {
-  if (!ingredient || !inventoryItem) return 0;
-  const qty = Math.max(0, Number(ingredient.quantity) || 0);
-  const costPerUnit = Math.max(0, Number(inventoryItem.costPerUnit) || 0);
-  if (qty === 0 || costPerUnit === 0) return 0;
-
-  // Support packaged count-weight items (e.g. 2kg butter can) and steamed-yield conversion cleanly.
-  const yieldFactor = Math.max(0.01, Number(ingredient.yieldFactor) || 1);
-  const packMassGrams = Number(inventoryItem.packMassGrams) || 0;
-  const ingUnitFamily = getUnitFamily(ingredient.unit);
-
-  if (packMassGrams > 0 && ingUnitFamily === 'mass') {
-    const gramsNeeded = convertUnitQuantity(qty, ingredient.unit, 'g');
-    if (gramsNeeded !== null) {
-      const effectiveGrams = gramsNeeded / yieldFactor;
-      return Math.round((effectiveGrams / packMassGrams) * costPerUnit);
-    }
-  }
-
-  const convertedQty = convertUnitQuantity(qty, ingredient.unit, inventoryItem.unit);
-  if (convertedQty === null) return 0;
-  return Math.round((convertedQty / yieldFactor) * costPerUnit);
-}
-
-export function calculateRecipeHpp(recipe, inventoryMap = {}) {
-  if (!recipe || !Array.isArray(recipe.ingredients) || recipe.ingredients.length === 0) {
-    return 0;
-  }
-  const totalBatchCost = recipe.ingredients.reduce((sum, ing) => {
-    const invItem = inventoryMap[ing.inventoryItemId];
-    return sum + calculateIngredientCost(ing, invItem);
-  }, 0);
-  const yieldQty = Math.max(1, Number(recipe.yieldQuantity) || 1);
-  return Math.round(totalBatchCost / yieldQty);
-}
-
 export function calculateGrossMargin(sellingPrice, hpp) {
   const price = Number(sellingPrice) || 0;
   const cost = Number(hpp) || 0;
@@ -132,42 +89,16 @@ export function calculateGrossMargin(sellingPrice, hpp) {
   return Number(margin.toFixed(1));
 }
 
-export function calculateRecommendedSellingPrice(hpp, targetMarginPct = 55) {
-  const cost = Math.max(0, Number(hpp) || 0);
-  if (cost === 0) return 0;
-  const clampedTarget = Math.min(85, Math.max(10, Number(targetMarginPct) || 55));
-  const rawPrice = cost / (1 - clampedTarget / 100);
-  return Math.ceil(rawPrice / 500) * 500;
-}
-
-export function resolveProductHpp(product, recipesByProductId = {}, inventoryMap = {}) {
+export function resolveProductHpp(product) {
   if (!product) return 0;
-  const recipe = recipesByProductId[product.id];
-  if (recipe && Array.isArray(recipe.ingredients) && recipe.ingredients.length > 0) {
-    const liveHpp = calculateRecipeHpp(recipe, inventoryMap);
-    if (liveHpp > 0) return liveHpp;
-  }
-  return Math.max(0, Math.round(Number(product.hpp) || 0));
+  return Math.max(0, Math.round(Number(product.hpp ?? product.costPrice) || 0));
 }
 
 export function calculateInventoryKpis({
   products = [],
   inventoryItems = [],
-  recipes = [],
   lowStockThreshold = null,
 }) {
-  const inventoryMap = {};
-  for (const item of inventoryItems) {
-    inventoryMap[item.id] = item;
-  }
-
-  const recipesByProductId = {};
-  for (const rcp of recipes) {
-    if (rcp?.productId) {
-      recipesByProductId[rcp.productId] = rcp;
-    }
-  }
-
   const activeProducts = products.filter(
     (p) => p.isActive !== false && p.salesType !== 'inactive',
   );
@@ -217,7 +148,7 @@ export function calculateInventoryKpis({
       Number(prod.stock ?? prod.stockQty ?? prod.preparedStock) || 0,
     );
     if (preparedQty > 0) {
-      const hpp = resolveProductHpp(prod, recipesByProductId, inventoryMap);
+      const hpp = resolveProductHpp(prod);
       finishedProductAssetValue += Math.round(preparedQty * hpp);
     }
   }
@@ -228,7 +159,7 @@ export function calculateInventoryKpis({
   const margins = activeProducts
     .filter((p) => (Number(p.sellingPrice) || 0) > 0)
     .map((p) => {
-      const hpp = resolveProductHpp(p, recipesByProductId, inventoryMap);
+      const hpp = resolveProductHpp(p);
       return calculateGrossMargin(p.sellingPrice, hpp);
     });
 

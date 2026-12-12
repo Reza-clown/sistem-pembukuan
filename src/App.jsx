@@ -1,6 +1,7 @@
-import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import React, { Component, Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { ShieldCheck, X } from 'lucide-react';
+import { translateErrorMessage } from './lib/supabaseClient';
 import { AuthProvider } from './context/AuthContext';
 import { useAuth } from './context/authStore';
 import { HelpAssistantProvider } from './context/HelpAssistantContext';
@@ -20,6 +21,8 @@ import LoginPage from './pages/LoginPage';
 
 const CatatTransaksiPage = lazy(routeLoaders.catatTransaksi);
 const RiwayatTransaksiPage = lazy(routeLoaders.riwayatTransaksi);
+const PelangganPage = lazy(routeLoaders.pelanggan);
+const SellerPage = lazy(routeLoaders.sellers);
 const MenuInventarisPage = lazy(routeLoaders.menuInventaris);
 const LaporanKeuanganPage = lazy(routeLoaders.laporanKeuangan);
 const PengaturanGeraiPage = lazy(routeLoaders.pengaturanGerai);
@@ -41,6 +44,67 @@ function RouteLoadingFallback() {
       </div>
     </div>
   );
+}
+
+class AppErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, errorMessage: '' };
+  }
+
+  static getDerivedStateFromError(error) {
+    return {
+      hasError: true,
+      errorMessage: translateErrorMessage(error, {
+        fallback: 'Terjadi kesalahan saat memuat halaman.',
+        context: 'AppErrorBoundary',
+      }),
+    };
+  }
+
+  componentDidCatch(error, info) {
+    if (typeof console !== 'undefined' && console.error) {
+      console.error('[AppErrorBoundary]', error, info);
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="flex min-h-dvh w-full items-center justify-center bg-[var(--app-page-bg)] p-4 text-[var(--app-text-primary)]">
+          <div className="w-full max-w-md rounded-3xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-6 text-center shadow-lg">
+            <h1 className="text-base font-extrabold text-[var(--app-text-primary)]">
+              Halaman Gagal Dimuat
+            </h1>
+            <p className="mt-2 break-words text-xs text-[var(--app-text-secondary)]">
+              {this.state.errorMessage}
+            </p>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="min-h-[40px] rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
+              >
+                Muat Ulang
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  this.setState({ hasError: false, errorMessage: '' });
+                  window.location.assign('/dashboard');
+                }}
+                className="min-h-[40px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-card-bg)]"
+              >
+                Ke Beranda
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    return this.props.children;
+  }
 }
 
 function ProtectedRoute({
@@ -197,7 +261,8 @@ function AppRoutes() {
         <HelpAssistantProvider>
           <RbacRealtimeRouteGuard lang={lang} />
           <HelpAssistantDrawer />
-          <Suspense fallback={<RouteLoadingFallback />}>
+          <AppErrorBoundary>
+            <Suspense fallback={<RouteLoadingFallback />}>
         <Routes>
           <Route path="/" element={<RootRedirect />} />
           <Route
@@ -221,6 +286,22 @@ function AppRoutes() {
             element={
               <ProtectedRoute requiredMenu="transactions" lang={lang}>
                 <RiwayatTransaksiPage {...sharedProps} />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/pelanggan"
+            element={
+              <ProtectedRoute requiredMenu="customers" lang={lang}>
+                <PelangganPage {...sharedProps} />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/seller"
+            element={
+              <ProtectedRoute requiredMenu="sellers" lang={lang}>
+                <SellerPage {...sharedProps} />
               </ProtectedRoute>
             }
           />
@@ -298,7 +379,8 @@ function AppRoutes() {
           />
           <Route path="*" element={<RootRedirect />} />
         </Routes>
-          </Suspense>
+            </Suspense>
+          </AppErrorBoundary>
         </HelpAssistantProvider>
       </NotificationProvider>
     </BrowserRouter>

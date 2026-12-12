@@ -6,11 +6,12 @@ import React, {
   useState,
 } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BellRing, ChevronRight, X } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import { useAuth } from './authStore';
 import { NotificationContext } from './notificationStore';
+import { useTheme } from './themeStore';
 import { normalizeRoleKey } from '../constants/permissions';
+import { mapProductFromDb } from '../lib/supabaseMappers';
 import {
   cleanupOldReadNotifications,
   fetchStoreNotifications,
@@ -19,17 +20,66 @@ import {
   mapStoreNotification,
   markAllStoreNotificationsAsRead,
   markStoreNotificationAsRead,
+  syncProductStockNotificationToDb,
 } from '../services/notificationService';
 import { getOutletSettings } from '../services/outletSettingsService';
+import { PRODUCTS_UPDATED_EVENT } from '../services/productService';
 import { dbState, emitDataSync } from '../lib/workspaceSync';
 import { playNotificationChime } from '../utils/notificationSound';
+import {
+  buildRealtimeStockPopupPayload,
+  buildSessionSummaryStockAlert,
+  classifyProductStockAlert,
+  evaluateRealtimeProductStockEvent,
+  readProductMinStockValue,
+  readProductStockValue,
+} from '../utils/stockNotifications';
+import StockAlertToastStack from '../components/common/StockAlertToastStack';
 
 const DEFAULT_DOCUMENT_TITLE = 'PumpkinutFood';
-const TOAST_DURATION_MS = 5000;
+const TOAST_DURATION_MS = 7000;
+const TOAST_EXIT_ANIM_MS = 200;
 const BELL_PULSE_DURATION_MS = 2600;
+const MAX_VISIBLE_TOASTS = 3;
+
+function getSessionSummaryKey(userId) {
+  return `pumpkinut_stock_summary_shown_${userId || 'anon'}`;
+}
+
+function hasSessionSummaryBeenShown(userId) {
+  try {
+    return (
+      typeof window !== 'undefined' &&
+      window.sessionStorage.getItem(getSessionSummaryKey(userId)) === '1'
+    );
+  } catch {
+    return false;
+  }
+}
+
+function markSessionSummaryShown(userId) {
+  try {
+    if (typeof window !== 'undefined' && userId) {
+      window.sessionStorage.setItem(getSessionSummaryKey(userId), '1');
+    }
+  } catch {
+    // Ignore storage restrictions
+  }
+}
+
+function clearSessionSummaryFlag(userId) {
+  try {
+    if (typeof window !== 'undefined' && userId) {
+      window.sessionStorage.removeItem(getSessionSummaryKey(userId));
+    }
+  } catch {
+    // Ignore storage restrictions
+  }
+}
 
 export function NotificationProvider({ children }) {
   const navigate = useNavigate();
+  const { lang } = useTheme();
   const { isAuthenticated, user, userIdentity, session } = useAuth();
   const roleKey = useMemo(
     () =>
@@ -46,39 +96,131 @@ export function NotificationProvider({ children }) {
   const [relativeNowMs, setRelativeNowMs] = useState(() => Date.now());
 
   const initUserIdRef = useRef(null);
-  const toastTimersRef = useRef(new Map());
+  const toastMetaRef = useRef(new Map());
+  const closingTimersRef = useRef(new Map());
   const bellPulseTimerRef = useRef(null);
   const knownIdsRef = useRef(new Set());
+  const productStockCacheRef = useRef(new Map());
+  const langRef = useRef(lang);
+  const activeUserIdRef = useRef(user?.id || null);
 
-  const clearToastTimer = useCallback((id) => {
-    const timer = toastTimersRef.current.get(id);
-    if (timer) {
-      clearTimeout(timer);
-      toastTimersRef.current.delete(id);
+  useEffect(() => {
+    langRef.current = lang;
+  }, [lang]);
+
+  useEffect(() => {
+    activeUserIdRef.current = user?.id || null;
+  }, [user?.id]);
+
+  const clearToastTimers = useCallback((id) => {
+    const meta = toastMetaRef.current.get(id);
+    if (meta?.timerId) {
+      clearTimeout(meta.timerId);
+    }
+    toastMetaRef.current.delete(id);
+
+    const closingTimer = closingTimersRef.current.get(id);
+    if (closingTimer) {
+      clearTimeout(closingTimer);
+      closingTimersRef.current.delete(id);
     }
   }, []);
 
-  const dismissToast = useCallback(
+  const removeToastImmediately = useCallback(
     (toastId) => {
-      clearToastTimer(toastId);
+      clearToastTimers(toastId);
       setToasts((prev) => prev.filter((t) => t.id !== toastId));
     },
-    [clearToastTimer],
+    [clearToastTimers],
   );
 
-  const pushRealtimeToast = useCallback(
-    (notif) => {
-      if (!notif?.id) return;
-      clearToastTimer(notif.id);
-      setToasts((prev) =>
-        [notif, ...prev.filter((t) => t.id !== notif.id)].slice(0, 3),
-      );
-      const timer = setTimeout(() => {
-        dismissToast(notif.id);
-      }, TOAST_DURATION_MS);
-      toastTimersRef.current.set(notif.id, timer);
+  const dismissToast = useCallback(
+    (toastId) => {
+      if (!toastId) return;
+      const meta = toastMetaRef.current.get(toastId);
+      if (meta?.timerId) {
+        clearTimeout(meta.timerId);
+      }
+      toastMetaRef.current.delete(toastId);
+
+      if (closingTimersRef.current.has(toastId)) return;
+
+      setToasts((prev) => {
+        if (!prev.some((t) => t.id === toastId)) return prev;
+        return prev.map((t) =>
+          t.id === toastId ? { ...t, isClosing: true } : t,
+        );
+      });
+
+      const exitTimer = setTimeout(() => {
+        closingTimersRef.current.delete(toastId);
+        setToasts((prev) => prev.filter((t) => t.id !== toastId));
+      }, TOAST_EXIT_ANIM_MS);
+      closingTimersRef.current.set(toastId, exitTimer);
     },
-    [clearToastTimer, dismissToast],
+    [],
+  );
+
+  const pauseToastTimer = useCallback((toastId) => {
+    const meta = toastMetaRef.current.get(toastId);
+    if (!meta || meta.paused) return;
+    if (meta.timerId) {
+      clearTimeout(meta.timerId);
+      meta.timerId = null;
+    }
+    const elapsed = Date.now() - meta.startedAt;
+    meta.remainingMs = Math.max(800, meta.remainingMs - elapsed);
+    meta.paused = true;
+  }, []);
+
+  const resumeToastTimer = useCallback(
+    (toastId) => {
+      const meta = toastMetaRef.current.get(toastId);
+      if (!meta || !meta.paused) return;
+      meta.paused = false;
+      meta.startedAt = Date.now();
+      meta.timerId = setTimeout(() => {
+        dismissToast(toastId);
+      }, meta.remainingMs);
+    },
+    [dismissToast],
+  );
+
+  const pushManagedToast = useCallback(
+    (toastItem) => {
+      if (!toastItem?.id) return;
+      const ownerUserId = activeUserIdRef.current;
+      clearToastTimers(toastItem.id);
+
+      setToasts((prev) => {
+        const nextEntry = {
+          ...toastItem,
+          userId: ownerUserId,
+          isClosing: false,
+        };
+        const merged = [
+          nextEntry,
+          ...prev.filter((t) => t.id !== toastItem.id),
+        ];
+        if (merged.length > MAX_VISIBLE_TOASTS) {
+          const evicted = merged.slice(MAX_VISIBLE_TOASTS);
+          evicted.forEach((ev) => clearToastTimers(ev.id));
+        }
+        return merged.slice(0, MAX_VISIBLE_TOASTS);
+      });
+
+      const timerId = setTimeout(() => {
+        dismissToast(toastItem.id);
+      }, TOAST_DURATION_MS);
+
+      toastMetaRef.current.set(toastItem.id, {
+        timerId,
+        startedAt: Date.now(),
+        remainingMs: TOAST_DURATION_MS,
+        paused: false,
+      });
+    },
+    [clearToastTimers, dismissToast],
   );
 
   const triggerBellPulse = useCallback(() => {
@@ -125,7 +267,7 @@ export function NotificationProvider({ children }) {
     try {
       await markStoreNotificationAsRead(notifId);
     } catch {
-      // Abaikan gangguan sementara jaringan; sinkronisasi berikutnya akan menyelaraskan.
+      // Ignore temporary network errors; next sync will reconcile.
     }
   }, []);
 
@@ -148,7 +290,7 @@ export function NotificationProvider({ children }) {
     try {
       await markAllStoreNotificationsAsRead(unreadIds);
     } catch {
-      // Abaikan gangguan sementara jaringan.
+      // Ignore temporary network errors.
     }
   }, [notifications]);
 
@@ -159,6 +301,22 @@ export function NotificationProvider({ children }) {
       if (notif.unread) {
         await markAsRead(notif.id);
       }
+
+      const isStockType =
+        notif.type === 'stock' ||
+        /stok\s*(menipis|habis)/i.test(notif.titleId || notif.title || '');
+
+      if (isStockType) {
+        navigate(notif.targetRoute || '/menu-inventaris', {
+          state: {
+            restockProductId: notif.referenceId || null,
+            filterLowStock: true,
+            nonce: Date.now(),
+          },
+        });
+        return;
+      }
+
       if (notif.targetRoute && typeof notif.targetRoute === 'string') {
         navigate(notif.targetRoute);
       }
@@ -166,7 +324,36 @@ export function NotificationProvider({ children }) {
     [dismissToast, markAsRead, navigate],
   );
 
-  // Pembaruan teks waktu relatif tiap 1 menit
+  const handleRestockFromToast = useCallback(
+    (toast) => {
+      if (!toast) return;
+      dismissToast(toast.id);
+
+      if (toast.productId) {
+        const matchingNotif = notifications.find(
+          (n) =>
+            n.unread &&
+            n.type === 'stock' &&
+            (n.referenceId === toast.productId ||
+              n.dedupKey === `menu-low-stock-${toast.productId}`),
+        );
+        if (matchingNotif) {
+          void markAsRead(matchingNotif.id);
+        }
+      }
+
+      navigate('/menu-inventaris', {
+        state: {
+          restockProductId: toast.productId || null,
+          filterLowStock: true,
+          nonce: Date.now(),
+        },
+      });
+    },
+    [dismissToast, markAsRead, navigate, notifications],
+  );
+
+  // Relative timestamp refresh every 1 minute
   useEffect(() => {
     if (!isAuthenticated) return undefined;
     const intervalId = setInterval(() => {
@@ -185,8 +372,11 @@ export function NotificationProvider({ children }) {
   }, [isAuthenticated, notifications, relativeNowMs]);
 
   const visibleToasts = useMemo(
-    () => (isAuthenticated ? toasts : []),
-    [isAuthenticated, toasts],
+    () =>
+      isAuthenticated
+        ? toasts.filter((t) => !t.userId || t.userId === user?.id)
+        : [],
+    [isAuthenticated, toasts, user?.id],
   );
   const bellPulsing = isAuthenticated && isBellPulsing;
 
@@ -195,7 +385,7 @@ export function NotificationProvider({ children }) {
     [formattedNotifications],
   );
 
-  // Indikator jumlah notifikasi belum terbaca di judul tab browser
+  // Sync unread count badge to browser document title
   useEffect(() => {
     if (typeof document === 'undefined') return undefined;
     document.title =
@@ -207,30 +397,83 @@ export function NotificationProvider({ children }) {
     };
   }, [isAuthenticated, unreadCount]);
 
-  // Inisialisasi sesi + pembersihan >14 hari + pengingat pajak + subscribe Realtime
+  // Global initialization + single Supabase Realtime subscription (store_notifications + menu_items)
   useEffect(() => {
     if (!isAuthenticated || !user?.id || !supabase) {
+      if (initUserIdRef.current) {
+        clearSessionSummaryFlag(initUserIdRef.current);
+      }
       initUserIdRef.current = null;
       knownIdsRef.current.clear();
+      productStockCacheRef.current.clear();
       return undefined;
     }
 
     let isCancelled = false;
+    const currentUserId = user.id;
+
+    const seedProductCacheAndInitialSummary = async () => {
+      try {
+        let productRows = [];
+        const { data, error } = await supabase
+          .from('menu_items')
+          .select(
+            'id, name, stock, stock_qty, min_stock, unit, track_stock, is_active, sales_type',
+          )
+          .order('catalog_order', { ascending: true });
+
+        if (isCancelled) return;
+        if (!error && Array.isArray(data)) {
+          productRows = data;
+        } else if (Array.isArray(dbState.products)) {
+          productRows = dbState.products;
+        }
+
+        const nextCache = new Map();
+        for (const row of productRows) {
+          if (!row?.id) continue;
+          nextCache.set(row.id, {
+            stock: readProductStockValue(row),
+            minStock: readProductMinStockValue(row),
+            isActive: row.is_active !== false && row.isActive !== false,
+          });
+        }
+        productStockCacheRef.current = nextCache;
+
+        if (!hasSessionSummaryBeenShown(currentUserId)) {
+          markSessionSummaryShown(currentUserId);
+          const settings = getOutletSettings();
+          if (settings?.notifications?.lowStock !== false) {
+            const summaryToast = buildSessionSummaryStockAlert(
+              productRows,
+              langRef.current,
+            );
+            if (summaryToast && !isCancelled) {
+              pushManagedToast(summaryToast);
+            }
+          }
+        }
+      } catch {
+        // Ignore non-fatal initial stock summary errors
+      }
+    };
 
     const initializeAndSubscribe = async () => {
-      if (initUserIdRef.current !== user.id) {
-        initUserIdRef.current = user.id;
+      if (initUserIdRef.current !== currentUserId) {
+        initUserIdRef.current = currentUserId;
         await cleanupOldReadNotifications();
       }
-      if (!isCancelled) {
-        await refreshNotifications();
-      }
+      if (isCancelled) return;
+      await Promise.all([
+        refreshNotifications(),
+        seedProductCacheAndInitialSummary(),
+      ]);
     };
 
     void initializeAndSubscribe();
 
     const channel = supabase
-      .channel('store-notifications')
+      .channel(`store-global-realtime-${currentUserId}`)
       .on(
         'postgres_changes',
         {
@@ -262,11 +505,18 @@ export function NotificationProvider({ children }) {
 
             if (isBrandNew && mapped.unread) {
               triggerBellPulse();
-              pushRealtimeToast(mapped);
 
-              const settings = getOutletSettings();
-              if (settings?.notifications?.soundEnabled !== false) {
-                playNotificationChime();
+              // Product low-stock notifications use the dedicated Stock Alert Pop-up with Restok CTA
+              const isMenuStockNotif = String(
+                mapped.dedupKey || '',
+              ).startsWith('menu-low-stock-');
+
+              if (!isMenuStockNotif) {
+                pushManagedToast(mapped);
+                const settings = getOutletSettings();
+                if (settings?.notifications?.soundEnabled !== false) {
+                  playNotificationChime();
+                }
               }
 
               if (
@@ -286,21 +536,37 @@ export function NotificationProvider({ children }) {
                     desktopAlert.close();
                   };
                 } catch {
-                  // Abaikan batasan Notification API browser.
+                  // Ignore browser Notification API restrictions
                 }
               }
             }
           } else if (eventType === 'UPDATE' && payload.new) {
             const mapped = mapStoreNotification(payload.new);
             if (!mapped) return;
+            knownIdsRef.current.add(mapped.id);
+
             setNotifications((prev) => {
-              const next = isNotificationVisibleForRole(mapped, roleKey)
-                ? prev.map((item) => (item.id === mapped.id ? mapped : item))
-                : prev.filter((item) => item.id !== mapped.id);
+              const visible = isNotificationVisibleForRole(mapped, roleKey);
+              const filtered = prev.filter((item) => item.id !== mapped.id);
+              const next = visible
+                ? [mapped, ...filtered]
+                    .sort(
+                      (a, b) =>
+                        Date.parse(b.createdAt || 0) -
+                        Date.parse(a.createdAt || 0),
+                    )
+                    .slice(0, 50)
+                : filtered;
               dbState.notifications = next;
               emitDataSync('notifications');
               return next;
             });
+
+            if (!mapped.unread) {
+              dismissToast(mapped.id);
+            } else if (payload.old?.is_read === true && mapped.unread) {
+              triggerBellPulse();
+            }
           } else if (eventType === 'DELETE' && payload.old?.id) {
             const deletedId = payload.old.id;
             knownIdsRef.current.delete(deletedId);
@@ -314,17 +580,144 @@ export function NotificationProvider({ children }) {
           }
         },
       )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'menu_items',
+        },
+        (payload) => {
+          if (isCancelled) return;
+          const eventType = payload.eventType;
+
+          if (eventType === 'DELETE' && payload.old?.id) {
+            const deletedProdId = payload.old.id;
+            productStockCacheRef.current.delete(deletedProdId);
+            dismissToast(`stock-alert-${deletedProdId}`);
+            return;
+          }
+
+          if (
+            (eventType !== 'INSERT' && eventType !== 'UPDATE') ||
+            !payload.new?.id
+          ) {
+            return;
+          }
+
+          const row = payload.new;
+          const prevCached = productStockCacheRef.current.get(row.id);
+          const prevStock =
+            eventType === 'INSERT'
+              ? null
+              : (prevCached?.stock ??
+                payload.old?.stock ??
+                payload.old?.stock_qty ??
+                null);
+
+          const nextStock = readProductStockValue(row);
+          const nextMinStock = readProductMinStockValue(row);
+
+          productStockCacheRef.current.set(row.id, {
+            stock: nextStock,
+            minStock: nextMinStock,
+            isActive:
+              row.is_active !== false && row.sales_type !== 'inactive',
+          });
+
+          const mappedProduct = mapProductFromDb(row);
+          if (mappedProduct) {
+            const existingList = Array.isArray(dbState.products)
+              ? dbState.products
+              : [];
+            const exists = existingList.some((p) => p.id === mappedProduct.id);
+            const nextProducts = exists
+              ? existingList.map((p) =>
+                  p.id === mappedProduct.id ? mappedProduct : p,
+                )
+              : [mappedProduct, ...existingList];
+            dbState.products = nextProducts;
+            emitDataSync('products');
+            if (typeof window !== 'undefined') {
+              window.dispatchEvent(
+                new CustomEvent(PRODUCTS_UPDATED_EVENT, {
+                  detail: nextProducts,
+                }),
+              );
+            }
+          }
+
+          const decision = evaluateRealtimeProductStockEvent({
+            eventType,
+            prevStock,
+            nextRow: row,
+          });
+
+          if (decision.resolve) {
+            dismissToast(`stock-alert-${row.id}`);
+            const anyLowRemaining = Array.from(
+              productStockCacheRef.current.entries(),
+            ).some(([, info]) => {
+              if (!info?.isActive || !(info.minStock > 0)) return false;
+              const status = classifyProductStockAlert({
+                stock: info.stock,
+                minStock: info.minStock,
+                isActive: info.isActive,
+                trackStock: true,
+              });
+              return status === 'empty' || status === 'low';
+            });
+            if (!anyLowRemaining) {
+              dismissToast('stock-alert-session-summary');
+            }
+            if (mappedProduct) {
+              void syncProductStockNotificationToDb(mappedProduct, {
+                previousStock: prevStock,
+              });
+            }
+            return;
+          }
+
+          if (decision.trigger) {
+            const settings = getOutletSettings();
+            if (settings?.notifications?.lowStock !== false) {
+              const stockToast = buildRealtimeStockPopupPayload(
+                row,
+                langRef.current,
+              );
+              if (stockToast) {
+                pushManagedToast(stockToast);
+                triggerBellPulse();
+                if (settings?.notifications?.soundEnabled !== false) {
+                  playNotificationChime();
+                }
+              }
+            }
+            if (mappedProduct) {
+              void syncProductStockNotificationToDb(mappedProduct, {
+                previousStock: prevStock,
+              });
+            }
+          }
+        },
+      )
       .subscribe();
 
-    const timersMap = toastTimersRef.current;
+    const timersMap = toastMetaRef.current;
+    const closingMap = closingTimersRef.current;
     return () => {
       isCancelled = true;
       void supabase.removeChannel(channel);
       if (bellPulseTimerRef.current) {
         clearTimeout(bellPulseTimerRef.current);
+        bellPulseTimerRef.current = null;
       }
-      timersMap.forEach((timer) => clearTimeout(timer));
+      timersMap.forEach((meta) => {
+        if (meta?.timerId) clearTimeout(meta.timerId);
+      });
       timersMap.clear();
+      closingMap.forEach((timerId) => clearTimeout(timerId));
+      closingMap.clear();
     };
   }, [
     isAuthenticated,
@@ -332,8 +725,9 @@ export function NotificationProvider({ children }) {
     roleKey,
     refreshNotifications,
     triggerBellPulse,
-    pushRealtimeToast,
+    pushManagedToast,
     dismissToast,
+    removeToastImmediately,
     openNotification,
   ]);
 
@@ -368,55 +762,15 @@ export function NotificationProvider({ children }) {
     <NotificationContext.Provider value={value}>
       {children}
 
-      {/* Toast Pop-up Real-time saat Notifikasi Baru Masuk */}
-      {visibleToasts.length > 0 && (
-        <div
-          aria-live="polite"
-          aria-atomic="false"
-          className="pointer-events-none fixed bottom-5 right-4 z-[60] flex w-[calc(100vw-32px)] max-w-sm flex-col gap-2.5 sm:right-5"
-        >
-          {visibleToasts.map((toast) => (
-            <div
-              key={toast.id}
-              className="pointer-events-auto app-toast-enter overflow-hidden rounded-2xl border border-[var(--app-primary-border)] bg-[var(--app-surface-elevated)] p-3.5 shadow-xl"
-            >
-              <div className="flex items-start gap-3">
-                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]">
-                  <BellRing className="h-4 w-4" aria-hidden="true" />
-                </span>
-
-                <button
-                  type="button"
-                  onClick={() => void openNotification(toast)}
-                  className="min-w-0 flex-1 text-left focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
-                >
-                  <p className="text-xs font-extrabold text-[var(--app-text-primary)]">
-                    {toast.title}
-                  </p>
-                  <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-[var(--app-text-secondary)]">
-                    {toast.message}
-                  </p>
-                  <span className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-bold text-[var(--app-primary-accent)]">
-                    <span>
-                      {toast.targetRoute ? 'Buka halaman terkait' : 'Tandai dibaca'}
-                    </span>
-                    <ChevronRight className="h-3 w-3" aria-hidden="true" />
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => dismissToast(toast.id)}
-                  aria-label="Tutup notifikasi"
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--app-text-muted)] transition-colors hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)]"
-                >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      <StockAlertToastStack
+        toasts={visibleToasts}
+        lang={lang}
+        onDismiss={dismissToast}
+        onPauseTimer={pauseToastTimer}
+        onResumeTimer={resumeToastTimer}
+        onRestock={handleRestockFromToast}
+        onOpenNotification={(toast) => void openNotification(toast)}
+      />
     </NotificationContext.Provider>
   );
 }

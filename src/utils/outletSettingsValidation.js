@@ -119,7 +119,7 @@ export function validateTaxAndBookkeeping(
   );
   if (!Number.isFinite(targetVal) || targetVal < 0) {
     errors.monthlyRevenueTarget = isId
-      ? 'Target omzet bulanan tidak boleh bernilai negatif.'
+      ? 'Target pendapatan bulanan tidak boleh bernilai negatif.'
       : 'Monthly revenue target cannot be negative.';
   }
 
@@ -134,8 +134,19 @@ export function validateTaxAndBookkeeping(
     marginTarget > 100
   ) {
     errors.netMarginTargetPct = isId
-      ? 'Target margin bersih harus antara 1% hingga 100%.'
+      ? 'Target margin profit harus antara 1% hingga 100%.'
       : 'Net profit margin target must be between 1% and 100%.';
+  }
+
+  if (bookkeeping?.taxEnabled) {
+    const rawTax = bookkeeping?.taxRate;
+    const isEmptyTax = rawTax === '' || rawTax === null || rawTax === undefined;
+    const taxRate = Number(rawTax);
+    if (isEmptyTax || !Number.isFinite(taxRate) || taxRate < 0 || taxRate > 100) {
+      errors.taxRate = isId
+        ? 'Tarif pajak PPN harus di antara 0% hingga 100%.'
+        : 'Tax rate (PPN) must be between 0% and 100%.';
+    }
   }
 
   return {
