@@ -85,7 +85,7 @@ def test_malformed_body_is_input_invalid():
 # ---------- Smart Summary numbers match the DS team's validated monthly recap
 
 def load_transactions():
-    with open(ROOT / 'ai' / 'dataset' / 'transaksi_bersih.csv', encoding='utf-8') as f:
+    with open(ROOT / 'data-science' / 'dataset' / 'transaksi_bersih.csv', encoding='utf-8') as f:
         for r in csv.DictReader(f):
             yield {
                 'date': date.fromisoformat(r['tanggal']),
@@ -102,7 +102,7 @@ def test_metrics_match_agregat_bulanan():
     by_month = {}
     for t in load_transactions():
         by_month.setdefault(t['date'].strftime('%Y-%m'), []).append(t)
-    with open(ROOT / 'ai' / 'dataset' / 'agregat_bulanan.csv', encoding='utf-8') as f:
+    with open(ROOT / 'data-science' / 'dataset' / 'agregat_bulanan.csv', encoding='utf-8') as f:
         recap = list(csv.DictReader(f))
     assert len(recap) == 22
     for row in recap:
