@@ -19,7 +19,7 @@ def save_tfjs_layers_model(model, out_dir):
     return [n for n, _ in weights]
 
 
-README_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'README.md')
+README_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'README.md')
 
 
 def update_readme_block(name, markdown, path=README_PATH):

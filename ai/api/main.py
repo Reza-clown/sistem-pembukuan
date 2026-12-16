@@ -1,4 +1,4 @@
-"""REST API for the Pumpkinut Food AI features. Run: uvicorn main:app --reload (from api/).
+"""REST API for the Pumpkinut Food AI features. Run: uvicorn main:app --reload (from ai/api/).
 
 Swagger UI: /docs · OpenAPI JSON: /openapi.json
 """
@@ -27,7 +27,7 @@ if ENV_FILE.exists():  # local dev, pada host, gunakan environment variables yan
         if sep and not key.strip().startswith('#') and value.strip():
             os.environ.setdefault(key.strip(), value.strip())
 
-MODEL_DIR = Path(os.environ.get('MODEL_DIR', Path(__file__).resolve().parent.parent / 'public' / 'model'))
+MODEL_DIR = Path(os.environ.get('MODEL_DIR', Path(__file__).resolve().parents[2] / 'public' / 'model'))
 WIB = ZoneInfo('Asia/Jakarta')
 
 MESSAGES = {

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Check, CheckCircle2, Lock, Mail } from 'lucide-react';
-import AuthLayout from '../components/AuthLayout';
+import AuthLayout from '../components/auth/AuthLayout';
 import { useAuth } from '../context/authStore';
 import {
   EMAIL_PATTERN,

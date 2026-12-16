@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Croissant, Leaf, Pause, Play, Star } from 'lucide-react';
-import BrandLogo from './BrandLogo';
-import { SLIDES } from '../constants/slidesData';
+import BrandLogo from '../common/BrandLogo';
+import { SLIDES } from '../../constants/slidesData';
 
 export default function AuthShowcase({ lang }) {
   const [activeSlide, setActiveSlide] = useState(0);

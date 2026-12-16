@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BrandLogoMark } from '../BrandLogo';
+import { BrandLogoMark } from '../common/BrandLogo';
 import { SLIDES } from '../../constants/slidesData';
 
 const SLIDE_DURATION_MS = 5000;

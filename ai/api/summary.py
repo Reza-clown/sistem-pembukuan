@@ -1,7 +1,7 @@
 """Smart Summary: monthly numbers computed here, then put into words by Gemini.
 
 The numbers never come from the LLM. compute_metrics() is checked against the DS team's
-validated monthly recap (ml/dataset/agregat_bulanan.csv) in test_api.py; Gemini only writes
+validated monthly recap (ai/dataset/agregat_bulanan.csv) in test_api.py; Gemini only writes
 the text around them.
 """
 import json

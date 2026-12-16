@@ -1146,12 +1146,12 @@ export default function DashboardPage({
             />
           </div>
 
-          {/* SECTION 3a: Gemini Smart Summary via FastAPI (api/main.py) */}
+          {/* SECTION 3a: Gemini Smart Summary via FastAPI (ai/api/main.py) */}
           <div className="anim-stagger-2">
             <SmartSummary lang={lang} />
           </div>
 
-          {/* SECTION 3b: TensorFlow.js demand forecast (model from ml/modelling.ipynb) */}
+          {/* SECTION 3b: TensorFlow.js demand forecast (model from ai/notebooks/modelling.ipynb) */}
           <div className="anim-stagger-2">
             <DemandForecast lang={lang} refreshKey={forecastRefreshKey} />
           </div>

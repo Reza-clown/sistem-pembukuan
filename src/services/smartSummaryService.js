@@ -1,4 +1,4 @@
-// Smart Summary: sends one month of transactions to the FastAPI service (api/main.py, POST /summary),
+// Smart Summary: sends one month of transactions to the FastAPI service (ai/api/main.py, POST /summary),
 // which computes the numbers and asks Gemini to describe them. Contract: docs/API_CONTRACT.md section 5.
 import { supabase } from '../lib/supabaseClient';
 import { mapTransactionFromDb } from '../lib/supabaseMappers';

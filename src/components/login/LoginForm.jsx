@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Eye, EyeOff, Mail } from 'lucide-react';
-import TopRightControls from '../TopRightControls';
+import TopRightControls from '../common/TopRightControls';
 import {
   EMAIL_PATTERN,
   prefersReducedMotion,

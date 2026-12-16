@@ -9,7 +9,7 @@ import {
   Send,
   User,
 } from 'lucide-react';
-import AuthLayout from '../components/AuthLayout';
+import AuthLayout from '../components/auth/AuthLayout';
 import InventoryModalShell from '../components/inventory/InventoryModalShell';
 import {
   prefersReducedMotion,

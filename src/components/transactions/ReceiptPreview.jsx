@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { Printer, Receipt, X } from 'lucide-react';
-import { BrandLogoMark } from '../BrandLogo';
+import { BrandLogoMark } from '../common/BrandLogo';
 import { OUTLET_CASHIER_SESSION } from '../../constants/transactionData';
 import { useOutletSettings } from '../../hooks/useOutletSettings';
 import { normalizeTransactionDiscount } from '../../lib/supabaseMappers';
