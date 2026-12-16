@@ -16,6 +16,7 @@
     <a href="#struktur-folder">Struktur</a> ·
     <a href="#instalasi">Instalasi</a> ·
     <a href="#testing">Testing</a> ·
+    <a href="#data-science-analisis-bisnis">Data Science</a> ·
     <a href="#model-1-prediksi-penjualan-harian">Model AI</a> ·
     <a href="#tim">Tim</a>
   </p>
@@ -92,7 +93,12 @@ PMPKNF/
 ├── ai/
 │   ├── api/                 # REST API FastAPI: /predict/demand, /predict/sentiment, /summary
 │   ├── notebooks/           # modelling.ipynb, sentimen.ipynb, ml_utils.py, requirements.txt
-│   └── dataset/             # Data transaksi Pumpkinut + SmSA
+│   └── dataset/smsa/        # Dataset sentimen SmSA (IndoNLU)
+├── data-science/
+│   ├── dataset/             # Data transaksi Pumpkinut: Excel asli + CSV bersih (dipakai juga oleh ai/)
+│   ├── exploratory-data-analysis/  # EDA dan pembersihan data (analisis_transaksi_pumpkinutfood.ipynb)
+│   ├── dashboard-analisis-bisnis/  # Dashboard analisis bisnis (Streamlit + Plotly)
+│   └── dokumen-analysis/           # Dokumen analisis (PDF) dan versi Excel-nya
 ├── public/model/            # Model hasil ekspor notebook (dibaca browser dan API)
 ├── supabase/                # schema.sql, demo_forecast_seed.sql, edge functions
 ├── docs/                    # Kontrak API (API_CONTRACT.md)
@@ -170,9 +176,30 @@ npm run build                                   # build produksi (target Vercel)
 
 ---
 
+## Data Science: analisis bisnis
+
+Dikerjakan tim Data Science (Muhamad Solihin, Firly Fahriza Rafi Wicaksono). Hasil pembersihan datanya menjadi dasar semua model AI di bawah.
+
+| Hasil | Lokasi | Isi |
+| :--- | :--- | :--- |
+| **Dataset bersih** | `data-science/dataset/` | `DataTransaksi22Bln.xlsx` (data asli pemilik) dibersihkan jadi `transaksi_bersih.csv` (4.431 transaksi), `agregat_harian.csv` (669 hari), dan `agregat_bulanan.csv` (22 bulan). Arti tiap kolom ada di `data_dictionary.csv`. |
+| **EDA** | `data-science/exploratory-data-analysis/analisis_transaksi_pumpkinutfood.ipynb` | Data gathering, assessing, cleaning & feature engineering, validasi terhadap rekap manual pemilik, lalu EDA untuk 4 pertanyaan bisnis |
+| **Dashboard analisis bisnis** | `data-science/dashboard-analisis-bisnis/` | Streamlit + Plotly: KPI, filter interaktif, 5 tab (tren keuangan, produk, channel & pembayaran, pengeluaran, ekspor data) |
+| **Dokumen analisis** | `data-science/dokumen-analysis/` | Laporan temuan dan rekomendasi bisnis (PDF) beserta versi Excel |
+
+Menjalankan dashboard:
+
+```bash
+cd data-science/dashboard-analisis-bisnis
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+---
+
 ## Model 1: Prediksi penjualan harian
 
-**Data:** `ai/dataset/transaksi_bersih.csv`, transaksi Januari 2025 s/d Oktober 2026. Baris *Pemasukan* dijumlahkan menjadi unit terjual per produk per hari, dan hari tanpa penjualan diisi 0.
+**Data:** `data-science/dataset/transaksi_bersih.csv` (hasil pembersihan tim Data Science), transaksi Januari 2025 s/d Oktober 2026. Baris *Pemasukan* dijumlahkan menjadi unit terjual per produk per hari, dan hari tanpa penjualan diisi 0.
 
 **Fitur:** penjualan kemarin, 7 dan 14 hari lalu, rata-rata 7 hari terakhir, hari dalam minggu, musim (bulan), dan produk. Semua fitur hanya melihat ke belakang.
 
@@ -287,7 +314,7 @@ Macro F1 **0.755**, akurasi 0.818. Baseline yang selalu menebak kelas terbanyak:
 
 Kartu **Smart Summary Bulanan** di Dashboard: pemilik memilih bulan, lalu aplikasi mengirim transaksi bulan itu ke `POST /summary`.
 
-1. **Angka dihitung di server, bukan oleh LLM** (`compute_metrics` di `ai/api/summary.py`): pemasukan, pengeluaran, laba, margin, pendapatan per produk dan channel, pengeluaran per kategori, dan porsi bahan baku. Hasilnya diuji terhadap rekap bulanan tervalidasi dari tim Data Science (`ai/dataset/agregat_bulanan.csv`): ke-22 bulan cocok persis.
+1. **Angka dihitung di server, bukan oleh LLM** (`compute_metrics` di `ai/api/summary.py`): pemasukan, pengeluaran, laba, margin, pendapatan per produk dan channel, pengeluaran per kategori, dan porsi bahan baku. Hasilnya diuji terhadap rekap bulanan tervalidasi dari tim Data Science (`data-science/dataset/agregat_bulanan.csv`): ke-22 bulan cocok persis.
 2. **Gemini hanya menuliskan ringkasannya.** Prompt terstruktur: system instruction (peran, aturan "pakai hanya angka dari data", gaya bahasa santai-sopan), satu contoh *few-shot*, lalu data JSON bulan itu. Format jawaban tetap: 1 kalimat laba, 3 temuan, 2 saran.
 3. **Aturan bisnis dari analisis tim DS:** porsi bahan baku di atas 46% ditandai dan wajib disebut Gemini.
 
@@ -300,7 +327,7 @@ Model Gemini diatur lewat `GEMINI_MODEL` (default `gemini-flash-lite-latest`). I
 
 | Item | Sumber |
 |---|---|
-| `ai/dataset/transaksi_bersih.csv`, `agregat_bulanan.csv`, `data_dictionary.csv` | Data transaksi asli pemilik Pumpkinut Food (`DataTransaksi22Bln.xlsx`, 1 Jan 2025 – 31 Okt 2026), dibersihkan dan divalidasi tim Data Science A26-CS100 (Muhamad Solihin, Firly Fahriza Rafi Wicaksono). Total bulanan cocok dengan rekap manual pemilik (selisih Rp0). |
+| `data-science/dataset/` (`transaksi_bersih.csv`, `agregat_harian.csv`, `agregat_bulanan.csv`, `data_dictionary.csv`) | Data transaksi asli pemilik Pumpkinut Food (`DataTransaksi22Bln.xlsx`, 1 Jan 2025 – 31 Okt 2026), dibersihkan dan divalidasi tim Data Science A26-CS100 (Muhamad Solihin, Firly Fahriza Rafi Wicaksono). Total bulanan cocok dengan rekap manual pemilik (selisih Rp0). |
 | `ai/dataset/smsa/` | SmSA, IndoNLU benchmark (Prosa.ai): <https://github.com/IndoNLP/indonlu> |
 | Model | TensorFlow / tf-keras (pelatihan), TensorFlow.js (browser), scikit-learn (metrik, class weight), pandas, numpy, matplotlib |
 | API | FastAPI, uvicorn, Google Gemini API (<https://ai.google.dev/>) |
