@@ -1,4 +1,4 @@
-import { normalizeRoleKey } from '../constants/permissions';
+import { normalizeRoleKey } from '../constants/permissions.js';
 
 const HELP_CHAT_STORAGE_PREFIX = 'pumpkinut_help_chat_v1';
 
@@ -80,8 +80,34 @@ function normalizePromptText(text) {
     .trim();
 }
 
+// Kata kunci harus cocok sebagai kata utuh
+const PREFIX = '(?:me|men|mem|meng|meny|di|ber|ter|pe|pen|pem|peng)?';
+const SUFFIX = '(?:nya|kah|lah|pun|mu|ku|an|kan|i)?';
+
+const hasWord = (text, kw) =>
+  new RegExp(`(?<![a-z0-9])${PREFIX}${kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}${SUFFIX}(?![a-z0-9])`).test(text);
+
+// Kata umum ini juga muncul di luar konteks usaha
+// jadi baru dihitung kalau kalimatnya juga menyebut hal tentang toko/aplikasi (SHOP_CONTEXT)
+const GENERIC_KEYWORDS = new Set([
+  'harga', 'stok', 'bahan', 'menu', 'produk', 'resep', 'biaya', 'beban', 'listrik', 'gas', 'transfer', 'channel',
+  'laporan', 'riwayat', 'laba', 'rugi', 'ekspor', 'pengaturan', 'cadangan', 'backup', 'restore', 'tema',
+  'notifikasi', 'role', 'izin', 'panduan', 'password', 'printer', 'whatsapp',
+]);
+
+const SHOP_CONTEXT = [
+  'brownies', 'eggroll', 'kecimpring', 'opak', 'stik', 'toko', 'kasir', 'owner', 'aplikasi', 'app', 'pumpkinut',
+  'pumpkinutfood', 'nota', 'struk', 'transaksi', 'penjualan', 'pelanggan', 'akun', 'data', 'shopee', 'tunai',
+  'bca', 'mandiri', 'qris', 'ubah', 'ganti', 'cek', 'atur', 'tambah', 'hapus', 'catat', 'input', 'edit', 'kelola',
+  'cetak', 'sisa',
+];
+
+// Kalimat bertanya ("halo, siapa orang itu?") bukan sapaan biasa
+const QUESTION_WORDS = ['siapa', 'apa', 'apakah', 'berapa', 'bagaimana', 'gimana', 'kapan', 'dimana', 'kenapa', 'mengapa'];
+const hasShopContext = (text) => SHOP_CONTEXT.some((kw) => hasWord(text, kw));
+
 function matchesAny(text, keywords) {
-  return keywords.some((kw) => text.includes(kw));
+  return keywords.some((kw) => hasWord(text, kw) && (!GENERIC_KEYWORDS.has(kw) || hasShopContext(text)));
 }
 
 function buildRoleRoute(isOwner, ownerRoute, cashierFallbackRoute = null) {
@@ -551,7 +577,8 @@ function resolveLocalAssistantResponse({ prompt, userRole, userName }) {
       'oke',
       'siap',
     ]) &&
-    q.split(' ').length <= 5
+    q.split(' ').length <= 5 &&
+    !QUESTION_WORDS.some((w) => hasWord(q, w))
   ) {
     return {
       text: `Halo ${displayName}! Senang bisa membantu. Anda bisa langsung menanyakan cara mencatat transaksi, pengecekan nota, daftar harga & stok produk, atau panduan fitur lainnya di **PumpkinutFood Finance**.`,

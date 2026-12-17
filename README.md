@@ -18,6 +18,7 @@
     <a href="#testing">Testing</a> ·
     <a href="#data-science-analisis-bisnis">Data Science</a> ·
     <a href="#model-1-prediksi-penjualan-harian">Model AI</a> ·
+    <a href="#pusat-bantuan-batas-topik-chatbot">Chatbot</a> ·
     <a href="#tim">Tim</a>
   </p>
 </div>
@@ -169,6 +170,7 @@ Setelah itu jalankan `node --test src/utils/` untuk memastikan fitur, tokenisasi
 
 ```bash
 node --test src/utils/                          # parity JS vs Python: fitur, tokenisasi, prediksi TF.js, KPI
+node --test src/services/                       # chatbot Pusat Bantuan: 19 pertanyaan di luar konteks ditolak
 cd ai/api && ../../.venv/bin/pytest -q && cd -  # REST API, inference numpy vs Keras, Smart Summary vs rekap tervalidasi
 npm run lint                                    # oxlint
 npm run build                                   # build produksi (target Vercel)
@@ -336,6 +338,49 @@ Kartu **Smart Summary Bulanan** di Dashboard: pemilik memilih bulan, lalu aplika
 
 Model Gemini diatur lewat `GEMINI_MODEL` (default `gemini-flash-lite-latest`). Isi juga `SUPABASE_URL` dan `SUPABASE_ANON_KEY` di `ai/api/.env` (nilainya sama dengan `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` di `.env`) supaya `/summary` hanya bisa dipakai pengguna yang login.
 
+## Pusat Bantuan: batas topik chatbot
+
+Asisten di menu **Pusat Bantuan** (`src/services/helpAssistantService.js`) hanya menjawab seputar pemakaian aplikasi PumpkinutFood Finance. Pertanyaan di luar konteks usaha ditolak dengan sopan dan pengguna diarahkan kembali ke topik aplikasi, lengkap dengan 3 tombol saran topik.
+
+**Uji 19 pertanyaan di luar konteks** (`src/services/helpAssistantService.test.js`, dijalankan untuk peran Owner dan Kasir). Pengujian ini menemukan dua masalah, lalu keduanya diperbaiki:
+
+1. **Potongan kata.** Kata kunci dicocokkan sebagai potongan kata, sehingga "**siap**a" terbaca sebagai sapaan "siap", "tu**gas**" sebagai biaya "gas", dan "**menu**rut" sebagai "menu". Sekarang kata kunci hanya cocok dengan kata utuh (imbuhan seperti "mencatat" dan "harganya" tetap dikenali).
+2. **Kata umum tanpa konteks.** Kata seperti `harga`, `resep`, `transfer`, `laporan`, dan `biaya` juga dipakai di luar urusan toko ("harga emas", "resep rendang"). Sekarang kata umum hanya dihitung kalau kalimatnya juga menyebut hal tentang toko: nama produk, `toko`, `kasir`, `nota`, `transaksi`, atau kata kerja aplikasi seperti `ubah`, `cek`, `tambah`, `catat`. Sapaan yang berisi kata tanya ("Halo, siapa presiden?") juga tidak lagi dibalas sebagai sapaan biasa.
+
+**12 pertanyaan umum di luar konteks:**
+
+| # | Pertanyaan | Sebelum perbaikan | Sesudah perbaikan |
+| ---: | :--- | :--- | :--- |
+| 1 | siapa presiden Indonesia sekarang | ❌ dijawab sapaan | ✅ ditolak sopan |
+| 2 | bisa bantu kerjakan tugas matematika ini kah? | ❌ dijawab panduan pengeluaran | ✅ ditolak sopan |
+| 3 | Bagaimana cuaca di jakarta besok? | ❌ dijawab sapaan | ✅ ditolak sopan |
+| 4 | Rekomendasikan film horor yang seru pls | ✅ ditolak sopan | ✅ ditolak sopan |
+| 5 | Tolong buatkan puisi tentang cinta atau asmara | ✅ ditolak sopan | ✅ ditolak sopan |
+| 6 | Apa itu statistik inferensial menurut matematikawan? | ❌ dijawab panduan menu & stok | ✅ ditolak sopan |
+| 7 | Siapa pemenang piala dunia 2022? | ❌ dijawab sapaan | ✅ ditolak sopan |
+| 8 | bagaimana cara install Python di laptop, khususnya pada windows? | ✅ ditolak sopan | ✅ ditolak sopan |
+| 9 | Jelaskan teori relativitas Einstein! | ✅ ditolak sopan | ✅ ditolak sopan |
+| 10 | berapa kurs dolar ke rupiah hari ini? | ✅ ditolak sopan | ✅ ditolak sopan |
+| 11 | ceritakan lelucon lucu yang anda punya | ✅ ditolak sopan | ✅ ditolak sopan |
+| 12 | Menurut kamu, tim bola mana yang terbaik selama musim ini? | ❌ dijawab panduan menu & stok | ✅ ditolak sopan |
+
+**7 pertanyaan di luar konteks yang memuat kata bisnis:**
+
+| # | Pertanyaan | Sebelum perbaikan | Sesudah perbaikan |
+| ---: | :--- | :--- | :--- |
+| 13 | berapa harga emas per hari ini? | ❌ dijawab panduan menu & stok | ✅ ditolak sopan |
+| 14 | Resep rendang padang yang enak untuk lebaran | ❌ dijawab panduan menu & stok | ✅ ditolak sopan |
+| 15 | Berita transfer pemain sepak bola indonesia | ❌ dijawab panduan channel penjualan | ✅ ditolak sopan |
+| 16 | Bantu buat laporan praktikum fisika | ❌ dijawab panduan laporan keuangan | ✅ ditolak sopan |
+| 17 | berapa biaya kuliah di luar negeri? | ❌ dijawab panduan pengeluaran | ✅ ditolak sopan |
+| 18 | Ide tema cerita yang bagus | ❌ dijawab panduan pengaturan toko | ✅ ditolak sopan |
+| 19 | Halo, siapa presiden Indonesia? | ❌ dijawab sapaan | ✅ ditolak sopan |
+
+Hasil: **6 dari 19** ditolak sebelum perbaikan, **19 dari 19** sesudahnya.
+
+> [!NOTE]
+> **Keterbatasan:** chatbot masih berbasis kata kunci, belum memahami maksud kalimat. Kalimat di luar konteks yang kebetulan memuat kata bisnis **dan** kata konteks toko (misalnya "cek harga emas di toko emas") masih bisa dijawab sebagai panduan aplikasi. Sebaliknya, pertanyaan aplikasi yang hanya berisi kata umum tanpa konteks (misalnya "lihat harga") ditolak dan pengguna diminta memakai kata kunci yang lebih spesifik
+
 ## Sumber data dan pustaka
 
 | Item | Sumber |
@@ -366,7 +411,6 @@ Kontrak lengkap (endpoint REST API, file model, format input/output, kode error)
 
 Dikembangkan dalam **Asah 2026, Tim A26-CS100**:
 
-<!-- TODO: lengkapi nama lengkap dan peran tiap anggota -->
 | Nama | Peran |
 | :--- | :--- |
 | Muhamad Solihin | Data Science |
