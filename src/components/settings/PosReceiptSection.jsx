@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Percent, Plus, Printer, Receipt, Wallet, X } from 'lucide-react';
 import { BrandLogoMark } from '../common/BrandLogo';
 import { RECEIPT_WIDTH_OPTIONS } from '../../constants/outletSettingsData';
