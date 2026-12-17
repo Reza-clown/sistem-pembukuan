@@ -18,6 +18,7 @@
     <a href="#testing">Testing</a> ·
     <a href="#data-science-analisis-bisnis">Data Science</a> ·
     <a href="#model-1-prediksi-penjualan-harian">Model AI</a> ·
+    <a href="#pusat-bantuan-batas-topik-chatbot">Chatbot</a> ·
     <a href="#tim">Tim</a>
   </p>
 </div>
@@ -38,12 +39,12 @@ Solusi AI di aplikasi ini:
 - **Smart Summary bulanan** (`ai/api/summary.py`, Gemini, Side Quest): angka bulan itu dihitung dari transaksi, lalu Gemini menuliskannya sebagai ringkasan singkat + saran untuk pemilik.
 - **Klasifikasi sentimen ulasan pelanggan** (`ai/notebooks/sentimen.ipynb`, model tambahan): ulasan dikelompokkan jadi positif, netral, atau negatif.
 
-Semuanya tampil di halaman **Dashboard**. Model juga disajikan lewat REST API FastAPI (`ai/api/`).
+Semuanya tampil di halaman **Dashboard**. Model juga disajikan lewat REST API FastAPI (`ai/api/`). Penjelasan tiap file di folder AI, alur model dari notebook ke browser dan API, serta cara melatih ulang ada di [`ai/README.md`](ai/README.md).
 
 <table>
   <tr>
     <td align="center" width="33%"><h3>±2,4 pcs</h3>rata-rata selisih prediksi penjualan harian per produk<br/><sub>MAE data uji, lebih kecil dari 3 pembanding</sub></td>
-    <td align="center" width="33%"><h3>0,755</h3>macro F1 sentimen ulasan<br/><sub>500 ulasan uji, akurasi 0,818</sub></td>
+    <td align="center" width="33%"><h3>0,826</h3>akurasi sentimen ulasan (BiLSTM)<br/><sub>500 ulasan uji, macro F1 0,770</sub></td>
     <td align="center" width="33%"><h3>22 / 22</h3>bulan angka Smart Summary cocok dengan rekap tim DS<br/><sub>Gemini hanya menulis teksnya</sub></td>
   </tr>
 </table>
@@ -90,9 +91,9 @@ PMPKNF/
 │   ├── lib/                 # Klien Supabase, loader model TF.js, cache
 │   ├── context/ hooks/      # State global & React hooks
 │   └── constants/           # Data menu, peran, dan konfigurasi
-├── ai/
-│   ├── api/                 # REST API FastAPI: /predict/demand, /predict/sentiment, /summary
-│   ├── notebooks/           # modelling.ipynb, sentimen.ipynb, ml_utils.py, requirements.txt
+├── ai/                      # Semua bagian AI, penjelasan lengkap di ai/README.md
+│   ├── notebooks/           # Melatih model: modelling.ipynb (prediksi penjualan), sentimen.ipynb (BiLSTM)
+│   ├── api/                 # REST API FastAPI: /predict/demand, /predict/sentiment, /summary (Gemini)
 │   └── dataset/smsa/        # Dataset sentimen SmSA (IndoNLU)
 ├── data-science/
 │   ├── dataset/             # Data transaksi Pumpkinut: Excel asli + CSV bersih (dipakai juga oleh ai/)
@@ -169,6 +170,7 @@ Setelah itu jalankan `node --test src/utils/` untuk memastikan fitur, tokenisasi
 
 ```bash
 node --test src/utils/                          # parity JS vs Python: fitur, tokenisasi, prediksi TF.js, KPI
+node --test src/services/                       # chatbot Pusat Bantuan: 19 pertanyaan di luar konteks ditolak
 cd ai/api && ../../.venv/bin/pytest -q && cd -  # REST API, inference numpy vs Keras, Smart Summary vs rekap tervalidasi
 npm run lint                                    # oxlint
 npm run build                                   # build produksi (target Vercel)
@@ -245,7 +247,7 @@ Konfigurasi awal (64 neuron, dropout 0.2, lr 0.001) mendapat val loss -0.5947. K
 
 **Keseimbangan kelas:** data latih timpang (positif jauh lebih banyak dari netral). Ditangani dengan **class weight**: semua data tetap dipakai, tetapi kesalahan di kelas kecil diberi bobot lebih besar. Oversampling tidak dipilih karena teks yang diulang membuat model mudah overfit, dan undersampling membuang ribuan data. Pengaruhnya diukur langsung dengan melatih tiap kombinasi tuning dengan dan tanpa class weight.
 
-**Model:** `Embedding → GlobalAveragePooling1D → Dense → softmax` (Keras). Ringan untuk browser, dan semua layer-nya didukung TF.js. Karena model merata-ratakan semua kata, urutan kata hilang, jadi saat tokenisasi kata negasi (`tidak`, `tak`, `gak`, `bukan`, `kurang`, ...) digabung dengan kata sesudahnya: `tidak jelek` → `tidak_jelek`. Hyperparameter (ukuran embedding, dropout, class weight) dipilih dengan **macro F1** di data validasi.
+**Model:** `Embedding (mask padding) → Bidirectional(LSTM/GRU) → Dropout → Dense softmax` (Keras). Model membaca ulasan berurutan dari depan dan dari belakang, sehingga urutan kata ikut diperhitungkan. Semua layer didukung TF.js, dan API menjalankannya dengan numpy (`ai/api/inference.py`). Saat tokenisasi, kata negasi (`tidak`, `tak`, `gak`, `bukan`, `kurang`, ...) digabung dengan kata sesudahnya: `tidak jelek` → `tidak_jelek`. Jenis sel (GRU/LSTM), jumlah unit, dan class weight dipilih dengan **macro F1** di data validasi.
 
 **Metrik uji:** precision, recall, dan F1 per kelas, serta macro F1, yang menghitung kelas kecil setara dengan kelas besar.
 
@@ -262,40 +264,53 @@ Data: SmSA (IndoNLU). Setelah membuang duplikat dan teks yang bocor ke data uji:
 | neutral  | 10.4%   | 10.4%   | 17.6%  |
 | positive | 58.4%   | 58.3%   | 41.6%  |
 
-Data latih timpang (`positive` 58.4% vs `neutral` 10.4%). Ditangani dengan **class weight** negative 1.07, neutral 3.20, positive 0.57, sehingga semua data tetap dipakai. Rata-rata di semua kombinasi tuning: tanpa class weight macro F1 validasi 0.858 (F1 neutral 0.771); dengan class weight 0.846 (F1 neutral 0.752).
+Data latih timpang (`positive` 58.4% vs `neutral` 10.4%). Ditangani dengan **class weight** negative 1.07, neutral 3.20, positive 0.57, sehingga semua data tetap dipakai. Rata-rata di semua kombinasi tuning: tanpa class weight macro F1 validasi 0.862 (F1 neutral 0.765); dengan class weight 0.849 (F1 neutral 0.761).
 
 **Hyperparameter tuning** (8 kombinasi, dinilai dengan macro F1 validasi):
 
-|   embed_dim |   dropout | class_weight   |   val_macro_f1 |   val_f1_neutral |
-|------------:|----------:|:---------------|---------------:|-----------------:|
-|          64 |       0.2 | False          |         0.8643 |           0.7886 |
-|          64 |       0.5 | False          |         0.8615 |           0.7886 |
-|          32 |       0.2 | False          |         0.854  |           0.7549 |
-|          32 |       0.5 | True           |         0.8521 |           0.7626 |
-|          64 |       0.5 | True           |         0.8515 |           0.7658 |
-|          32 |       0.5 | False          |         0.8505 |           0.75   |
-|          64 |       0.2 | True           |         0.842  |           0.7423 |
-|          32 |       0.2 | True           |         0.8388 |           0.7368 |
+| rnn   |   units | class_weight   |   val_accuracy |   val_macro_f1 |   val_f1_neutral |
+|:------|--------:|:---------------|---------------:|---------------:|-----------------:|
+| LSTM  |      64 | False          |         0.9063 |         0.8677 |           0.7727 |
+| GRU   |      32 | False          |         0.9032 |         0.8628 |           0.764  |
+| GRU   |      64 | False          |         0.9048 |         0.8626 |           0.7589 |
+| GRU   |      32 | True           |         0.8929 |         0.8574 |           0.7692 |
+| LSTM  |      32 | True           |         0.8921 |         0.855  |           0.7681 |
+| LSTM  |      32 | False          |         0.8913 |         0.8531 |           0.764  |
+| GRU   |      64 | True           |         0.8754 |         0.841  |           0.7577 |
+| LSTM  |      64 | True           |         0.8778 |         0.841  |           0.7483 |
 
-Terpilih: embedding 64, dropout 0.2, class weight tidak.
+Terpilih: Bidirectional LSTM 64 unit, class weight tidak (embedding 64, dropout 0.3): akurasi validasi 0.906, macro F1 validasi 0.868.
 
 **Hasil di data uji** (500 ulasan, tidak dipakai saat latih maupun tuning):
 
 |              |   precision |   recall |   f1-score |   support |
 |:-------------|------------:|---------:|-----------:|----------:|
-| negative     |       0.808 |    0.946 |      0.871 |       204 |
-| neutral      |       0.771 |    0.42  |      0.544 |        88 |
-| positive     |       0.84  |    0.861 |      0.85  |       208 |
-| macro avg    |       0.806 |    0.742 |      0.755 |       500 |
-| weighted avg |       0.815 |    0.818 |      0.805 |       500 |
+| negative     |       0.804 |    0.946 |      0.869 |       204 |
+| neutral      |       0.745 |    0.466 |      0.573 |        88 |
+| positive     |       0.873 |    0.861 |      0.867 |       208 |
+| macro avg    |       0.808 |    0.758 |      0.77  |       500 |
+| weighted avg |       0.823 |    0.826 |      0.816 |       500 |
 
-Macro F1 **0.755**, akurasi 0.818. Baseline yang selalu menebak kelas terbanyak: macro F1 0.196.
+Macro F1 **0.770**, akurasi **0.826**. Nilai uji lebih rendah dari validasi karena data uji SmSA berbeda sebaran: porsi `neutral` 17.6% (latih 10.4%), dan `neutral` adalah kelas tersulit. Baseline yang selalu menebak kelas terbanyak: macro F1 0.196.
 <!-- sentiment-results:end -->
 
 > [!TIP]
-> **Kenapa model ini dipilih:** dari 8 konfigurasi di tabel tuning, yang dipakai adalah yang macro F1 validasinya paling tinggi. Macro F1 dipakai karena kelas `neutral` kecil, dan akurasi biasa akan menutupi kesalahan di kelas itu.
+> **Kenapa model ini dipilih:** dari 8 konfigurasi di tabel tuning, yang dipakai adalah yang macro F1 validasinya paling tinggi. Macro F1 dipakai karena kelas `neutral` kecil, dan akurasi biasa akan menutupi kesalahan di kelas itu. Data uji tidak dipakai untuk memilih.
 
-**Peningkatan kinerja: penggabungan kata negasi.** Model versi awal membaca "sangat bagus dan tidak jelek sama sekali" sebagai negatif (82%), karena "tidak" dan "jelek" masing-masing condong negatif. Setelah negasi digabung lalu model dilatih ulang dengan grid tuning yang sama:
+**Perbandingan arsitektur.** Sebelum tuning, beberapa jenis model dicoba di data yang sama (rata-rata 2–3 seed acak; TF-IDF satu kali jalan):
+
+| Model | Akurasi validasi | Akurasi uji | Macro F1 uji |
+|---|---:|---:|---:|
+| TF-IDF kata 1–2 gram + Linear SVM | 0.890 | 0.812 | 0.758 |
+| Embedding + rata-rata (model versi awal) | 0.895 | 0.819 | 0.758 |
+| CNN (Conv1D) | 0.889 | 0.812 | 0.749 |
+| LSTM satu arah | 0.896 | 0.826 | 0.773 |
+| BiLSTM | 0.902 | 0.830 | 0.771 |
+| BiGRU | 0.901 | 0.833 | 0.780 |
+
+Model yang membaca urutan kata dua arah (BiLSTM/BiGRU) paling konsisten di atas, jadi keduanya masuk grid tuning di atas. Model yang lebih besar (unit 128, embedding 128, dua lapis) tidak menambah akurasi. Untuk akurasi uji yang jauh lebih tinggi kemungkinan perlu model pralatih seperti IndoBERT, yang terlalu besar untuk dijalankan di browser.
+
+**Peningkatan kinerja: penggabungan kata negasi** (diukur pada model versi awal). Model versi awal membaca "sangat bagus dan tidak jelek sama sekali" sebagai negatif (82%), karena "tidak" dan "jelek" masing-masing condong negatif. Setelah negasi digabung lalu model dilatih ulang dengan grid tuning yang sama:
 
 | | Tanpa gabung negasi | Dengan gabung negasi |
 |---|---:|---:|
@@ -305,7 +320,7 @@ Macro F1 **0.755**, akurasi 0.818. Baseline yang selalu menebak kelas terbanyak:
 | "sangat bagus dan tidak jelek sama sekali" | negatif 82% | **positif 83%** |
 
 > [!NOTE]
-> **Keterbatasan:** negasi hanya menempel ke satu kata sesudahnya ("tidak terlalu manis" → `tidak_terlalu` + `manis`).
+> **Keterbatasan:** negasi hanya menempel ke satu kata sesudahnya ("tidak terlalu manis" → `tidak_terlalu` + `manis`). Kelas `neutral` masih paling lemah (recall uji 0.466): kalimat datar seperti "pesanan kecimpring sudah sampai hari ini" masih terbaca negatif.
 
 ## Fitur Generative AI: Smart Summary (Side Quest)
 
@@ -322,6 +337,49 @@ Kartu **Smart Summary Bulanan** di Dashboard: pemilik memilih bulan, lalu aplika
 > Kalau Gemini gagal (kunci belum diisi, kuota habis, lebih dari 20 detik), API mengembalikan kode error yang jelas **beserta angka bulan itu**, jadi kartu tetap menampilkan angkanya.
 
 Model Gemini diatur lewat `GEMINI_MODEL` (default `gemini-flash-lite-latest`). Isi juga `SUPABASE_URL` dan `SUPABASE_ANON_KEY` di `ai/api/.env` (nilainya sama dengan `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` di `.env`) supaya `/summary` hanya bisa dipakai pengguna yang login.
+
+## Pusat Bantuan: batas topik chatbot
+
+Asisten di menu **Pusat Bantuan** (`src/services/helpAssistantService.js`) hanya menjawab seputar pemakaian aplikasi PumpkinutFood Finance. Pertanyaan di luar konteks usaha ditolak dengan sopan dan pengguna diarahkan kembali ke topik aplikasi, lengkap dengan 3 tombol saran topik.
+
+**Uji 19 pertanyaan di luar konteks** (`src/services/helpAssistantService.test.js`, dijalankan untuk peran Owner dan Kasir). Pengujian ini menemukan dua masalah, lalu keduanya diperbaiki:
+
+1. **Potongan kata.** Kata kunci dicocokkan sebagai potongan kata, sehingga "**siap**a" terbaca sebagai sapaan "siap", "tu**gas**" sebagai biaya "gas", dan "**menu**rut" sebagai "menu". Sekarang kata kunci hanya cocok dengan kata utuh (imbuhan seperti "mencatat" dan "harganya" tetap dikenali).
+2. **Kata umum tanpa konteks.** Kata seperti `harga`, `resep`, `transfer`, `laporan`, dan `biaya` juga dipakai di luar urusan toko ("harga emas", "resep rendang"). Sekarang kata umum hanya dihitung kalau kalimatnya juga menyebut hal tentang toko: nama produk, `toko`, `kasir`, `nota`, `transaksi`, atau kata kerja aplikasi seperti `ubah`, `cek`, `tambah`, `catat`. Sapaan yang berisi kata tanya ("Halo, siapa presiden?") juga tidak lagi dibalas sebagai sapaan biasa.
+
+**12 pertanyaan umum di luar konteks:**
+
+| # | Pertanyaan | Sebelum perbaikan | Sesudah perbaikan |
+| ---: | :--- | :--- | :--- |
+| 1 | siapa presiden Indonesia sekarang | ❌ dijawab sapaan | ✅ ditolak sopan |
+| 2 | bisa bantu kerjakan tugas matematika ini kah? | ❌ dijawab panduan pengeluaran | ✅ ditolak sopan |
+| 3 | Bagaimana cuaca di jakarta besok? | ❌ dijawab sapaan | ✅ ditolak sopan |
+| 4 | Rekomendasikan film horor yang seru pls | ✅ ditolak sopan | ✅ ditolak sopan |
+| 5 | Tolong buatkan puisi tentang cinta atau asmara | ✅ ditolak sopan | ✅ ditolak sopan |
+| 6 | Apa itu statistik inferensial menurut matematikawan? | ❌ dijawab panduan menu & stok | ✅ ditolak sopan |
+| 7 | Siapa pemenang piala dunia 2022? | ❌ dijawab sapaan | ✅ ditolak sopan |
+| 8 | bagaimana cara install Python di laptop, khususnya pada windows? | ✅ ditolak sopan | ✅ ditolak sopan |
+| 9 | Jelaskan teori relativitas Einstein! | ✅ ditolak sopan | ✅ ditolak sopan |
+| 10 | berapa kurs dolar ke rupiah hari ini? | ✅ ditolak sopan | ✅ ditolak sopan |
+| 11 | ceritakan lelucon lucu yang anda punya | ✅ ditolak sopan | ✅ ditolak sopan |
+| 12 | Menurut kamu, tim bola mana yang terbaik selama musim ini? | ❌ dijawab panduan menu & stok | ✅ ditolak sopan |
+
+**7 pertanyaan di luar konteks yang memuat kata bisnis:**
+
+| # | Pertanyaan | Sebelum perbaikan | Sesudah perbaikan |
+| ---: | :--- | :--- | :--- |
+| 13 | berapa harga emas per hari ini? | ❌ dijawab panduan menu & stok | ✅ ditolak sopan |
+| 14 | Resep rendang padang yang enak untuk lebaran | ❌ dijawab panduan menu & stok | ✅ ditolak sopan |
+| 15 | Berita transfer pemain sepak bola indonesia | ❌ dijawab panduan channel penjualan | ✅ ditolak sopan |
+| 16 | Bantu buat laporan praktikum fisika | ❌ dijawab panduan laporan keuangan | ✅ ditolak sopan |
+| 17 | berapa biaya kuliah di luar negeri? | ❌ dijawab panduan pengeluaran | ✅ ditolak sopan |
+| 18 | Ide tema cerita yang bagus | ❌ dijawab panduan pengaturan toko | ✅ ditolak sopan |
+| 19 | Halo, siapa presiden Indonesia? | ❌ dijawab sapaan | ✅ ditolak sopan |
+
+Hasil: **6 dari 19** ditolak sebelum perbaikan, **19 dari 19** sesudahnya.
+
+> [!NOTE]
+> **Keterbatasan:** chatbot masih berbasis kata kunci, belum memahami maksud kalimat. Kalimat di luar konteks yang kebetulan memuat kata bisnis **dan** kata konteks toko (misalnya "cek harga emas di toko emas") masih bisa dijawab sebagai panduan aplikasi. Sebaliknya, pertanyaan aplikasi yang hanya berisi kata umum tanpa konteks (misalnya "lihat harga") ditolak dan pengguna diminta memakai kata kunci yang lebih spesifik
 
 ## Sumber data dan pustaka
 
@@ -353,7 +411,6 @@ Kontrak lengkap (endpoint REST API, file model, format input/output, kode error)
 
 Dikembangkan dalam **Asah 2026, Tim A26-CS100**:
 
-<!-- TODO: lengkapi nama lengkap dan peran tiap anggota -->
 | Nama | Peran |
 | :--- | :--- |
 | Muhamad Solihin | Data Science |

@@ -1,7 +1,7 @@
 """Menjalankan dua model hasil ekspor (public/model/*) pakai numpy.
 
 Notebook menyimpan tiap model dalam format TF.js layers-model (model.json + file bobot .bin).
-Dua-duanya cuma tumpukan kecil layer Dense/Embedding, sehingga forward pass-nya dihitung langsung
+Isinya cuma layer kecil (Embedding, Dense, Bidirectional GRU/LSTM), sehingga forward pass-nya dihitung langsung
 dengan numpy, tanpa perlu memuat TensorFlow (~600 MB) di server. test_api.py mencocokkan
 hasilnya dengan prediksi Python/Keras yang disimpan di src/utils/*.fixture.json.
 """
@@ -49,10 +49,21 @@ class LayersModel:
                 kernel, bias, act = weights[f'{name}/kernel'], weights[f'{name}/bias'], ACTIVATIONS[cfg['activation']]
                 self.steps.append(lambda x, k=kernel, b=bias, a=act: a(x @ k + b))
             elif kind == 'Embedding':
-                table = weights[f'{name}/embeddings']
-                self.steps.append(lambda x, t=table: t[x])
+                table, mask_zero = weights[f'{name}/embeddings'], cfg.get('mask_zero', False)
+                self.steps.append(lambda x, t=table, mz=mask_zero: (t[x], x != 0) if mz else t[x])
             elif kind == 'GlobalAveragePooling1D':
                 self.steps.append(lambda x: x.mean(axis=1))
+            elif kind == 'Bidirectional' and cfg['merge_mode'] == 'concat':
+                rnn = cfg['layer']['class_name']
+                rcfg = cfg['layer']['config']
+                if (rcfg['activation'], rcfg['recurrent_activation']) != ('tanh', 'sigmoid') or rcfg.get('reset_after'):
+                    raise ValueError(f'{model_dir}: {rnn} needs tanh/sigmoid and reset_after=False (TF.js)')
+                inner = rcfg['name']
+                fw, bw = ([weights[f'{name}/{d}_{inner}/{w}'] for w in ('kernel', 'recurrent_kernel', 'bias')]
+                          for d in ('forward', 'backward'))
+                self.steps.append(lambda x, r=rnn, f=fw, b=bw: np.concatenate(
+                    [rnn_last_state(r, *(x if isinstance(x, tuple) else (x, None)), *f),
+                     rnn_last_state(r, *(x if isinstance(x, tuple) else (x, None)), *b, backwards=True)], axis=-1))
             else:
                 raise ValueError(f'{model_dir}: layer {kind} is not supported')
 
@@ -60,6 +71,34 @@ class LayersModel:
         for step in self.steps:
             x = step(x)
         return x
+
+
+def sigmoid(x):
+    return 1 / (1 + np.exp(-x))
+
+
+def rnn_last_state(kind, x, mask, kernel, recurrent, bias, backwards=False):
+    """State akhir GRU (reset_after=False) / LSTM Keras; langkah yang di-mask (padding) membawa state lama."""
+    n, steps, _ = x.shape
+    units = recurrent.shape[0]
+    h, c = np.zeros((n, units)), np.zeros((n, units))
+    mask = np.ones((n, steps), bool) if mask is None else mask
+    xw = x @ kernel + bias
+    for t in (reversed(range(steps)) if backwards else range(steps)):
+        if kind == 'GRU':
+            xz, xr, xh = np.split(xw[:, t], 3, axis=-1)
+            uz, ur, uh = np.split(recurrent, 3, axis=-1)
+            z, r = sigmoid(xz + h @ uz), sigmoid(xr + h @ ur)
+            new_h, new_c = z * h + (1 - z) * np.tanh(xh + (r * h) @ uh), c
+        elif kind == 'LSTM':
+            i, f, g, o = np.split(xw[:, t] + h @ recurrent, 4, axis=-1)
+            new_c = sigmoid(f) * c + sigmoid(i) * np.tanh(g)
+            new_h = sigmoid(o) * np.tanh(new_c)
+        else:
+            raise ValueError(f'RNN {kind} is not supported')
+        keep = mask[:, t:t + 1]
+        h, c = np.where(keep, new_h, h), np.where(keep, new_c, c)
+    return h
 
 
 # ---------- prediksi penjualan (sama dengan build_X di ai/notebooks/modelling.ipynb dan src/utils/demandForecast.js)
