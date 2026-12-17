@@ -4,10 +4,18 @@ import os
 import re
 
 
+def tfjs_weight_name(layer, weight):
+    """'bidirectional/forward_gru/gru_cell/kernel:0' -> 'bidirectional/forward_gru/kernel' (nama yang dicari TF.js)"""
+    parts = weight.name.split(':')[0].split('/')
+    return '/'.join([layer.name] + [p for p in parts[1:-1] if not p.endswith('_cell')] + [parts[-1]])
+
+
 def save_tfjs_layers_model(model, out_dir):
     os.makedirs(out_dir, exist_ok=True)
-    weights = [(f"{layer.name}/{w.name.split('/')[-1].split(':')[0]}", w.numpy().astype('<f4'))
+    weights = [(tfjs_weight_name(layer, w), w.numpy().astype('<f4'))
                for layer in model.layers for w in layer.weights]
+    names = [n for n, _ in weights]
+    assert len(set(names)) == len(names), f'nama bobot dobel: {names}'
     with open(f'{out_dir}/group1-shard1of1.bin', 'wb') as f:
         for _, arr in weights:
             f.write(arr.tobytes())
