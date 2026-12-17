@@ -17,7 +17,7 @@ export function validateReview(text) {
   return null;
 }
 
-/** Glues each negation word to the next word ("tidak enak" -> "tidak_enak") so the bag-of-words model sees the pair. */
+/** Glues each negation word to the next word ("tidak enak" -> "tidak_enak") so the model sees the pair as one token (same as sentimen.ipynb). */
 export function joinNegations(words, negators = []) {
   const out = [];
   for (const w of words) {
