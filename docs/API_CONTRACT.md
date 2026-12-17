@@ -1,24 +1,24 @@
 # Kontrak API Model AI
 
-Kontrak antara tim Data Science / AI (notebook, `api/`) dan tim Full-stack (web) untuk fitur AI di dashboard Pumpkinut.
+Kontrak antara tim Data Science / AI (notebook, `ai/api/`) dan tim Full-stack (web) untuk fitur AI di dashboard Pumpkinut.
 
 Model tersedia lewat dua jalur yang memakai file model yang sama (`public/model/`):
 
-- **REST API FastAPI** (`api/`, bagian 5): `POST /predict/demand`, `POST /predict/sentiment`, `POST /summary` (Smart Summary, Gemini). Swagger UI di `/docs`.
+- **REST API FastAPI** (`ai/api/`, bagian 5): `POST /predict/demand`, `POST /predict/sentiment`, `POST /summary` (Smart Summary, Gemini). Swagger UI di `/docs`.
 - **Di browser** dengan TensorFlow.js (bagian 1–3): file statis yang di-deploy bersama web dan dua fungsi service yang dipanggil komponen React.
 
-Kalau notebook mengubah fitur atau format, kontrak ini, test di `src/utils/*.test.js`, dan `api/test_api.py` ikut diubah.
+Kalau notebook mengubah fitur atau format, kontrak ini, test di `src/utils/*.test.js`, dan `ai/api/test_api.py` ikut diubah.
 
 ## 1. Endpoint file model (GET, statis)
 
 | Endpoint | Isi | Dibuat oleh |
 |---|---|---|
-| `GET /model/demand/model.json` | Topologi + manifest bobot (format TF.js *layers-model*) | `ml/modelling.ipynb` |
-| `GET /model/demand/group1-shard1of1.bin` | Bobot float32 little-endian | `ml/modelling.ipynb` |
-| `GET /model/demand/meta.json` | Metadata fitur (lihat 1a) | `ml/modelling.ipynb` |
-| `GET /model/sentiment/model.json` | Topologi + manifest bobot | `ml/sentimen.ipynb` |
-| `GET /model/sentiment/group1-shard1of1.bin` | Bobot float32 little-endian | `ml/sentimen.ipynb` |
-| `GET /model/sentiment/meta.json` | Metadata tokenisasi (lihat 1b) | `ml/sentimen.ipynb` |
+| `GET /model/demand/model.json` | Topologi + manifest bobot (format TF.js *layers-model*) | `ai/notebooks/modelling.ipynb` |
+| `GET /model/demand/group1-shard1of1.bin` | Bobot float32 little-endian | `ai/notebooks/modelling.ipynb` |
+| `GET /model/demand/meta.json` | Metadata fitur (lihat 1a) | `ai/notebooks/modelling.ipynb` |
+| `GET /model/sentiment/model.json` | Topologi + manifest bobot | `ai/notebooks/sentimen.ipynb` |
+| `GET /model/sentiment/group1-shard1of1.bin` | Bobot float32 little-endian | `ai/notebooks/sentimen.ipynb` |
+| `GET /model/sentiment/meta.json` | Metadata tokenisasi (lihat 1b) | `ai/notebooks/sentimen.ipynb` |
 
 ### 1a. `demand/meta.json`
 
@@ -125,7 +125,7 @@ Kegagalan muat model **tidak di-cache**: memanggil fungsi lagi (tombol "Coba lag
 
 `node --test src/utils/` menjalankan test parity. Notebook menulis contoh input + output Python ke `src/utils/*.fixture.json`, dan test memastikan fitur, tokenisasi, dan prediksi TF.js di JavaScript sama dengan di Python. Kalau salah satu sisi berubah tanpa yang lain, test ini gagal.
 
-## 5. REST API (FastAPI, `api/main.py`)
+## 5. REST API (FastAPI, `ai/api/main.py`)
 
 Base URL lokal: `http://localhost:8000`. Frontend membaca alamatnya dari `VITE_API_URL`. Semua request/response JSON. Dokumentasi interaktif (OpenAPI/Swagger): `GET /docs`, skema mentah: `GET /openapi.json`.
 

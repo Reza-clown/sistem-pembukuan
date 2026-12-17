@@ -62,7 +62,7 @@ class LayersModel:
         return x
 
 
-# ---------- prediksi penjualan (sama dengan build_X di ml/modelling.ipynb dan src/utils/demandForecast.js)
+# ---------- prediksi penjualan (sama dengan build_X di ai/notebooks/modelling.ipynb dan src/utils/demandForecast.js)
 
 def daily_totals(sales):
     """sales: daftar {date, product, qty} -> {'YYYY-MM-DD|produk': jumlah unit}."""
@@ -109,7 +109,7 @@ def forecast(model, sales, day: date):
     return totals, pred
 
 
-# ---------- sentimen (sama dengan tokenize/encode di ml/sentimen.ipynb dan src/utils/sentiment.js)
+# ---------- sentimen (sama dengan tokenize/encode di ai/notebooks/sentimen.ipynb dan src/utils/sentiment.js)
 
 MAX_REVIEW_CHARS = 1000
 

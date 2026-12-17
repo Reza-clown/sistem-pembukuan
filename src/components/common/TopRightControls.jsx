@@ -1,6 +1,6 @@
 import React from 'react';
 import { Moon, Sun } from 'lucide-react';
-import './login/login.css';
+import '../login/login.css';
 
 export default function TopRightControls({
   lang,

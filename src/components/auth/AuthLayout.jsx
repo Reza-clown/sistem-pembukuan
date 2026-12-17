@@ -1,8 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import BrandLogo from './BrandLogo';
-import TopRightControls from './TopRightControls';
-import './login/login.css';
+import BrandLogo from '../common/BrandLogo';
+import TopRightControls from '../common/TopRightControls';
+import '../login/login.css';
 
 export default function AuthLayout({
   children,

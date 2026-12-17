@@ -12,7 +12,7 @@ import {
   User,
   UserPlus,
 } from 'lucide-react';
-import AuthLayout from '../components/AuthLayout';
+import AuthLayout from '../components/auth/AuthLayout';
 import { useAuth } from '../context/authStore';
 import { getDefaultLandingRoute } from '../constants/permissions';
 import {

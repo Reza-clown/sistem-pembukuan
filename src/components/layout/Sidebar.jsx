@@ -27,7 +27,7 @@ import {
   getDefaultOpenCategories,
   resolveActiveMenuId,
 } from '../../constants/navigationData';
-import { BrandLogoMark } from '../BrandLogo';
+import { BrandLogoMark } from '../common/BrandLogo';
 import { prefetchRouteByPath } from '../../lib/routePrefetch';
 import { useAuth } from '../../context/authStore';
 

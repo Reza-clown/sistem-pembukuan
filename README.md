@@ -1,6 +1,28 @@
-# Sistem Pembukuan UMKM Pumpkinut Food
+<div align="center">
+  <img src="public/logo-pumpkinut.png" alt="Logo Pumpkinut Food" width="96" />
+  <h1>Sistem Pembukuan UMKM Pumpkinut Food</h1>
+  <p><strong>Aplikasi pembukuan dengan prediksi penjualan, analisis sentimen, dan ringkasan AI untuk pemilik usaha</strong><br/>Capstone Asah 2026 · Tim A26-CS100</p>
+  <p>
+    <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white" alt="React 19" />
+    <img src="https://img.shields.io/badge/TensorFlow.js-4-FF6F00?logo=tensorflow&logoColor=white" alt="TensorFlow.js 4" />
+    <img src="https://img.shields.io/badge/FastAPI-Python-009688?logo=fastapi&logoColor=white" alt="FastAPI" />
+    <img src="https://img.shields.io/badge/Gemini-Smart%20Summary-8E75B2?logo=googlegemini&logoColor=white" alt="Gemini" />
+    <img src="https://img.shields.io/badge/Supabase-PostgreSQL-3FCF8E?logo=supabase&logoColor=white" alt="Supabase" />
+  </p>
+  <p>
+    <a href="#permasalahan">Permasalahan</a> ·
+    <a href="#fitur">Fitur</a> ·
+    <a href="#tech-stack">Tech Stack</a> ·
+    <a href="#struktur-folder">Struktur</a> ·
+    <a href="#instalasi">Instalasi</a> ·
+    <a href="#testing">Testing</a> ·
+    <a href="#data-science-analisis-bisnis">Data Science</a> ·
+    <a href="#model-1-prediksi-penjualan-harian">Model AI</a> ·
+    <a href="#tim">Tim</a>
+  </p>
+</div>
 
-Aplikasi web pembukuan untuk UMKM Pumpkinut Food (React + Vite + Supabase) dengan fitur AI untuk pemilik usaha.
+---
 
 ## Permasalahan
 
@@ -12,25 +34,94 @@ Pumpkinut Food menjual oleh-oleh (Brownies, Eggroll, Kecimpring, Opak, Stik) lew
 
 Solusi AI di aplikasi ini:
 
-- **Prediksi penjualan harian per produk** (`ml/modelling.ipynb`, model utama): perkiraan unit terjual hari ini untuk tiap produk, dilatih dari data transaksi Pumpkinut, supaya pemilik bisa menyiapkan stok.
-- **Smart Summary bulanan** (`api/summary.py`, Gemini): angka bulan itu dihitung dari transaksi, lalu Gemini menuliskannya sebagai ringkasan singkat + saran untuk pemilik.
-- **Klasifikasi sentimen ulasan pelanggan** (`ml/sentimen.ipynb`, model tambahan): ulasan dikelompokkan jadi positif, netral, atau negatif.
+- **Prediksi penjualan harian per produk** (`ai/notebooks/modelling.ipynb`, model utama): perkiraan unit terjual hari ini untuk tiap produk, dilatih dari data transaksi Pumpkinut, supaya pemilik bisa menyiapkan stok.
+- **Smart Summary bulanan** (`ai/api/summary.py`, Gemini, Side Quest): angka bulan itu dihitung dari transaksi, lalu Gemini menuliskannya sebagai ringkasan singkat + saran untuk pemilik.
+- **Klasifikasi sentimen ulasan pelanggan** (`ai/notebooks/sentimen.ipynb`, model tambahan): ulasan dikelompokkan jadi positif, netral, atau negatif.
 
-Semuanya tampil di halaman **Dashboard**. Model juga disajikan lewat REST API FastAPI (`api/`).
+Semuanya tampil di halaman **Dashboard**. Model juga disajikan lewat REST API FastAPI (`ai/api/`).
+
+<table>
+  <tr>
+    <td align="center" width="33%"><h3>±2,4 pcs</h3>rata-rata selisih prediksi penjualan harian per produk<br/><sub>MAE data uji, lebih kecil dari 3 pembanding</sub></td>
+    <td align="center" width="33%"><h3>0,755</h3>macro F1 sentimen ulasan<br/><sub>500 ulasan uji, akurasi 0,818</sub></td>
+    <td align="center" width="33%"><h3>22 / 22</h3>bulan angka Smart Summary cocok dengan rekap tim DS<br/><sub>Gemini hanya menulis teksnya</sub></td>
+  </tr>
+</table>
+
+---
+
+## Fitur
+
+| Menu | Isi |
+| :--- | :--- |
+| **Ringkasan Usaha** (Dashboard) | KPI pemasukan, pengeluaran, dan laba; menu terlaris; transaksi terbaru; serta tiga fitur AI: prediksi penjualan + saran stok, cek sentimen ulasan, dan Smart Summary bulanan |
+| **Catat Transaksi** | Input pemasukan/pengeluaran dengan metode bayar, pratinjau struk, dan ringkasan kas shift |
+| **Riwayat Transaksi** | Daftar transaksi dengan filter, detail, dan KPI buku besar |
+| **Laporan Keuangan** | Laba-rugi, arus kas, HPP, jurnal penyesuaian, dan ekspor laporan |
+| **Menu & Stok Bahan** | Produk, bahan baku, resep + simulasi HPP, penyesuaian stok, dan saran restock |
+| **Pengaturan Toko** | Profil toko, struk POS, pajak & pembukuan, printer & notifikasi, serta backup data |
+| **Hak Akses Akun** | Akun pengguna, matriks hak akses per peran, dan log audit |
+| **Pusat Bantuan** | Panduan, FAQ, tiket dukungan, dan asisten bantuan |
+
+---
+
+## Tech Stack
+
+| Lapisan | Teknologi |
+| :--- | :--- |
+| **Web (SPA)** | React 19 · Vite 8 · React Router 7 · Tailwind CSS 4 · lucide-react |
+| **AI di browser** | TensorFlow.js 4 (model dimuat dari `public/model/`) |
+| **REST API AI** (`ai/api/`) | Python · FastAPI · uvicorn · numpy (tanpa TensorFlow) · Google Gemini API |
+| **Training model** (`ai/notebooks/`) | TensorFlow / tf-keras · pandas · scikit-learn · matplotlib (Python 3.10–3.12) |
+| **Database & Auth** | Supabase (PostgreSQL, Auth, Edge Functions) |
+| **Testing & Tooling** | `node --test` · pytest · oxlint · GitHub Actions → Vercel |
+
+---
 
 ## Struktur folder
 
-```
-src/                 aplikasi web React (pages, components, services, utils, ...)
-api/                 REST API FastAPI: /predict/demand, /predict/sentiment, /summary
-public/model/        model hasil ekspor notebook (dibaca browser dan API)
-ml/                  notebook, ml_utils.py, requirements.txt, dataset/
-supabase/            schema.sql, demo_forecast_seed.sql, edge functions
-docs/                kontrak API
-.github/workflows/   deploy ke Vercel
+```text
+PMPKNF/
+├── src/                     # Aplikasi web React
+│   ├── pages/               # Satu file per halaman/menu
+│   ├── components/          # Komponen per fitur (dashboard, inventory, finance, ...) + auth/, common/
+│   ├── services/            # Akses data Supabase + layanan AI (demand, sentimen, Smart Summary)
+│   ├── utils/               # Fungsi murni + test parity (*.test.js, *.fixture.json)
+│   ├── lib/                 # Klien Supabase, loader model TF.js, cache
+│   ├── context/ hooks/      # State global & React hooks
+│   └── constants/           # Data menu, peran, dan konfigurasi
+├── ai/
+│   ├── api/                 # REST API FastAPI: /predict/demand, /predict/sentiment, /summary
+│   ├── notebooks/           # modelling.ipynb, sentimen.ipynb, ml_utils.py, requirements.txt
+│   └── dataset/smsa/        # Dataset sentimen SmSA (IndoNLU)
+├── data-science/
+│   ├── dataset/             # Data transaksi Pumpkinut: Excel asli + CSV bersih (dipakai juga oleh ai/)
+│   ├── exploratory-data-analysis/  # EDA dan pembersihan data (analisis_transaksi_pumpkinutfood.ipynb)
+│   ├── dashboard-analisis-bisnis/  # Dashboard analisis bisnis (Streamlit + Plotly)
+│   └── dokumen-analysis/           # Dokumen analisis (PDF) dan versi Excel-nya
+├── public/model/            # Model hasil ekspor notebook (dibaca browser dan API)
+├── supabase/                # schema.sql, demo_forecast_seed.sql, edge functions
+├── docs/                    # Kontrak API (API_CONTRACT.md)
+└── .github/workflows/       # Deploy ke Vercel
 ```
 
-## Menjalankan web
+---
+
+## Instalasi
+
+### Konfigurasi environment
+
+| File | Variabel | Keterangan |
+| :--- | :--- | :--- |
+| `.env` (dari `.env.example`) | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Proyek Supabase untuk data dan login |
+| | `VITE_API_URL` | Alamat REST API AI, misalnya `http://localhost:8000` |
+| `ai/api/.env` (dari `ai/api/.env.example`) | `GEMINI_API_KEY` | Kunci Gemini untuk Smart Summary (gratis di <https://aistudio.google.com/apikey>) |
+| | `GEMINI_MODEL` | Opsional, default `gemini-flash-lite-latest` |
+| | `SUPABASE_URL`, `SUPABASE_ANON_KEY` | Sama dengan nilai `VITE_` di atas; membatasi `/summary` untuk pengguna yang login |
+| | `ALLOWED_ORIGINS` | Opsional, default `http://localhost:5173` (pisahkan dengan koma) |
+| | `MODEL_DIR` | Opsional, default `public/model/` |
+
+### Menjalankan web
 
 ```bash
 npm install
@@ -38,25 +129,28 @@ cp .env.example .env   # isi VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, VITE_API
 npm run dev
 ```
 
-## Menjalankan API (FastAPI)
+### Menjalankan API (FastAPI)
 
 ```bash
-uv pip install -p .venv/bin/python -r api/requirements.txt
-cp api/.env.example api/.env   # isi GEMINI_API_KEY (gratis di https://aistudio.google.com/apikey)
-cd api && ../.venv/bin/uvicorn main:app --reload --port 8000
+uv pip install -p .venv/bin/python -r ai/api/requirements.txt
+cp ai/api/.env.example ai/api/.env   # isi GEMINI_API_KEY (gratis di https://aistudio.google.com/apikey)
+cd ai/api && ../../.venv/bin/uvicorn main:app --reload --port 8000
 ```
 
-Dokumentasi interaktif (Swagger) ada di <http://localhost:8000/docs>, bisa langsung dicoba dari browser. Test: `cd api && ../.venv/bin/pytest -q`.
+Dokumentasi interaktif (Swagger) ada di <http://localhost:8000/docs>, bisa langsung dicoba dari browser. Test: `cd ai/api && ../../.venv/bin/pytest -q`.
 
-API tidak butuh TensorFlow: bobot model hasil notebook dijalankan dengan numpy (`api/inference.py`), dan test memastikan hasilnya sama dengan prediksi Keras di notebook. Server jadi ringan dan muat di hosting gratis.
+API tidak butuh TensorFlow: bobot model hasil notebook dijalankan dengan numpy (`ai/api/inference.py`), dan test memastikan hasilnya sama dengan prediksi Keras di notebook. Server jadi ringan dan muat di hosting gratis.
 
-## Menjalankan notebook (melatih ulang model)
+### Menjalankan notebook (melatih ulang model)
+
+<details>
+<summary>Langkah melatih ulang model (opsional, model hasil latih sudah ada di <code>public/model/</code>)</summary>
 
 TensorFlow butuh Python 3.10–3.12.
 
 ```bash
 uv venv -p 3.12 .venv            # atau: python3.12 -m venv .venv
-uv pip install -p .venv/bin/python -r ml/requirements.txt
+uv pip install -p .venv/bin/python -r ai/notebooks/requirements.txt
 ```
 
 Buka notebook, pilih kernel `.venv`, lalu **Run All**. Tiap notebook akan:
@@ -67,9 +161,45 @@ Buka notebook, pilih kernel `.venv`, lalu **Run All**. Tiap notebook akan:
 
 Setelah itu jalankan `node --test src/utils/` untuk memastikan fitur, tokenisasi, dan prediksi di JavaScript sama persis dengan di Python.
 
+</details>
+
+---
+
+## Testing
+
+```bash
+node --test src/utils/                          # parity JS vs Python: fitur, tokenisasi, prediksi TF.js, KPI
+cd ai/api && ../../.venv/bin/pytest -q && cd -  # REST API, inference numpy vs Keras, Smart Summary vs rekap tervalidasi
+npm run lint                                    # oxlint
+npm run build                                   # build produksi (target Vercel)
+```
+
+---
+
+## Data Science: analisis bisnis
+
+Dikerjakan tim Data Science (Muhamad Solihin, Firly Fahriza Rafi Wicaksono). Hasil pembersihan datanya menjadi dasar semua model AI di bawah.
+
+| Hasil | Lokasi | Isi |
+| :--- | :--- | :--- |
+| **Dataset bersih** | `data-science/dataset/` | `DataTransaksi22Bln.xlsx` (data asli pemilik) dibersihkan jadi `transaksi_bersih.csv` (4.431 transaksi), `agregat_harian.csv` (669 hari), dan `agregat_bulanan.csv` (22 bulan). Arti tiap kolom ada di `data_dictionary.csv`. |
+| **EDA** | `data-science/exploratory-data-analysis/analisis_transaksi_pumpkinutfood.ipynb` | Data gathering, assessing, cleaning & feature engineering, validasi terhadap rekap manual pemilik, lalu EDA untuk 4 pertanyaan bisnis |
+| **Dashboard analisis bisnis** | `data-science/dashboard-analisis-bisnis/` | Streamlit + Plotly: KPI, filter interaktif, 5 tab (tren keuangan, produk, channel & pembayaran, pengeluaran, ekspor data) |
+| **Dokumen analisis** | `data-science/dokumen-analysis/` | Laporan temuan dan rekomendasi bisnis (PDF) beserta versi Excel |
+
+Menjalankan dashboard:
+
+```bash
+cd data-science/dashboard-analisis-bisnis
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+---
+
 ## Model 1: Prediksi penjualan harian
 
-**Data:** `ml/dataset/transaksi_bersih.csv`, transaksi Januari 2025 s/d Oktober 2026. Baris *Pemasukan* dijumlahkan menjadi unit terjual per produk per hari, dan hari tanpa penjualan diisi 0.
+**Data:** `data-science/dataset/transaksi_bersih.csv` (hasil pembersihan tim Data Science), transaksi Januari 2025 s/d Oktober 2026. Baris *Pemasukan* dijumlahkan menjadi unit terjual per produk per hari, dan hari tanpa penjualan diisi 0.
 
 **Fitur:** penjualan kemarin, 7 dan 14 hari lalu, rata-rata 7 hari terakhir, hari dalam minggu, musim (bulan), dan produk. Semua fitur hanya melihat ke belakang.
 
@@ -106,11 +236,12 @@ Data uji: 2026-08-01 s/d 2026-10-31 (460 baris produk-hari). MAE dan RMSE dalam 
 Konfigurasi awal (64 neuron, dropout 0.2, lr 0.001) mendapat val loss -0.5947. Konfigurasi terbaik (128 neuron, dropout 0.2, lr 0.003) mendapat -0.6187, dan yang terburuk -0.5947.
 <!-- demand-results:end -->
 
-**Kenapa model ini dipilih:** keempat pembanding di tabel atas diukur dengan metrik yang sama (MAE, RMSE, Bias) di data uji yang sama. Model TensorFlow punya MAE dan RMSE paling kecil, jadi rata-rata salah tebaknya paling sedikit. Di antara 12 konfigurasi tuning, yang dipakai adalah yang loss validasinya paling rendah. Loss validasi dipakai (bukan MAE) karena memilih dengan MAE membuat model rata-rata menebak 18% terlalu rendah, padahal pemilik butuh perkiraan yang tidak kekurangan stok.
+> [!TIP]
+> **Kenapa model ini dipilih:** keempat pembanding di tabel atas diukur dengan metrik yang sama (MAE, RMSE, Bias) di data uji yang sama. Model TensorFlow punya MAE dan RMSE paling kecil, jadi rata-rata salah tebaknya paling sedikit. Di antara 12 konfigurasi tuning, yang dipakai adalah yang loss validasinya paling rendah. Loss validasi dipakai (bukan MAE) karena memilih dengan MAE membuat model rata-rata menebak 18% terlalu rendah, padahal pemilik butuh perkiraan yang tidak kekurangan stok.
 
 ## Model 2: Sentimen ulasan pelanggan
 
-**Data:** [SmSA](https://github.com/IndoNLP/indonlu/tree/master/dataset/smsa_doc-sentiment-prosa) dari benchmark IndoNLU (Prosa.ai), disimpan di `ml/dataset/smsa/`. Berisi 12.760 ulasan dan komentar berbahasa Indonesia, banyak tentang makanan dan tempat makan, dengan 3 kelas: positif, netral, negatif. Pembagian train/valid/test bawaan dataset dipakai apa adanya, setelah membuang duplikat dan teks latih yang juga muncul di data uji.
+**Data:** [SmSA](https://github.com/IndoNLP/indonlu/tree/master/dataset/smsa_doc-sentiment-prosa) dari benchmark IndoNLU (Prosa.ai), disimpan di `ai/dataset/smsa/`. Berisi 12.760 ulasan dan komentar berbahasa Indonesia, banyak tentang makanan dan tempat makan, dengan 3 kelas: positif, netral, negatif. Pembagian train/valid/test bawaan dataset dipakai apa adanya, setelah membuang duplikat dan teks latih yang juga muncul di data uji.
 
 **Keseimbangan kelas:** data latih timpang (positif jauh lebih banyak dari netral). Ditangani dengan **class weight**: semua data tetap dipakai, tetapi kesalahan di kelas kecil diberi bobot lebih besar. Oversampling tidak dipilih karena teks yang diulang membuat model mudah overfit, dan undersampling membuang ribuan data. Pengaruhnya diukur langsung dengan melatih tiap kombinasi tuning dengan dan tanpa class weight.
 
@@ -161,7 +292,8 @@ Terpilih: embedding 64, dropout 0.2, class weight tidak.
 Macro F1 **0.755**, akurasi 0.818. Baseline yang selalu menebak kelas terbanyak: macro F1 0.196.
 <!-- sentiment-results:end -->
 
-**Kenapa model ini dipilih:** dari 8 konfigurasi di tabel tuning, yang dipakai adalah yang macro F1 validasinya paling tinggi. Macro F1 dipakai karena kelas `neutral` kecil, dan akurasi biasa akan menutupi kesalahan di kelas itu.
+> [!TIP]
+> **Kenapa model ini dipilih:** dari 8 konfigurasi di tabel tuning, yang dipakai adalah yang macro F1 validasinya paling tinggi. Macro F1 dipakai karena kelas `neutral` kecil, dan akurasi biasa akan menutupi kesalahan di kelas itu.
 
 **Peningkatan kinerja: penggabungan kata negasi.** Model versi awal membaca "sangat bagus dan tidak jelek sama sekali" sebagai negatif (82%), karena "tidak" dan "jelek" masing-masing condong negatif. Setelah negasi digabung lalu model dilatih ulang dengan grid tuning yang sama:
 
@@ -172,26 +304,31 @@ Macro F1 **0.755**, akurasi 0.818. Baseline yang selalu menebak kelas terbanyak:
 | F1 neutral (uji) | 0.563 | 0.544 |
 | "sangat bagus dan tidak jelek sama sekali" | negatif 82% | **positif 83%** |
 
-Keterbatasan: negasi hanya menempel ke satu kata sesudahnya ("tidak terlalu manis" → `tidak_terlalu` + `manis`).
+> [!NOTE]
+> **Keterbatasan:** negasi hanya menempel ke satu kata sesudahnya ("tidak terlalu manis" → `tidak_terlalu` + `manis`).
 
-## Fitur Generative AI: Smart Summary
+## Fitur Generative AI: Smart Summary (Side Quest)
+
+> [!IMPORTANT]
+> Fitur pelengkap di luar model utama. Gemini hanya menulis teks; semua angka dihitung oleh kode tim.
 
 Kartu **Smart Summary Bulanan** di Dashboard: pemilik memilih bulan, lalu aplikasi mengirim transaksi bulan itu ke `POST /summary`.
 
-1. **Angka dihitung di server, bukan oleh LLM** (`compute_metrics` di `api/summary.py`): pemasukan, pengeluaran, laba, margin, pendapatan per produk dan channel, pengeluaran per kategori, dan porsi bahan baku. Hasilnya diuji terhadap rekap bulanan tervalidasi dari tim Data Science (`ml/dataset/agregat_bulanan.csv`): ke-22 bulan cocok persis.
+1. **Angka dihitung di server, bukan oleh LLM** (`compute_metrics` di `ai/api/summary.py`): pemasukan, pengeluaran, laba, margin, pendapatan per produk dan channel, pengeluaran per kategori, dan porsi bahan baku. Hasilnya diuji terhadap rekap bulanan tervalidasi dari tim Data Science (`data-science/dataset/agregat_bulanan.csv`): ke-22 bulan cocok persis.
 2. **Gemini hanya menuliskan ringkasannya.** Prompt terstruktur: system instruction (peran, aturan "pakai hanya angka dari data", gaya bahasa santai-sopan), satu contoh *few-shot*, lalu data JSON bulan itu. Format jawaban tetap: 1 kalimat laba, 3 temuan, 2 saran.
 3. **Aturan bisnis dari analisis tim DS:** porsi bahan baku di atas 46% ditandai dan wajib disebut Gemini.
 
-Kalau Gemini gagal (kunci belum diisi, kuota habis, lebih dari 20 detik), API mengembalikan kode error yang jelas **beserta angka bulan itu**, jadi kartu tetap menampilkan angkanya.
+> [!WARNING]
+> Kalau Gemini gagal (kunci belum diisi, kuota habis, lebih dari 20 detik), API mengembalikan kode error yang jelas **beserta angka bulan itu**, jadi kartu tetap menampilkan angkanya.
 
-Model Gemini diatur lewat `GEMINI_MODEL` (default `gemini-flash-lite-latest`). Isi juga `SUPABASE_URL` dan `SUPABASE_ANON_KEY` di `api/.env` (nilainya sama dengan `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` di `.env`) supaya `/summary` hanya bisa dipakai pengguna yang login.
+Model Gemini diatur lewat `GEMINI_MODEL` (default `gemini-flash-lite-latest`). Isi juga `SUPABASE_URL` dan `SUPABASE_ANON_KEY` di `ai/api/.env` (nilainya sama dengan `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` di `.env`) supaya `/summary` hanya bisa dipakai pengguna yang login.
 
 ## Sumber data dan pustaka
 
 | Item | Sumber |
 |---|---|
-| `ml/dataset/transaksi_bersih.csv`, `agregat_bulanan.csv`, `data_dictionary.csv` | Data transaksi asli pemilik Pumpkinut Food (`DataTransaksi22Bln.xlsx`, 1 Jan 2025 – 31 Okt 2026), dibersihkan dan divalidasi tim Data Science A26-CS100 (Muhamad Solihin, Firly Fahriza Rafi Wicaksono). Total bulanan cocok dengan rekap manual pemilik (selisih Rp0). |
-| `ml/dataset/smsa/` | SmSA, IndoNLU benchmark (Prosa.ai): <https://github.com/IndoNLP/indonlu> |
+| `data-science/dataset/` (`transaksi_bersih.csv`, `agregat_harian.csv`, `agregat_bulanan.csv`, `data_dictionary.csv`) | Data transaksi asli pemilik Pumpkinut Food (`DataTransaksi22Bln.xlsx`, 1 Jan 2025 – 31 Okt 2026), dibersihkan dan divalidasi tim Data Science A26-CS100 (Muhamad Solihin, Firly Fahriza Rafi Wicaksono). Total bulanan cocok dengan rekap manual pemilik (selisih Rp0). |
+| `ai/dataset/smsa/` | SmSA, IndoNLU benchmark (Prosa.ai): <https://github.com/IndoNLP/indonlu> |
 | Model | TensorFlow / tf-keras (pelatihan), TensorFlow.js (browser), scikit-learn (metrik, class weight), pandas, numpy, matplotlib |
 | API | FastAPI, uvicorn, Google Gemini API (<https://ai.google.dev/>) |
 | Web | React, Vite, Tailwind CSS, Supabase, lucide-react |
@@ -200,7 +337,7 @@ Model Gemini diatur lewat `GEMINI_MODEL` (default `gemini-flash-lite-latest`). I
 
 Kontrak lengkap (endpoint REST API, file model, format input/output, kode error) ada di [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md).
 
-- REST API (`api/`) memakai format error yang sama untuk semua endpoint: `{"error": {"code", "message"}}`. Body yang salah format → `INPUT_INVALID`; kegagalan Gemini → `GENAI_NOT_CONFIGURED`, `GENAI_QUOTA`, `GENAI_TIMEOUT`, atau `GENAI_FAILED`.
+- REST API (`ai/api/`) memakai format error yang sama untuk semua endpoint: `{"error": {"code", "message"}}`. Body yang salah format → `INPUT_INVALID`; kegagalan Gemini → `GENAI_NOT_CONFIGURED`, `GENAI_QUOTA`, `GENAI_TIMEOUT`, atau `GENAI_FAILED`.
 
 - Model dan TensorFlow.js baru diunduh saat bagian AI di dashboard dibuka, jadi halaman lain tidak ikut melambat.
 
@@ -209,3 +346,18 @@ Kontrak lengkap (endpoint REST API, file model, format input/output, kode error)
 - Kegagalan layanan AI punya kode error sendiri (`MODEL_TIMEOUT` setelah 20 detik, `MODEL_LOAD_FAILED`, `DATA_FETCH_FAILED`, `PREDICTION_FAILED`). Masing-masing tampil sebagai pesan yang bisa dipahami dan tombol "Coba lagi", bukan error teknis.
 
 - Ulasan yang sebagian besar katanya tidak dikenal model tetap dianalisis, tetapi diberi peringatan bahwa hasilnya kurang bisa dipercaya.
+
+---
+
+## Tim
+
+Dikembangkan dalam **Asah 2026, Tim A26-CS100**:
+
+<!-- TODO: lengkapi nama lengkap dan peran tiap anggota -->
+| Nama | Peran |
+| :--- | :--- |
+| Muhamad Solihin | Data Science |
+| Firly Fahriza Rafi Wicaksono | Data Science |
+| Alfareza Lail Ramadhan | AI Full Stack Engineer |
+| Ilham Wahyu Jatmiko | AI Full Stack Engineer |
+| Raychell Eka Nugroho | Next Gen-AI Engineer|

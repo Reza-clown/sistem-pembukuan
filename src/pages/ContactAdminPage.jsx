@@ -9,8 +9,7 @@ import {
   Send,
   User,
 } from 'lucide-react';
-import { translateErrorMessage } from '../lib/supabaseClient';
-import AuthLayout from '../components/AuthLayout';
+import AuthLayout from '../components/auth/AuthLayout';
 import InventoryModalShell from '../components/inventory/InventoryModalShell';
 import {
   prefersReducedMotion,
