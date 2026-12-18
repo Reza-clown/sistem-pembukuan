@@ -1,5 +1,15 @@
-import React, { useEffect } from 'react';
-import { Printer, Receipt, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Check,
+  Download,
+  ExternalLink,
+  Loader2,
+  MessageCircle,
+  Pencil,
+  Printer,
+  Receipt,
+  X,
+} from 'lucide-react';
 import { BrandLogoMark } from '../common/BrandLogo';
 import { OUTLET_CASHIER_SESSION } from '../../constants/transactionData';
 import { useOutletSettings } from '../../hooks/useOutletSettings';

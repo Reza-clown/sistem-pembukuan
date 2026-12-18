@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, ReceiptText, Wallet } from 'lucide-react';
+import { BookOpen, ReceiptText, TrendingUp, Wallet } from 'lucide-react';
 import KpiCard from '../ui/KpiCard';
 import { formatRupiah } from '../../utils/currency';
 
@@ -19,9 +19,18 @@ export default function TransactionSummaryCards({
   const isId = lang === 'ID';
   const activeCount = Number(kpis.activeCount ?? kpis.totalCount ?? 0) || 0;
   const incomeCount = Number(kpis.incomeCount ?? 0) || 0;
-  const expenseCount = Number(kpis.expenseCount ?? 0) || 0;
   const incomeTotal = Number(kpis.incomeTotal ?? kpis.totalIncome ?? 0) || 0;
-  const expenseTotal = Number(kpis.expenseTotal ?? kpis.totalExpense ?? 0) || 0;
+  const productProfit = Math.round(Number(kpis.productProfit ?? 0) || 0);
+  const hppTotal = Math.round(Number(kpis.hppTotal ?? 0) || 0);
+  const profitMarginPct =
+    kpis.productProfitMarginPct != null
+      ? Number(kpis.productProfitMarginPct) || 0
+      : incomeTotal > 0
+        ? Math.round((productProfit / incomeTotal) * 1000) / 10
+        : 0;
+  const formattedProfitMargin = isId
+    ? String(profitMarginPct).replace('.', ',')
+    : String(profitMarginPct);
   const avgIncome =
     kpis.avgIncome != null
       ? Math.round(Number(kpis.avgIncome) || 0)
@@ -35,7 +44,7 @@ export default function TransactionSummaryCards({
   return (
     <section
       aria-label={isId ? 'Ringkasan Transaksi' : 'Transaction Summary'}
-      className="grid grid-cols-1 gap-4 md:grid-cols-3"
+      className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
     >
       <KpiCard
         label={copy.kpiTotalTitle}
@@ -59,15 +68,50 @@ export default function TransactionSummaryCards({
       />
 
       <KpiCard
-        label={copy.kpiExpenseTitle || (isId ? 'Total Pengeluaran' : 'Total Expenses')}
-        icon={ReceiptText}
-        iconTone={expenseTotal > 0 ? 'negative' : 'muted'}
-        value={formatRupiah(expenseTotal)}
-        valueTone={expenseTotal > 0 ? 'negative' : 'default'}
+        label={copy.kpiProfitTitle || (isId ? 'Total Profit' : 'Total Profit')}
+        icon={TrendingUp}
+        iconTone={
+          productProfit > 0
+            ? 'positive'
+            : productProfit < 0
+              ? 'negative'
+              : 'muted'
+        }
+        value={formatRupiah(productProfit)}
+        valueTone={
+          productProfit > 0
+            ? 'positive'
+            : productProfit < 0
+              ? 'negative'
+              : 'default'
+        }
+        badgeText={
+          incomeTotal > 0 ? `${formattedProfitMargin}%` : undefined
+        }
+        badgeTone={
+          productProfit > 0
+            ? 'positive'
+            : productProfit < 0
+              ? 'negative'
+              : 'neutral'
+        }
         footerText={
           isId
-            ? `${formatNumber(expenseCount, lang)} transaksi • ${activePeriodText}`
-            : `${formatNumber(expenseCount, lang)} transactions • ${activePeriodText}`
+            ? `Modal ${formatRupiah(hppTotal)}`
+            : `Cost ${formatRupiah(hppTotal)}`
+        }
+      />
+
+      <KpiCard
+        label={copy.kpiExpenseTitle || (isId ? 'Total Pengeluaran' : 'Total Expenses')}
+        icon={ReceiptText}
+        iconTone={hppTotal > 0 ? 'negative' : 'muted'}
+        value={formatRupiah(hppTotal)}
+        valueTone={hppTotal > 0 ? 'negative' : 'default'}
+        footerText={
+          isId
+            ? `Harga modal • ${activePeriodText}`
+            : `Product cost • ${activePeriodText}`
         }
       />
     </section>

@@ -7,11 +7,6 @@ export default function TransactionTypeSelector({ value, onChange, copy }) {
       label: copy.incomeOptionTitle,
       activePillClass: 'bg-[var(--tx-primary)]',
     },
-    {
-      id: 'expense',
-      label: copy.expenseOptionTitle,
-      activePillClass: 'bg-[var(--app-danger-solid)]',
-    },
   ];
 
   const containerRef = useRef(null);
@@ -61,7 +56,7 @@ export default function TransactionTypeSelector({ value, onChange, copy }) {
     const observer = new ResizeObserver(measureActivePill);
     observer.observe(containerEl);
     return () => observer.disconnect();
-  }, [measureActivePill, copy.incomeOptionTitle, copy.expenseOptionTitle]);
+  }, [measureActivePill, copy.incomeOptionTitle]);
 
   const activeOption =
     options.find((opt) => opt.id === value) || options[0];
