@@ -11,17 +11,14 @@ import {
   X,
 } from 'lucide-react';
 import { BrandLogoMark } from '../common/BrandLogo';
-import { OUTLET_CASHIER_SESSION } from '../../constants/transactionData';
 import { useOutletSettings } from '../../hooks/useOutletSettings';
 import { supabase, translateErrorMessage } from '../../lib/supabaseClient';
 import {
   mapCustomerFromDb,
-  mapSellerFromDb,
   mapTransactionFromDb,
 } from '../../lib/supabaseMappers';
 import { DATA_SYNC_EVENT, dbState, emitDataSync } from '../../lib/workspaceSync';
 import { updateCustomer } from '../../services/customerService';
-import { updateSeller } from '../../services/sellerService';
 import { formatRupiah } from '../../utils/currency';
 import {
   exportReceiptAsPng,
@@ -44,11 +41,11 @@ function isSavedTransactionId(id) {
   );
 }
 
-function readCachedParty(partyType, partyId) {
-  if (!partyId) return null;
-  const list = partyType === 'seller' ? dbState.sellers : dbState.customers;
+function readCachedCustomer(customerId) {
+  if (!customerId) return null;
+  const list = dbState.customers;
   return Array.isArray(list)
-    ? list.find((item) => item?.id === partyId) || null
+    ? list.find((item) => item?.id === customerId) || null
     : null;
 }
 
@@ -56,7 +53,7 @@ export default function ReceiptPreview(props) {
   const rawReceipt = props.receiptData || props.transaction || null;
   if (!rawReceipt) return null;
 
-  const dialogKey = `${rawReceipt.id || 'draft'}-${rawReceipt.customerId || rawReceipt.sellerId || 'general'}`;
+  const dialogKey = `${rawReceipt.id || 'draft'}-${rawReceipt.customerId || 'general'}`;
   return <ReceiptPreviewDialog key={dialogKey} {...props} rawReceipt={rawReceipt} />;
 }
 
@@ -75,21 +72,16 @@ function ReceiptPreviewDialog({
     useOutletSettings({ autoFetch: true });
 
   const rawTxId = rawReceipt?.id || null;
-  const rawTxType = rawReceipt?.type || 'income';
-  const rawPartyType = rawTxType === 'expense' ? 'seller' : 'customer';
-  const rawPartyId =
-    rawPartyType === 'seller'
-      ? rawReceipt?.sellerId || null
-      : rawReceipt?.customerId || null;
+  const rawCustomerId = rawReceipt?.customerId || null;
 
   const [liveReceipt, setLiveReceipt] = useState(() => rawReceipt);
   const [liveParty, setLiveParty] = useState(() =>
-    readCachedParty(rawPartyType, rawPartyId),
+    readCachedCustomer(rawCustomerId),
   );
   const [isEditingPhone, setIsEditingPhone] = useState(false);
   const [phoneInput, setPhoneInput] = useState('');
   const [savePhoneToMaster, setSavePhoneToMaster] = useState(() =>
-    Boolean(rawPartyId),
+    Boolean(rawCustomerId),
   );
   const [waError, setWaError] = useState('');
   const [waStatusNote, setWaStatusNote] = useState('');
@@ -98,16 +90,29 @@ function ReceiptPreviewDialog({
   const [isSendingWa, setIsSendingWa] = useState(false);
 
   const phoneInputRef = useRef(null);
+  const receiptAreaRef = useRef(null);
   const hasAutoPrintedRef = useRef(false);
 
-  // Trigger browser print automatically when Pengaturan Toko "autoPrintOnSave" is enabled
+  // Trigger browser print only after receipt DOM is painted via double requestAnimationFrame
   useEffect(() => {
     if (!autoPrint || isDraft || hasAutoPrintedRef.current) return undefined;
-    hasAutoPrintedRef.current = true;
-    const timer = window.setTimeout(() => {
-      window.print();
-    }, 250);
-    return () => window.clearTimeout(timer);
+    let raf1 = 0;
+    let raf2 = 0;
+    raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        if (hasAutoPrintedRef.current || !receiptAreaRef.current) return;
+        hasAutoPrintedRef.current = true;
+        try {
+          window.print();
+        } catch (err) {
+          console.error('[Receipt AutoPrint]', err);
+        }
+      });
+    });
+    return () => {
+      if (raf1) window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+    };
   }, [autoPrint, isDraft]);
 
   // Body print class & Escape key handler while modal is open
@@ -125,42 +130,29 @@ function ReceiptPreviewDialog({
     };
   }, [onClose]);
 
-  // Fetch latest customer/seller phone, transaction, and store settings from Supabase
+  // Fetch latest customer phone, transaction, and store settings from Supabase
   useEffect(() => {
     let active = true;
 
-    const fetchFreshParty = async () => {
-      if (!supabase || !rawPartyId) return;
-      const table = rawPartyType === 'seller' ? 'sellers' : 'customers';
+    const fetchFreshCustomer = async () => {
+      if (!supabase || !rawCustomerId) return;
       const { data, error } = await supabase
-        .from(table)
+        .from('customers')
         .select('*')
-        .eq('id', rawPartyId)
+        .eq('id', rawCustomerId)
         .maybeSingle();
 
       if (!active || error || !data) return;
-      const mapped =
-        rawPartyType === 'seller'
-          ? mapSellerFromDb(data)
-          : mapCustomerFromDb(data);
+      const mapped = mapCustomerFromDb(data);
       if (!mapped) return;
 
       setLiveParty(mapped);
-      if (rawPartyType === 'seller') {
-        const list = Array.isArray(dbState.sellers) ? dbState.sellers : [];
-        const exists = list.some((s) => s.id === mapped.id);
-        dbState.sellers = exists
-          ? list.map((s) => (s.id === mapped.id ? mapped : s))
-          : [mapped, ...list];
-        emitDataSync('sellers');
-      } else {
-        const list = Array.isArray(dbState.customers) ? dbState.customers : [];
-        const exists = list.some((c) => c.id === mapped.id);
-        dbState.customers = exists
-          ? list.map((c) => (c.id === mapped.id ? mapped : c))
-          : [mapped, ...list];
-        emitDataSync('customers');
-      }
+      const list = Array.isArray(dbState.customers) ? dbState.customers : [];
+      const exists = list.some((c) => c.id === mapped.id);
+      dbState.customers = exists
+        ? list.map((c) => (c.id === mapped.id ? mapped : c))
+        : [mapped, ...list];
+      emitDataSync('customers');
     };
 
     const fetchFreshTransaction = async () => {
@@ -178,19 +170,14 @@ function ReceiptPreviewDialog({
       }
     };
 
-    void fetchFreshParty();
+    void fetchFreshCustomer();
     void fetchFreshTransaction();
 
     const handleWorkspaceSync = (event) => {
       if (!active) return;
       const scope = event?.detail?.scope;
-      if (
-        !scope ||
-        scope === 'all' ||
-        scope === 'customers' ||
-        scope === 'sellers'
-      ) {
-        const latest = readCachedParty(rawPartyType, rawPartyId);
+      if (!scope || scope === 'all' || scope === 'customers') {
+        const latest = readCachedCustomer(rawCustomerId);
         if (latest) {
           setLiveParty(latest);
         }
@@ -200,7 +187,7 @@ function ReceiptPreviewDialog({
 
     let channel = null;
     if (supabase) {
-      const channelName = `receipt-live-${rawPartyType}-${rawPartyId || 'general'}-${rawTxId || 'draft'}`;
+      const channelName = `receipt-live-customer-${rawCustomerId || 'general'}-${rawTxId || 'draft'}`;
       channel = supabase.channel(channelName).on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'store_settings' },
@@ -211,15 +198,14 @@ function ReceiptPreviewDialog({
         },
       );
 
-      if (rawPartyId) {
-        const partyTable = rawPartyType === 'seller' ? 'sellers' : 'customers';
+      if (rawCustomerId) {
         channel = channel.on(
           'postgres_changes',
           {
             event: '*',
             schema: 'public',
-            table: partyTable,
-            filter: `id=eq.${rawPartyId}`,
+            table: 'customers',
+            filter: `id=eq.${rawCustomerId}`,
           },
           (payload) => {
             if (!active) return;
@@ -228,10 +214,7 @@ function ReceiptPreviewDialog({
               return;
             }
             if (payload?.new) {
-              const mapped =
-                rawPartyType === 'seller'
-                  ? mapSellerFromDb(payload.new)
-                  : mapCustomerFromDb(payload.new);
+              const mapped = mapCustomerFromDb(payload.new);
               if (mapped) {
                 setLiveParty(mapped);
               }
@@ -269,7 +252,7 @@ function ReceiptPreviewDialog({
         supabase.removeChannel(channel);
       }
     };
-  }, [isDraft, rawTxId, rawPartyId, rawPartyType, refreshOutletSettings]);
+  }, [isDraft, rawTxId, rawCustomerId, refreshOutletSettings]);
 
   const effectiveSettings = liveOutletSettings || propOutletSettings;
   const effectiveReceipt = liveReceipt || rawReceipt;
@@ -303,7 +286,11 @@ function ReceiptPreviewDialog({
           : 'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]';
 
   const handlePrint = () => {
-    window.print();
+    try {
+      window.print();
+    } catch (err) {
+      console.error('[Receipt Print]', err);
+    }
   };
 
   const handleExportPng = async () => {
@@ -395,60 +382,34 @@ function ReceiptPreviewDialog({
 
     setIsSavingPhone(true);
     try {
-      if (model.isExpense) {
-        const currentSeller =
-          liveParty ||
-          (dbState.sellers || []).find((s) => s.id === model.partyId) ||
-          {};
-        const updated = await updateSeller(
-          model.partyId,
-          {
-            name: currentSeller.name || model.partyName,
-            phone: trimmedPhone,
-            email: currentSeller.email || '',
-            address: currentSeller.address || '',
-            notes: currentSeller.notes || '',
-            isActive: currentSeller.isActive !== false,
-          },
-          lang,
-        );
-        setLiveParty(updated);
-        setIsEditingPhone(false);
-        setWaStatusNote(
-          isId
-            ? 'Nomor WA tersimpan ke data seller.'
-            : 'WhatsApp number saved to seller.',
-        );
-      } else {
-        const currentCustomer =
-          liveParty ||
-          (dbState.customers || []).find((c) => c.id === model.partyId) ||
-          {};
-        const updated = await updateCustomer(
-          model.partyId,
-          {
-            name: currentCustomer.name || model.partyName,
-            phone: trimmedPhone,
-            email: currentCustomer.email || '',
-            customerType: currentCustomer.customerType || 'Reguler',
-            address: currentCustomer.address || '',
-            notes: currentCustomer.notes || '',
-            isActive: currentCustomer.isActive !== false,
-          },
-          lang,
-        );
-        setLiveParty(updated);
-        setIsEditingPhone(false);
-        setWaStatusNote(
-          isId
-            ? 'Nomor WA tersimpan ke data pelanggan.'
-            : 'WhatsApp number saved to customer.',
-        );
-      }
+      const currentCustomer =
+        liveParty ||
+        (dbState.customers || []).find((c) => c.id === model.partyId) ||
+        {};
+      const updated = await updateCustomer(
+        model.partyId,
+        {
+          name: currentCustomer.name || model.partyName,
+          phone: trimmedPhone,
+          email: currentCustomer.email || '',
+          customerType: currentCustomer.customerType || 'Reguler',
+          address: currentCustomer.address || '',
+          notes: currentCustomer.notes || '',
+          isActive: currentCustomer.isActive !== false,
+        },
+        lang,
+      );
+      setLiveParty(updated);
+      setIsEditingPhone(false);
+      setWaStatusNote(
+        isId
+          ? 'Nomor WA tersimpan ke data pelanggan.'
+          : 'WhatsApp number saved to customer.',
+      );
     } catch (err) {
       setWaError(
         translateErrorMessage(err, {
-          fallback: 'WA dibuka, namun gagal menyimpan nomor ke data.',
+          fallback: 'WA dibuka, namun gagal menyimpan nomor ke data pelanggan.',
           context: 'Receipt Save WA Phone',
         }),
       );
@@ -505,7 +466,7 @@ function ReceiptPreviewDialog({
         aria-hidden="true"
       />
 
-      <div className="receipt-modal-shell anim-modal-in relative z-10 w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-3xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-4 shadow-2xl sm:p-6">
+      <div className="receipt-modal-shell anim-modal-in relative z-10 w-full max-w-lg max-h-[92dvh] overflow-y-auto overscroll-contain rounded-3xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:p-6">
         {/* Modal Header */}
         <div className="no-print mb-4 flex items-center justify-between gap-3 border-b border-[var(--app-divider)] pb-3">
           <div className="flex items-center gap-2">
@@ -532,6 +493,7 @@ function ReceiptPreviewDialog({
 
         {/* Printable Thermal Receipt Area */}
         <div
+          ref={receiptAreaRef}
           data-paper-width={model.isNarrow58 ? '58mm' : '80mm'}
           className={`print-receipt-area mx-auto rounded-2xl border border-dashed border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4 text-[var(--app-text-primary)] sm:p-5 ${
             model.isNarrow58 ? 'max-w-[260px]' : 'max-w-[360px] w-full'
@@ -766,7 +728,7 @@ function ReceiptPreviewDialog({
         </div>
 
         {/* Realtime WhatsApp Target Bar */}
-        <div className="no-print mt-4 space-y-2">
+        <div className="no-print mt-4 shrink-0 space-y-2.5">
           {!showPhoneInputBar ? (
             <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--app-success-border)] bg-[var(--app-success-bg)] px-3.5 py-2.5 text-xs">
               <div className="flex min-w-0 items-center gap-2">
@@ -787,18 +749,18 @@ function ReceiptPreviewDialog({
               <button
                 type="button"
                 onClick={handleOpenEditPhone}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-[var(--app-primary-accent)] transition-colors hover:bg-[var(--app-card-bg)]"
+                className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold text-[var(--app-primary-accent)] transition-colors hover:bg-[var(--app-card-bg)]"
               >
                 <Pencil className="h-3 w-3" aria-hidden="true" />
                 <span>{isId ? 'Ubah' : 'Change'}</span>
               </button>
             </div>
           ) : (
-            <div className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3">
-              <div className="mb-2 flex items-center justify-between gap-2">
+            <div className="shrink-0 space-y-2.5 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-3.5 sm:p-4">
+              <div className="flex items-center justify-between gap-2">
                 <label
                   htmlFor="receipt-wa-phone-input"
-                  className="text-[11px] font-bold text-[var(--app-text-secondary)]"
+                  className="text-xs font-semibold text-[var(--app-text-primary)] sm:text-sm"
                 >
                   {isEditingPhone
                     ? isId
@@ -816,62 +778,76 @@ function ReceiptPreviewDialog({
                   <button
                     type="button"
                     onClick={handleCancelEditPhone}
-                    className="text-[11px] font-bold text-[var(--app-text-muted)] hover:text-[var(--app-text-primary)]"
+                    className="rounded-lg px-2 py-1 text-xs font-semibold text-[var(--app-text-muted)] transition-colors hover:bg-[var(--app-card-bg)] hover:text-[var(--app-text-primary)]"
                   >
                     {isId ? 'Batal' : 'Cancel'}
                   </button>
                 )}
               </div>
 
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <input
-                  ref={phoneInputRef}
-                  id="receipt-wa-phone-input"
-                  type="tel"
-                  inputMode="tel"
-                  maxLength={24}
-                  value={phoneInput}
-                  onChange={(e) => {
-                    setPhoneInput(e.target.value);
-                    if (waError) setWaError('');
-                  }}
-                  placeholder={
-                    isId
-                      ? 'No. WA tujuan (misal 0812...)'
-                      : 'Target WA no. (e.g. 0812...)'
-                  }
-                  className="h-9 w-full min-w-0 flex-1 rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3 text-xs font-semibold text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none tabular-nums"
-                />
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+                <div className="relative w-full shrink-0 sm:min-w-0 sm:flex-1">
+                  <input
+                    ref={phoneInputRef}
+                    id="receipt-wa-phone-input"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    maxLength={24}
+                    value={phoneInput}
+                    onChange={(e) => {
+                      setPhoneInput(e.target.value);
+                      if (waError) setWaError('');
+                    }}
+                    placeholder={
+                      isId
+                        ? 'No. WA tujuan (misal 0812...)'
+                        : 'Target WA no. (e.g. 0812...)'
+                    }
+                    className={`h-12 min-h-[44px] w-full shrink-0 rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-3.5 py-2.5 text-base font-semibold leading-normal text-[var(--app-text-primary)] placeholder:font-normal placeholder:text-[var(--app-text-muted)] transition-colors focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30 sm:h-11 sm:text-sm tabular-nums ${
+                      phoneInput ? 'pr-11' : ''
+                    }`}
+                  />
+                  {phoneInput && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPhoneInput('');
+                        if (waError) setWaError('');
+                        phoneInputRef.current?.focus();
+                      }}
+                      aria-label={isId ? 'Hapus nomor WA' : 'Clear WhatsApp number'}
+                      className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-[var(--app-text-muted)] transition-colors hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/30"
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+
                 <button
                   type="button"
                   onClick={handlePickContactInWa}
-                  className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 text-[11px] font-bold text-[var(--app-text-primary)] transition-colors hover:border-[var(--app-success-border)] hover:text-[var(--app-success-text)]"
+                  className="inline-flex h-12 min-h-[44px] w-full shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3.5 text-sm font-semibold text-[var(--app-text-primary)] transition-colors hover:border-[var(--app-success-border)] hover:text-[var(--app-success-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/30 sm:h-11 sm:w-auto sm:shrink-0 sm:px-4 sm:text-xs"
                 >
-                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  <ExternalLink className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
                   <span>{isId ? 'Pilih Kontak di WA' : 'Pick WA Contact'}</span>
                 </button>
               </div>
 
               {model.partyId && (
-                <label className="mt-2 flex cursor-pointer items-center gap-2 text-[11px] font-medium text-[var(--app-text-secondary)] select-none">
+                <label className="flex cursor-pointer items-center gap-2 pt-0.5 text-xs font-medium text-[var(--app-text-secondary)] select-none">
                   <input
                     type="checkbox"
                     checked={savePhoneToMaster}
                     onChange={(e) => setSavePhoneToMaster(e.target.checked)}
-                    className="h-3.5 w-3.5 rounded border-[var(--app-border)] accent-[var(--app-success-solid)]"
+                    className="h-4 w-4 rounded border-[var(--app-border)] accent-[var(--app-success-solid)]"
                   />
                   <span>
-                    {model.isExpense
-                      ? isId
-                        ? 'Simpan ke data seller'
-                        : 'Save to seller profile'
-                      : isId
-                        ? 'Simpan ke data pelanggan'
-                        : 'Save to customer profile'}
+                    {isId ? 'Simpan ke data pelanggan' : 'Save to customer profile'}
                   </span>
                   {isSavingPhone && (
                     <Loader2
-                      className="h-3 w-3 animate-spin text-[var(--app-text-muted)]"
+                      className="h-3.5 w-3.5 animate-spin text-[var(--app-text-muted)]"
                       aria-hidden="true"
                     />
                   )}

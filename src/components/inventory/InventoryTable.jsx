@@ -264,7 +264,7 @@ export default function InventoryTable({
                     {isId ? 'Stok' : 'Stock'}
                   </th>
                   <th scope="col" className="px-2 py-2.5 text-right">
-                    {isId ? 'Harga & Modal' : 'Price & Cost'}
+                    {isId ? 'Harga Jual & Beli' : 'Sell & Buy Price'}
                   </th>
                   <th scope="col" className="py-2.5 pl-2 pr-3 text-right">
                     {isId ? 'Aksi' : 'Actions'}
@@ -352,7 +352,7 @@ export default function InventoryTable({
                               {formatRupiah(row.sellingPriceValue, true)}
                             </p>
                             <p className="mt-0.5 text-[11px] font-medium text-[var(--app-text-secondary)] tabular-nums">
-                              {`${isId ? 'Modal' : 'Cost'} ${formatRupiah(row.costValue, true)} • ${formatDecimalPercent(row.marginPct, isId)}%`}
+                              {`${isId ? 'Beli' : 'Buy'} ${formatRupiah(row.costValue, true)} • ${formatDecimalPercent(row.marginPct, isId)}%`}
                             </p>
                           </div>
                         ) : (
@@ -476,7 +476,7 @@ export default function InventoryTable({
                             {formatRupiah(row.sellingPriceValue, true)}
                           </p>
                           <p className="text-[11px] font-medium text-[var(--app-text-secondary)] tabular-nums">
-                            {`${isId ? 'Modal' : 'Cost'} ${formatRupiah(row.costValue, true)} • ${formatDecimalPercent(row.marginPct, isId)}%`}
+                            {`${isId ? 'Beli' : 'Buy'} ${formatRupiah(row.costValue, true)} • ${formatDecimalPercent(row.marginPct, isId)}%`}
                           </p>
                         </>
                       ) : (

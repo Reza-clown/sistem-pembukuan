@@ -14,7 +14,6 @@ import {
   fetchFinancialOverview,
   getCachedFinancialOverview,
 } from '../../services/financialService';
-import { useSellers } from '../../hooks/useSellers';
 import { validateCustomDateRange } from '../../utils/financialValidation';
 import { getFinancialPeriodOptions } from '../../utils/profitLossCalculator';
 import { formatRupiah } from '../../utils/currency';
@@ -26,7 +25,7 @@ import InventoryModalShell from '../inventory/InventoryModalShell';
 const CATEGORY_TYPE_OPTIONS = [
   { id: 'all', labelId: 'Semua', labelEn: 'All' },
   { id: 'income', labelId: 'Pemasukan', labelEn: 'Income' },
-  { id: 'expense', labelId: 'Pengeluaran Seller', labelEn: 'Seller Expenses' },
+  { id: 'expense', labelId: 'Modal Produk', labelEn: 'Product Cost' },
 ];
 
 export default function FinancialExportModal({
@@ -178,11 +177,6 @@ export default function FinancialExportModal({
     return base?.periodCode || 'ALL';
   }, [periodOptions, period]);
 
-  const { sellers: registeredSellers } = useSellers({
-    enabled: true,
-    channelKey: 'export-modal-sellers',
-  });
-
   const previewAccounts = previewReport?.accounts;
   const availableAccounts = useMemo(() => {
     const list = Array.isArray(previewAccounts) ? previewAccounts : [];
@@ -193,32 +187,6 @@ export default function FinancialExportModal({
       if (categoryType === 'expense') return grp === 'expense';
       return true;
     });
-    if (categoryType === 'expense' && Array.isArray(registeredSellers)) {
-      const seenSellerIds = new Set(
-        filtered.map((acc) => acc.sellerId).filter(Boolean),
-      );
-      const seenNames = new Set(
-        filtered.map((acc) => String(acc.nameId || acc.categoryName || '').trim().toLowerCase()),
-      );
-      for (const seller of registeredSellers) {
-        if (!seller || seller.isActive === false) continue;
-        const lowerName = String(seller.name || '').trim().toLowerCase();
-        if (seenSellerIds.has(seller.id) || (lowerName && seenNames.has(lowerName))) {
-          continue;
-        }
-        filtered.push({
-          id: seller.id,
-          sellerId: seller.id,
-          categoryName: seller.name,
-          nameId: seller.name,
-          nameEn: seller.name,
-          accountType: 'expense',
-          categoryGroup: 'expense',
-          amount: 0,
-          frequencyCount: 0,
-        });
-      }
-    }
     filtered.sort((a, b) => {
       const aInc = (a.accountType || a.categoryGroup) === 'income';
       const bInc = (b.accountType || b.categoryGroup) === 'income';
@@ -227,7 +195,7 @@ export default function FinancialExportModal({
       return (Number(b.amount) || 0) - (Number(a.amount) || 0);
     });
     return filtered;
-  }, [previewAccounts, categoryType, registeredSellers]);
+  }, [previewAccounts, categoryType]);
 
   const effectiveAccountId =
     accountId !== 'all' && availableAccounts.some((acc) => acc.id === accountId)
@@ -237,14 +205,7 @@ export default function FinancialExportModal({
   const posDropdownOptions = useMemo(() => {
     const baseOption = {
       id: 'all',
-      label:
-        categoryType === 'expense'
-          ? isId
-            ? 'Semua Seller'
-            : 'All Sellers'
-          : isId
-            ? 'Semua Pos'
-            : 'All Accounts',
+      label: isId ? 'Semua Pos' : 'All Accounts',
     };
     const items = availableAccounts.map((acc) => ({
       id: acc.id,
@@ -253,7 +214,7 @@ export default function FinancialExportModal({
         : acc.nameEn || acc.categoryName,
     }));
     return [baseOption, ...items];
-  }, [availableAccounts, categoryType, isId]);
+  }, [availableAccounts, isId]);
 
   const inventorySummary = useMemo(() => {
     if (Array.isArray(liveProducts) && liveProducts.length > 0) {
@@ -339,7 +300,9 @@ export default function FinancialExportModal({
         ? isId
           ? selectedAcc.nameId || selectedAcc.categoryName
           : selectedAcc.nameEn || selectedAcc.categoryName
-        : `${intFmt.format(activePosCount)} seller`;
+        : isId
+          ? 'Modal Produk'
+          : 'Product Cost';
       summaryLine = `${prefix} \u2022 ${countText} \u2022 ${isId ? 'Pengeluaran' : 'Expenses'} ${formatRupiah(expenseTotal)}`;
     } else {
       summaryLine = `${countText} \u2022 ${isId ? 'Pendapatan' : 'Revenue'} ${formatRupiah(incomeTotal)} \u2022 ${isId ? 'Pengeluaran' : 'Expenses'} ${formatRupiah(expenseTotal)}`;
@@ -458,7 +421,7 @@ export default function FinancialExportModal({
             {isId ? 'Kategori' : 'Category'}
           </span>
 
-          {/* Tipe: Semua | Pemasukan | Pengeluaran Seller */}
+          {/* Tipe: Semua | Pemasukan | Modal Produk */}
           <div
             role="group"
             aria-label={isId ? 'Tipe kategori' : 'Category type'}
@@ -484,19 +447,13 @@ export default function FinancialExportModal({
             })}
           </div>
 
-          {/* Pos Keuangan / Filter Seller Dropdown */}
+          {/* Pos Keuangan Dropdown */}
           <div>
             <label
               htmlFor="export-account-btn"
               className="mb-1 block text-[11px] font-bold text-[var(--app-text-secondary)]"
             >
-              {categoryType === 'expense'
-                ? isId
-                  ? 'Filter Seller'
-                  : 'Filter Seller'
-                : isId
-                  ? 'Pos Keuangan'
-                  : 'Account'}
+              {isId ? 'Pos Keuangan' : 'Account'}
             </label>
             <FilterDropdown
               buttonId="export-account-btn"
@@ -504,15 +461,7 @@ export default function FinancialExportModal({
               onChange={setAccountId}
               options={posDropdownOptions}
               icon={Layers}
-              ariaLabel={
-                categoryType === 'expense'
-                  ? isId
-                    ? 'Pilih Seller'
-                    : 'Select Seller'
-                  : isId
-                    ? 'Pilih Pos Keuangan'
-                    : 'Select Account'
-              }
+              ariaLabel={isId ? 'Pilih Pos Keuangan' : 'Select Account'}
               lang={lang}
             />
           </div>

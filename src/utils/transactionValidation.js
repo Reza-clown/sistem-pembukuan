@@ -194,23 +194,13 @@ export function validateTransactionForm(
       : 'Transaction date is invalid or more than 24 hours in the future.';
   }
 
-  if (formData.type === 'expense') {
-    const hasSeller =
-      Boolean(formData.sellerId) || Boolean(String(formData.sellerName ?? '').trim());
-    if (!hasSeller) {
-      errors.sellerId = isId
-        ? 'Pilih seller terlebih dahulu sebelum menyimpan.'
-        : 'Please select a seller first.';
-    }
-  } else {
-    const categoryExists = categoriesForType.some(
-      (cat) => cat.id === formData.category,
-    );
-    if (!formData.category || !categoryExists) {
-      errors.category = isId
-        ? 'Pilih kategori transaksi yang sesuai jenis transaksi.'
-        : 'Select a valid category matching the transaction type.';
-    }
+  const categoryExists = categoriesForType.some(
+    (cat) => cat.id === formData.category,
+  );
+  if (!formData.category || !categoryExists) {
+    errors.category = isId
+      ? 'Pilih kategori transaksi yang sesuai jenis transaksi.'
+      : 'Select a valid category matching the transaction type.';
   }
 
   const trimmedDescription = String(formData.description ?? '').trim();

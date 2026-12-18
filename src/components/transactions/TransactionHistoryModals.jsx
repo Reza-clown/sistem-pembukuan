@@ -19,6 +19,11 @@ import {
   fetchCompletedTransactionExportPreview,
   getCategoriesForType,
 } from '../../services/transactionService';
+import { getProducts } from '../../services/productService';
+import {
+  buildProductLookup,
+  calculateTransactionProductProfit,
+} from '../../utils/inventoryCalculations';
 import { normalizeTransactionDiscount } from '../../lib/supabaseMappers';
 import {
   formatRupiah,
@@ -104,7 +109,6 @@ export function TransactionDetailModal({
   transaction,
   categoriesMap = {},
   customerMap = {},
-  sellerMap = {},
   permissions,
   onClose,
   onPrintReceipt,
@@ -124,6 +128,13 @@ export function TransactionDetailModal({
     subtotal,
     finalAmount,
   } = normalizeTransactionDiscount(transaction);
+  const profitCalc =
+    !isExpense && !isCancelled
+      ? calculateTransactionProductProfit(
+          transaction,
+          buildProductLookup(getProducts()),
+        )
+      : null;
   const detailDiscountLabel = discountLabel
     ? /^(diskon|discount|potongan)/i.test(discountLabel)
       ? discountLabel
@@ -135,8 +146,8 @@ export function TransactionDetailModal({
   const catObj = categoriesMap?.[transaction.category];
   const fallbackCategory = isExpense
     ? isId
-      ? 'Pengeluaran Seller'
-      : 'Seller Expenses'
+      ? 'Modal Produk'
+      : 'Product Cost'
     : isId
       ? 'Penjualan Produk'
       : 'Product Sales';
@@ -159,20 +170,11 @@ export function TransactionDetailModal({
           ? 'Tunai'
           : 'Cash';
 
-  const partyLabel = isExpense
-    ? isId
-      ? 'Seller'
-      : 'Seller'
-    : isId
-      ? 'Pelanggan'
-      : 'Customer';
-  const partyValue = isExpense
-    ? sellerMap?.[transaction.sellerId]?.name ||
-      String(transaction.sellerName || '').trim() ||
-      '-'
-    : customerMap?.[transaction.customerId]?.name ||
-      String(transaction.customerName || '').trim() ||
-      (isId ? 'Pelanggan Umum' : 'Walk-in');
+  const partyLabel = isId ? 'Pelanggan' : 'Customer';
+  const partyValue =
+    customerMap?.[transaction.customerId]?.name ||
+    String(transaction.customerName || '').trim() ||
+    (isId ? 'Pelanggan Umum' : 'Walk-in');
 
   const rawChannel = String(transaction.salesChannel || '').trim().toLowerCase();
   const channelDisplay =
@@ -283,6 +285,33 @@ export function TransactionDetailModal({
               </span>
             </div>
           </div>
+
+          {profitCalc && (
+            <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)]/90 px-3 py-2 text-xs tabular-nums">
+              <div>
+                <p className="text-[10px] font-semibold text-[var(--app-text-secondary)]">
+                  {isId ? 'Modal (Harga Beli)' : 'Cost (Buy Price)'}
+                </p>
+                <p className="mt-0.5 font-extrabold text-[var(--app-text-primary)]">
+                  {formatRupiah(profitCalc.costTotal)}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-[10px] font-semibold text-[var(--app-text-secondary)]">
+                  Profit
+                </p>
+                <p
+                  className={`mt-0.5 font-extrabold ${
+                    profitCalc.profit >= 0
+                      ? 'text-[var(--app-success-text)]'
+                      : 'text-[var(--app-danger-text)]'
+                  }`}
+                >
+                  {formatRupiah(profitCalc.profit)}
+                </p>
+              </div>
+            </div>
+          )}
 
           {!isExpense &&
             (discountAmount > 0 ||

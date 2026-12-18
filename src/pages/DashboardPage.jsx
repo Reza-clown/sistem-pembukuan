@@ -137,7 +137,7 @@ function buildSyncedDashboardTransactions(catalogProducts = getProducts()) {
         cashier: trx.cashierName || getActiveActorName(),
         channel:
           trx.type === 'expense'
-            ? `Pengeluaran (${trx.categoryBadgeId || 'Seller'})`
+            ? `Pengeluaran (${trx.categoryBadgeId || 'Modal Produk'})`
             : trx.channel || 'Kasir POS',
         product: linkedProduct,
       };
@@ -509,18 +509,7 @@ export default function DashboardPage({
           table: 'menu_items',
         },
         () => {
-          scheduleRealtimeAnalyticsRefresh(450);
-        },
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'sellers',
-        },
-        () => {
-          scheduleRealtimeAnalyticsRefresh(450);
+          scheduleRealtimeAnalyticsRefresh(300);
         },
       )
       .subscribe();
@@ -767,10 +756,6 @@ export default function DashboardPage({
     }
     if (menuId === 'customers') {
       navigate('/pelanggan');
-      return;
-    }
-    if (menuId === 'sellers') {
-      navigate('/seller');
       return;
     }
     if (menuId === 'reports') {

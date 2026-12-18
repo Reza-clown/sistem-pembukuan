@@ -97,8 +97,14 @@ export function calculateGrossMargin(sellingPrice, hpp) {
 
 export function resolveProductHpp(product) {
   if (!product) return 0;
+  const buyPrice = Number(product.buyPrice ?? product.buy_price);
+  if (Number.isFinite(buyPrice) && buyPrice > 0) {
+    return Math.round(buyPrice);
+  }
   return Math.max(0, Math.round(Number(product.hpp ?? product.costPrice) || 0));
 }
+
+export const resolveProductBuyPrice = resolveProductHpp;
 
 export function buildProductLookup(products = []) {
   const byId = new Map();
@@ -114,17 +120,30 @@ export function buildProductLookup(products = []) {
 
 export function calculateTransactionProductProfit(trx, productLookup = null) {
   if (!trx || trx.status === 'cancelled' || trx.status === 'draft' || trx.type === 'expense') {
-    return { profit: 0, hppTotal: 0, revenue: 0 };
+    return { profit: 0, costTotal: 0, hppTotal: 0, revenue: 0 };
   }
 
   const grossRevenue = Math.round(
-    Number(trx.total_amount ?? trx.finalAmount ?? trx.amount) || 0,
+    Number(trx.total_amount ?? trx.totalAmount ?? trx.finalAmount ?? trx.amount) || 0,
   );
   const taxAmount = Math.max(
     0,
     Math.round(Number(trx.tax_amount ?? trx.taxAmount) || 0),
   );
   const revenue = Math.max(0, grossRevenue - taxAmount);
+
+  // Prefer persisted cost_total snapshot when available (> 0)
+  const storedCostTotal = Math.round(
+    Number(trx.costTotal ?? trx.cost_total ?? 0) || 0,
+  );
+  if (storedCostTotal > 0) {
+    return {
+      profit: Math.round(revenue - storedCostTotal),
+      costTotal: storedCostTotal,
+      hppTotal: storedCostTotal,
+      revenue,
+    };
+  }
 
   const byId = productLookup?.byId;
   const byName = productLookup?.byName;
@@ -135,7 +154,7 @@ export function calculateTransactionProductProfit(trx, productLookup = null) {
     return null;
   };
 
-  let hppTotal = 0;
+  let costTotal = 0;
   const lines = Array.isArray(trx.menuItems)
     ? trx.menuItems
     : Array.isArray(trx.menu_items)
@@ -147,32 +166,53 @@ export function calculateTransactionProductProfit(trx, productLookup = null) {
       if (!line) continue;
       const qty = Math.max(0, Number(line.quantity ?? line.qty) || 0);
       if (qty <= 0) continue;
+      const snapshotCost = Math.max(
+        0,
+        Math.round(
+          Number(
+            line.buyPrice ??
+              line.buy_price ??
+              line.unitBuyPrice ??
+              line.unit_buy_price ??
+              line.costPrice ??
+              line.cost_price ??
+              line.hpp,
+          ) || 0,
+        ),
+      );
       const matched = findProduct(
         line.productId ?? line.product_id,
         line.productName ?? line.product_name ?? line.name,
       );
-      const catalogHpp = matched ? resolveProductHpp(matched) : 0;
-      const snapshotHpp = Math.max(
-        0,
-        Math.round(Number(line.costPrice ?? line.cost_price ?? line.hpp) || 0),
-      );
-      const unitHpp = catalogHpp > 0 ? catalogHpp : snapshotHpp;
-      hppTotal += Math.round(unitHpp * qty);
+      const catalogCost = matched ? resolveProductHpp(matched) : 0;
+      const unitCost = snapshotCost > 0 ? snapshotCost : catalogCost;
+      costTotal += Math.round(unitCost * qty);
     }
   } else {
+    const unitBuySnapshot = Math.max(
+      0,
+      Math.round(Number(trx.unitBuyPrice ?? trx.unit_buy_price) || 0),
+    );
     const matched = findProduct(
       trx.menuItemId ?? trx.menu_item_id,
       trx.productName ?? trx.product_name,
     );
-    const qty = Math.max(0, Number(trx.qty ?? (matched ? 1 : 0)) || 0);
-    if (matched && qty > 0) {
-      hppTotal += Math.round(resolveProductHpp(matched) * qty);
+    const qty = Math.max(1, Number(trx.qty) || 1);
+    const unitCost =
+      unitBuySnapshot > 0
+        ? unitBuySnapshot
+        : matched
+          ? resolveProductHpp(matched)
+          : 0;
+    if (unitCost > 0) {
+      costTotal += Math.round(unitCost * qty);
     }
   }
 
   return {
-    profit: Math.round(revenue - hppTotal),
-    hppTotal,
+    profit: Math.round(revenue - costTotal),
+    costTotal,
+    hppTotal: costTotal,
     revenue,
   };
 }

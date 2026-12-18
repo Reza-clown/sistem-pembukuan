@@ -505,6 +505,7 @@ alter table public.menu_items
   drop column if exists catalog_icon,
   drop column if exists icon_key,
   add column if not exists category text,
+  add column if not exists buy_price numeric not null default 0,
   add column if not exists hpp bigint not null default 0,
   add column if not exists stock integer not null default 0,
   add column if not exists stock_qty integer,
@@ -512,6 +513,17 @@ alter table public.menu_items
   add column if not exists unit text not null default 'pcs',
   add column if not exists track_stock boolean not null default true,
   add column if not exists image_url text;
+
+-- Sinkronkan data buy_price yang sudah ada dari hpp secara idempoten (tanpa kehilangan data)
+update public.menu_items
+set buy_price = coalesce(hpp, 0)
+where coalesce(buy_price, 0) = 0
+  and coalesce(hpp, 0) > 0;
+
+update public.menu_items
+set hpp = round(coalesce(buy_price, 0))::bigint
+where coalesce(hpp, 0) = 0
+  and coalesce(buy_price, 0) > 0;
 
 create or replace function public.sync_menu_item_stock_fields()
 returns trigger
@@ -521,6 +533,8 @@ begin
   if tg_op = 'INSERT' then
     new.stock := greatest(0, coalesce(new.stock, new.stock_qty, 0));
     new.stock_qty := new.stock;
+    new.buy_price := greatest(0, coalesce(nullif(new.buy_price, 0), new.hpp, 0));
+    new.hpp := round(new.buy_price)::bigint;
   else
     if new.stock is distinct from old.stock then
       new.stock := greatest(0, coalesce(new.stock, 0));
@@ -530,6 +544,17 @@ begin
     else
       new.stock := greatest(0, coalesce(new.stock, new.stock_qty, 0));
       new.stock_qty := new.stock;
+    end if;
+
+    if new.buy_price is distinct from old.buy_price then
+      new.buy_price := greatest(0, coalesce(new.buy_price, 0));
+      new.hpp := round(new.buy_price)::bigint;
+    elsif new.hpp is distinct from old.hpp then
+      new.hpp := greatest(0, coalesce(new.hpp, 0));
+      new.buy_price := new.hpp;
+    else
+      new.buy_price := greatest(0, coalesce(nullif(new.buy_price, 0), new.hpp, 0));
+      new.hpp := round(new.buy_price)::bigint;
     end if;
   end if;
 
@@ -547,6 +572,7 @@ create trigger trg_menu_items_sync_stock
 
 create index if not exists idx_menu_items_active on public.menu_items(is_active);
 create unique index if not exists idx_menu_items_name_unique on public.menu_items(name);
+create index if not exists idx_menu_items_name_lower on public.menu_items (lower(trim(name)));
 
 drop trigger if exists trg_menu_items_updated_at on public.menu_items;
 create trigger trg_menu_items_updated_at
@@ -774,6 +800,46 @@ $$;
 
 revoke execute on function public.adjust_menu_stock(text, integer, text, text, text, text, boolean, integer, integer) from PUBLIC;
 grant execute on function public.adjust_menu_stock(text, integer, text, text, text, text, boolean, integer, integer) to authenticated;
+
+-- RPC ringkas SECURITY DEFINER untuk pemotongan stok saat checkout kasir (aman untuk Owner & Kasir tanpa 42501 RLS error)
+create or replace function public.deduct_menu_stock(
+  p_menu_id text,
+  p_qty integer,
+  p_ref text default null,
+  p_actor text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_qty integer := greatest(0, coalesce(p_qty, 0));
+  v_reason text := case
+    when nullif(trim(coalesce(p_ref, '')), '') is not null then 'Penjualan #' || trim(p_ref)
+    else 'Penjualan POS'
+  end;
+begin
+  if v_qty <= 0 then
+    return jsonb_build_object('skipped', true);
+  end if;
+
+  return public.adjust_menu_stock(
+    p_menu_id,
+    -v_qty,
+    v_reason,
+    p_ref,
+    'sale_out',
+    coalesce(nullif(trim(p_actor), ''), 'Kasir'),
+    false,
+    null,
+    v_qty
+  );
+end;
+$$;
+
+revoke execute on function public.deduct_menu_stock(text, integer, text, text) from PUBLIC;
+grant execute on function public.deduct_menu_stock(text, integer, text, text) to authenticated;
 
 -- RPC Atomik penyesuaian stok bahan baku & kemasan (inventory_items)
 create or replace function public.adjust_inventory_stock(
@@ -1054,6 +1120,9 @@ alter table public.transactions
   add column if not exists product_name text,
   add column if not exists qty integer,
   add column if not exists unit_price numeric,
+  add column if not exists unit_buy_price numeric not null default 0,
+  add column if not exists cost_total numeric not null default 0,
+  add column if not exists profit numeric not null default 0,
   add column if not exists discount_amount numeric not null default 0,
   add column if not exists discount_label text,
   add column if not exists channel text,
@@ -1064,8 +1133,6 @@ alter table public.transactions
   add column if not exists transaction_code text,
   add column if not exists invoice_number text,
   add column if not exists customer_id uuid references public.customers(id) on delete set null,
-  add column if not exists seller_id uuid references public.sellers(id) on delete set null,
-  add column if not exists seller_name text,
   add column if not exists subtotal numeric not null default 0,
   add column if not exists subtotal_amount numeric not null default 0,
   add column if not exists tax_rate numeric not null default 0,
@@ -1086,27 +1153,89 @@ set payment_method = case
   when lower(trim(coalesce(payment_method, ''))) in ('cash', 'tunai', 'tunai (laci kasir)') then 'Tunai'
   else 'Transfer'
 end
-where lower(trim(coalesce(payment_method, ''))) not in ('qris', 'cash', 'tunai', 'transfer');
-
-update public.transactions
-set channel = 'WhatsApp'
-where channel is not null
-  and channel not in ('Toko Fisik', 'WhatsApp');
-
-update public.transactions
-set sales_channel = 'WhatsApp'
-where sales_channel is not null
-  and sales_channel not in ('Toko Fisik', 'WhatsApp');
+where lower(trim(coalesce(payment_method, ''))) not in ('qris', 'cash', 'tunai', 'tunai (laci kasir)', 'transfer', 'transfer bank', 'non_cash', 'debit', 'e-wallet');
 
 alter table public.transactions
   alter column payment_status set default 'Lunas',
   add constraint transactions_payment_method_check
-    check (lower(trim(coalesce(payment_method, ''))) in ('qris', 'cash', 'tunai', 'transfer'));
+    check (lower(trim(coalesce(payment_method, ''))) in ('qris', 'cash', 'tunai', 'tunai (laci kasir)', 'transfer', 'transfer bank', 'non_cash', 'debit', 'e-wallet'));
 
 alter table public.transactions
   drop constraint if exists transactions_channel_check,
   add constraint transactions_channel_check
-    check (channel is null or channel in ('Toko Fisik', 'WhatsApp'));
+    check (channel is null or channel in ('Toko Fisik', 'WhatsApp', 'Online', 'GrabFood', 'GoFood', 'ShopeeFood', 'Kasir POS', 'Lainnya'));
+
+-- Backfill idempoten unit_buy_price, cost_total, dan profit untuk transaksi penjualan historis
+with matched_sales as (
+  select
+    t.id as trx_id,
+    greatest(coalesce(t.qty, 1), 1)::numeric as eff_qty,
+    coalesce(nullif(t.total_amount, 0), t.amount, 0)::numeric as gross_rev,
+    coalesce(t.tax_amount, 0)::numeric as tax_amt,
+    coalesce(
+      nullif((
+        select sum(
+          greatest(coalesce((elem->>'quantity')::numeric, (elem->>'qty')::numeric, 1), 1)
+          * coalesce(
+              nullif((elem->>'buyPrice')::numeric, 0),
+              nullif((elem->>'costPrice')::numeric, 0),
+              nullif((elem->>'hpp')::numeric, 0),
+              nullif(mi2.buy_price, 0),
+              mi2.hpp,
+              0
+            )
+        )
+        from jsonb_array_elements(coalesce(t.menu_items, '[]'::jsonb)) as elem
+        left join public.menu_items mi2
+          on mi2.id = coalesce(elem->>'productId', elem->>'product_id')
+          or lower(trim(mi2.name)) = lower(trim(coalesce(elem->>'productName', elem->>'product_name', elem->>'name', '')))
+      ), 0),
+      coalesce(nullif(m.buy_price, 0), m.hpp, 0)::numeric * greatest(coalesce(t.qty, 1), 1)::numeric
+    ) as calc_cost_total
+  from public.transactions t
+  left join lateral (
+    select mi.buy_price, mi.hpp
+    from public.menu_items mi
+    where (t.menu_item_id is not null and mi.id = t.menu_item_id)
+       or (
+         nullif(trim(coalesce(t.product_name, '')), '') is not null
+         and lower(trim(mi.name)) = lower(trim(t.product_name))
+       )
+       or (
+         nullif(trim(coalesce(t.category, '')), '') is not null
+         and (
+           lower(trim(mi.category)) = lower(trim(t.category))
+           or lower(trim(t.category)) = 'penjualan ' || lower(trim(mi.name))
+         )
+       )
+       or (
+         nullif(trim(coalesce(t.description, '')), '') is not null
+         and lower(t.description) like '%' || lower(trim(mi.name)) || '%'
+       )
+    order by
+      case
+        when t.menu_item_id is not null and mi.id = t.menu_item_id then 1
+        when nullif(trim(coalesce(t.product_name, '')), '') is not null and lower(trim(mi.name)) = lower(trim(t.product_name)) then 2
+        when nullif(trim(coalesce(t.category, '')), '') is not null and lower(trim(mi.category)) = lower(trim(t.category)) then 3
+        else 4
+      end asc,
+      length(mi.name) desc
+    limit 1
+  ) m on true
+  where t.type = 'income'
+    and coalesce(t.cost_total, 0) = 0
+)
+update public.transactions t
+set
+  unit_buy_price = case
+    when ms.eff_qty > 0 then round(ms.calc_cost_total / ms.eff_qty)
+    else 0
+  end,
+  cost_total = round(ms.calc_cost_total),
+  profit = round(greatest(0, ms.gross_rev - ms.tax_amt) - ms.calc_cost_total)
+from matched_sales ms
+where t.id = ms.trx_id
+  and ms.calc_cost_total > 0;
 
 create index if not exists idx_transactions_date on public.transactions(transaction_date desc);
 create index if not exists idx_transactions_date_type on public.transactions(transaction_date, type);
@@ -1247,35 +1376,49 @@ create trigger trg_transactions_updated_at
 create or replace view public.monthly_finance_summary
 with (security_invoker = true)
 as
+with base as (
+  select
+    t.periode,
+    t.tahun,
+    t.bulan,
+    coalesce(nullif(t.total_amount, 0), t.amount, 0)::numeric as rev_amt,
+    case
+      when coalesce(t.cost_total, 0) > 0 then t.cost_total::numeric
+      when coalesce(t.unit_buy_price, 0) > 0 then (t.unit_buy_price * greatest(coalesce(t.qty, 1), 1))::numeric
+      else (coalesce(nullif(m.buy_price, 0), m.hpp, 0) * greatest(coalesce(t.qty, 1), 1))::numeric
+    end as cost_amt
+  from public.transactions t
+  left join lateral (
+    select mi.buy_price, mi.hpp
+    from public.menu_items mi
+    where (t.menu_item_id is not null and mi.id = t.menu_item_id)
+       or (t.menu_item_id is null and nullif(trim(coalesce(t.product_name, '')), '') is not null and lower(trim(mi.name)) = lower(trim(t.product_name)))
+    limit 1
+  ) m on coalesce(t.cost_total, 0) <= 0
+  where t.periode is not null
+    and t.type = 'income'
+    and t.status = 'completed'
+    and coalesce(t.is_demo_seed, false) = false
+)
 select
   periode,
   tahun,
   bulan,
   to_char(to_date(periode || '-01', 'YYYY-MM-DD'), 'Mon YYYY') as bulan_label,
-  coalesce(sum(case when type = 'income' and status <> 'cancelled' then coalesce(total_amount, amount, 0) else 0 end), 0)::numeric as total_pemasukan,
-  coalesce(sum(case when type = 'expense' and status <> 'cancelled' then coalesce(total_amount, amount, 0) else 0 end), 0)::numeric as total_pengeluaran,
-  (
-    coalesce(sum(case when type = 'income' and status <> 'cancelled' then coalesce(total_amount, amount, 0) else 0 end), 0)
-    - coalesce(sum(case when type = 'expense' and status <> 'cancelled' then coalesce(total_amount, amount, 0) else 0 end), 0)
-  )::numeric as laba_rugi,
+  coalesce(sum(rev_amt), 0)::numeric as total_pemasukan,
+  coalesce(sum(cost_amt), 0)::numeric as total_pengeluaran,
+  (coalesce(sum(rev_amt), 0) - coalesce(sum(cost_amt), 0))::numeric as laba_rugi,
   coalesce(
     round(
-      (
-        (
-          coalesce(sum(case when type = 'income' and status <> 'cancelled' then coalesce(total_amount, amount, 0) else 0 end), 0)
-          - coalesce(sum(case when type = 'expense' and status <> 'cancelled' then coalesce(total_amount, amount, 0) else 0 end), 0)
-        )::numeric
-        / nullif(sum(case when type = 'income' and status <> 'cancelled' then coalesce(total_amount, amount, 0) else 0 end), 0)::numeric
-      ) * 100,
-      2
+      ((coalesce(sum(rev_amt), 0) - coalesce(sum(cost_amt), 0)) / nullif(sum(rev_amt), 0)) * 100,
+      1
     ),
     0
   ) as profit_margin_persen,
-  count(*) filter (where type = 'income' and status <> 'cancelled')::integer as jumlah_transaksi_penjualan,
-  count(*) filter (where type = 'expense' and status <> 'cancelled')::integer as jumlah_transaksi_pengeluaran,
-  count(*) filter (where status <> 'cancelled')::integer as total_transaksi
-from public.transactions
-where periode is not null
+  count(*)::integer as jumlah_transaksi_penjualan,
+  0::integer as jumlah_transaksi_pengeluaran,
+  count(*)::integer as total_transaksi
+from base
 group by periode, tahun, bulan
 order by periode asc;
 
@@ -1295,13 +1438,28 @@ set search_path = ''
 as $$
   select
     count(*)::bigint as total_rows,
-    coalesce(sum(case when type = 'income' and status <> 'cancelled' then coalesce(total_amount, amount, 0) else 0 end), 0)::numeric as total_income,
-    coalesce(sum(case when type = 'expense' and status <> 'cancelled' then coalesce(total_amount, amount, 0) else 0 end), 0)::numeric as total_expense,
-    count(*) filter (where type = 'income' and status <> 'cancelled')::bigint as income_count,
-    count(*) filter (where type = 'expense' and status <> 'cancelled')::bigint as expense_count,
-    count(*) filter (where upper(trim(coalesce(payment_method, ''))) = 'QRIS')::bigint as qris_count
-  from public.transactions
-  where p_year is null or tahun = p_year;
+    coalesce(sum(case when t.type = 'income' and t.status = 'completed' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0)::numeric as total_income,
+    coalesce(sum(case when t.type = 'income' and t.status = 'completed' then
+      case
+        when coalesce(t.cost_total, 0) > 0 then t.cost_total
+        when coalesce(t.unit_buy_price, 0) > 0 then t.unit_buy_price * greatest(coalesce(t.qty, 1), 1)
+        else coalesce(nullif(m.buy_price, 0), m.hpp, 0) * greatest(coalesce(t.qty, 1), 1)
+      end
+    else 0 end), 0)::numeric as total_expense,
+    count(*) filter (where t.type = 'income' and t.status = 'completed')::bigint as income_count,
+    0::bigint as expense_count,
+    count(*) filter (where t.type = 'income' and t.status = 'completed' and upper(trim(coalesce(t.payment_method, ''))) = 'QRIS')::bigint as qris_count
+  from public.transactions t
+  left join lateral (
+    select mi.buy_price, mi.hpp
+    from public.menu_items mi
+    where (t.menu_item_id is not null and mi.id = t.menu_item_id)
+       or (t.menu_item_id is null and nullif(trim(coalesce(t.product_name, '')), '') is not null and lower(trim(mi.name)) = lower(trim(t.product_name)))
+    limit 1
+  ) m on coalesce(t.cost_total, 0) <= 0
+  where coalesce(t.is_demo_seed, false) = false
+    and t.type = 'income'
+    and (p_year is null or t.tahun = p_year);
 $$;
 
 revoke execute on function public.get_transactions_overview(integer) from PUBLIC;
@@ -1432,15 +1590,21 @@ begin
   v_prev_start_ts := case when v_prev_start is not null then (v_prev_start::timestamp at time zone 'Asia/Jakarta') else null end;
   v_prev_end_ts := case when v_prev_end is not null then ((v_prev_end + 1)::timestamp at time zone 'Asia/Jakarta') else null end;
 
-  -- Agregasi KPI periode terpilih (memakai index idx_transactions_date_type)
+  -- Agregasi KPI periode terpilih (Pendapatan = penjualan aktif, Pengeluaran = harga beli produk terjual, abaikan Pengeluaran Seller)
   select
-    coalesce(sum(case when t.type = 'income' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
-    coalesce(sum(case when t.type = 'expense' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
-    count(*) filter (where t.type = 'income'),
-    count(*) filter (where t.type = 'expense'),
-    count(*) filter (where t.type = 'income' and t.status = 'pending'),
+    coalesce(sum(coalesce(nullif(t.total_amount, 0), t.amount, 0)), 0),
+    coalesce(sum(
+      case
+        when coalesce(t.cost_total, 0) > 0 then t.cost_total
+        when coalesce(t.unit_buy_price, 0) > 0 then t.unit_buy_price * greatest(coalesce(t.qty, 1), 1)
+        else coalesce(nullif(m.buy_price, 0), m.hpp, 0) * greatest(coalesce(t.qty, 1), 1)
+      end
+    ), 0),
     count(*),
-    coalesce(sum(case when t.type = 'income' then coalesce(nullif(t.qty, 0), 1) else 0 end), 0)
+    0::bigint,
+    0::bigint,
+    count(*),
+    coalesce(sum(greatest(coalesce(t.qty, 1), 1)), 0)
   into
     v_total_income,
     v_total_expense,
@@ -1450,14 +1614,22 @@ begin
     v_total_trx_count,
     v_total_units_sold
   from public.transactions t
+  left join lateral (
+    select mi.buy_price, mi.hpp
+    from public.menu_items mi
+    where (t.menu_item_id is not null and mi.id = t.menu_item_id)
+       or (t.menu_item_id is null and nullif(trim(coalesce(t.product_name, '')), '') is not null and lower(trim(mi.name)) = lower(trim(t.product_name)))
+    limit 1
+  ) m on coalesce(t.cost_total, 0) <= 0
   where t.status = 'completed'
+    and t.type = 'income'
     and coalesce(t.is_demo_seed, false) = false
     and (v_kpi_start_ts is null or t.transaction_date >= v_kpi_start_ts)
     and (v_kpi_end_ts is null or t.transaction_date < v_kpi_end_ts);
 
   v_net_profit := v_total_income - v_total_expense;
   v_margin_percent := case
-    when v_total_income > 0 then round((v_net_profit / v_total_income) * 100, 2)
+    when v_total_income > 0 then round((v_net_profit / v_total_income) * 100, 1)
     else 0
   end;
   v_aov := case
@@ -1468,9 +1640,15 @@ begin
   -- Agregasi pembanding periode sebelumnya (jika ada)
   if v_prev_start_ts is not null and v_prev_end_ts is not null then
     select
-      coalesce(sum(case when t.type = 'income' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
-      coalesce(sum(case when t.type = 'expense' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
-      count(*) filter (where t.type = 'income'),
+      coalesce(sum(coalesce(nullif(t.total_amount, 0), t.amount, 0)), 0),
+      coalesce(sum(
+        case
+          when coalesce(t.cost_total, 0) > 0 then t.cost_total
+          when coalesce(t.unit_buy_price, 0) > 0 then t.unit_buy_price * greatest(coalesce(t.qty, 1), 1)
+          else coalesce(nullif(m.buy_price, 0), m.hpp, 0) * greatest(coalesce(t.qty, 1), 1)
+        end
+      ), 0),
+      count(*),
       count(*)
     into
       v_prev_income,
@@ -1478,7 +1656,15 @@ begin
       v_prev_income_count,
       v_prev_total_count
     from public.transactions t
+    left join lateral (
+      select mi.buy_price, mi.hpp
+      from public.menu_items mi
+      where (t.menu_item_id is not null and mi.id = t.menu_item_id)
+         or (t.menu_item_id is null and nullif(trim(coalesce(t.product_name, '')), '') is not null and lower(trim(mi.name)) = lower(trim(t.product_name)))
+      limit 1
+    ) m on coalesce(t.cost_total, 0) <= 0
     where t.status = 'completed'
+      and t.type = 'income'
       and coalesce(t.is_demo_seed, false) = false
       and t.transaction_date >= v_prev_start_ts
       and t.transaction_date < v_prev_end_ts;
@@ -1550,10 +1736,24 @@ begin
     agg as (
       select
         to_char((t.transaction_date at time zone 'Asia/Jakarta')::date, 'YYYY-MM') as period_key,
-        coalesce(sum(case when t.type = 'income' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0) as income,
-        coalesce(sum(case when t.type = 'expense' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0) as expense
+        coalesce(sum(coalesce(nullif(t.total_amount, 0), t.amount, 0)), 0) as income,
+        coalesce(sum(
+          case
+            when coalesce(t.cost_total, 0) > 0 then t.cost_total
+            when coalesce(t.unit_buy_price, 0) > 0 then t.unit_buy_price * greatest(coalesce(t.qty, 1), 1)
+            else coalesce(nullif(m.buy_price, 0), m.hpp, 0) * greatest(coalesce(t.qty, 1), 1)
+          end
+        ), 0) as expense
       from public.transactions t
+      left join lateral (
+        select mi.buy_price, mi.hpp
+        from public.menu_items mi
+        where (t.menu_item_id is not null and mi.id = t.menu_item_id)
+           or (t.menu_item_id is null and nullif(trim(coalesce(t.product_name, '')), '') is not null and lower(trim(mi.name)) = lower(trim(t.product_name)))
+        limit 1
+      ) m on coalesce(t.cost_total, 0) <= 0
       where t.status = 'completed'
+        and t.type = 'income'
         and coalesce(t.is_demo_seed, false) = false
         and t.transaction_date >= v_chart_start_ts
         and t.transaction_date < v_chart_end_ts
@@ -1600,10 +1800,24 @@ begin
     agg as (
       select
         to_char((t.transaction_date at time zone 'Asia/Jakarta')::date, 'YYYY-MM') as period_key,
-        coalesce(sum(case when t.type = 'income' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0) as income,
-        coalesce(sum(case when t.type = 'expense' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0) as expense
+        coalesce(sum(coalesce(nullif(t.total_amount, 0), t.amount, 0)), 0) as income,
+        coalesce(sum(
+          case
+            when coalesce(t.cost_total, 0) > 0 then t.cost_total
+            when coalesce(t.unit_buy_price, 0) > 0 then t.unit_buy_price * greatest(coalesce(t.qty, 1), 1)
+            else coalesce(nullif(m.buy_price, 0), m.hpp, 0) * greatest(coalesce(t.qty, 1), 1)
+          end
+        ), 0) as expense
       from public.transactions t
+      left join lateral (
+        select mi.buy_price, mi.hpp
+        from public.menu_items mi
+        where (t.menu_item_id is not null and mi.id = t.menu_item_id)
+           or (t.menu_item_id is null and nullif(trim(coalesce(t.product_name, '')), '') is not null and lower(trim(mi.name)) = lower(trim(t.product_name)))
+        limit 1
+      ) m on coalesce(t.cost_total, 0) <= 0
       where t.status = 'completed'
+        and t.type = 'income'
         and coalesce(t.is_demo_seed, false) = false
         and t.transaction_date >= v_chart_start_ts
         and t.transaction_date < v_chart_end_ts
@@ -1665,10 +1879,24 @@ begin
     agg as (
       select
         to_char((t.transaction_date at time zone 'Asia/Jakarta')::date, 'YYYY-MM-DD') as period_key,
-        coalesce(sum(case when t.type = 'income' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0) as income,
-        coalesce(sum(case when t.type = 'expense' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0) as expense
+        coalesce(sum(coalesce(nullif(t.total_amount, 0), t.amount, 0)), 0) as income,
+        coalesce(sum(
+          case
+            when coalesce(t.cost_total, 0) > 0 then t.cost_total
+            when coalesce(t.unit_buy_price, 0) > 0 then t.unit_buy_price * greatest(coalesce(t.qty, 1), 1)
+            else coalesce(nullif(m.buy_price, 0), m.hpp, 0) * greatest(coalesce(t.qty, 1), 1)
+          end
+        ), 0) as expense
       from public.transactions t
+      left join lateral (
+        select mi.buy_price, mi.hpp
+        from public.menu_items mi
+        where (t.menu_item_id is not null and mi.id = t.menu_item_id)
+           or (t.menu_item_id is null and nullif(trim(coalesce(t.product_name, '')), '') is not null and lower(trim(mi.name)) = lower(trim(t.product_name)))
+        limit 1
+      ) m on coalesce(t.cost_total, 0) <= 0
       where t.status = 'completed'
+        and t.type = 'income'
         and coalesce(t.is_demo_seed, false) = false
         and t.transaction_date >= v_chart_start_ts
         and t.transaction_date < v_chart_end_ts
@@ -1786,7 +2014,7 @@ begin
       m.id,
       m.name,
       coalesce(m.selling_price, 0)::bigint as price,
-      coalesce(m.hpp, 0)::bigint as hpp,
+      round(coalesce(nullif(m.buy_price, 0), m.hpp, 0))::bigint as hpp,
       m.catalog_order,
       coalesce(sum(case when mi.trx_id is not null then mi.unit_qty else 0 end), 0)::bigint as total_qty,
       count(mi.trx_id)::bigint as trx_count,
@@ -1795,7 +2023,7 @@ begin
     left join matched_income mi on mi.menu_id = m.id
     where coalesce(m.is_active, true) = true
       and coalesce(m.sales_type, 'ready') <> 'inactive'
-    group by m.id, m.name, m.selling_price, m.hpp, m.catalog_order
+    group by m.id, m.name, m.selling_price, m.buy_price, m.hpp, m.catalog_order
   )
   select
     coalesce(jsonb_agg(jsonb_build_object(
@@ -2059,23 +2287,55 @@ begin
   v_prev_start_ts := case when v_prev_start is not null then (v_prev_start::timestamp at time zone 'Asia/Jakarta') else null end;
   v_prev_end_ts := case when v_prev_end is not null then ((v_prev_end + 1)::timestamp at time zone 'Asia/Jakarta') else null end;
 
-  -- Agregasi penuh seluruh transaksi berstatus 'completed' (abaikan draft & cancelled)
+  -- Agregasi penuh seluruh transaksi penjualan berstatus 'completed' (Pengeluaran = total harga beli produk terjual; abaikan draft, cancelled, dan Pengeluaran Seller)
+  with scoped_tx as (
+    select
+      t.status,
+      t.type,
+      t.payment_method,
+      t.bank_account,
+      t.payment_account_id,
+      t.channel,
+      coalesce(t.discount_amount, 0)::numeric as discount_amt,
+      greatest(coalesce(t.qty, 1), 1)::bigint as eff_qty,
+      coalesce(nullif(t.total_amount, 0), t.amount, 0)::numeric as gross_amt,
+      case
+        when t.status = 'completed' and t.type = 'income' then
+          case
+            when coalesce(t.cost_total, 0) > 0 then t.cost_total::numeric
+            when coalesce(t.unit_buy_price, 0) > 0 then (t.unit_buy_price * greatest(coalesce(t.qty, 1), 1))::numeric
+            else (coalesce(nullif(m.buy_price, 0), m.hpp, 0) * greatest(coalesce(t.qty, 1), 1))::numeric
+          end
+        else 0::numeric
+      end as cost_amt
+    from public.transactions t
+    left join lateral (
+      select mi.buy_price, mi.hpp
+      from public.menu_items mi
+      where (t.menu_item_id is not null and mi.id = t.menu_item_id)
+         or (t.menu_item_id is null and nullif(trim(coalesce(t.product_name, '')), '') is not null and lower(trim(mi.name)) = lower(trim(t.product_name)))
+      limit 1
+    ) m on coalesce(t.cost_total, 0) <= 0
+    where coalesce(t.is_demo_seed, false) = false
+      and (v_start_ts is null or t.transaction_date >= v_start_ts)
+      and (v_end_ts is null or t.transaction_date < v_end_ts)
+  )
   select
-    coalesce(sum(case when t.status = 'completed' and t.type = 'income' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
-    coalesce(sum(case when t.status = 'completed' and t.type = 'expense' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
-    count(*) filter (where t.status = 'completed' and t.type = 'income'),
-    count(*) filter (where t.status = 'completed' and t.type = 'expense'),
-    count(*) filter (where t.status = 'completed'),
-    count(*) filter (where t.status = 'cancelled'),
-    coalesce(sum(case when t.status = 'cancelled' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
-    coalesce(sum(case when t.status = 'completed' and t.type = 'income' then coalesce(t.discount_amount, 0) else 0 end), 0),
-    coalesce(sum(case when t.status = 'completed' and t.type = 'income' and lower(trim(coalesce(t.payment_method, ''))) in ('tunai', 'cash', 'tunai (laci kasir)') then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
-    coalesce(sum(case when t.status = 'completed' and t.type = 'expense' and lower(trim(coalesce(t.payment_method, ''))) in ('tunai', 'cash', 'tunai (laci kasir)') then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
-    count(*) filter (where t.status = 'completed' and lower(trim(coalesce(t.payment_method, ''))) in ('tunai', 'cash', 'tunai (laci kasir)')),
-    coalesce(sum(case when t.status = 'completed' and t.type = 'income' and lower(trim(coalesce(t.payment_method, ''))) not in ('tunai', 'cash', 'tunai (laci kasir)') then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
-    coalesce(sum(case when t.status = 'completed' and t.type = 'expense' and lower(trim(coalesce(t.payment_method, ''))) not in ('tunai', 'cash', 'tunai (laci kasir)') then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
-    coalesce(sum(case when t.status = 'completed' and t.type = 'income' and (lower(coalesce(t.bank_account, '')) like '%bca%' or lower(coalesce(t.payment_account_id, '')) like '%bca%') then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
-    coalesce(sum(case when t.status = 'completed' and t.type = 'income' and (lower(coalesce(t.bank_account, '')) like '%mandiri%' or lower(coalesce(t.payment_account_id, '')) like '%mdr%') then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0)
+    coalesce(sum(case when status = 'completed' and type = 'income' then gross_amt else 0 end), 0),
+    coalesce(sum(cost_amt), 0),
+    count(*) filter (where status = 'completed' and type = 'income'),
+    count(*) filter (where status = 'completed' and type = 'income' and cost_amt > 0),
+    count(*) filter (where status = 'completed' and type = 'income'),
+    count(*) filter (where status = 'cancelled' and type = 'income'),
+    coalesce(sum(case when status = 'cancelled' and type = 'income' then gross_amt else 0 end), 0),
+    coalesce(sum(case when status = 'completed' and type = 'income' then discount_amt else 0 end), 0),
+    coalesce(sum(case when status = 'completed' and type = 'income' and lower(trim(coalesce(payment_method, ''))) in ('tunai', 'cash', 'tunai (laci kasir)') then gross_amt else 0 end), 0),
+    coalesce(sum(case when status = 'completed' and type = 'income' and lower(trim(coalesce(payment_method, ''))) in ('tunai', 'cash', 'tunai (laci kasir)') then cost_amt else 0 end), 0),
+    count(*) filter (where status = 'completed' and type = 'income' and lower(trim(coalesce(payment_method, ''))) in ('tunai', 'cash', 'tunai (laci kasir)')),
+    coalesce(sum(case when status = 'completed' and type = 'income' and lower(trim(coalesce(payment_method, ''))) not in ('tunai', 'cash', 'tunai (laci kasir)') then gross_amt else 0 end), 0),
+    coalesce(sum(case when status = 'completed' and type = 'income' and lower(trim(coalesce(payment_method, ''))) not in ('tunai', 'cash', 'tunai (laci kasir)') then cost_amt else 0 end), 0),
+    coalesce(sum(case when status = 'completed' and type = 'income' and (lower(coalesce(bank_account, '')) like '%bca%' or lower(coalesce(payment_account_id, '')) like '%bca%') then gross_amt else 0 end), 0),
+    coalesce(sum(case when status = 'completed' and type = 'income' and (lower(coalesce(bank_account, '')) like '%mandiri%' or lower(coalesce(payment_account_id, '')) like '%mdr%') then gross_amt else 0 end), 0)
   into
     v_total_income,
     v_total_expense,
@@ -2092,13 +2352,10 @@ begin
     v_transfer_expense,
     v_transfer_bca,
     v_transfer_mandiri
-  from public.transactions t
-  where coalesce(t.is_demo_seed, false) = false
-    and (v_start_ts is null or t.transaction_date >= v_start_ts)
-    and (v_end_ts is null or t.transaction_date < v_end_ts);
+  from scoped_tx;
 
-  -- Profit otomatis: Total Pendapatan - Pengeluaran (tanpa double-counting HPP)
-  v_total_cogs := 0;
+  -- Profit otomatis: Total Pendapatan - Pengeluaran (Harga Beli Produk Terjual)
+  v_total_cogs := greatest(0, v_total_expense);
   v_total_opex := greatest(0, v_total_expense);
   v_gross_profit := v_total_income - v_total_expense;
   v_net_profit := v_total_income - v_total_expense;
@@ -2112,7 +2369,7 @@ begin
   -- Akumulasi Posisi Stok & Nilai Persediaan (Realtime dari public.menu_items)
   select jsonb_build_object(
     'total_stock', coalesce(sum(greatest(0, coalesce(m.stock, m.stock_qty, 0))), 0)::bigint,
-    'total_cost_value', round(coalesce(sum(greatest(0, coalesce(m.stock, m.stock_qty, 0)) * coalesce(m.hpp, 0)), 0))::bigint,
+    'total_cost_value', round(coalesce(sum(greatest(0, coalesce(m.stock, m.stock_qty, 0)) * coalesce(nullif(m.buy_price, 0), m.hpp, 0)), 0))::bigint,
     'total_selling_value', round(coalesce(sum(greatest(0, coalesce(m.stock, m.stock_qty, 0)) * coalesce(m.selling_price, 0)), 0))::bigint,
     'active_products_count', count(*)::bigint,
     'low_stock_count', count(*) filter (
@@ -2137,6 +2394,7 @@ begin
     into v_prev_income
     from public.transactions t
     where t.status = 'completed'
+      and t.type = 'income'
       and coalesce(t.is_demo_seed, false) = false
       and t.transaction_date >= v_prev_start_ts
       and t.transaction_date < v_prev_end_ts;
@@ -2156,67 +2414,59 @@ begin
   order by cs.updated_at desc
   limit 1;
 
-  -- Pengelompokan 100% dinamis: seluruh pemasukan disatukan ke 'Penjualan Produk', pengeluaran dikelompokkan per Seller
-  with grouped as (
+  -- Pengelompokan 100% dinamis: Penjualan Produk (Pendapatan) & Modal Produk (Harga Beli) tanpa Pengeluaran Seller
+  with sales_agg as (
     select
-      t.type,
-      case
-        when t.type = 'income' then null::text
-        else t.seller_id::text
-      end as seller_id,
-      case
-        when t.type = 'income' then 'Penjualan Produk'
-        else coalesce(
-          nullif(trim(s.name), ''),
-          nullif(trim(t.seller_name), ''),
-          'Pengeluaran Seller'
-        )
-      end as category_name,
-      round(coalesce(sum(coalesce(nullif(t.total_amount, 0), t.amount, 0)), 0))::bigint as total_amount,
-      count(*)::bigint as trx_count,
-      coalesce(sum(coalesce(nullif(t.qty, 0), 1)), 0)::bigint as total_qty,
-      round(coalesce(sum(case when lower(trim(coalesce(t.payment_method, ''))) in ('tunai', 'cash', 'tunai (laci kasir)') then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0))::bigint as cash_amount,
-      round(coalesce(sum(case when lower(trim(coalesce(t.payment_method, ''))) not in ('tunai', 'cash', 'tunai (laci kasir)') then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0))::bigint as non_cash_amount,
+      coalesce(sum(greatest(coalesce(t.qty, 1), 1)), 0)::bigint as total_qty,
       coalesce(
         array_agg(distinct nullif(trim(t.channel), '')) filter (where nullif(trim(t.channel), '') is not null),
         array[]::text[]
       ) as channels
     from public.transactions t
-    left join public.sellers s on s.id = t.seller_id
     where t.status = 'completed'
+      and t.type = 'income'
       and coalesce(t.is_demo_seed, false) = false
       and (v_start_ts is null or t.transaction_date >= v_start_ts)
       and (v_end_ts is null or t.transaction_date < v_end_ts)
-    group by 1, 2, 3
   )
   select coalesce(
-    jsonb_agg(
-      jsonb_build_object(
-        'type', g.type,
-        'seller_id', g.seller_id,
-        'category', g.category_name,
-        'total_amount', g.total_amount,
-        'trx_count', g.trx_count,
-        'total_qty', g.total_qty,
-        'cash_amount', g.cash_amount,
-        'non_cash_amount', g.non_cash_amount,
-        'channels', to_jsonb(g.channels),
-        'share_pct', case
-          when g.type = 'income' and v_total_income > 0 then round((g.total_amount::numeric / v_total_income) * 100, 1)
-          when g.type = 'expense' and v_total_expense > 0 then round((g.total_amount::numeric / v_total_expense) * 100, 1)
-          else 0
-        end,
-        'revenue_ratio_pct', case
-          when v_total_income > 0 then round((g.total_amount::numeric / v_total_income) * 100, 1)
-          else 0
-        end
-      )
-      order by g.total_amount desc, g.trx_count desc, g.category_name asc
-    ),
+    jsonb_agg(item),
     '[]'::jsonb
   )
   into v_categories
-  from grouped g;
+  from (
+    select jsonb_build_object(
+      'type', 'income',
+      'category', 'Penjualan Produk',
+      'total_amount', round(v_total_income)::bigint,
+      'trx_count', v_income_count,
+      'total_qty', sa.total_qty,
+      'cash_amount', round(v_cash_income)::bigint,
+      'non_cash_amount', round(v_non_cash_income)::bigint,
+      'channels', to_jsonb(sa.channels),
+      'share_pct', 100,
+      'revenue_ratio_pct', 100
+    ) as item
+    from sales_agg sa
+    where v_income_count > 0 or v_total_income > 0
+
+    union all
+
+    select jsonb_build_object(
+      'type', 'expense',
+      'category', 'Modal Produk (Harga Beli)',
+      'total_amount', round(v_total_expense)::bigint,
+      'trx_count', v_income_count,
+      'total_qty', sa.total_qty,
+      'cash_amount', round(v_cash_expense)::bigint,
+      'non_cash_amount', round(v_non_cash_expense)::bigint,
+      'channels', '[]'::jsonb,
+      'share_pct', 100,
+      'revenue_ratio_pct', v_cost_ratio_pct
+    ) as item
+    from sales_agg sa
+    where v_total_expense > 0
+  ) rows_out;
 
   return jsonb_build_object(
     'period', v_period,
@@ -2349,12 +2599,18 @@ begin
 
   select
     count(*)::bigint,
-    count(*) filter (where t.status = 'completed')::bigint,
+    count(*) filter (where t.status = 'completed' and t.type = 'income')::bigint,
     count(*) filter (where t.status = 'cancelled')::bigint,
     count(*) filter (where t.status = 'completed' and t.type = 'income')::bigint,
-    count(*) filter (where t.status = 'completed' and t.type = 'expense')::bigint,
+    0::bigint,
     coalesce(sum(case when t.status = 'completed' and t.type = 'income' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
-    coalesce(sum(case when t.status = 'completed' and t.type = 'expense' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0)
+    coalesce(sum(case when t.status = 'completed' and t.type = 'income' then
+      case
+        when coalesce(t.cost_total, 0) > 0 then t.cost_total
+        when coalesce(t.unit_buy_price, 0) > 0 then t.unit_buy_price * greatest(coalesce(t.qty, 1), 1)
+        else coalesce(nullif(m.buy_price, 0), m.hpp, 0) * greatest(coalesce(t.qty, 1), 1)
+      end
+    else 0 end), 0)
   into
     v_total_rows,
     v_active_count,
@@ -2364,7 +2620,15 @@ begin
     v_income_total,
     v_expense_total
   from public.transactions t
+  left join lateral (
+    select mi.buy_price, mi.hpp
+    from public.menu_items mi
+    where (t.menu_item_id is not null and mi.id = t.menu_item_id)
+       or (t.menu_item_id is null and nullif(trim(coalesce(t.product_name, '')), '') is not null and lower(trim(mi.name)) = lower(trim(t.product_name)))
+    limit 1
+  ) m on coalesce(t.cost_total, 0) <= 0
   where t.status <> 'draft'
+    and t.type = 'income'
     and coalesce(t.is_demo_seed, false) = false
     and (v_start_ts is null or t.transaction_date >= v_start_ts)
     and (v_end_ts is null or t.transaction_date < v_end_ts)
@@ -2400,7 +2664,11 @@ begin
     'expense_count', v_expense_count,
     'income_total', round(v_income_total)::bigint,
     'expense_total', round(v_expense_total)::bigint,
+    'cost_total', round(v_expense_total)::bigint,
+    'hpp_total', round(v_expense_total)::bigint,
     'net_surplus', round(v_net_surplus)::bigint,
+    'product_profit', round(v_net_surplus)::bigint,
+    'product_profit_margin_pct', v_margin_percent,
     'avg_income', round(v_avg_income)::bigint,
     'expense_ratio_pct', v_expense_ratio_pct,
     'margin_percent', v_margin_percent
@@ -2415,7 +2683,7 @@ grant execute on function public.get_transaction_history_kpis(text, text, text, 
 do $$
 declare
   rt_tbl text;
-  live_tables text[] := array['customers', 'sellers', 'transactions', 'transaction_items', 'financial_adjustments', 'inventory_items', 'menu_items'];
+  live_tables text[] := array['customers', 'transactions', 'transaction_items', 'financial_adjustments', 'inventory_items', 'menu_items'];
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
     foreach rt_tbl in array live_tables loop
@@ -3319,6 +3587,7 @@ declare
     'recipes',
     'transaction_categories',
     'transactions',
+    'transaction_items',
     'cash_register_shifts',
     'financial_adjustments',
     'financial_account_overrides',

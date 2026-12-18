@@ -161,10 +161,8 @@ export function buildReceiptModel({
     badgeTone = 'expense';
   }
 
-  const partyType = isExpense ? 'seller' : 'customer';
-  const partyId = isExpense
-    ? receiptData.sellerId || null
-    : receiptData.customerId || null;
+  const partyType = 'customer';
+  const partyId = receiptData.customerId || null;
 
   let partyName;
   let partyPhone;
@@ -172,14 +170,9 @@ export function buildReceiptModel({
 
   if (isExpense) {
     partyName =
-      String(
-        liveParty?.name ||
-          receiptData.sellerName ||
-          receiptData.customerName ||
-          '',
-      ).trim() || '-';
+      String(liveParty?.name || receiptData.customerName || '').trim() || '-';
     partyPhone = String(
-      liveParty?.phone ?? receiptData.sellerPhone ?? '',
+      liveParty?.phone ?? receiptData.customerPhone ?? '',
     ).trim();
   } else {
     const rawPartyName = String(
@@ -299,14 +292,7 @@ export function buildReceiptModel({
   const rawDescription = String(receiptData.description || '').trim();
   const rawNotes = String(receiptData.notes || '').trim();
 
-  // For expense receipts, avoid showing generic "Pengeluaran Seller" as redundant description
-  const expenseDescription =
-    isExpense &&
-    rawDescription &&
-    rawDescription.toLowerCase() !== 'pengeluaran seller' &&
-    rawDescription.toLowerCase() !== 'seller expenses'
-      ? rawDescription
-      : '';
+  const expenseDescription = isExpense && rawDescription ? rawDescription : '';
 
   const notesText = rawNotes;
   const fallbackIncomeDescription =
@@ -355,7 +341,9 @@ export function buildReceiptModel({
     partyType,
     partyId,
     partyRoleLabel: isExpense
-      ? 'Seller'
+      ? isId
+        ? 'Pihak Terkait'
+        : 'Counterparty'
       : isId
         ? 'Pelanggan'
         : 'Customer',
@@ -408,14 +396,16 @@ export function buildReceiptWhatsAppMessage(model) {
 
   if (model.isExpense) {
     const headerStatus = model.isDraft
-      ? 'BUKTI BAYAR SELLER (DRAFT)'
+      ? 'BUKTI PENGELUARAN (DRAFT)'
       : model.status === 'cancelled'
-        ? 'BUKTI BAYAR SELLER (DIBATALKAN)'
-        : 'BUKTI BAYAR SELLER (TERCATAT)';
+        ? 'BUKTI PENGELUARAN (DIBATALKAN)'
+        : 'BUKTI PENGELUARAN (TERCATAT)';
     lines.push(`*${headerStatus}*`);
     lines.push(`No. Nota : ${model.docNumber}`);
     lines.push(`Tanggal  : ${model.formattedDate}`);
-    lines.push(`Seller   : ${model.partyName}`);
+    if (model.partyName && model.partyName !== '-') {
+      lines.push(`Pihak    : ${model.partyName}`);
+    }
     lines.push(`Bayar    : ${model.paymentDisplay}`);
     if (model.cashierName) {
       lines.push(`Kasir    : ${model.cashierName}`);

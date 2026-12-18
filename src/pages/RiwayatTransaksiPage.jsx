@@ -12,7 +12,6 @@ import {
 import DashboardLayout from '../components/layout/DashboardLayout';
 import { useAuth } from '../context/authStore';
 import { useCustomers } from '../hooks/useCustomers';
-import { useSellers } from '../hooks/useSellers';
 import TransactionSummaryCards from '../components/transactions/TransactionSummaryCards';
 import TransactionFilterBar from '../components/transactions/TransactionFilterBar';
 import TransactionTable from '../components/transactions/TransactionTable';
@@ -252,18 +251,6 @@ export default function RiwayatTransaksiPage({
     return map;
   }, [customers]);
 
-  const { sellers } = useSellers({
-    enabled: true,
-    channelKey: 'history-sellers',
-  });
-  const sellerMap = useMemo(() => {
-    const map = {};
-    for (const s of sellers || []) {
-      if (s?.id) map[s.id] = s;
-    }
-    return map;
-  }, [sellers]);
-
   const toastTimerRef = useRef(null);
   const pageReqIdRef = useRef(0);
   const realtimeDebounceRef = useRef(null);
@@ -384,11 +371,6 @@ export default function RiwayatTransaksiPage({
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'customers' },
-        bumpRealtime,
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'sellers' },
         bumpRealtime,
       )
       .on(
@@ -578,10 +560,6 @@ export default function RiwayatTransaksiPage({
       navigate('/pelanggan');
       return;
     }
-    if (menuId === 'sellers') {
-      navigate('/seller');
-      return;
-    }
     if (menuId === 'reports') {
       navigate('/laporan-keuangan');
       return;
@@ -635,7 +613,7 @@ export default function RiwayatTransaksiPage({
         paymentFilter: exportPayment,
         transactions: exportRows || [],
         customerMap: customerMap || {},
-        sellerMap: sellerMap || {},
+        products: getProducts(),
         permissions: txPermissions,
         lang,
       });
@@ -730,7 +708,7 @@ export default function RiwayatTransaksiPage({
       (transactions || []).map((trx) => ({
         id: `#${trx?.id ?? ''}`,
         menu: trx?.description || '-',
-        customer: trx?.customerName || trx?.sellerName || trx?.paymentLabel || '-',
+        customer: trx?.customerName || trx?.paymentLabel || '-',
         cashier: trx?.cashierName || OUTLET_CASHIER_SESSION.cashierName,
         amount: Number(trx?.amount) || 0,
         rawTransaction: trx,
@@ -982,7 +960,6 @@ export default function RiwayatTransaksiPage({
             }}
             categoriesMap={categoriesMap}
             customerMap={customerMap}
-            sellerMap={sellerMap}
             permissions={txPermissions}
             onViewDetail={(trx) => setDetailTransaction(trx)}
             onPrintReceipt={handleOpenReceipt}
@@ -1029,7 +1006,6 @@ export default function RiwayatTransaksiPage({
           transaction={detailTransaction}
           categoriesMap={categoriesMap}
           customerMap={customerMap}
-          sellerMap={sellerMap}
           permissions={txPermissions}
           onClose={() => setDetailTransaction(null)}
           onPrintReceipt={(trx) => {

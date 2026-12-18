@@ -153,7 +153,7 @@ test('buildReceiptModel & WA message for Penjualan Produk with discount and QRIS
   assert.doesNotMatch(msg, /Kembalian/);
 });
 
-test('buildReceiptModel & WA message for Pengeluaran Seller has no minus sign and neutral footer', () => {
+test('buildReceiptModel & WA message for legacy expense has no minus sign and neutral footer', () => {
   const model = buildReceiptModel({
     receiptData: {
       id: 'EXP-20261211-0001',
@@ -161,17 +161,16 @@ test('buildReceiptModel & WA message for Pengeluaran Seller has no minus sign an
       type: 'expense',
       status: 'completed',
       transactionDate: '2026-12-11T21:14:00+07:00',
-      sellerId: 'sel-1',
-      sellerName: 'Toko Tepung Jaya',
+      customerName: 'Toko Tepung Jaya',
       paymentMethod: 'Tunai',
       cashierName: 'admin',
-      description: 'Pengeluaran - tepung',
+      description: 'Pembelian bahan baku',
       notes: 'Tepung terigu 10 kg',
       amount: 100000,
     },
     outletSettings: SAMPLE_STORE_SETTINGS,
     liveParty: {
-      id: 'sel-1',
+      id: 'cust-1',
       name: 'Toko Tepung Jaya Baru',
       phone: '0856-9988-7766',
     },
@@ -180,13 +179,13 @@ test('buildReceiptModel & WA message for Pengeluaran Seller has no minus sign an
   });
 
   assert.equal(model.badgeText, 'PENGELUARAN TERCATAT');
-  assert.equal(model.partyRoleLabel, 'Seller');
+  assert.equal(model.partyRoleLabel, 'Pihak Terkait');
   assert.equal(model.partyName, 'Toko Tepung Jaya Baru');
   assert.equal(model.partyPhone, '0856-9988-7766');
 
   const msg = buildReceiptWhatsAppMessage(model);
-  assert.match(msg, /\*BUKTI BAYAR SELLER \(TERCATAT\)\*/);
-  assert.match(msg, /Seller   : Toko Tepung Jaya Baru/);
+  assert.match(msg, /\*BUKTI PENGELUARAN \(TERCATAT\)\*/);
+  assert.match(msg, /Pihak    : Toko Tepung Jaya Baru/);
   assert.match(msg, /Catatan  : Tepung terigu 10 kg/);
   assert.match(msg, /\*TOTAL    : Rp 100\.000\*/);
   assert.doesNotMatch(msg, /-Rp 100\.000/);

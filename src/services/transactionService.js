@@ -5,6 +5,7 @@ import {
 } from '../constants/transactionData';
 import {
   formatSupabaseError,
+  logSupabaseError,
   requireSupabaseClient,
   supabase,
 } from '../lib/supabaseClient';
@@ -38,6 +39,7 @@ import { getPeriodBounds, resolvePaymentMethodInfo } from '../utils/transactionF
 import {
   buildProductLookup,
   calculateTransactionProductProfit,
+  resolveProductHpp,
 } from '../utils/inventoryCalculations';
 
 const PAGINATED_CACHE_TTL_MS = 60_000;
@@ -126,7 +128,7 @@ function applyServerTransactionFilters(query, filters = {}) {
     const safeSearch = rawSearch.replace(/[%(),]/g, ' ').trim();
     if (safeSearch) {
       q = q.or(
-        `description.ilike.%${safeSearch}%,product_name.ilike.%${safeSearch}%,category.ilike.%${safeSearch}%,customer_name.ilike.%${safeSearch}%,seller_name.ilike.%${safeSearch}%,invoice_number.ilike.%${safeSearch}%,receipt_number.ilike.%${safeSearch}%,transaction_code.ilike.%${safeSearch}%,cashier_name.ilike.%${safeSearch}%`,
+        `description.ilike.%${safeSearch}%,product_name.ilike.%${safeSearch}%,category.ilike.%${safeSearch}%,customer_name.ilike.%${safeSearch}%,invoice_number.ilike.%${safeSearch}%,receipt_number.ilike.%${safeSearch}%,transaction_code.ilike.%${safeSearch}%,cashier_name.ilike.%${safeSearch}%`,
       );
     }
   }
@@ -360,7 +362,7 @@ async function fetchFilteredProductProfit(client, filters = {}) {
   let catalogRows = [];
   const { data: prodRows } = await client
     .from('menu_items')
-    .select('id,name,hpp');
+    .select('id,name,buy_price,hpp');
   if (Array.isArray(prodRows) && prodRows.length > 0) {
     catalogRows = prodRows;
   } else {
@@ -385,7 +387,7 @@ async function fetchFilteredProductProfit(client, filters = {}) {
     const query = applyServerTransactionFilters(
       client
         .from('transactions')
-        .select('type,status,amount,total_amount,tax_amount,menu_item_id,product_name,qty,menu_items')
+        .select('type,status,amount,total_amount,tax_amount,menu_item_id,product_name,qty,unit_buy_price,cost_total,profit,menu_items')
         .order('transaction_date', { ascending: false })
         .order('id', { ascending: false }),
       incomeFilters,
@@ -429,25 +431,48 @@ export async function fetchFilteredTransactionKpis(filters = {}, { force = false
   const period = filters.period || 'all';
   const rawSearch = String(filters.searchQuery || '').trim();
 
-  // 1. Primary path: server-side PostgreSQL RPC + synchronized product profit calculation
-  const [rpcRes, profitRes] = await Promise.all([
-    client.rpc('get_transaction_history_kpis', {
-      p_period: period,
-      p_start_date: period === 'custom' && filters.customStartDate ? filters.customStartDate : null,
-      p_end_date: period === 'custom' && filters.customEndDate ? filters.customEndDate : null,
-      p_type: filters.typeFilter || 'all',
-      p_payment: filters.paymentFilter || 'all',
-      p_search: rawSearch || null,
-    }),
-    fetchFilteredProductProfit(client, filters).catch(() => ({
-      productProfit: 0,
-      hppTotal: 0,
-    })),
-  ]);
+  // 1. Primary path: server-side PostgreSQL RPC (returns buy-price cost & profit directly)
+  const rpcRes = await client.rpc('get_transaction_history_kpis', {
+    p_period: period,
+    p_start_date: period === 'custom' && filters.customStartDate ? filters.customStartDate : null,
+    p_end_date: period === 'custom' && filters.customEndDate ? filters.customEndDate : null,
+    p_type: filters.typeFilter || 'all',
+    p_payment: filters.paymentFilter || 'all',
+    p_search: rawSearch || null,
+  });
 
   if (!rpcRes.error && rpcRes.data && typeof rpcRes.data === 'object') {
+    const rpcData = rpcRes.data;
+    const hasServerCost =
+      rpcData.hpp_total !== undefined || rpcData.cost_total !== undefined;
+    if (hasServerCost) {
+      const serverCost = Math.round(
+        Number(rpcData.hpp_total ?? rpcData.cost_total ?? rpcData.expense_total) || 0,
+      );
+      const serverIncome = Math.round(Number(rpcData.income_total) || 0);
+      const serverProfit = Math.round(
+        Number(rpcData.product_profit ?? serverIncome - serverCost) || 0,
+      );
+      const kpis = normalizeHistoryKpis({
+        ...rpcData,
+        expense_total: serverCost,
+        net_surplus: serverProfit,
+        hpp_total: serverCost,
+        product_profit: serverProfit,
+      });
+      summaryKpiCache.set(sig, { kpis, fetchedAt: Date.now() });
+      return kpis;
+    }
+
+    const profitRes = await fetchFilteredProductProfit(client, filters).catch(() => ({
+      productProfit: 0,
+      hppTotal: 0,
+    }));
+    const serverIncome = Math.round(Number(rpcData.income_total) || 0);
     const kpis = normalizeHistoryKpis({
-      ...rpcRes.data,
+      ...rpcData,
+      expense_total: profitRes.hppTotal,
+      net_surplus: serverIncome - profitRes.hppTotal,
       productProfit: profitRes.productProfit,
       hppTotal: profitRes.hppTotal,
     });
@@ -455,13 +480,21 @@ export async function fetchFilteredTransactionKpis(filters = {}, { force = false
     return kpis;
   }
 
-  // 2. Resilient fallback if RPC is not yet deployed: paginate in 1,000-row chunks (no PostgREST truncation)
+  // 2. Resilient fallback if RPC is not yet deployed: paginate in 1,000-row chunks
+  const [catalogRes] = await Promise.all([
+    client.from('menu_items').select('id,name,buy_price,hpp'),
+  ]);
+  const productLookup = buildProductLookup(
+    Array.isArray(catalogRes?.data) && catalogRes.data.length > 0
+      ? catalogRes.data
+      : getProducts(),
+  );
+
   const chunkSize = 1000;
   const maxChunks = 25;
   let incomeTotal = 0;
-  let expenseTotal = 0;
+  let costTotal = 0;
   let incomeCount = 0;
-  let expenseCount = 0;
   let activeCount = 0;
   let voidCount = 0;
 
@@ -471,7 +504,7 @@ export async function fetchFilteredTransactionKpis(filters = {}, { force = false
     const baseQuery = applyServerTransactionFilters(
       client
         .from('transactions')
-        .select('type,amount,total_amount,status')
+        .select('type,amount,total_amount,tax_amount,status,menu_item_id,product_name,qty,unit_buy_price,cost_total,profit,menu_items')
         .order('transaction_date', { ascending: false })
         .order('id', { ascending: false }),
       filters,
@@ -494,15 +527,13 @@ export async function fetchFilteredTransactionKpis(filters = {}, { force = false
         voidCount += 1;
         continue;
       }
+      if (row.type === 'expense') continue;
       activeCount += 1;
+      incomeCount += 1;
       const amt = Math.round(Number(row.total_amount) || Number(row.amount) || 0);
-      if (row.type === 'expense') {
-        expenseTotal += amt;
-        expenseCount += 1;
-      } else {
-        incomeTotal += amt;
-        incomeCount += 1;
-      }
+      incomeTotal += amt;
+      const calc = calculateTransactionProductProfit(row, productLookup);
+      costTotal += calc.costTotal;
     }
 
     if (batch.length < chunkSize) {
@@ -510,17 +541,18 @@ export async function fetchFilteredTransactionKpis(filters = {}, { force = false
     }
   }
 
+  const productProfit = Math.round(incomeTotal - costTotal);
   const kpis = normalizeHistoryKpis({
     totalRows: activeCount + voidCount,
     activeCount,
     voidCount,
     incomeCount,
-    expenseCount,
+    expenseCount: 0,
     incomeTotal,
-    expenseTotal,
-    netSurplus: incomeTotal - expenseTotal,
-    productProfit: profitRes.productProfit,
-    hppTotal: profitRes.hppTotal,
+    expenseTotal: costTotal,
+    netSurplus: productProfit,
+    productProfit,
+    hppTotal: costTotal,
   });
 
   summaryKpiCache.set(sig, { kpis, fetchedAt: Date.now() });
@@ -874,10 +906,12 @@ async function syncTransactionItemsToDb(client, transactionId, menuItems = []) {
         0,
         Math.round(
           Number(
-            line.costPrice ??
+            line.buyPrice ??
+              line.buy_price ??
+              line.costPrice ??
               line.cost_price ??
               line.hpp ??
-              matchedProd?.hpp,
+              resolveProductHpp(matchedProd),
           ) || 0,
         ),
       );
@@ -888,7 +922,7 @@ async function syncTransactionItemsToDb(client, transactionId, menuItems = []) {
       return {
         id: `${transactionId}-ITM-${idx + 1}`,
         transaction_id: transactionId,
-        menu_item_id: line.productId || matchedProd?.id || null,
+        menu_item_id: matchedProd?.id || null,
         product_name: String(line.productName || matchedProd?.name || 'Produk').trim(),
         qty,
         unit_price: unitPrice,
@@ -899,15 +933,19 @@ async function syncTransactionItemsToDb(client, transactionId, menuItems = []) {
       };
     });
     if (rows.length > 0) {
-      await client.from('transaction_items').insert(rows);
+      const { error: itemsErr } = await client.from('transaction_items').insert(rows);
+      if (itemsErr) {
+        logSupabaseError('SyncTransactionItems', itemsErr);
+      }
     }
-  } catch {
-    // Keep transaction committed if optional transaction_items table is not yet migrated.
+  } catch (err) {
+    logSupabaseError('SyncTransactionItems', err);
   }
 }
 
 async function deductStockForCompletedTransaction(client, created, liveSettings, nowIso) {
   let productStockMutation = null;
+  let stockWarning = null;
   const productMutations = [];
   const soldLines =
     created.type === 'income' && created.status !== 'cancelled' && created.status !== 'draft'
@@ -954,28 +992,60 @@ async function deductStockForCompletedTransaction(client, created, liveSettings,
         created.invoiceNumber || created.transactionCode || created.receiptNumber || created.id;
       const saleReason = `Penjualan #${docCode}`;
 
-      const rpcRes = await client.rpc('adjust_menu_stock', {
-        p_menu_item_id: latestProd.id,
-        p_change_qty: -soldQty,
-        p_reason: saleReason,
-        p_reference_id: created.id,
-        p_movement_type: 'sale_out',
-        p_actor: created.cashierName || 'Kasir',
-        p_is_opname: false,
-        p_new_stock: null,
-        p_sold_delta: soldQty,
-      });
+      // 1. Primary: SECURITY DEFINER deduct_menu_stock RPC (works for both owner and cashier)
+      let rpcData = null;
+      let rpcError = null;
+      try {
+        const primaryRpc = await client.rpc('deduct_menu_stock', {
+          p_menu_id: latestProd.id,
+          p_qty: soldQty,
+          p_ref: created.id,
+          p_actor: created.cashierName || 'Kasir',
+        });
+        if (!primaryRpc.error && primaryRpc.data?.menu_item) {
+          rpcData = primaryRpc.data;
+        } else {
+          rpcError = primaryRpc.error;
+        }
+      } catch (err) {
+        rpcError = err;
+      }
 
-      if (!rpcRes.error && rpcRes.data?.menu_item) {
-        const updatedProd = mapProductFromDb(rpcRes.data.menu_item);
-        const beforeStock = Math.max(0, Number(rpcRes.data.stock_before ?? 0));
+      // 2. Fallback RPC: adjust_menu_stock (legacy signature)
+      if (!rpcData) {
+        try {
+          const legacyRpc = await client.rpc('adjust_menu_stock', {
+            p_menu_item_id: latestProd.id,
+            p_change_qty: -soldQty,
+            p_reason: saleReason,
+            p_reference_id: created.id,
+            p_movement_type: 'sale_out',
+            p_actor: created.cashierName || 'Kasir',
+            p_is_opname: false,
+            p_new_stock: null,
+            p_sold_delta: soldQty,
+          });
+          if (!legacyRpc.error && legacyRpc.data?.menu_item) {
+            rpcData = legacyRpc.data;
+            rpcError = null;
+          } else if (legacyRpc.error) {
+            rpcError = legacyRpc.error;
+          }
+        } catch (err) {
+          rpcError = err;
+        }
+      }
+
+      if (rpcData?.menu_item) {
+        const updatedProd = mapProductFromDb(rpcData.menu_item);
+        const beforeStock = Math.max(0, Number(rpcData.stock_before ?? 0));
         const afterStock = Math.max(
           0,
-          Number(rpcRes.data.stock_after ?? updatedProd.stock ?? 0),
+          Number(rpcData.stock_after ?? updatedProd.stock ?? 0),
         );
-        safeDeduct = Math.abs(Number(rpcRes.data.change_qty ?? beforeStock - afterStock));
-        if (rpcRes.data.movement) {
-          const mappedMov = mapStockMovementFromDb(rpcRes.data.movement);
+        safeDeduct = Math.abs(Number(rpcData.change_qty ?? beforeStock - afterStock));
+        if (rpcData.movement) {
+          const mappedMov = mapStockMovementFromDb(rpcData.movement);
           dbState.stockMovements = [mappedMov, ...(dbState.stockMovements || [])];
           emitDataSync('stockMovements');
         }
@@ -1001,6 +1071,9 @@ async function deductStockForCompletedTransaction(client, created, liveSettings,
           previousStock: beforeStock,
         });
       } else {
+        if (rpcError) {
+          logSupabaseError('DeductMenuStockRPC', rpcError);
+        }
         const hasTrackedStock =
           latestProd.trackStock !== false ||
           (latestProd.stock !== null && latestProd.stock !== undefined) ||
@@ -1037,37 +1110,43 @@ async function deductStockForCompletedTransaction(client, created, liveSettings,
               createdBy: created.cashierName || 'Kasir',
               createdAt: nowIso,
             });
-            const { data: movRow } = await client
+            const { data: movRow, error: movErr } = await client
               .from('stock_movements')
               .insert(movPayload)
               .select('*')
               .maybeSingle();
-            if (movRow) {
+            if (movErr) {
+              logSupabaseError('StockMovementFallbackInsert', movErr);
+            } else if (movRow) {
               const mappedMov = mapStockMovementFromDb(movRow);
               dbState.stockMovements = [mappedMov, ...(dbState.stockMovements || [])];
               emitDataSync('stockMovements');
             }
-            productStockMutation = {
-              productId: latestProd.id,
-              productName: latestProd.name,
-              beforeStock,
-              afterStock,
-              deducted: safeDeduct,
-            };
-          } catch {
-            // Keep product sale committed even if movement log insert fails.
+          } catch (err) {
+            logSupabaseError('StockMovementFallbackInsert', err);
           }
         }
 
         try {
-          const { data: prodRow } = await client
+          const { data: prodRow, error: prodErr } = await client
             .from('menu_items')
             .update(updatePatch)
             .eq('id', latestProd.id)
             .select('*')
             .maybeSingle();
-          if (prodRow) {
+          if (prodErr) {
+            logSupabaseError('MenuItemStockFallbackUpdate', prodErr);
+            stockWarning =
+              'Stok produk belum otomatis terpotong. Jalankan migrasi SQL terbaru untuk sinkronisasi stok kasir.';
+          } else if (prodRow) {
             const updatedProd = mapProductFromDb(prodRow);
+            productStockMutation = {
+              productId: updatedProd.id,
+              productName: updatedProd.name,
+              beforeStock: Math.max(0, Number(latestProd.stock ?? latestProd.stockQty ?? 0)),
+              afterStock: updatedProd.stock,
+              deducted: safeDeduct,
+            };
             dbState.products = (dbState.products || []).map((p) =>
               p.id === updatedProd.id ? updatedProd : p,
             );
@@ -1081,8 +1160,9 @@ async function deductStockForCompletedTransaction(client, created, liveSettings,
               previousStock: latestProd.stock ?? latestProd.stockQty ?? null,
             });
           }
-        } catch {
-          // Ignore non-fatal menu counter update errors.
+        } catch (err) {
+          logSupabaseError('MenuItemStockFallbackUpdate', err);
+          stockWarning = 'Stok produk belum otomatis terpotong.';
         }
       }
 
@@ -1109,23 +1189,26 @@ async function deductStockForCompletedTransaction(client, created, liveSettings,
   let nextCreated = created;
   if (combinedInventoryConsumed) {
     try {
-      const { data: updatedRow } = await client
+      const { data: updatedRow, error: metaErr } = await client
         .from('transactions')
         .update({ inventory_consumed: combinedInventoryConsumed })
         .eq('id', created.id)
         .select('*')
-        .single();
-      if (updatedRow) {
+        .maybeSingle();
+      if (metaErr) {
+        logSupabaseError('TransactionInventoryConsumedUpdate', metaErr);
+      } else if (updatedRow) {
         nextCreated = mapTransactionFromDb(updatedRow);
       }
-    } catch {
-      // Keep saved transaction even if metadata backfill fails.
+    } catch (err) {
+      logSupabaseError('TransactionInventoryConsumedUpdate', err);
     }
   }
 
   return {
     transaction: nextCreated,
     productStockMutation,
+    stockWarning,
   };
 }
 
@@ -1236,8 +1319,9 @@ function buildTransactionPayload(payload, { liveCashierId, liveCashierName, exis
         : 'New transaction recorded from Record Transaction.',
   };
 
-  const catalogProducts =
-    isIncome && Array.isArray(payload.menuItems) ? getProducts() : [];
+  const catalogProducts = isIncome ? getProducts() : [];
+  const validMenuIdSet = new Set(catalogProducts.map((p) => p.id));
+
   const normalizedMenuItems = isIncome && Array.isArray(payload.menuItems)
     ? payload.menuItems.map((line) => {
         const matchedProd = catalogProducts.find(
@@ -1247,49 +1331,101 @@ function buildTransactionPayload(payload, { liveCashierId, liveCashierName, exis
               String(p.name || '').toLowerCase() ===
                 String(line.productName || '').toLowerCase()),
         );
-        const costPrice = Math.max(
+        const buyPrice = Math.max(
           0,
           Math.round(
             Number(
-              line.costPrice ??
+              line.buyPrice ??
+                line.buy_price ??
+                line.costPrice ??
                 line.cost_price ??
                 line.hpp ??
-                matchedProd?.hpp,
+                resolveProductHpp(matchedProd),
             ) || 0,
           ),
         );
         return {
           ...line,
-          productId: line.productId || matchedProd?.id || null,
-          costPrice,
+          productId: matchedProd?.id || (line.productId && validMenuIdSet.has(line.productId) ? line.productId : null),
+          buyPrice,
+          costPrice: buyPrice,
         };
       })
     : Array.isArray(payload.menuItems)
       ? payload.menuItems
       : [];
 
-  const resolvedSellerName = !isIncome
-    ? String(payload.sellerName ?? '').trim()
-    : '';
-  const fallbackExpenseDesc = resolvedSellerName
-    ? `Pengeluaran - ${resolvedSellerName}`
-    : 'Pengeluaran Seller';
+  const candidateMenuId = isIncome
+    ? payload.menuItemId || (normalizedMenuItems.length === 1 ? normalizedMenuItems[0]?.productId : null)
+    : null;
+  const matchedSingleProd = isIncome
+    ? catalogProducts.find(
+        (p) =>
+          (candidateMenuId && p.id === candidateMenuId) ||
+          (payload.productName &&
+            String(p.name || '').toLowerCase() ===
+              String(payload.productName || '').toLowerCase()),
+      )
+    : null;
+  const resolvedMenuItemId =
+    candidateMenuId && validMenuIdSet.has(candidateMenuId)
+      ? candidateMenuId
+      : matchedSingleProd?.id || null;
+
+  let resolvedCostTotal = 0;
+  let resolvedUnitBuyPrice = 0;
+  if (isIncome) {
+    if (normalizedMenuItems.length > 0) {
+      resolvedCostTotal = normalizedMenuItems.reduce((sum, line) => {
+        const lineQty = Math.max(1, Math.round(Number(line.quantity ?? line.qty) || 1));
+        const lineBuy = Math.max(0, Math.round(Number(line.buyPrice ?? line.costPrice) || 0));
+        return sum + lineBuy * lineQty;
+      }, 0);
+      const totalLineQty = normalizedMenuItems.reduce(
+        (sum, line) => sum + Math.max(1, Math.round(Number(line.quantity ?? line.qty) || 1)),
+        0,
+      );
+      resolvedUnitBuyPrice =
+        normalizedMenuItems.length === 1
+          ? Math.max(0, Math.round(Number(normalizedMenuItems[0].buyPrice ?? normalizedMenuItems[0].costPrice) || 0))
+          : totalLineQty > 0
+            ? Math.round(resolvedCostTotal / totalLineQty)
+            : 0;
+    } else {
+      const explicitUnitBuy = Math.max(0, Math.round(Number(payload.unitBuyPrice ?? payload.unit_buy_price) || 0));
+      const fallbackUnitBuy = matchedSingleProd ? resolveProductHpp(matchedSingleProd) : 0;
+      resolvedUnitBuyPrice = explicitUnitBuy > 0 ? explicitUnitBuy : fallbackUnitBuy;
+      const effectiveQty = qty && qty > 0 ? qty : 1;
+      const explicitCost = Number(payload.costTotal ?? payload.cost_total);
+      resolvedCostTotal =
+        Number.isFinite(explicitCost) && explicitCost > 0
+          ? Math.round(explicitCost)
+          : Math.round(resolvedUnitBuyPrice * effectiveQty);
+    }
+  }
+  const netRevenue = Math.max(0, totalNumericAmount - taxAmount);
+  const resolvedProfit = isIncome ? Math.round(netRevenue - resolvedCostTotal) : 0;
+
   const rawDescription = String(payload.description ?? '').trim();
+  const validProfileId = dbState.profile?.id || null;
 
   return {
     id: existing?.id || 'AUTO',
-    userId: existing?.userId || dbState.activeUserId || null,
-    createdBy: existing?.createdBy || dbState.activeUserId || null,
+    userId: existing?.userId || validProfileId || dbState.activeUserId || null,
+    createdBy: existing?.createdBy || validProfileId || null,
     cashierId: liveCashierId,
     cashierName: liveCashierName,
-    type: payload.type,
-    category: isIncome ? 'Penjualan Produk' : 'Pengeluaran Seller',
-    categoryBadgeId: isIncome ? 'Penjualan Produk' : 'Pengeluaran Seller',
-    categoryBadgeEn: isIncome ? 'Product Sales' : 'Seller Expenses',
-    menuItemId: isIncome ? payload.menuItemId || payload.menuItems?.[0]?.productId || null : null,
-    productName: isIncome ? payload.productName || payload.menuItems?.[0]?.productName || null : null,
+    type: isIncome ? 'income' : 'expense',
+    category: isIncome ? 'Penjualan Produk' : String(payload.category || 'Modal Produk').trim(),
+    categoryBadgeId: isIncome ? 'Penjualan Produk' : 'Modal Produk',
+    categoryBadgeEn: isIncome ? 'Product Sales' : 'Product Cost',
+    menuItemId: resolvedMenuItemId,
+    productName: isIncome ? payload.productName || normalizedMenuItems[0]?.productName || null : null,
     qty,
     unitPrice,
+    unitBuyPrice: resolvedUnitBuyPrice,
+    costTotal: resolvedCostTotal,
+    profit: resolvedProfit,
     discountAmount,
     discountLabel:
       discountAmount > 0 && payload.discountLabel
@@ -1323,16 +1459,14 @@ function buildTransactionPayload(payload, { liveCashierId, liveCashierName, exis
     paymentDestinationLabel: nonCashMeta?.destinationLabel || null,
     paymentLabel: resolvePaymentLabel(canonicalMethod, payload.paymentAccountId),
     transactionDate: isoTransactionDate,
-    description: isIncome ? rawDescription : rawDescription || fallbackExpenseDesc,
+    description: rawDescription,
     receiptNumber: trimmedReceipt || existing?.receiptNumber || null,
     transactionCode: existing?.transactionCode || null,
     invoiceNumber: existing?.invoiceNumber || null,
     customerId: payload.customerId || null,
     customerName:
       String(payload.customerName ?? '').trim() ||
-      (payload.type === 'income' && !payload.customerId ? 'Pelanggan Umum' : ''),
-    sellerId: !isIncome ? payload.sellerId || null : null,
-    sellerName: resolvedSellerName,
+      (isIncome && !payload.customerId ? 'Pelanggan Umum' : ''),
     notes: String(payload.notes ?? '').trim(),
     menuItems: normalizedMenuItems,
     status: isDraft ? 'draft' : paymentStatusLabel === 'Pending' ? 'pending' : 'completed',
@@ -1421,13 +1555,15 @@ export async function createTransaction(payload, options = {}) {
     liveCashierName,
   });
 
+  const dbPayload = mapTransactionToDb(draft);
   const { data, error } = await client
     .from('transactions')
-    .insert(mapTransactionToDb(draft))
+    .insert(dbPayload)
     .select('*')
     .single();
 
   if (error) {
+    logSupabaseError('CreateTransactionInsert', error);
     throw new Error(
       formatSupabaseError(
         error,
@@ -1438,20 +1574,33 @@ export async function createTransaction(payload, options = {}) {
   }
 
   let created = mapTransactionFromDb(data);
-  await syncTransactionItemsToDb(client, created.id, created.menuItems);
+
+  // Non-blocking post-save steps: sync line items & deduct stock without failing the saved transaction
+  try {
+    await syncTransactionItemsToDb(client, created.id, created.menuItems);
+  } catch (err) {
+    logSupabaseError('CreateTransactionSyncItems', err);
+  }
 
   let productStockMutation = null;
+  let stockWarning = null;
 
   // Transaksi draft TIDAK memotong stok sampai status menjadi completed
   if (created.status !== 'draft' && created.status !== 'cancelled') {
-    const deducted = await deductStockForCompletedTransaction(
-      client,
-      created,
-      liveSettings,
-      nowIso,
-    );
-    created = deducted.transaction;
-    productStockMutation = deducted.productStockMutation;
+    try {
+      const deducted = await deductStockForCompletedTransaction(
+        client,
+        created,
+        liveSettings,
+        nowIso,
+      );
+      created = deducted.transaction;
+      productStockMutation = deducted.productStockMutation;
+      stockWarning = deducted.stockWarning || null;
+    } catch (err) {
+      logSupabaseError('CreateTransactionDeductStock', err);
+      stockWarning = 'Transaksi tersimpan, namun pembaruan stok perlu dicek kembali.';
+    }
   }
 
   if (created.status === 'draft') {
@@ -1463,6 +1612,7 @@ export async function createTransaction(payload, options = {}) {
       drafts: nextDrafts,
       transactions: currentList,
       productStockMutation,
+      stockWarning,
       endpoint: TRANSACTION_API_ENDPOINTS.CREATE_TRANSACTION,
     };
   }
@@ -1476,6 +1626,7 @@ export async function createTransaction(payload, options = {}) {
     transaction: created,
     transactions: nextList,
     productStockMutation,
+    stockWarning,
     endpoint: TRANSACTION_API_ENDPOINTS.CREATE_TRANSACTION,
   };
 }
@@ -1589,6 +1740,7 @@ export async function completePosDraft(draftId, payload) {
     .single();
 
   if (error) {
+    logSupabaseError('CompletePosDraftUpdate', error);
     throw new Error(
       formatSupabaseError(
         error,
@@ -1599,18 +1751,29 @@ export async function completePosDraft(draftId, payload) {
   }
 
   let completed = mapTransactionFromDb(data);
-  await syncTransactionItemsToDb(client, completed.id, completed.menuItems);
+  try {
+    await syncTransactionItemsToDb(client, completed.id, completed.menuItems);
+  } catch (err) {
+    logSupabaseError('CompletePosDraftSyncItems', err);
+  }
 
   let productStockMutation = null;
+  let stockWarning = null;
   if (completed.status !== 'draft' && completed.status !== 'cancelled') {
-    const deducted = await deductStockForCompletedTransaction(
-      client,
-      completed,
-      liveSettings,
-      nowIso,
-    );
-    completed = deducted.transaction;
-    productStockMutation = deducted.productStockMutation;
+    try {
+      const deducted = await deductStockForCompletedTransaction(
+        client,
+        completed,
+        liveSettings,
+        nowIso,
+      );
+      completed = deducted.transaction;
+      productStockMutation = deducted.productStockMutation;
+      stockWarning = deducted.stockWarning || null;
+    } catch (err) {
+      logSupabaseError('CompletePosDraftDeductStock', err);
+      stockWarning = 'Transaksi tersimpan, namun pembaruan stok perlu dicek kembali.';
+    }
   }
 
   dbState.draftTransactions = getDraftTransactions().filter((d) => d.id !== draftId);
@@ -1628,6 +1791,7 @@ export async function completePosDraft(draftId, payload) {
     transactions: nextList,
     drafts: dbState.draftTransactions,
     productStockMutation,
+    stockWarning,
   };
 }
 
@@ -1777,12 +1941,6 @@ export async function updateTransaction(
       payload.customerName !== undefined
         ? String(payload.customerName ?? '').trim()
         : target.customerName || '',
-    sellerId:
-      payload.sellerId !== undefined ? payload.sellerId : target.sellerId || null,
-    sellerName:
-      payload.sellerName !== undefined
-        ? String(payload.sellerName ?? '').trim()
-        : target.sellerName || '',
     notes: String(payload.notes ?? '').trim(),
     updatedBy: actor,
     auditTrail: [auditEntry, ...existingTrail],
@@ -2159,6 +2317,7 @@ export function exportTransactionsCsv({
   }
 
   const isId = lang === 'ID';
+  const productLookup = buildProductLookup(getProducts());
   const headers = isId
     ? [
         'No. Transaksi',
@@ -2169,9 +2328,11 @@ export function exportTransactionsCsv({
         'Jenis Transaksi',
         'Kategori',
         'Deskripsi',
-        'Nama Pelanggan/Rekanan',
+        'Nama Pelanggan',
         'Metode Pembayaran',
         'Nominal',
+        'Modal (Harga Beli)',
+        'Profit',
         'Status',
         'Catatan',
       ]
@@ -2184,9 +2345,11 @@ export function exportTransactionsCsv({
         'Transaction Type',
         'Category',
         'Description',
-        'Customer / Vendor Name',
+        'Customer Name',
         'Payment Method',
         'Amount',
+        'Cost (Buy Price)',
+        'Profit',
         'Status',
         'Notes',
       ];
@@ -2231,6 +2394,7 @@ export function exportTransactionsCsv({
       trx.amount,
       false,
     )}`;
+    const calc = calculateTransactionProductProfit(trx, productLookup);
 
     const noteParts = [trx.notes, trx.voidReason ? `Void: ${trx.voidReason}` : '']
       .filter(Boolean)
@@ -2251,6 +2415,8 @@ export function exportTransactionsCsv({
       trx.customerName || '-',
       paymentLabel,
       signedAmount,
+      formatRupiah(calc.costTotal, false),
+      formatRupiah(calc.profit, false),
       statusLabel,
       noteParts || '-',
     ]);
@@ -2290,21 +2456,20 @@ export function exportTransactionsCsv({
 
 export function getTransactionLedgerTotals() {
   const list = getRecentTransactions();
+  const productLookup = buildProductLookup(getProducts());
   let incomeTotal = 0;
   let expenseTotal = 0;
   let incomeCount = 0;
-  let expenseCount = 0;
+  const expenseCount = 0;
 
   for (const trx of list) {
-    if (trx.isDemoSeed || trx.status === 'cancelled') continue;
+    if (trx.isDemoSeed || trx.status === 'cancelled' || trx.status === 'draft') continue;
+    if (trx.type === 'expense') continue;
     const amount = Math.max(0, Math.round(Number(trx.amount) || 0));
-    if (trx.type === 'expense') {
-      expenseTotal += amount;
-      expenseCount += 1;
-    } else {
-      incomeTotal += amount;
-      incomeCount += 1;
-    }
+    incomeTotal += amount;
+    incomeCount += 1;
+    const calc = calculateTransactionProductProfit(trx, productLookup);
+    expenseTotal += calc.costTotal;
   }
 
   return {

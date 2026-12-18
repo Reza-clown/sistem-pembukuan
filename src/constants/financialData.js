@@ -12,7 +12,7 @@ export const FINANCIAL_API_ENDPOINTS = {
 export const FINANCIAL_CATEGORY_TABS = [
   { id: 'all', labelId: 'Semua', labelEn: 'All' },
   { id: 'income', labelId: 'Pemasukan', labelEn: 'Income' },
-  { id: 'expense', labelId: 'Pengeluaran Seller', labelEn: 'Seller Expenses' },
+  { id: 'expense', labelId: 'Modal Produk', labelEn: 'Product Cost' },
 ];
 
 export const FINANCIAL_SORT_OPTIONS = [

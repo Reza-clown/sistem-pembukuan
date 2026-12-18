@@ -112,7 +112,6 @@ export default function PusatBantuanPage({
       'pos-entry': '/catat-transaksi',
       transactions: '/riwayat-transaksi',
       customers: '/pelanggan',
-      sellers: '/seller',
       inventory: '/menu-inventaris',
       reports: '/laporan-keuangan',
       'outlet-settings': '/pengaturan-gerai',

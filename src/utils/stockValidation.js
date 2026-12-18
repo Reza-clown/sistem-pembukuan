@@ -33,11 +33,11 @@ export function validateProductForm(
       : 'Selling price must be greater than Rp0.';
   }
 
-  const manualHpp = Number(formData.hpp);
-  if (!Number.isFinite(manualHpp) || manualHpp < 0) {
+  const buyPrice = Number(formData.buyPrice ?? formData.hpp ?? 0);
+  if (!Number.isFinite(buyPrice) || buyPrice < 0) {
     errors.hpp = isId
-      ? 'Harga modal tidak boleh bernilai negatif.'
-      : 'Cost price cannot be negative.';
+      ? 'Harga beli tidak boleh bernilai negatif.'
+      : 'Buy price cannot be negative.';
   }
 
   const stockQty = Number(formData.stockQty ?? formData.stock ?? 0);

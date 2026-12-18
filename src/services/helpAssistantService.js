@@ -211,16 +211,15 @@ function resolveLocalAssistantResponse({ prompt, userRole, userName }) {
   ) {
     return {
       text: [
-        `Untuk mencatat belanja stok atau pengeluaran ke seller, gunakan form **Pengeluaran Seller**:`,
-        `1. Buka menu **Catat Transaksi** lalu pilih tab **Pengeluaran**.`,
-        `2. Pilih **Seller** terdaftar (atau tambah seller baru), masukkan nominal, dan pilih metode pembayaran (**Tunai**, **Transfer**, atau **QRIS**).`,
-        `3. Tulis catatan singkat jika diperlukan.`,
-        `4. Klik **Simpan Pengeluaran** agar pengeluaran langsung tercatat di Laporan Keuangan dan memperbarui Profit.`,
+        `Pengeluaran dihitung otomatis dari **Harga Beli** setiap produk yang terjual:`,
+        `1. Buka menu **Menu & Stok Bahan**, lalu klik **Edit** pada produk untuk mengatur **Harga Beli (Rp)** dan **Harga Jual (Rp)**.`,
+        `2. Setiap kali transaksi penjualan dicatat di **Catat Transaksi**, sistem otomatis menghitung **Pengeluaran** (Harga Beli x Qty) dan **Profit** (Harga Jual bersih dikurangi Harga Beli).`,
+        `3. Seluruh angka langsung tersinkronisasi secara real-time ke **Ringkasan Usaha**, **Riwayat Transaksi**, dan **Laporan Keuangan**.`,
       ].join('\n\n'),
       suggestedRoute: {
-        path: '/catat-transaksi',
-        label: 'Buka Catat Transaksi',
-        menuId: 'pos-entry',
+        path: '/menu-inventaris',
+        label: 'Buka Menu & Stok Bahan',
+        menuId: 'inventory',
       },
       followUps: [
         'Cara cek dan cari nota di Riwayat Transaksi',

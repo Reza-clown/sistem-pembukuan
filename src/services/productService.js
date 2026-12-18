@@ -90,7 +90,10 @@ export async function createProduct(
   }
 
   const nowIso = toWibIsoString();
-  const directCostPrice = Math.max(0, Math.round(Number(payload.hpp) || 0));
+  const directBuyPrice = Math.max(
+    0,
+    Math.round(Number(payload.buyPrice ?? payload.hpp) || 0),
+  );
 
   const resolvedCat = String(payload.category || payload.categoryId || '').trim();
   const draft = {
@@ -101,8 +104,9 @@ export async function createProduct(
     categoryId: resolvedCat,
     description: String(payload.description ?? '').trim(),
     sellingPrice: Math.max(0, Math.round(Number(payload.sellingPrice))),
-    hpp: directCostPrice,
-    previousHpp: directCostPrice,
+    buyPrice: directBuyPrice,
+    hpp: directBuyPrice,
+    previousHpp: directBuyPrice,
     salesType: payload.salesType || 'ready',
     stock: Math.max(0, Math.round(Number(payload.stock ?? payload.stockQty ?? 0))),
     stockQty: Math.max(0, Math.round(Number(payload.stock ?? payload.stockQty ?? 0))),
@@ -202,7 +206,14 @@ export async function updateProduct(
 
   const nowIso = toWibIsoString();
   const nextPrice = Math.max(0, Math.round(Number(merged.sellingPrice)));
-  const nextHpp = Math.max(0, Math.round(Number(merged.hpp)));
+  const prevBuyPrice = Math.max(
+    0,
+    Math.round(Number(target.buyPrice ?? target.hpp) || 0),
+  );
+  const nextBuyPrice = Math.max(
+    0,
+    Math.round(Number(merged.buyPrice ?? merged.hpp) || 0),
+  );
   const nextSalesType = merged.salesType || target.salesType;
   const nextIsActive =
     nextSalesType !== 'inactive' && merged.isActive !== false;
@@ -230,9 +241,9 @@ export async function updateProduct(
     changeNotesId.push(`Harga jual diperbarui (${target.sellingPrice} -> ${nextPrice})`);
     changeNotesEn.push(`Selling price updated (${target.sellingPrice} -> ${nextPrice})`);
   }
-  if (target.hpp !== nextHpp) {
-    changeNotesId.push(`Harga modal diperbarui (${target.hpp} -> ${nextHpp})`);
-    changeNotesEn.push(`Cost price updated (${target.hpp} -> ${nextHpp})`);
+  if (prevBuyPrice !== nextBuyPrice) {
+    changeNotesId.push(`Harga beli diperbarui (${prevBuyPrice} -> ${nextBuyPrice})`);
+    changeNotesEn.push(`Buy price updated (${prevBuyPrice} -> ${nextBuyPrice})`);
   }
   if (Math.round(Number(target.stock ?? target.stockQty ?? 0)) !== nextStock) {
     changeNotesId.push(`Stok diperbarui (${target.stock ?? 0} -> ${nextStock})`);
@@ -265,8 +276,9 @@ export async function updateProduct(
     categoryId: resolvedCat,
     description: String(merged.description ?? '').trim(),
     sellingPrice: nextPrice,
-    previousHpp: target.hpp !== nextHpp ? target.hpp : target.previousHpp,
-    hpp: nextHpp,
+    previousHpp: prevBuyPrice !== nextBuyPrice ? prevBuyPrice : target.previousHpp,
+    buyPrice: nextBuyPrice,
+    hpp: nextBuyPrice,
     salesType: nextSalesType,
     isActive: nextIsActive,
     stock: nextStock,

@@ -639,7 +639,7 @@ export default function InventoryItemModal({
 
             <div>
               <p className="text-[11px] font-medium text-[var(--app-text-secondary)]">
-                {isId ? 'Harga Modal' : 'Cost Price'}
+                {isId ? 'Harga Beli' : 'Buy Price'}
               </p>
               <p className="mt-0.5 text-sm font-extrabold text-[var(--app-text-primary)] tabular-nums sm:text-base">
                 {formatRupiah(selectedRow.costValue, true)}

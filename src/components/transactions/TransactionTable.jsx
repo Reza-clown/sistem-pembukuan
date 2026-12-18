@@ -16,6 +16,11 @@ import {
 import { formatRupiah } from '../../utils/currency';
 import { normalizeTransactionDiscount } from '../../lib/supabaseMappers';
 import { getCustomerTypeBadgeMeta } from '../../services/customerService';
+import { getProducts } from '../../services/productService';
+import {
+  buildProductLookup,
+  calculateTransactionProductProfit,
+} from '../../utils/inventoryCalculations';
 import { resolvePaymentMethodInfo } from '../../utils/transactionFilters';
 import {
   formatWibDateOnly,
@@ -77,7 +82,6 @@ export default function TransactionTable({
   onChangePageSize,
   categoriesMap,
   customerMap = {},
-  sellerMap = {},
   permissions,
   onViewDetail,
   onPrintReceipt,
@@ -91,6 +95,7 @@ export default function TransactionTable({
   const isId = lang === 'ID';
   const [openMenuState, setOpenMenuState] = useState(null);
   const menuPanelRef = useRef(null);
+  const productLookup = buildProductLookup(getProducts());
 
   useEffect(() => {
     if (!openMenuState) return undefined;
@@ -143,16 +148,13 @@ export default function TransactionTable({
     if (trx.type === 'income') {
       return isId ? 'Penjualan Produk' : 'Product Sales';
     }
-    if (trx.sellerId || trx.sellerName || trx.category === 'Pengeluaran Seller') {
-      return isId ? 'Pengeluaran Seller' : 'Seller Expenses';
-    }
     const catObj = categoriesMap[trx.category];
     if (catObj) {
       return isId ? catObj.labelId : catObj.labelEn;
     }
     return isId
-      ? trx.categoryBadgeId || trx.category
-      : trx.categoryBadgeEn || trx.category;
+      ? trx.categoryBadgeId || trx.category || 'Modal Produk'
+      : trx.categoryBadgeEn || trx.category || 'Product Cost';
   };
 
   const formatCount = (n) =>
@@ -315,13 +317,6 @@ export default function TransactionTable({
                         lang,
                       )
                     : null;
-                  const linkedSeller = trx.sellerId
-                    ? sellerMap[trx.sellerId] || null
-                    : null;
-                  const resolvedSellerName =
-                    trx.type === 'expense'
-                      ? linkedSeller?.name || String(trx.sellerName || '').trim()
-                      : '';
                   const { discountAmount, discountLabel } =
                     normalizeTransactionDiscount(trx);
                   const compactDiscountText =
@@ -330,6 +325,10 @@ export default function TransactionTable({
                         ? `${discountLabel} (-${formatRupiah(discountAmount, false)})`
                         : `${isId ? 'Diskon' : 'Discount'} -${formatRupiah(discountAmount, false)}`
                       : '';
+                  const profitMeta =
+                    !isExpense && !isCancelled
+                      ? calculateTransactionProductProfit(trx, productLookup)
+                      : null;
 
                   return (
                     <tr
@@ -387,16 +386,6 @@ export default function TransactionTable({
                             )}
                           </div>
                         )}
-                        {resolvedSellerName && (
-                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-                            <span className="truncate text-[11px] font-semibold text-[var(--app-text-secondary)]">
-                              {resolvedSellerName}
-                            </span>
-                            <span className="inline-flex shrink-0 items-center rounded border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-1.5 py-0.5 text-[9px] font-bold leading-none text-[var(--app-danger-text)]">
-                              Seller
-                            </span>
-                          </div>
-                        )}
                       </td>
 
                       {/* 3. Category */}
@@ -434,6 +423,20 @@ export default function TransactionTable({
                           {compactDiscountText && (
                             <span className="inline-flex items-center rounded-md border border-[var(--app-primary-border)]/70 bg-[var(--app-primary-light)]/80 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--app-primary-accent)] tabular-nums">
                               {compactDiscountText}
+                            </span>
+                          )}
+                          {profitMeta && profitMeta.costTotal > 0 && (
+                            <span className="text-[10px] font-medium text-[var(--app-text-muted)] tabular-nums">
+                              {isId ? 'Modal' : 'Cost'} {formatRupiah(profitMeta.costTotal, false)} •{' '}
+                              <span
+                                className={
+                                  profitMeta.profit >= 0
+                                    ? 'font-semibold text-[var(--app-success-text)]'
+                                    : 'font-semibold text-[var(--app-danger-text)]'
+                                }
+                              >
+                                Profit {formatRupiah(profitMeta.profit, false)}
+                              </span>
                             </span>
                           )}
                         </div>
@@ -519,13 +522,6 @@ export default function TransactionTable({
                     lang,
                   )
                 : null;
-              const linkedSeller = trx.sellerId
-                ? sellerMap[trx.sellerId] || null
-                : null;
-              const resolvedSellerName =
-                trx.type === 'expense'
-                  ? linkedSeller?.name || String(trx.sellerName || '').trim()
-                  : '';
               const { discountAmount, discountLabel } =
                 normalizeTransactionDiscount(trx);
               const compactDiscountText =
@@ -534,6 +530,10 @@ export default function TransactionTable({
                     ? `${discountLabel} (-${formatRupiah(discountAmount, false)})`
                     : `${isId ? 'Diskon' : 'Discount'} -${formatRupiah(discountAmount, false)}`
                   : '';
+              const profitMeta =
+                !isExpense && !isCancelled
+                  ? calculateTransactionProductProfit(trx, productLookup)
+                  : null;
 
               return (
                 <li key={trx.id} className="p-4">
@@ -582,16 +582,6 @@ export default function TransactionTable({
                           )}
                         </div>
                       )}
-                      {resolvedSellerName && (
-                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                          <span className="text-[11px] font-semibold text-[var(--app-text-secondary)]">
-                            {resolvedSellerName}
-                          </span>
-                          <span className="inline-flex shrink-0 items-center rounded border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-1.5 py-0.5 text-[9px] font-bold leading-none text-[var(--app-danger-text)]">
-                            Seller
-                          </span>
-                        </div>
-                      )}
                     </div>
 
                     <div className="shrink-0 text-right">
@@ -611,6 +601,20 @@ export default function TransactionTable({
                         <span className="mt-0.5 inline-flex items-center rounded-md border border-[var(--app-primary-border)]/70 bg-[var(--app-primary-light)]/80 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--app-primary-accent)] tabular-nums">
                           {compactDiscountText}
                         </span>
+                      )}
+                      {profitMeta && profitMeta.costTotal > 0 && (
+                        <p className="mt-0.5 text-[10px] font-medium text-[var(--app-text-muted)] tabular-nums">
+                          {isId ? 'Modal' : 'Cost'} {formatRupiah(profitMeta.costTotal, false)} •{' '}
+                          <span
+                            className={
+                              profitMeta.profit >= 0
+                                ? 'font-semibold text-[var(--app-success-text)]'
+                                : 'font-semibold text-[var(--app-danger-text)]'
+                            }
+                          >
+                            Profit {formatRupiah(profitMeta.profit, false)}
+                          </span>
+                        </p>
                       )}
                     </div>
                   </div>

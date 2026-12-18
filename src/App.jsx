@@ -22,7 +22,6 @@ import LoginPage from './pages/LoginPage';
 const CatatTransaksiPage = lazy(routeLoaders.catatTransaksi);
 const RiwayatTransaksiPage = lazy(routeLoaders.riwayatTransaksi);
 const PelangganPage = lazy(routeLoaders.pelanggan);
-const SellerPage = lazy(routeLoaders.sellers);
 const MenuInventarisPage = lazy(routeLoaders.menuInventaris);
 const LaporanKeuanganPage = lazy(routeLoaders.laporanKeuangan);
 const PengaturanGeraiPage = lazy(routeLoaders.pengaturanGerai);
@@ -294,14 +293,6 @@ function AppRoutes() {
             element={
               <ProtectedRoute requiredMenu="customers" lang={lang}>
                 <PelangganPage {...sharedProps} />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/seller"
-            element={
-              <ProtectedRoute requiredMenu="sellers" lang={lang}>
-                <SellerPage {...sharedProps} />
               </ProtectedRoute>
             }
           />

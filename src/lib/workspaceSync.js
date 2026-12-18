@@ -12,7 +12,6 @@ import {
   mapProductFromDb,
   mapRecipeFromDb,
   mapRoleFromDb,
-  mapSellerFromDb,
   mapStockMovementFromDb,
   mapStoreSettingsFromDb,
   mapSupportTicketFromDb,
@@ -50,7 +49,6 @@ function createInitialDbState() {
     accessAuditLogs: [],
     products: Array.isArray(cached?.products) ? cached.products : [],
     customers: Array.isArray(cached?.customers) ? cached.customers : [],
-    sellers: Array.isArray(cached?.sellers) ? cached.sellers : [],
     inventoryItems: Array.isArray(cached?.inventoryItems)
       ? cached.inventoryItems
       : [],
@@ -354,7 +352,6 @@ export async function hydrateWorkspaceData({
         accessAuditRes,
         monthlySummaryRes,
         customersRes,
-        sellersRes,
       ] = await withSyncTimeout(
         Promise.all([
           client.from('store_settings').select('*').eq('id', 1).maybeSingle(),
@@ -448,11 +445,6 @@ export async function hydrateWorkspaceData({
             .select('*')
             .order('created_at', { ascending: false })
             .then((res) => (res.error ? { data: [], error: null } : res)),
-          client
-            .from('sellers')
-            .select('*')
-            .order('created_at', { ascending: false })
-            .then((res) => (res.error ? { data: [], error: null } : res)),
         ]),
         8000,
         'memuat data workspace',
@@ -504,7 +496,6 @@ export async function hydrateWorkspaceData({
 
       dbState.products = (productsRes.data || []).map(mapProductFromDb);
       dbState.customers = (customersRes?.data || []).map(mapCustomerFromDb);
-      dbState.sellers = (sellersRes?.data || []).map(mapSellerFromDb);
       dbState.inventoryItems = (inventoryRes.data || []).map(mapInventoryItemFromDb);
       dbState.inventoryCustomCategories = (invCatsRes.data || []).map((row) => ({
         id: row.id,

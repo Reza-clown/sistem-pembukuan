@@ -110,8 +110,8 @@ export default function TransactionSummaryCards({
         valueTone={hppTotal > 0 ? 'negative' : 'default'}
         footerText={
           isId
-            ? `Harga modal • ${activePeriodText}`
-            : `Product cost • ${activePeriodText}`
+            ? `Harga beli produk • ${activePeriodText}`
+            : `Product buy price • ${activePeriodText}`
         }
       />
     </section>

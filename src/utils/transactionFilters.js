@@ -443,7 +443,6 @@ export function matchesNonDateFilters(
     trx.id,
     trx.receiptNumber,
     trx.customerName,
-    trx.sellerName,
     trx.cashierName,
     trx.notes,
     trx.categoryBadgeId,

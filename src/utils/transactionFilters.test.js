@@ -335,59 +335,47 @@ test('CSV export includes UTF-8 BOM, clean numeric tables, and no raw borders', 
 const SAMPLE_TRANSACTIONS = [
   {
     id: 'TRX-101',
-    type: 'expense',
+    type: 'income',
     status: 'completed',
-    category: 'Pengeluaran Seller',
-    sellerId: 'SELLER-1',
-    sellerName: 'Bahan Baku',
+    category: 'Penjualan Produk',
     paymentMethod: 'Transfer',
-    receiptNumber: 'NOTA-BB-01',
-    description: 'Beli Tepung Labu',
-    notes: 'Tepung 25kg Nota #101',
-    finalAmount: 1250000,
+    receiptNumber: 'INV-BB-01',
+    description: 'Penjualan 5 pcs Brownies',
+    notes: 'Order paket brownies',
+    finalAmount: 100000,
+    costTotal: 75000,
+    profit: 25000,
     transactionDate: '2026-12-10T04:00:00Z',
   },
   {
     id: 'TRX-102',
-    type: 'expense',
-    status: 'completed',
-    category: 'Pengeluaran Seller',
-    sellerId: 'SELLER-2',
-    sellerName: 'Kemasan',
-    paymentMethod: 'Tunai',
-    receiptNumber: 'NOTA-KM-02',
-    description: 'Beli Pouch Standing',
-    notes: 'Pouch 500 pcs',
-    finalAmount: 450000,
-    transactionDate: '2026-12-09T04:00:00Z',
-  },
-  {
-    id: 'TRX-103',
     type: 'income',
     status: 'completed',
     category: 'Penjualan Produk',
-    paymentMethod: 'QRIS',
-    receiptNumber: 'INV-9001',
-    description: 'Penjualan Kasir',
-    finalAmount: 350000,
-    transactionDate: '2026-12-10T05:00:00Z',
+    paymentMethod: 'Tunai',
+    receiptNumber: 'INV-KM-02',
+    description: 'Penjualan 10 pcs Eggroll',
+    notes: 'Pesanan tunai kasir',
+    finalAmount: 200000,
+    costTotal: 150000,
+    profit: 50000,
+    transactionDate: '2026-12-09T04:00:00Z',
   },
   {
     id: 'TRX-DRAFT',
-    type: 'expense',
+    type: 'income',
     status: 'draft',
-    category: 'Pengeluaran Seller',
-    sellerId: 'SELLER-1',
-    sellerName: 'Bahan Baku',
+    category: 'Penjualan Produk',
     paymentMethod: 'Tunai',
     receiptNumber: 'DRAFT-01',
     description: 'Draft Tidak Dihitung',
     finalAmount: 9999999,
+    costTotal: 5000000,
     transactionDate: '2026-12-10T06:00:00Z',
   },
 ];
 
-test('expense category export hides misleading Profit and stock when disabled', async () => {
+test('expense (product cost) category export hides Profit and stock when disabled', async () => {
   const dataset = buildFinancialExportDataset({
     outletName: 'PumpkinutFood',
     periodLabel: 'Bulan Ini',
@@ -402,8 +390,8 @@ test('expense category export hides misleading Profit and stock when disabled', 
   });
 
   assert.equal(dataset.scopeMode, 'expense');
-  assert.equal(dataset.categoryLabel, 'Pengeluaran Seller (Semua Seller)');
-  assert.equal(dataset.categorySlug, 'Pengeluaran-Seller');
+  assert.equal(dataset.categoryLabel, 'Modal Produk (Harga Beli)');
+  assert.equal(dataset.categorySlug, 'Modal-Produk');
   assert.equal(dataset.ledgerRows.length, 2);
   assert.equal(dataset.transactionRows.length, 2);
   assert.equal(dataset.includeInventory, false);
@@ -418,15 +406,14 @@ test('expense category export hides misleading Profit and stock when disabled', 
     await buildFinancialPdfBlob(dataset, 'ID').arrayBuffer(),
   ).toString('latin1');
   assert.ok(pdfText.includes('Total Pengeluaran'));
-  assert.ok(pdfText.includes('Kategori: Pengeluaran Seller \\(Semua Seller\\)'));
-  assert.ok(pdfText.includes('Rincian Pengeluaran Seller'));
-  assert.ok(pdfText.includes('Tepung 25kg Nota #101'));
+  assert.ok(pdfText.includes('Kategori: Modal Produk \\(Harga Beli\\)'));
+  assert.ok(pdfText.includes('Rincian Modal Produk'));
   assert.ok(!pdfText.includes('Margin Profit'));
   assert.ok(!pdfText.includes('Total Pendapatan'));
   assert.ok(!pdfText.includes('Posisi Stok (Realtime)'));
 });
 
-test('specific seller expense export includes Rincian Transaksi sheet, PDF rows, and CSV rows', async () => {
+test('specific expense account export includes Rincian Transaksi sheet, PDF rows, and CSV rows', async () => {
   const dataset = buildFinancialExportDataset({
     outletName: 'PumpkinutFood',
     periodLabel: '7 Hari',
@@ -442,10 +429,9 @@ test('specific seller expense export includes Rincian Transaksi sheet, PDF rows,
 
   assert.equal(dataset.isSpecificAccount, true);
   assert.equal(dataset.categoryLabel, 'Bahan Baku');
-  assert.equal(dataset.transactionRows.length, 1);
-  assert.equal(dataset.transactionRows[0].paymentMethod, 'Transfer');
-  assert.equal(dataset.transactionRows[0].note, 'Tepung 25kg Nota #101');
-  assert.equal(dataset.transactionRows[0].signedAmount, -1250000);
+  assert.equal(dataset.transactionRows.length, 2);
+  assert.equal(dataset.transactionRows[0].costTotal, 75000);
+  assert.equal(dataset.transactionRows[0].profit, 25000);
 
   const wb = XLSX.read(
     new Uint8Array(await buildXlsxBlob(buildExcelSheets(dataset, 'ID')).arrayBuffer()),
@@ -455,24 +441,21 @@ test('specific seller expense export includes Rincian Transaksi sheet, PDF rows,
   const trxSheetRows = XLSX.utils.sheet_to_json(wb.Sheets['Rincian Transaksi'], {
     header: 1,
   });
-  const matchedTrxRow = trxSheetRows.find((r) => String(r[3] || '').includes('Tepung 25kg'));
+  const matchedTrxRow = trxSheetRows.find((r) => String(r[2] || '').includes('INV-BB-01'));
   assert.ok(matchedTrxRow);
-  assert.equal(matchedTrxRow[1], 'Bahan Baku');
-  assert.equal(matchedTrxRow[2], 'Transfer');
-  assert.equal(matchedTrxRow[4], -1250000);
+  assert.equal(matchedTrxRow[5], 75000);
+  assert.equal(matchedTrxRow[6], 25000);
 
   const pdfText = Buffer.from(
     await buildFinancialPdfBlob(dataset, 'ID').arrayBuffer(),
   ).toString('latin1');
   assert.ok(pdfText.includes('Kategori: Bahan Baku'));
-  assert.ok(pdfText.includes('Rincian Pengeluaran Seller \\(Bahan Baku\\)'));
-  assert.ok(pdfText.includes('Tepung 25kg Nota #101'));
+  assert.ok(pdfText.includes('Rincian Modal Produk \\(Bahan Baku\\)'));
   assert.ok(!pdfText.includes('DRAFT-01'));
-  assert.ok(!pdfText.includes('Pouch 500 pcs'));
 
   const csvText = Buffer.from(await buildCsvBlob(dataset, 'ID').arrayBuffer()).toString('utf8');
-  assert.ok(csvText.includes('Rincian Pengeluaran Seller'));
-  assert.ok(csvText.includes('Tepung 25kg Nota #101'));
+  assert.ok(csvText.includes('Rincian Modal Produk'));
+  assert.ok(csvText.includes('Modal (Harga Beli),Profit'));
   assert.ok(!csvText.includes('DRAFT-01'));
 });
 
@@ -496,7 +479,7 @@ test('income category export omits expense Rp 0 and includes only income metrics
   assert.ok(!csvText.includes('Profit,'));
 });
 
-test('buildTransactionHistoryExportDataset filters completed only and builds PDF/Excel/CSV uniformly', async () => {
+test('buildTransactionHistoryExportDataset filters completed income sales and includes Modal & Profit uniformly', async () => {
   const sampleTransactions = [
     {
       id: 'trx-1',
@@ -505,6 +488,8 @@ test('buildTransactionHistoryExportDataset filters completed only and builds PDF
       type: 'income',
       status: 'completed',
       amount: 120000,
+      costTotal: 90000,
+      profit: 30000,
       customerId: 'cust-1',
       paymentMethod: 'QRIS',
       salesChannel: 'WhatsApp',
@@ -517,9 +502,8 @@ test('buildTransactionHistoryExportDataset filters completed only and builds PDF
       type: 'expense',
       status: 'completed',
       amount: 45000,
-      sellerId: 'sel-1',
       paymentMethod: 'Tunai',
-      notes: 'Belanja tepung',
+      notes: 'Legacy expense ignored',
     },
     {
       id: 'trx-3',
@@ -528,6 +512,8 @@ test('buildTransactionHistoryExportDataset filters completed only and builds PDF
       type: 'income',
       status: 'completed',
       amount: 80000,
+      costTotal: 60000,
+      profit: 20000,
       customerName: 'Pelanggan Umum',
       paymentMethod: 'Transfer Bank BCA',
       salesChannel: 'Toko Fisik',
@@ -558,24 +544,22 @@ test('buildTransactionHistoryExportDataset filters completed only and builds PDF
     paymentFilter: 'all',
     transactions: sampleTransactions,
     customerMap: { 'cust-1': { id: 'cust-1', name: 'Ibu Sari' } },
-    sellerMap: { 'sel-1': { id: 'sel-1', name: 'Toko Gandum' } },
   });
 
-  assert.equal(dataset.summary.totalCount, 3);
-  assert.equal(dataset.summary.incomeTotal, 120000 + 80000);
-  assert.equal(dataset.summary.expenseTotal, 45000);
-  assert.equal(dataset.summary.netAmount, 155000);
+  assert.equal(dataset.summary.totalCount, 2);
+  assert.equal(dataset.summary.incomeTotal, 200000);
+  assert.equal(dataset.summary.expenseTotal, 150000);
+  assert.equal(dataset.summary.profitTotal, 50000);
+  assert.equal(dataset.summary.netAmount, 50000);
   assert.equal(dataset.rows[0].partyName, 'Ibu Sari');
   assert.equal(dataset.rows[0].categoryName, 'Penjualan Produk');
-  assert.equal(dataset.rows[1].partyName, 'Toko Gandum');
-  assert.equal(dataset.rows[1].categoryName, 'Pengeluaran Seller');
+  assert.equal(dataset.rows[0].costTotal, 90000);
+  assert.equal(dataset.rows[0].profit, 30000);
 
   // Payment breakdown across Tunai, QRIS, Transfer
   const byPay = Object.fromEntries(dataset.paymentSummary.map((p) => [p.id, p]));
   assert.equal(byPay.qris.count, 1);
   assert.equal(byPay.qris.displayTotal, 120000);
-  assert.equal(byPay.cash.count, 1);
-  assert.equal(byPay.cash.displayTotal, -45000);
   assert.equal(byPay.transfer.count, 1);
   assert.equal(byPay.transfer.displayTotal, 80000);
 
@@ -595,22 +579,22 @@ test('buildTransactionHistoryExportDataset filters completed only and builds PDF
   const ringkasanRows = XLSX.utils.sheet_to_json(wb.Sheets.Ringkasan, { header: 1 });
   const ringkasanText = JSON.stringify(ringkasanRows);
   assert.ok(ringkasanText.includes('Total Pendapatan'));
-  assert.ok(ringkasanText.includes('Total Pengeluaran'));
-  assert.ok(!ringkasanText.includes('Pemasukan'));
-  assert.ok(!ringkasanText.includes('Profit'));
+  assert.ok(ringkasanText.includes('Total Modal (Harga Beli)'));
+  assert.ok(ringkasanText.includes('Total Profit'));
 
   const historySheet = wb.Sheets['Riwayat Transaksi'];
   assert.equal(historySheet.B2.v, 'INV-001');
   assert.equal(typeof historySheet.H2.v, 'number');
   assert.equal(historySheet.H2.v, 120000);
-  assert.equal(historySheet.H3.v, -45000);
-  assert.ok(Array.isArray(historySheet['!cols']) && historySheet['!cols'].length === 8);
+  assert.equal(historySheet.I2.v, 90000);
+  assert.equal(historySheet.J2.v, 30000);
+  assert.ok(Array.isArray(historySheet['!cols']) && historySheet['!cols'].length === 10);
 
   // CSV UTF-8 BOM & RFC4180 quoting validation
   const csvBytes = new Uint8Array(await buildTransactionHistoryCsvBlob(dataset, 'ID').arrayBuffer());
   assert.deepEqual(Array.from(csvBytes.slice(0, 3)), [0xef, 0xbb, 0xbf]);
   const csvText = new TextDecoder().decode(csvBytes);
-  assert.ok(csvText.includes('Tanggal & Jam,No. Nota,Kategori,Pelanggan / Seller,Pembayaran,Channel,Catatan,Nominal (Rp)'));
+  assert.ok(csvText.includes('Tanggal & Jam,No. Nota,Kategori,Pelanggan,Pembayaran,Channel,Catatan,Nominal (Rp),Modal (Harga Beli),Profit (Rp)'));
   assert.ok(csvText.includes('"Paket Kue, ""Spesial"""'));
   assert.ok(!csvText.includes('DRF-001'));
   assert.ok(!csvText.includes('INV-VOID'));

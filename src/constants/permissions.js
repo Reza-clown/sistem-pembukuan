@@ -105,14 +105,13 @@ export const ROLE_DEFAULT_MENUS = {
     'pos-entry',
     'transactions',
     'customers',
-    'sellers',
     'reports',
     'inventory',
     'outlet-settings',
     'access-control',
     'help-center',
   ],
-  cashier: ['pos-entry', 'transactions', 'customers', 'sellers', 'inventory', 'help-center'],
+  cashier: ['pos-entry', 'transactions', 'customers', 'inventory', 'help-center'],
 };
 
 export const ROLE_DEFAULT_LANDING_ROUTE = {
@@ -125,7 +124,6 @@ export const ROUTE_TO_MENU_MAP = {
   '/catat-transaksi': 'pos-entry',
   '/riwayat-transaksi': 'transactions',
   '/pelanggan': 'customers',
-  '/seller': 'sellers',
   '/laporan-keuangan': 'reports',
   '/menu-inventaris': 'inventory',
   '/pengaturan-gerai': 'outlet-settings',

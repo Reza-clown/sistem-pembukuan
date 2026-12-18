@@ -23,6 +23,11 @@ import {
 } from '../lib/swrCache';
 import { getPeriodBounds, getTransactionTimestampMs } from '../utils/transactionFilters';
 import { formatWibTimeOnly, getWibDateKey } from '../utils/transactionValidation';
+import {
+  buildProductLookup,
+  calculateTransactionProductProfit,
+  resolveProductHpp,
+} from '../utils/inventoryCalculations';
 import { getRecentTransactions } from './transactionService';
 
 export const API_ENDPOINTS = {
@@ -275,7 +280,7 @@ async function computeCustomDashboardAnalytics({
 
   let menuQuery = client
     .from('menu_items')
-    .select('id, name, selling_price, hpp, stock, stock_qty, min_stock, unit, track_stock, is_active, sales_type')
+    .select('id, name, selling_price, buy_price, hpp, stock, stock_qty, min_stock, unit, track_stock, is_active, sales_type')
     .eq('is_active', true);
   if (signal && typeof menuQuery?.abortSignal === 'function') {
     menuQuery = menuQuery.abortSignal(signal);
@@ -340,10 +345,12 @@ async function computeCustomDashboardAnalytics({
       ? dbState.products
       : [];
 
+  const productLookup = buildProductLookup(menus);
+
   let totalIncome = 0;
   let totalExpense = 0;
   let incomeTrxCount = 0;
-  let expenseTrxCount = 0;
+  const expenseTrxCount = 0;
   let totalUnitsSold = 0;
   let prevIncome = 0;
   let prevExpense = 0;
@@ -354,9 +361,10 @@ async function computeCustomDashboardAnalytics({
   const productAgg = new Map();
 
   for (const trx of allTrx) {
-    if (trx.status !== 'completed' || trx.isDemoSeed) continue;
+    if (trx.status !== 'completed' || trx.isDemoSeed || trx.type === 'expense') continue;
     const ts = getTransactionTimestampMs(trx);
     const amt = Math.max(0, Math.round(Number(trx.totalAmount ?? trx.amount) || 0));
+    const trxCost = calculateTransactionProductProfit(trx, productLookup).costTotal;
 
     if (
       bounds.prevStartMs !== null &&
@@ -365,12 +373,9 @@ async function computeCustomDashboardAnalytics({
       ts <= bounds.prevEndMs
     ) {
       prevTotalCount += 1;
-      if (trx.type === 'expense') {
-        prevExpense += amt;
-      } else {
-        prevIncome += amt;
-        prevIncomeCount += 1;
-      }
+      prevIncome += amt;
+      prevExpense += trxCost;
+      prevIncomeCount += 1;
     }
 
     if (ts < bounds.startMs || ts > bounds.endMs) continue;
@@ -388,51 +393,47 @@ async function computeCustomDashboardAnalytics({
     }
     const bucket = dailyBuckets.get(dateKey);
 
-    if (trx.type === 'expense') {
-      totalExpense += amt;
-      expenseTrxCount += 1;
-      bucket.expense += amt;
-    } else {
-      totalIncome += amt;
-      incomeTrxCount += 1;
-      bucket.sales += amt;
-      const itemsList =
-        Array.isArray(trx.menuItems) && trx.menuItems.length > 0
-          ? trx.menuItems
-          : [
-              {
-                productId: trx.menuItemId || null,
-                productName: trx.productName || trx.description || 'Produk',
-                quantity: Math.max(1, Number(trx.qty) || 1),
-                subtotal: amt,
-              },
-            ];
-      for (const item of itemsList) {
-        const qty = Math.max(1, Number(item.quantity ?? item.qty) || 1);
-        totalUnitsSold += qty;
-        const prodKey = String(item.productId || item.productName || 'Produk');
-        if (!productAgg.has(prodKey)) {
-          const matched = menus.find(
-            (m) =>
-              (item.productId && m.id === item.productId) ||
-              String(m.name || '').trim().toLowerCase() ===
-                String(item.productName || '').trim().toLowerCase(),
-          );
-          productAgg.set(prodKey, {
-            id: item.productId || matched?.id || null,
-            name: String(item.productName || matched?.name || 'Produk'),
-            price: Number(matched?.selling_price ?? matched?.sellingPrice ?? item.unitPrice ?? 0),
-            hpp: Number(matched?.hpp ?? item.costPrice ?? 0),
-            totalQty: 0,
-            trxCount: 0,
-            totalRevenue: 0,
-          });
-        }
-        const entry = productAgg.get(prodKey);
-        entry.totalQty += qty;
-        entry.trxCount += 1;
-        entry.totalRevenue += Math.max(0, Number(item.subtotal ?? item.lineTotal ?? amt) || 0);
+    totalIncome += amt;
+    totalExpense += trxCost;
+    incomeTrxCount += 1;
+    bucket.sales += amt;
+    bucket.expense += trxCost;
+    const itemsList =
+      Array.isArray(trx.menuItems) && trx.menuItems.length > 0
+        ? trx.menuItems
+        : [
+            {
+              productId: trx.menuItemId || null,
+              productName: trx.productName || trx.description || 'Produk',
+              quantity: Math.max(1, Number(trx.qty) || 1),
+              subtotal: amt,
+            },
+          ];
+    for (const item of itemsList) {
+      const qty = Math.max(1, Number(item.quantity ?? item.qty) || 1);
+      totalUnitsSold += qty;
+      const prodKey = String(item.productId || item.productName || 'Produk');
+      if (!productAgg.has(prodKey)) {
+        const matched = menus.find(
+          (m) =>
+            (item.productId && m.id === item.productId) ||
+            String(m.name || '').trim().toLowerCase() ===
+              String(item.productName || '').trim().toLowerCase(),
+        );
+        productAgg.set(prodKey, {
+          id: item.productId || matched?.id || null,
+          name: String(item.productName || matched?.name || 'Produk'),
+          price: Number(matched?.selling_price ?? matched?.sellingPrice ?? item.unitPrice ?? 0),
+          hpp: matched ? resolveProductHpp(matched) : Number(item.buyPrice ?? item.costPrice ?? 0),
+          totalQty: 0,
+          trxCount: 0,
+          totalRevenue: 0,
+        });
       }
+      const entry = productAgg.get(prodKey);
+      entry.totalQty += qty;
+      entry.trxCount += 1;
+      entry.totalRevenue += Math.max(0, Number(item.subtotal ?? item.lineTotal ?? amt) || 0);
     }
     bucket.profit = bucket.sales - bucket.expense;
   }
@@ -754,24 +755,22 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
     return ts >= bounds.startMs && ts <= bounds.endMs;
   });
 
+  const productLookup = buildProductLookup(dbState.products || []);
   let incomeTotal = 0;
   let expenseTotal = 0;
   let incomeCount = 0;
-  let expenseCount = 0;
   const customerOrderCounts = new Map();
 
   for (const trx of scopedTrx) {
+    if (trx.type === 'expense' || trx.status === 'draft') continue;
     const amt = Math.max(0, Math.round(Number(trx.amount) || 0));
-    if (trx.type === 'expense') {
-      expenseTotal += amt;
-      expenseCount += 1;
-    } else {
-      incomeTotal += amt;
-      incomeCount += 1;
-      const custKey = String(trx.customerName || '').trim().toLowerCase();
-      if (custKey) {
-        customerOrderCounts.set(custKey, (customerOrderCounts.get(custKey) || 0) + 1);
-      }
+    const costTotal = calculateTransactionProductProfit(trx, productLookup).costTotal;
+    incomeTotal += amt;
+    expenseTotal += costTotal;
+    incomeCount += 1;
+    const custKey = String(trx.customerName || '').trim().toLowerCase();
+    if (custKey) {
+      customerOrderCounts.set(custKey, (customerOrderCounts.get(custKey) || 0) + 1);
     }
   }
 
@@ -855,16 +854,15 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
   const monthlyExpenseMap = new Map();
 
   for (const trx of allRecent) {
+    if (trx.type === 'expense' || trx.status === 'draft') continue;
     const dateKey = getWibDateKey(trx.transactionDate || trx.createdAt);
     const monthKey = dateKey.slice(0, 7);
     const amt = Math.max(0, Math.round(Number(trx.amount) || 0));
-    if (trx.type === 'expense') {
-      dailyExpenseMap.set(dateKey, (dailyExpenseMap.get(dateKey) || 0) + amt);
-      monthlyExpenseMap.set(monthKey, (monthlyExpenseMap.get(monthKey) || 0) + amt);
-    } else {
-      dailyIncomeMap.set(dateKey, (dailyIncomeMap.get(dateKey) || 0) + amt);
-      monthlyIncomeMap.set(monthKey, (monthlyIncomeMap.get(monthKey) || 0) + amt);
-    }
+    const costTotal = calculateTransactionProductProfit(trx, productLookup).costTotal;
+    dailyIncomeMap.set(dateKey, (dailyIncomeMap.get(dateKey) || 0) + amt);
+    monthlyIncomeMap.set(monthKey, (monthlyIncomeMap.get(monthKey) || 0) + amt);
+    dailyExpenseMap.set(dateKey, (dailyExpenseMap.get(dateKey) || 0) + costTotal);
+    monthlyExpenseMap.set(monthKey, (monthlyExpenseMap.get(monthKey) || 0) + costTotal);
   }
 
   let points = [];
@@ -993,7 +991,7 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
       cashier: trx.cashierName || 'Kasir Toko',
       channel:
         trx.type === 'expense'
-          ? `Pengeluaran (${trx.categoryBadgeId || 'Seller'})`
+          ? `Pengeluaran (${trx.categoryBadgeId || 'Modal Produk'})`
           : trx.channel || 'Kasir POS',
     };
   });

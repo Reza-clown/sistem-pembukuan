@@ -13,6 +13,25 @@ const nullableNum = (value) => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const nullableUuid = (value) => {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return UUID_REGEX.test(trimmed) ? trimmed : null;
+};
+
+const stripUndefined = (obj) => {
+  const out = {};
+  for (const [key, val] of Object.entries(obj)) {
+    if (val !== undefined) {
+      out[key] = val;
+    }
+  }
+  return out;
+};
+
 const DEFAULT_DISCOUNT_PRESETS = [];
 
 function normalizeDiscountPresets(rawPresets) {
@@ -445,41 +464,14 @@ export function mapCustomerToDb(customer) {
   };
 }
 
-export function mapSellerFromDb(row) {
-  if (!row) return null;
-  return {
-    id: row.id,
-    name: String(row.name || '').trim(),
-    phone: row.phone ? String(row.phone).trim() : '',
-    email: normalizeCustomerEmail(row.email),
-    address: row.address ? String(row.address).trim() : '',
-    notes: row.notes ? String(row.notes).trim() : '',
-    isActive: row.is_active !== false,
-    createdAt: row.created_at || null,
-    updatedAt: row.updated_at || null,
-  };
-}
-
-export function mapSellerToDb(seller) {
-  const cleanPhone = String(seller.phone || '').trim();
-  const cleanEmail = normalizeCustomerEmail(seller.email);
-  const cleanAddress = String(seller.address || '').trim();
-  const cleanNotes = String(seller.notes || '').trim();
-  return {
-    name: String(seller.name || '').trim(),
-    phone: cleanPhone || null,
-    email: cleanEmail || null,
-    address: cleanAddress || null,
-    notes: cleanNotes || null,
-    is_active: seller.isActive !== false,
-  };
-}
-
 // ─── Products, Inventory, Recipes, Stock Movements ───────────────────────────
 export function mapProductFromDb(row) {
   if (!row) return null;
   const resolvedCategory = row.category || row.category_id || '';
   const resolvedStock = Math.max(0, num(row.stock ?? row.stock_qty, 0));
+  const rawBuyPrice = num(row.buy_price, 0);
+  const rawHpp = num(row.hpp, 0);
+  const resolvedBuyPrice = Math.max(0, rawBuyPrice > 0 ? rawBuyPrice : rawHpp);
   return {
     id: row.id,
     name: row.name,
@@ -488,7 +480,8 @@ export function mapProductFromDb(row) {
     categoryId: resolvedCategory,
     description: row.description || '',
     sellingPrice: num(row.selling_price, 0),
-    hpp: num(row.hpp, 0),
+    buyPrice: resolvedBuyPrice,
+    hpp: resolvedBuyPrice,
     previousHpp: num(row.previous_hpp, 0),
     salesType: row.sales_type || 'ready',
     stock: resolvedStock,
@@ -518,7 +511,11 @@ export function mapProductToDb(prd) {
     0,
     Math.round(num(prd.stock ?? prd.stockQty, 0)),
   );
-  return {
+  const resolvedBuyPrice = Math.max(
+    0,
+    Math.round(num(prd.buyPrice ?? prd.buy_price ?? prd.hpp, 0)),
+  );
+  return stripUndefined({
     id: prd.id || 'AUTO',
     name: prd.name,
     type: prd.type || 'menu',
@@ -526,7 +523,8 @@ export function mapProductToDb(prd) {
     category_id: resolvedCategory,
     description: prd.description || null,
     selling_price: Math.max(0, Math.round(num(prd.sellingPrice, 0))),
-    hpp: Math.max(0, Math.round(num(prd.hpp, 0))),
+    buy_price: resolvedBuyPrice,
+    hpp: resolvedBuyPrice,
     previous_hpp: Math.max(0, Math.round(num(prd.previousHpp, 0))),
     sales_type: prd.salesType || 'ready',
     stock: resolvedStock,
@@ -543,7 +541,7 @@ export function mapProductToDb(prd) {
     history: Array.isArray(prd.history) ? prd.history : [],
     created_by: prd.createdBy || null,
     updated_by: prd.updatedBy || null,
-  };
+  });
 }
 
 export function mapInventoryItemFromDb(row) {
@@ -776,6 +774,12 @@ export function mapTransactionFromDb(row) {
     productName: row.product_name || null,
     qty: nullableNum(row.qty),
     unitPrice: nullableNum(row.unit_price),
+    unitBuyPrice: Math.max(0, num(row.unit_buy_price, 0)),
+    costTotal: Math.max(0, num(row.cost_total, 0)),
+    profit:
+      nullableNum(row.profit) !== null
+        ? num(row.profit, 0)
+        : Math.round(finalAmount - Math.max(0, num(row.cost_total, 0))),
     discountAmount: discountInfo.discountAmount,
     discountLabel: discountInfo.discountLabel,
     displayDiscountLabel: discountInfo.displayDiscountLabel,
@@ -815,8 +819,6 @@ export function mapTransactionFromDb(row) {
       row.invoice_number || row.transaction_code || row.receipt_number || row.id,
     customerId: row.customer_id || null,
     customerName: row.customer_name || '',
-    sellerId: row.seller_id || null,
-    sellerName: row.seller_name || '',
     notes: row.notes || '',
     menuItems: resolvedMenuItems,
     status: row.status || 'completed',
@@ -872,21 +874,35 @@ export function mapTransactionToDb(trx) {
   const resolvedChannel =
     trx.type === 'income' ? trx.salesChannel || trx.channel || null : null;
   const resolvedRef = trx.paymentRef || trx.paymentReference || trx.referenceCode || null;
+  const qtyNum = nullableNum(trx.qty);
+  const effectiveQty = qtyNum !== null && qtyNum > 0 ? qtyNum : 1;
+  const unitBuyPrice = Math.max(0, Math.round(num(trx.unitBuyPrice ?? trx.unit_buy_price, 0)));
+  const rawCostTotal = num(trx.costTotal ?? trx.cost_total, -1);
+  const costTotal =
+    rawCostTotal >= 0
+      ? Math.round(rawCostTotal)
+      : Math.round(unitBuyPrice * effectiveQty);
+  const rawProfit = nullableNum(trx.profit);
+  const profit =
+    rawProfit !== null ? Math.round(rawProfit) : Math.round(finalAmount - costTotal);
 
-  return {
+  return stripUndefined({
     id: trx.id || 'AUTO',
-    user_id: trx.userId || null,
-    created_by: trx.createdBy || null,
+    user_id: nullableUuid(trx.userId),
+    created_by: nullableUuid(trx.createdBy),
     cashier_id: trx.cashierId || null,
     cashier_name: trx.cashierName || null,
-    type: trx.type,
-    category: trx.category,
+    type: trx.type === 'expense' ? 'expense' : 'income',
+    category: String(trx.category || 'Penjualan Produk').trim(),
     category_badge_id: trx.categoryBadgeId || trx.category || null,
     category_badge_en: trx.categoryBadgeEn || trx.category || null,
-    menu_item_id: trx.menuItemId || null,
-    product_name: trx.productName || null,
-    qty: nullableNum(trx.qty),
+    menu_item_id: trx.menuItemId ? String(trx.menuItemId).trim() : null,
+    product_name: trx.productName ? String(trx.productName).trim() : null,
+    qty: qtyNum,
     unit_price: nullableNum(trx.unitPrice),
+    unit_buy_price: unitBuyPrice,
+    cost_total: costTotal,
+    profit,
     discount_amount: discountAmount,
     discount_label:
       discountAmount > 0 && trx.discountLabel
@@ -913,12 +929,10 @@ export function mapTransactionToDb(trx) {
     receipt_number: trx.receiptNumber || null,
     transaction_code: trx.transactionCode || null,
     invoice_number: trx.invoiceNumber || null,
-    customer_id: trx.customerId || null,
+    customer_id: nullableUuid(trx.customerId),
     customer_name:
       trx.customerName ||
       (trx.type === 'income' && !trx.customerId ? 'Pelanggan Umum' : null),
-    seller_id: trx.sellerId || null,
-    seller_name: trx.sellerName ? String(trx.sellerName).trim() : null,
     notes: trx.notes || null,
     menu_items: Array.isArray(trx.menuItems) ? trx.menuItems : [],
     status: trx.status || 'completed',
@@ -935,7 +949,7 @@ export function mapTransactionToDb(trx) {
     amount_paid: amountPaid,
     change_amount: changeAmount,
     updated_by: trx.updatedBy || null,
-  };
+  });
 }
 
 // ─── Support Tickets, Notifications, Audit Logs ─────────────────────────────

@@ -107,7 +107,10 @@ export default function AddProductModal({
       editingProduct && Number(editingProduct.sellingPrice) > 0
         ? Number(editingProduct.sellingPrice)
         : '',
-    hpp: editingProduct && Number(editingProduct.hpp) > 0 ? Number(editingProduct.hpp) : '',
+    hpp:
+      editingProduct && Number(editingProduct.buyPrice ?? editingProduct.hpp) > 0
+        ? Number(editingProduct.buyPrice ?? editingProduct.hpp)
+        : '',
     salesType:
       editingProduct?.isActive === false || editingProduct?.salesType === 'inactive'
         ? 'inactive'
@@ -241,10 +244,12 @@ export default function AddProductModal({
     event.preventDefault();
     if (isSubmitting || submitLockRef.current) return;
 
+    const resolvedBuyPrice = Math.max(0, Math.round(Number(formData.hpp) || 0));
     const payload = {
       ...formData,
       sellingPrice: Number(formData.sellingPrice) || 0,
-      hpp: Math.max(0, Math.round(Number(formData.hpp) || 0)),
+      buyPrice: resolvedBuyPrice,
+      hpp: resolvedBuyPrice,
       trackStock: true,
       stock: Math.max(0, Math.round(Number(formData.stockQty) || 0)),
       stockQty: Math.max(0, Math.round(Number(formData.stockQty) || 0)),
@@ -567,14 +572,14 @@ export default function AddProductModal({
           </div>
         </div>
 
-        {/* Row 2: Harga Jual & Harga Modal */}
+        {/* Row 2: Harga Jual (Rp) & Harga Beli (Rp) */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <label
               htmlFor="prd-price-input"
               className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
-              {isId ? 'Harga Jual' : 'Selling Price'} *
+              {isId ? 'Harga Jual (Rp)' : 'Selling Price (Rp)'} *
             </label>
             <div className="relative">
               <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[var(--app-text-muted)]">
@@ -608,7 +613,7 @@ export default function AddProductModal({
               htmlFor="prd-cost-input"
               className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
             >
-              {isId ? 'Harga Modal' : 'Cost Price'}
+              {isId ? 'Harga Beli (Rp)' : 'Buy Price (Rp)'}
             </label>
             <div className="relative">
               <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[var(--app-text-muted)]">
@@ -638,7 +643,7 @@ export default function AddProductModal({
           </div>
         </div>
 
-        {/* Live Profit Preview (Harga Jual - Harga Modal) */}
+        {/* Live Profit Preview (Harga Jual - Harga Beli) */}
         <div
           aria-live="polite"
           className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 ${
@@ -654,13 +659,13 @@ export default function AddProductModal({
           <div className="min-w-0">
             <p className="text-xs font-bold text-[var(--app-text-primary)]">
               {isId
-                ? `Profit per ${activeStockUnit}`
-                : `Profit per ${activeStockUnit}`}
+                ? `Profit per unit (${activeStockUnit})`
+                : `Profit per unit (${activeStockUnit})`}
             </p>
             <p className="text-[11px] font-medium text-[var(--app-text-secondary)]">
               {isId
-                ? 'Harga Jual − Harga Modal'
-                : 'Selling Price − Cost Price'}
+                ? 'Harga Jual − Harga Beli'
+                : 'Selling Price − Buy Price'}
             </p>
           </div>
           <div className="flex items-center gap-2 text-right">

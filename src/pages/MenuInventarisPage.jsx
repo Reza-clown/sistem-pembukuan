@@ -980,10 +980,6 @@ export default function MenuInventarisPage({
       navigate('/pelanggan');
       return;
     }
-    if (menuId === 'sellers') {
-      navigate('/seller');
-      return;
-    }
     if (menuId === 'reports') {
       navigate('/laporan-keuangan');
       return;

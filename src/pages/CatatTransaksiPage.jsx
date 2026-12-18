@@ -8,12 +8,10 @@ import {
   HelpCircle,
   History,
   Receipt,
-  RotateCcw,
   X,
 } from 'lucide-react';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import TransactionTypeSelector from '../components/transactions/TransactionTypeSelector';
-import TransactionForm from '../components/transactions/TransactionForm';
 import PosProductCatalog from '../components/transactions/PosProductCatalog';
 import PosCurrentOrderPanel from '../components/transactions/PosCurrentOrderPanel';
 import {
@@ -36,19 +34,16 @@ import {
 } from '../services/dashboardService';
 import {
   CASHIER_SOP_ITEMS,
-  NON_CASH_ACCOUNTS,
   OUTLET_CASHIER_SESSION,
   TRANSACTION_CATEGORIES,
   TRANSACTION_COPY,
 } from '../constants/transactionData';
 import { getCategoryIconName } from '../utils/categoryIcons';
 import {
-  addCustomCategory,
   completePosDraft,
   createTransaction,
   deletePosDraft,
   fetchDraftTransactions,
-  getCategoriesForType,
   getCustomCategories,
   getDraftTransactions,
   getRecentTransactions,
@@ -65,7 +60,6 @@ import { OUTLET_SETTINGS_UPDATED_EVENT } from '../services/outletSettingsService
 import { useAuth } from '../context/authStore';
 import { normalizeRoleKey } from '../constants/permissions';
 import { useCustomers } from '../hooks/useCustomers';
-import { useSellers } from '../hooks/useSellers';
 import { useOutletSettings } from '../hooks/useOutletSettings';
 import { computeCustomerDirectoryStats } from '../services/customerService';
 import { formatRupiah } from '../utils/currency';
@@ -83,35 +77,6 @@ function formatCompactDateBadge(dateTimeLocal, lang = 'ID') {
   );
   if (!full || full === '-') return '-';
   return full.replace(/\s+\d{4},/, ',');
-}
-
-function createInitialExpenseFormState(initialType = 'income') {
-  const isExpense = initialType === 'expense';
-  return {
-    type: isExpense ? 'expense' : 'income',
-    amount: 0,
-    transactionDate: getCurrentWibDateTimeLocal(),
-    category: isExpense ? 'Pengeluaran Seller' : 'Penjualan Produk',
-    menuItemId: null,
-    productName: '',
-    qty: 1,
-    unitPrice: null,
-    discountAmount: 0,
-    discountLabel: '',
-    subtotalAmount: 0,
-    channel: isExpense ? null : 'Toko Fisik',
-    description: '',
-    paymentMethod: 'Tunai',
-    paymentAccountId: null,
-    paymentStatus: 'Lunas',
-    paymentReference: '',
-    receiptNumber: '',
-    customerName: '',
-    sellerId: null,
-    sellerName: '',
-    notes: '',
-    menuItems: [],
-  };
 }
 
 function createInitialPosOptions() {
@@ -267,13 +232,6 @@ export default function CatatTransaksiPage({
     enabled: true,
     channelKey: 'pos-customers',
   });
-  const {
-    sellers: registeredSellers,
-    addSeller: createExpenseSeller,
-  } = useSellers({
-    enabled: true,
-    channelKey: 'pos-sellers',
-  });
 
   const [searchQuery, setSearchQuery] = useState('');
   const [liveWibDateTime, setLiveWibDateTime] = useState(() =>
@@ -291,11 +249,6 @@ export default function CatatTransaksiPage({
   const [catalogProducts, setCatalogProducts] = useState(() => getProducts());
   const [customCategories, setCustomCategories] = useState(() =>
     getCustomCategories(),
-  );
-
-  // Flow mode & Expense Form state (locked to income; Pengeluaran tab removed)
-  const [formData, setFormData] = useState(() =>
-    createInitialExpenseFormState('income'),
   );
 
   // POS Multi-Item Cart State (Income mode)
@@ -316,7 +269,6 @@ export default function CatatTransaksiPage({
   const [toastState, setToastState] = useState(null);
 
   const [receiptModalState, setReceiptModalState] = useState(null);
-  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [sopModalOpen, setSopModalOpen] = useState(false);
   const [footerInfoTopic, setFooterInfoTopic] = useState(null);
 
@@ -324,8 +276,6 @@ export default function CatatTransaksiPage({
   const headerPopoverRef = useRef(null);
   const posSubmitLockRef = useRef(false);
   const realtimeRefreshTimerRef = useRef(null);
-
-  const isPosIncomeMode = formData.type !== 'expense';
 
   const showToast = useCallback(
     (message, savedTransaction = null, savedCategoryLabel = null) => {
@@ -567,24 +517,13 @@ export default function CatatTransaksiPage({
     [dynamicProductCategories, customCategories],
   );
 
-  const expenseCategories = useMemo(
-    () => [
-      ...(TRANSACTION_CATEGORIES.expense || []),
-      ...(customCategories.expense || []),
-    ],
-    [customCategories],
-  );
-
-  const activeCategories = isPosIncomeMode ? incomeCategories : expenseCategories;
-
   const allCategoriesMap = useMemo(() => {
-    const combined = [...incomeCategories, ...expenseCategories];
     const map = {};
-    for (const cat of combined) {
+    for (const cat of incomeCategories) {
       map[cat.id] = cat;
     }
     return map;
-  }, [incomeCategories, expenseCategories]);
+  }, [incomeCategories]);
 
   const resolveProductCategoryId = useCallback(
     (product) => {
@@ -614,7 +553,7 @@ export default function CatatTransaksiPage({
     [resolveProductCategoryId, allCategoriesMap, isId],
   );
 
-  // Enrich cart items with live Supabase menu_items price, stock, unit, and category
+  // Enrich cart items with live Supabase menu_items price, buy_price, stock, unit, and category
   const resolvedCartItems = useMemo(() => {
     return cartItems.map((entry) => {
       const liveProd = catalogProducts.find(
@@ -627,9 +566,9 @@ export default function CatatTransaksiPage({
       const unitPrice = liveProd
         ? Math.max(0, Math.round(Number(liveProd.sellingPrice) || 0))
         : Math.max(0, Math.round(Number(entry.unitPrice) || 0));
-      const hpp = liveProd
-        ? Math.max(0, Math.round(Number(liveProd.hpp) || 0))
-        : Math.max(0, Math.round(Number(entry.hpp ?? entry.costPrice) || 0));
+      const buyPrice = liveProd
+        ? Math.max(0, Math.round(Number(liveProd.buyPrice ?? liveProd.hpp) || 0))
+        : Math.max(0, Math.round(Number(entry.buyPrice ?? entry.hpp ?? entry.costPrice) || 0));
       const availableStock = liveProd
         ? Math.max(
             0,
@@ -639,10 +578,12 @@ export default function CatatTransaksiPage({
       const productName = liveProd?.name || entry.productName;
       return {
         productId: liveProd?.id || entry.productId,
+        hasValidMenuId: Boolean(liveProd?.id),
         productName,
         category: 'Penjualan Produk',
         unitPrice,
-        hpp,
+        buyPrice,
+        hpp: buyPrice,
         unit: liveProd?.unit || entry.unit || 'pcs',
         qty: Math.max(1, Math.min(999, Math.round(Number(entry.qty) || 1))),
         availableStock,
@@ -819,23 +760,6 @@ export default function CatatTransaksiPage({
     [transactions],
   );
 
-  const handleSwitchFlowType = (nextType) => {
-    if (nextType !== 'income' || nextType === formData.type) return;
-    setActiveHeaderPopover(null);
-    setSubmitError('');
-    setFormData((prev) => {
-      const nextList = getCategoriesForType(nextType);
-      return {
-        ...prev,
-        type: nextType,
-        category: nextList[0]?.id || '',
-        channel: nextType === 'income' ? 'Toko Fisik' : null,
-        paymentMethod: prev.paymentMethod,
-        paymentAccountId: prev.paymentAccountId,
-      };
-    });
-  };
-
   // POS Cart Handlers
   const handleAddCatalogProduct = useCallback(
     (product) => {
@@ -891,7 +815,8 @@ export default function CatatTransaksiPage({
             productId: product.id,
             productName: product.name,
             category: 'Penjualan Produk',
-            hpp: Math.max(0, Math.round(Number(product.hpp) || 0)),
+            buyPrice: Math.max(0, Math.round(Number(product.buyPrice ?? product.hpp) || 0)),
+            hpp: Math.max(0, Math.round(Number(product.buyPrice ?? product.hpp) || 0)),
             unitPrice: Math.max(0, Math.round(Number(product.sellingPrice) || 0)),
             unit: product.unit || 'pcs',
             qty: 1,
@@ -1027,7 +952,8 @@ export default function CatatTransaksiPage({
             productName: prod?.name || preset.productName,
             category: 'Penjualan Produk',
             unitPrice: preset.unitPrice,
-            hpp: Math.max(0, Math.round(Number(prod?.hpp) || 0)),
+            buyPrice: Math.max(0, Math.round(Number(prod?.buyPrice ?? prod?.hpp) || 0)),
+            hpp: Math.max(0, Math.round(Number(prod?.buyPrice ?? prod?.hpp) || 0)),
             unit: prod?.unit || 'pcs',
             qty: trackStock ? Math.min(availableStock, preset.qty) : preset.qty,
             availableStock,
@@ -1107,20 +1033,44 @@ export default function CatatTransaksiPage({
         safeTotalDiscount,
       );
 
-      const menuItemsPayload = resolvedCartItems.map((item, idx) => ({
-        productId: item.productId,
-        productName: item.productName,
-        quantity: item.qty,
-        unitPrice: item.unitPrice,
-        costPrice: Math.max(0, Math.round(Number(item.hpp) || 0)),
-        lineSubtotal: allocations[idx].lineSubtotal,
-        discountAmount: allocations[idx].lineDiscount,
-        itemNote: String(item.itemNote || '').trim(),
-      }));
+      const menuItemsPayload = resolvedCartItems.map((item, idx) => {
+        const itemBuyPrice = Math.max(
+          0,
+          Math.round(Number(item.buyPrice ?? item.hpp) || 0),
+        );
+        return {
+          productId: item.hasValidMenuId ? item.productId : null,
+          productName: item.productName,
+          quantity: item.qty,
+          unitPrice: item.unitPrice,
+          buyPrice: itemBuyPrice,
+          costPrice: itemBuyPrice,
+          lineSubtotal: allocations[idx].lineSubtotal,
+          discountAmount: allocations[idx].lineDiscount,
+          itemNote: String(item.itemNote || '').trim(),
+        };
+      });
 
       const totalQty = resolvedCartItems.reduce((sum, it) => sum + it.qty, 0);
       const firstItem = resolvedCartItems[0];
       const finalTotal = Math.max(0, Math.round(posDiscountSummary.finalTotal || 0));
+      const taxAmount = Math.max(0, Math.round(posDiscountSummary.taxAmount || 0));
+      const costTotal = resolvedCartItems.reduce(
+        (sum, it) =>
+          sum +
+          Math.max(0, Math.round(Number(it.buyPrice ?? it.hpp) || 0)) *
+            Math.max(1, Math.round(Number(it.qty) || 1)),
+        0,
+      );
+      const unitBuyPrice =
+        resolvedCartItems.length === 1
+          ? Math.max(0, Math.round(Number(firstItem.buyPrice ?? firstItem.hpp) || 0))
+          : totalQty > 0
+            ? Math.round(costTotal / totalQty)
+            : 0;
+      const netRevenue = Math.max(0, finalTotal - taxAmount);
+      const profit = Math.round(netRevenue - costTotal);
+
       const isCash = posOptions.paymentMethod === 'Tunai';
       const cashReceived = posOptions.cashExactMode
         ? finalTotal
@@ -1138,18 +1088,24 @@ export default function CatatTransaksiPage({
         type: 'income',
         status,
         category: 'Penjualan Produk',
-        menuItemId: resolvedCartItems.length === 1 ? firstItem.productId : null,
+        menuItemId:
+          resolvedCartItems.length === 1 && firstItem.hasValidMenuId
+            ? firstItem.productId
+            : null,
         productName:
           resolvedCartItems.length === 1
             ? firstItem.productName
             : `${firstItem.productName} (+${resolvedCartItems.length - 1})`,
         qty: totalQty,
         unitPrice: resolvedCartItems.length === 1 ? firstItem.unitPrice : null,
+        unitBuyPrice,
+        costTotal,
+        profit,
         subtotalAmount: posDiscountSummary.subtotal,
         discountAmount: safeTotalDiscount,
         discountLabel: safeDiscountLabel,
         taxRate: posDiscountSummary.taxRate || 0,
-        taxAmount: posDiscountSummary.taxAmount || 0,
+        taxAmount,
         amount: finalTotal,
         amountPaid,
         changeAmount,
@@ -1321,9 +1277,12 @@ export default function CatatTransaksiPage({
           unitPrice: liveProd
             ? Math.max(0, Math.round(Number(liveProd.sellingPrice) || 0))
             : Math.max(0, Math.round(Number(line.unitPrice) || 0)),
+          buyPrice: liveProd
+            ? Math.max(0, Math.round(Number(liveProd.buyPrice ?? liveProd.hpp) || 0))
+            : Math.max(0, Math.round(Number(line.buyPrice ?? line.costPrice ?? line.hpp) || 0)),
           hpp: liveProd
-            ? Math.max(0, Math.round(Number(liveProd.hpp) || 0))
-            : Math.max(0, Math.round(Number(line.costPrice ?? line.hpp) || 0)),
+            ? Math.max(0, Math.round(Number(liveProd.buyPrice ?? liveProd.hpp) || 0))
+            : Math.max(0, Math.round(Number(line.buyPrice ?? line.costPrice ?? line.hpp) || 0)),
           unit: liveProd?.unit || 'pcs',
           qty: Math.max(1, Math.round(Number(line.quantity ?? line.qty) || 1)),
           availableStock: liveProd
@@ -1489,11 +1448,13 @@ export default function CatatTransaksiPage({
       }
 
       const stockSuffix = stockParts.length > 0 ? ` ${stockParts.join(' ')}` : '';
+      const warningSuffix = result.stockWarning ? ` (${result.stockWarning})` : '';
       showToast(
         (isId
           ? `Transaksi ${officialDocNo} (${amountText} via ${receiptForSlip.paymentLabel}) berhasil dicatat.`
           : `Transaction ${officialDocNo} (${amountText} via ${receiptForSlip.paymentLabel}) saved.`) +
-          stockSuffix,
+          stockSuffix +
+          warningSuffix,
         receiptForSlip,
         receiptCatLabel,
       );
@@ -1522,171 +1483,6 @@ export default function CatatTransaksiPage({
     }
   };
 
-  // Expense Form Handlers (Tab Pengeluaran)
-  const isExpenseDirty = useMemo(
-    () =>
-      Boolean(
-        formData.type === 'expense' &&
-          (formData.amount > 0 ||
-            formData.sellerId ||
-            String(formData.sellerName || '').trim() ||
-            formData.description.trim() ||
-            formData.receiptNumber.trim() ||
-            formData.customerName.trim() ||
-            formData.notes.trim()),
-      ),
-    [formData],
-  );
-
-  const handleChangeFormData = (patch) => {
-    setFormData((prev) => {
-      const next = { ...prev, ...patch };
-      if (patch.type && patch.type !== prev.type) {
-        const nextList = getCategoriesForType(patch.type);
-        next.category =
-          patch.type === 'expense'
-            ? 'Pengeluaran Seller'
-            : nextList[0]?.id || 'Penjualan Produk';
-        next.menuItems = [];
-        next.menuItemId = null;
-        next.productName = '';
-        next.qty = 1;
-        next.unitPrice = null;
-        next.discountAmount = 0;
-        next.discountLabel = '';
-        next.subtotalAmount = 0;
-        next.amount = 0;
-        next.description = '';
-        next.sellerId = null;
-        next.sellerName = '';
-        next.channel = patch.type === 'income' ? 'Toko Fisik' : null;
-      }
-      return next;
-    });
-  };
-
-  const handleAddCategory = (type, name) => {
-    const created = addCustomCategory(type, name, name);
-    setCustomCategories(getCustomCategories());
-    return created;
-  };
-
-  const handleSubmitExpenseTransaction = async ({
-    openReceiptOnSuccess = false,
-  } = {}) => {
-    if (isSubmitting) return;
-    setIsSubmitting(true);
-    setSubmitError('');
-
-    try {
-      const cleanAmount = Math.max(0, Math.round(Number(formData.amount) || 0));
-      const result = await createTransaction({
-        ...formData,
-        type: 'expense',
-        amount: cleanAmount,
-        subtotalAmount: cleanAmount,
-        discountAmount: 0,
-        discountLabel: '',
-        transactionDate: getCurrentWibDateTimeLocal(),
-      });
-
-      setTransactions(result.transactions);
-      setCatalogProducts(getProducts());
-      setNotifications(getSharedNotifications());
-      invalidateDashboardAnalyticsCache();
-      invalidateTransactionPageCache();
-
-      const saved = result.transaction;
-      const officialDocNo =
-        saved.invoiceNumber ||
-        saved.transactionCode ||
-        saved.receiptNumber ||
-        saved.id;
-      const amountText = formatRupiah(saved.amount, true);
-
-      showToast(
-        isId
-          ? `Pengeluaran ${officialDocNo} (${amountText} via ${saved.paymentLabel}) berhasil dicatat.`
-          : `Expense ${officialDocNo} (${amountText} via ${saved.paymentLabel}) saved.`,
-        saved,
-      );
-
-      setFormData(createInitialExpenseFormState('expense'));
-      if (openReceiptOnSuccess) {
-        handleOpenSavedReceipt(saved);
-      }
-    } catch (err) {
-      setSubmitError(
-        translateErrorMessage(err, {
-          fallback:
-            'Gagal menyimpan pengeluaran. Data formulir tetap dipertahankan agar Anda dapat mencoba lagi.',
-          context: 'Expense Submit',
-        }),
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleConfirmReset = () => {
-    setFormData((prev) => createInitialExpenseFormState(prev.type));
-    setSubmitError('');
-    setResetConfirmOpen(false);
-    showToast(
-      isId
-        ? 'Formulir dikembalikan ke kondisi awal.'
-        : 'Transaction form reset to initial defaults.',
-    );
-  };
-
-  const handleRequestReset = () => {
-    if (isExpenseDirty || formData.amount > 0) {
-      setResetConfirmOpen(true);
-    } else {
-      handleConfirmReset();
-    }
-  };
-
-  const handleOpenDraftReceipt = () => {
-    const accountObj = NON_CASH_ACCOUNTS.find(
-      (acc) => acc.id === formData.paymentAccountId,
-    );
-    const paymentLabel =
-      formData.paymentMethod === 'QRIS'
-        ? 'QRIS'
-        : formData.paymentMethod === 'Tunai' || formData.paymentMethod === 'cash'
-          ? isId
-            ? 'Tunai'
-            : 'Cash'
-          : accountObj
-            ? accountObj.shortLabel
-            : 'Transfer Bank';
-
-    const catObj = allCategoriesMap[formData.category];
-    const numericAmount = Math.max(0, Math.round(Number(formData.amount) || 0));
-
-    setReceiptModalState({
-      isDraft: true,
-      categoryLabel: catObj
-        ? isId
-          ? catObj.labelId
-          : catObj.labelEn
-        : formData.category || '-',
-      data: {
-        ...formData,
-        discountAmount: 0,
-        discountLabel: '',
-        subtotalAmount: numericAmount,
-        totalAmount: numericAmount,
-        amount: numericAmount,
-        transactionDate: getCurrentWibDateTimeLocal(),
-        paymentLabel,
-        cashierName:
-          liveSettings?.owner?.name || OUTLET_CASHIER_SESSION.cashierName,
-      },
-    });
-  };
-
   const handleSidebarNavigation = (menuId) => {
     if (menuId === 'pos-entry') {
       return;
@@ -1701,10 +1497,6 @@ export default function CatatTransaksiPage({
     }
     if (menuId === 'customers') {
       navigate('/pelanggan');
-      return;
-    }
-    if (menuId === 'sellers') {
-      navigate('/seller');
       return;
     }
     if (menuId === 'reports') {
@@ -1844,65 +1636,63 @@ export default function CatatTransaksiPage({
                 />
               )}
 
-              {/* Quick Recent Transactions Button + Popover (POS Pemasukan mode) */}
-              {isPosIncomeMode && (
-                <div className="relative">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setActiveHeaderPopover((prev) =>
-                        prev === 'recent' ? null : 'recent',
-                      )
-                    }
-                    aria-expanded={activeHeaderPopover === 'recent'}
-                    aria-haspopup="dialog"
-                    className={`btn-press inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] ${
-                      activeHeaderPopover === 'recent'
-                        ? 'border-[var(--tx-primary-border)] bg-[var(--tx-primary-light)] text-[var(--tx-primary-accent)]'
-                        : 'border-[var(--tx-border)] bg-[var(--tx-card-bg)] text-[var(--tx-text-primary)] hover:border-[var(--tx-primary-border)] hover:bg-[var(--tx-surface-secondary)]'
-                    }`}
-                  >
-                    <Receipt
-                      className="h-3.5 w-3.5 shrink-0 text-[var(--tx-primary-accent)]"
-                      aria-hidden="true"
-                    />
-                    <span>{copy.recentTitle}</span>
-                    {recentCountBadge > 0 && (
-                      <span className="inline-flex h-4 min-w-[18px] items-center justify-center rounded-full bg-[var(--tx-surface-secondary)] px-1 text-[10px] font-extrabold text-[var(--tx-text-secondary)] tabular-nums">
-                        {recentCountBadge}
-                      </span>
-                    )}
-                    <ChevronDown
-                      aria-hidden="true"
-                      className={`h-3.5 w-3.5 shrink-0 opacity-75 transition-transform ${
-                        activeHeaderPopover === 'recent' ? 'rotate-180' : ''
-                      }`}
-                    />
-                  </button>
-
-                  {activeHeaderPopover === 'recent' && (
-                    <div
-                      role="dialog"
-                      aria-label={copy.recentTitle}
-                      className="ai-popover-in fixed inset-x-4 top-20 z-40 rounded-2xl shadow-[var(--app-shadow-popover)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[375px]"
-                    >
-                      <RecentTransactions
-                        transactions={transactions}
-                        maxItems={5}
-                        onViewAll={() => {
-                          setActiveHeaderPopover(null);
-                          navigate('/riwayat-transaksi');
-                        }}
-                        onSelectTransaction={(trx) => {
-                          setActiveHeaderPopover(null);
-                          handleOpenSavedReceipt(trx);
-                        }}
-                        copy={copy}
-                      />
-                    </div>
+              {/* Quick Recent Transactions Button + Popover */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActiveHeaderPopover((prev) =>
+                      prev === 'recent' ? null : 'recent',
+                    )
+                  }
+                  aria-expanded={activeHeaderPopover === 'recent'}
+                  aria-haspopup="dialog"
+                  className={`btn-press inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] ${
+                    activeHeaderPopover === 'recent'
+                      ? 'border-[var(--tx-primary-border)] bg-[var(--tx-primary-light)] text-[var(--tx-primary-accent)]'
+                      : 'border-[var(--tx-border)] bg-[var(--tx-card-bg)] text-[var(--tx-text-primary)] hover:border-[var(--tx-primary-border)] hover:bg-[var(--tx-surface-secondary)]'
+                  }`}
+                >
+                  <Receipt
+                    className="h-3.5 w-3.5 shrink-0 text-[var(--tx-primary-accent)]"
+                    aria-hidden="true"
+                  />
+                  <span>{copy.recentTitle}</span>
+                  {recentCountBadge > 0 && (
+                    <span className="inline-flex h-4 min-w-[18px] items-center justify-center rounded-full bg-[var(--tx-surface-secondary)] px-1 text-[10px] font-extrabold text-[var(--tx-text-secondary)] tabular-nums">
+                      {recentCountBadge}
+                    </span>
                   )}
-                </div>
-              )}
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={`h-3.5 w-3.5 shrink-0 opacity-75 transition-transform ${
+                      activeHeaderPopover === 'recent' ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {activeHeaderPopover === 'recent' && (
+                  <div
+                    role="dialog"
+                    aria-label={copy.recentTitle}
+                    className="ai-popover-in fixed inset-x-4 top-20 z-40 rounded-2xl shadow-[var(--app-shadow-popover)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[375px]"
+                  >
+                    <RecentTransactions
+                      transactions={transactions}
+                      maxItems={5}
+                      onViewAll={() => {
+                        setActiveHeaderPopover(null);
+                        navigate('/riwayat-transaksi');
+                      }}
+                      onSelectTransaction={(trx) => {
+                        setActiveHeaderPopover(null);
+                        handleOpenSavedReceipt(trx);
+                      }}
+                      copy={copy}
+                    />
+                  </div>
+                )}
+              </div>
 
               {/* Lihat Riwayat */}
               <button
@@ -1930,12 +1720,12 @@ export default function CatatTransaksiPage({
             </div>
           </div>
 
-          {/* Sub-bar Left: Pemasukan / Pengeluaran Switch + Live WIB Timestamp */}
+          {/* Sub-bar Left: Pemasukan Indicator + Live WIB Timestamp */}
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2.5">
               <TransactionTypeSelector
-                value={formData.type}
-                onChange={handleSwitchFlowType}
+                value="income"
+                onChange={() => {}}
                 copy={copy}
               />
 
@@ -1962,120 +1752,68 @@ export default function CatatTransaksiPage({
           </div>
         </header>
 
-        {isPosIncomeMode ? (
-              /* Mode Pemasukan: Modern 2-Column POS Catalog (Left) + Sticky Current Order Checkout (Right) */
-              <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-                <div className="min-w-0 flex-1">
-                  <PosProductCatalog
-                    products={catalogProducts}
-                    cartItems={resolvedCartItems}
-                    activeChannel={posOptions.channel}
-                    activePaymentMethod={posOptions.paymentMethod}
-                    onAddProduct={handleAddCatalogProduct}
-                    onApplyPreset={handleApplyPosPreset}
-                    resolveProductCategoryLabel={resolveProductCategoryLabel}
-                    lang={lang}
-                  />
-                </div>
+        {/* 2-Column POS Catalog (Left) + Sticky Current Order Checkout (Right) */}
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+          <div className="min-w-0 flex-1">
+            <PosProductCatalog
+              products={catalogProducts}
+              cartItems={resolvedCartItems}
+              activeChannel={posOptions.channel}
+              activePaymentMethod={posOptions.paymentMethod}
+              onAddProduct={handleAddCatalogProduct}
+              onApplyPreset={handleApplyPosPreset}
+              resolveProductCategoryLabel={resolveProductCategoryLabel}
+              lang={lang}
+            />
+          </div>
 
-                <aside
-                  aria-label={isId ? 'Panel Checkout Pesanan Saat Ini' : 'Current Order Checkout Panel'}
-                  className="w-full lg:sticky lg:top-4 lg:w-[395px] lg:shrink-0 xl:w-[425px]"
-                >
-                  <PosCurrentOrderPanel
-                    cartItems={resolvedCartItems}
-                    onUpdateItemQty={handleUpdateCartItemQty}
-                    onUpdateItemNote={handleUpdateCartItemNote}
-                    onRemoveItem={handleRemoveCartItem}
-                    posOptions={posOptions}
-                    onChangePosOptions={handleChangePosOptions}
-                    discountState={posDiscountState}
-                    onChangeDiscountState={handleChangePosDiscountState}
-                    discountSummary={posDiscountSummary}
-                    draftsCount={drafts.length}
-                    activeDraftId={activeDraftId}
-                    onOpenDraftsModal={() => setDraftsModalOpen(true)}
-                    onOpenCustomerModal={() => setCustomerModalOpen(true)}
-                    onResetCustomer={() =>
-                      handleChangePosOptions({
-                        customerId: null,
-                        customerName: '',
-                        customerType: '',
-                        customerPhone: '',
-                        customerEmail: '',
-                      })
-                    }
-                    onSaveDraft={handleSavePosDraft}
-                    onRequestCancelOrder={() => {
-                      if (cartItems.length > 0 || activeDraftId) {
-                        setCancelOrderModalOpen(true);
-                      } else {
-                        handleResetPosOrder();
-                      }
-                    }}
-                    onSubmitOrder={handleSubmitPosOrder}
-                    isSubmitting={isSubmitting}
-                    isSavingDraft={isSavingDraft}
-                    submitError={submitError || settingsError}
-                    onClearSubmitError={() => setSubmitError('')}
-                    validationErrors={posValidationErrors}
-                    onClearValidationError={handleClearPosValidationError}
-                    lang={lang}
-                    copy={copy}
-                  />
-                </aside>
-              </div>
-            ) : (
-              /* Mode Pengeluaran: Clean 2-Column Expense Form (Left) + Cash Drawer & Recent Activity (Right) */
-              <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-                <div className="lg:col-span-8">
-                  <TransactionForm
-                    formData={formData}
-                    onChangeFormData={handleChangeFormData}
-                    categories={activeCategories}
-                    sellers={registeredSellers}
-                    onCreateSeller={(sellerPayload, langCode) =>
-                      createExpenseSeller(sellerPayload, langCode)
-                    }
-                    onAddCategory={handleAddCategory}
-                    existingTransactions={transactions}
-                    onSubmitTransaction={handleSubmitExpenseTransaction}
-                    onSaveAndPrint={() =>
-                      handleSubmitExpenseTransaction({
-                        openReceiptOnSuccess: true,
-                      })
-                    }
-                    onPreviewReceipt={handleOpenDraftReceipt}
-                    onRequestReset={handleRequestReset}
-                    onResetDirect={handleConfirmReset}
-                    isSubmitting={isSubmitting}
-                    submitError={submitError || settingsError}
-                    onClearSubmitError={() => setSubmitError('')}
-                    discountSettings={liveSettings?.discount}
-                    userRole={activeUserRole}
-                    hideFlowHeader={true}
-                    lang={lang}
-                    copy={copy}
-                  />
-                </div>
-
-                <aside
-                  aria-label={
-                    isId
-                      ? 'Aktivitas Terakhir'
-                      : 'Recent Activity'
-                  }
-                  className="space-y-5 lg:col-span-4"
-                >
-                  <RecentTransactions
-                    transactions={transactions}
-                    onViewAll={() => navigate('/riwayat-transaksi')}
-                    onSelectTransaction={handleOpenSavedReceipt}
-                    copy={copy}
-                  />
-                </aside>
-              </div>
-            )}
+          <aside
+            aria-label={isId ? 'Panel Checkout Pesanan Saat Ini' : 'Current Order Checkout Panel'}
+            className="w-full lg:sticky lg:top-4 lg:w-[395px] lg:shrink-0 xl:w-[425px]"
+          >
+            <PosCurrentOrderPanel
+              cartItems={resolvedCartItems}
+              onUpdateItemQty={handleUpdateCartItemQty}
+              onUpdateItemNote={handleUpdateCartItemNote}
+              onRemoveItem={handleRemoveCartItem}
+              posOptions={posOptions}
+              onChangePosOptions={handleChangePosOptions}
+              discountState={posDiscountState}
+              onChangeDiscountState={handleChangePosDiscountState}
+              discountSummary={posDiscountSummary}
+              draftsCount={drafts.length}
+              activeDraftId={activeDraftId}
+              onOpenDraftsModal={() => setDraftsModalOpen(true)}
+              onOpenCustomerModal={() => setCustomerModalOpen(true)}
+              onResetCustomer={() =>
+                handleChangePosOptions({
+                  customerId: null,
+                  customerName: '',
+                  customerType: '',
+                  customerPhone: '',
+                  customerEmail: '',
+                })
+              }
+              onSaveDraft={handleSavePosDraft}
+              onRequestCancelOrder={() => {
+                if (cartItems.length > 0 || activeDraftId) {
+                  setCancelOrderModalOpen(true);
+                } else {
+                  handleResetPosOrder();
+                }
+              }}
+              onSubmitOrder={handleSubmitPosOrder}
+              isSubmitting={isSubmitting}
+              isSavingDraft={isSavingDraft}
+              submitError={submitError || settingsError}
+              onClearSubmitError={() => setSubmitError('')}
+              validationErrors={posValidationErrors}
+              onClearValidationError={handleClearPosValidationError}
+              lang={lang}
+              copy={copy}
+            />
+          </aside>
+        </div>
 
         {/* Page Footer */}
         <footer className="mt-10 flex flex-col gap-3 border-t border-[var(--tx-divider)] pt-5 text-xs text-[var(--tx-text-secondary)] sm:flex-row sm:items-center sm:justify-between">
@@ -2150,38 +1888,6 @@ export default function CatatTransaksiPage({
             onClose={() => setReceiptModalState(null)}
             lang={lang}
           />
-        )}
-
-        {/* Reset Confirmation Modal (Expense Form) */}
-        {resetConfirmOpen && (
-          <SimpleDialog
-            titleId="reset-confirm-title"
-            title={isId ? 'Konfirmasi Reset Formulir' : 'Confirm Form Reset'}
-            onClose={() => setResetConfirmOpen(false)}
-          >
-            <p className="text-xs leading-relaxed text-[var(--tx-text-secondary)]">
-              {isId
-                ? 'Seluruh isian transaksi yang belum disimpan akan dikosongkan dan formulir dikembalikan ke kondisi awal. Lanjutkan reset?'
-                : 'All unsaved transaction entries will be cleared and the form will return to its initial state. Continue?'}
-            </p>
-            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <button
-                type="button"
-                onClick={() => setResetConfirmOpen(false)}
-                className="min-h-[40px] rounded-xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)] px-4 py-2 text-xs font-bold text-[var(--tx-text-primary)] transition-colors hover:bg-[var(--tx-surface-secondary)]"
-              >
-                {isId ? 'Kembali Mengisi' : 'Keep Editing'}
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmReset}
-                className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-[var(--app-danger-solid)] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[var(--app-danger-solid-hover)]"
-              >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{isId ? 'Ya, Reset Formulir' : 'Yes, Reset Form'}</span>
-              </button>
-            </div>
-          </SimpleDialog>
         )}
 
         {/* Cashier SOP Modal */}

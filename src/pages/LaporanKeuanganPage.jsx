@@ -415,13 +415,6 @@ export default function LaporanKeuanganPage({
           handleRealtimeTransactionsSync();
         },
       )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'sellers' },
-        () => {
-          handleRealtimeTransactionsSync();
-        },
-      )
       .subscribe();
 
     return () => {
@@ -606,11 +599,6 @@ export default function LaporanKeuanganPage({
       customEndDate: exportPeriod === 'custom' ? exportEndDate : '',
     };
 
-    const needTrxDetails =
-      accountId !== 'all' ||
-      categoryType === 'expense' ||
-      (format === 'xlsx' && categoryType !== 'all');
-
     const [freshReport, freshProducts] = await Promise.all([
       fetchFinancialOverview(queryParams, { force: true }).catch(() => null),
       fetchProducts().catch(() => null),
@@ -624,28 +612,19 @@ export default function LaporanKeuanganPage({
     const resolvedAccounts = resolvedReport?.accounts || [];
     const selectedAccount =
       accountId && accountId !== 'all'
-        ? resolvedAccounts.find(
-            (a) => a.id === accountId || (a.sellerId && a.sellerId === accountId),
-          ) || null
+        ? resolvedAccounts.find((a) => a.id === accountId) || null
         : null;
     const resolvedScopeType = selectedAccount
       ? selectedAccount.accountType || selectedAccount.categoryGroup
       : categoryType;
 
-    const freshTransactions = needTrxDetails
-      ? await fetchCompletedTransactionsForReport({
-          period: exportPeriod,
-          customStartDate: exportPeriod === 'custom' ? exportStartDate : '',
-          customEndDate: exportPeriod === 'custom' ? exportEndDate : '',
-          categoryType: resolvedScopeType,
-          sellerId: selectedAccount?.sellerId || (accountId !== 'all' && resolvedScopeType === 'expense' ? accountId : null),
-          sellerName:
-            selectedAccount && resolvedScopeType === 'expense'
-              ? selectedAccount.categoryName || selectedAccount.nameId
-              : '',
-          limit: format === 'xlsx' ? 500 : 120,
-        }).catch(() => [])
-      : [];
+    const freshTransactions = await fetchCompletedTransactionsForReport({
+      period: exportPeriod,
+      customStartDate: exportPeriod === 'custom' ? exportStartDate : '',
+      customEndDate: exportPeriod === 'custom' ? exportEndDate : '',
+      categoryType: resolvedScopeType,
+      limit: format === 'xlsx' ? 500 : 120,
+    }).catch(() => []);
 
     const matchesActivePagePeriod =
       exportPeriod === period &&
@@ -770,10 +749,6 @@ export default function LaporanKeuanganPage({
     }
     if (menuId === 'customers') {
       navigate('/pelanggan');
-      return;
-    }
-    if (menuId === 'sellers') {
-      navigate('/seller');
       return;
     }
     if (menuId === 'outlet-settings') {
@@ -962,12 +937,10 @@ export default function LaporanKeuanganPage({
 
       {fetchStatus === 'ready' && (
         <div className="space-y-5">
-          {/* 4 Core Financial KPI Cards */}
+          {/* 3 Core Financial KPI Cards */}
           <FinancialSummaryCards
             summary={activeReport.summary}
-            expenseAccounts={expenseAccounts}
             periodShortLabel={activePeriodMeta.shortLabel}
-            comparisonLabel={activePeriodMeta.comparisonLabel}
             lang={lang}
           />
 

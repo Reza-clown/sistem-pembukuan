@@ -10,6 +10,11 @@ import {
   getAuditLogsByModule,
 } from '../lib/workspaceSync';
 import { mapProductFromDb, mapTransactionFromDb } from '../lib/supabaseMappers';
+import {
+  buildProductLookup,
+  calculateTransactionProductProfit,
+  resolveProductHpp,
+} from '../utils/inventoryCalculations';
 import { getFinancialPeriodBounds } from '../utils/profitLossCalculator';
 import { addSharedNotification } from './transactionService';
 import { formatRupiah } from '../utils/currency';
@@ -31,7 +36,7 @@ export function computeInventoryValuationSummary(products = []) {
     }
     activeProductsCount += 1;
     const stock = Math.max(0, Math.round(Number(prod.stock ?? prod.stockQty ?? 0) || 0));
-    const hpp = Math.max(0, Math.round(Number(prod.hpp ?? prod.costPrice ?? 0) || 0));
+    const hpp = resolveProductHpp(prod);
     const sellingPrice = Math.max(
       0,
       Math.round(Number(prod.sellingPrice ?? prod.selling_price ?? 0) || 0),
@@ -106,6 +111,7 @@ if (typeof window !== 'undefined') {
     const scope = event?.detail?.scope;
     if (
       scope === 'transactions' ||
+      scope === 'products' ||
       scope === 'financial' ||
       scope === 'cashRegister' ||
       scope === 'reset' ||
@@ -210,14 +216,10 @@ function buildDynamicAccountsFromCategories(rawCategories = [], adjustments = []
 
   return mergedRows.map((row, idx) => {
     const isIncome = row.type !== 'expense';
-    const sellerId = !isIncome ? row.seller_id || row.sellerId || null : null;
     const categoryName = isIncome
       ? 'Penjualan Produk'
-      : String(row.category || 'Pengeluaran Seller').trim();
-    const id = makeSlugId(
-      row.type,
-      sellerId ? `${categoryName}_${sellerId}` : categoryName,
-    );
+      : String(row.category || 'Modal Produk (Harga Beli)').trim();
+    const id = makeSlugId(row.type, categoryName);
     const adjDelta = adjustmentDeltaByAccId[id] || 0;
     const amount = Math.max(0, Math.round(Number(row.total_amount ?? row.totalAmount ?? 0)) + adjDelta);
     const trxCount = Math.max(0, Math.round(Number(row.trx_count ?? row.trxCount ?? 0)));
@@ -229,32 +231,31 @@ function buildDynamicAccountsFromCategories(rawCategories = [], adjustments = []
       ? channelsList.length > 0
         ? channelsList.join(', ')
         : 'Kasir & Pesanan Toko'
-      : 'Pengeluaran Seller';
+      : 'Harga Beli Produk Terjual';
     const channelSummaryEn = isIncome
       ? channelsList.length > 0
         ? channelsList.join(', ')
         : 'Store POS & Orders'
-      : 'Seller Expenses';
+      : 'Sold Product Buy Price';
 
     return {
       id,
-      sellerId,
       code: isIncome ? `4${String(idx + 1).padStart(3, '0')}` : `5${String(idx + 1).padStart(3, '0')}`,
       displayCode: isIncome ? `INC-${String(idx + 1).padStart(2, '0')}` : `EXP-${String(idx + 1).padStart(2, '0')}`,
       initials: makeInitials(categoryName),
       avatarTone: isIncome ? 'emerald' : 'rose',
       categoryName,
       nameId: categoryName,
-      nameEn: isIncome ? 'Product Sales' : categoryName,
-      tagId: isIncome ? 'Pemasukan' : 'Pengeluaran Seller',
-      tagEn: isIncome ? 'Income' : 'Seller Expenses',
+      nameEn: isIncome ? 'Product Sales' : 'Product Cost (Buy Price)',
+      tagId: isIncome ? 'Pemasukan' : 'Modal Produk',
+      tagEn: isIncome ? 'Income' : 'Product Cost',
       sourceChannelId: channelSummaryId,
       sourceChannelEn: channelSummaryEn,
       categoryGroup: isIncome ? 'income' : 'expense',
       accountType: isIncome ? 'income' : 'expense',
-      subType: isIncome ? 'sales' : 'opex',
-      categoryLabelId: isIncome ? 'Pemasukan' : 'Pengeluaran Seller',
-      categoryLabelEn: isIncome ? 'Income' : 'Seller Expenses',
+      subType: isIncome ? 'sales' : 'cogs',
+      categoryLabelId: isIncome ? 'Pemasukan' : 'Modal Produk',
+      categoryLabelEn: isIncome ? 'Income' : 'Product Cost',
       subCategoryLabelId: channelSummaryId,
       subCategoryLabelEn: channelSummaryEn,
       frequencyCount: trxCount,
@@ -276,10 +277,10 @@ function buildDynamicAccountsFromCategories(rawCategories = [], adjustments = []
       mappedCategories: [categoryName],
       notesId: isIncome
         ? `Akumulasi ${formatIntCount(trxCount, true)} transaksi penjualan selesai.`
-        : `Akumulasi ${formatIntCount(trxCount, true)} transaksi pengeluaran seller ${categoryName}.`,
+        : `Total harga beli produk dari ${formatIntCount(trxCount, true)} transaksi penjualan selesai.`,
       notesEn: isIncome
         ? `Accumulated ${formatIntCount(trxCount, false)} completed sales transactions.`
-        : `Accumulated ${formatIntCount(trxCount, false)} seller expense entries for ${categoryName}.`,
+        : `Total product buy cost across ${formatIntCount(trxCount, false)} completed sales.`,
       hasLiveDelta: adjDelta !== 0,
     };
   });
@@ -382,17 +383,9 @@ async function computeFinancialReportFallback(client, params = {}, liveProductsI
   let query = client
     .from('transactions')
     .select(
-      'id,type,category,seller_id,seller_name,amount,total_amount,discount_amount,qty,menu_item_id,product_name,menu_items,status,payment_method,bank_account,payment_account_id,channel,transaction_date',
+      'id,type,category,amount,total_amount,discount_amount,tax_amount,qty,menu_item_id,product_name,unit_buy_price,cost_total,profit,menu_items,status,payment_method,bank_account,payment_account_id,channel,transaction_date',
     )
     .eq('is_demo_seed', false);
-
-  const sellerById = new Map();
-  const { data: sellerRows } = await client.from('sellers').select('id, name');
-  for (const s of sellerRows || []) {
-    if (s?.id && s?.name) {
-      sellerById.set(s.id, String(s.name).trim());
-    }
-  }
 
   if (period !== 'all' && Number.isFinite(bounds.startMs) && Number.isFinite(bounds.endMs)) {
     query = query
@@ -433,15 +426,20 @@ async function computeFinancialReportFallback(client, params = {}, liveProductsI
     }
   }
 
+  const productLookup = buildProductLookup(liveProducts);
+
   let totalIncome = 0;
   let totalExpense = 0;
   let incomeCount = 0;
-  let expenseCount = 0;
+  let totalQtySold = 0;
+  let incomeCash = 0;
+  let incomeNonCash = 0;
+  let costCash = 0;
+  let costNonCash = 0;
   let voidedCount = 0;
   let voidedAmount = 0;
   let totalDiscount = 0;
-
-  const catMap = new Map();
+  const incomeChannels = new Set();
 
   for (const row of allRows) {
     const amt = Math.max(0, Math.round(Number(row.total_amount || row.amount || 0)));
@@ -450,83 +448,63 @@ async function computeFinancialReportFallback(client, params = {}, liveProductsI
       voidedAmount += amt;
       continue;
     }
-    // Hanya hitung transaksi berstatus 'completed' (abaikan 'draft' dll)
-    if (row.status !== 'completed') {
+    if (row.status !== 'completed' || row.type === 'expense') {
       continue;
     }
 
-    const type = row.type === 'expense' ? 'expense' : 'income';
-    const sellerId = type === 'expense' ? row.seller_id || null : null;
-    const catName =
-      type === 'income'
-        ? 'Penjualan Produk'
-        : (sellerId && sellerById.get(sellerId)) ||
-          String(row.seller_name || '').trim() ||
-          'Pengeluaran Seller';
     const pm = String(row.payment_method || '').trim().toLowerCase();
     const isCash = pm === 'tunai' || pm === 'cash' || pm === 'tunai (laci kasir)';
+    const calc = calculateTransactionProductProfit(row, productLookup);
+    const rowCost = Math.max(0, Math.round(calc.costTotal || 0));
 
-    if (type === 'income') {
-      totalIncome += amt;
-      incomeCount += 1;
-      totalDiscount += Math.max(0, Math.round(Number(row.discount_amount || 0)));
+    totalIncome += amt;
+    totalExpense += rowCost;
+    incomeCount += 1;
+    totalQtySold += Math.max(1, Math.round(Number(row.qty) || 1));
+    totalDiscount += Math.max(0, Math.round(Number(row.discount_amount || 0)));
+    if (isCash) {
+      incomeCash += amt;
+      costCash += rowCost;
     } else {
-      totalExpense += amt;
-      expenseCount += 1;
+      incomeNonCash += amt;
+      costNonCash += rowCost;
     }
-
-    const mapKey = `${type}::${sellerId || catName}`;
-    let bucket = catMap.get(mapKey);
-    if (!bucket) {
-      bucket = {
-        type,
-        seller_id: sellerId,
-        category: catName,
-        total_amount: 0,
-        trx_count: 0,
-        total_qty: 0,
-        cash_amount: 0,
-        non_cash_amount: 0,
-        channelSet: new Set(),
-      };
-      catMap.set(mapKey, bucket);
-    }
-    bucket.total_amount += amt;
-    bucket.trx_count += 1;
-    bucket.total_qty += Math.max(1, Math.round(Number(row.qty) || 1));
-    if (isCash) bucket.cash_amount += amt;
-    else bucket.non_cash_amount += amt;
-    if (row.channel) bucket.channelSet.add(String(row.channel).trim());
+    if (row.channel) incomeChannels.add(String(row.channel).trim());
   }
 
   const totalOpex = Math.max(0, totalExpense);
   const netProfit = totalIncome - totalExpense;
   const invValuation = computeInventoryValuationSummary(liveProducts);
-  const categories = Array.from(catMap.values())
-    .map((b) => ({
-      type: b.type,
-      seller_id: b.seller_id || null,
-      category: b.category,
-      total_amount: b.total_amount,
-      trx_count: b.trx_count,
-      total_qty: b.total_qty,
-      cash_amount: b.cash_amount,
-      non_cash_amount: b.non_cash_amount,
-      channels: Array.from(b.channelSet),
-      share_pct:
-        b.type === 'income'
-          ? totalIncome > 0
-            ? Math.round((b.total_amount / totalIncome) * 1000) / 10
-            : 0
-          : totalExpense > 0
-            ? Math.round((b.total_amount / totalExpense) * 1000) / 10
-            : 0,
+  const categories = [];
+  if (incomeCount > 0) {
+    categories.push({
+      type: 'income',
+      category: 'Penjualan Produk',
+      total_amount: totalIncome,
+      trx_count: incomeCount,
+      total_qty: totalQtySold,
+      cash_amount: incomeCash,
+      non_cash_amount: incomeNonCash,
+      channels: Array.from(incomeChannels),
+      share_pct: 100,
+      revenue_ratio_pct: 100,
+    });
+  }
+  if (totalExpense > 0) {
+    categories.push({
+      type: 'expense',
+      category: 'Modal Produk (Harga Beli)',
+      total_amount: totalExpense,
+      trx_count: incomeCount,
+      total_qty: totalQtySold,
+      cash_amount: costCash,
+      non_cash_amount: costNonCash,
+      channels: [],
+      share_pct: 100,
       revenue_ratio_pct:
-        totalIncome > 0
-          ? Math.round((b.total_amount / totalIncome) * 1000) / 10
-          : 0,
-    }))
-    .sort((a, b) => b.total_amount - a.total_amount || b.trx_count - a.trx_count);
+        totalIncome > 0 ? Math.round((totalExpense / totalIncome) * 1000) / 10 : 0,
+    });
+  }
 
   return {
     period,
@@ -540,8 +518,8 @@ async function computeFinancialReportFallback(client, params = {}, liveProductsI
       cost_ratio_pct:
         totalIncome > 0 ? Math.round((totalExpense / totalIncome) * 1000) / 10 : 0,
       income_count: incomeCount,
-      expense_count: expenseCount,
-      total_active_count: incomeCount + expenseCount,
+      expense_count: incomeCount,
+      total_active_count: incomeCount,
       voided_count: voidedCount,
       voided_amount: voidedAmount,
       total_discount: totalDiscount,
@@ -678,20 +656,9 @@ export async function fetchTransactionsForCategoryAccount(
     .select('*')
     .eq('is_demo_seed', false)
     .eq('status', 'completed')
-    .eq('type', account.accountType === 'expense' ? 'expense' : 'income')
+    .eq('type', 'income')
     .order('transaction_date', { ascending: false })
     .limit(limit);
-
-  if (account.accountType === 'expense') {
-    if (account.sellerId) {
-      query = query.eq('seller_id', account.sellerId);
-    } else if (
-      account.categoryName &&
-      account.categoryName !== 'Pengeluaran Seller'
-    ) {
-      query = query.eq('seller_name', account.categoryName);
-    }
-  }
 
   if (period !== 'all' && Number.isFinite(bounds.startMs) && Number.isFinite(bounds.endMs)) {
     query = query
@@ -708,10 +675,6 @@ export async function fetchCompletedTransactionsForReport({
   period = 'all',
   customStartDate = '',
   customEndDate = '',
-  categoryType = 'all',
-  categoryName = '',
-  sellerId = null,
-  sellerName = '',
   limit = 500,
 } = {}) {
   const client = requireSupabaseClient();
@@ -727,22 +690,9 @@ export async function fetchCompletedTransactionsForReport({
     .select('*')
     .eq('is_demo_seed', false)
     .eq('status', 'completed')
+    .eq('type', 'income')
     .order('transaction_date', { ascending: false })
     .limit(limit);
-
-  if (categoryType === 'income') {
-    query = query.eq('type', 'income');
-  } else if (categoryType === 'expense') {
-    query = query.eq('type', 'expense');
-    if (sellerId) {
-      query = query.eq('seller_id', sellerId);
-    } else {
-      const targetSeller = String(sellerName || categoryName || '').trim();
-      if (targetSeller && targetSeller !== 'Pengeluaran Seller') {
-        query = query.eq('seller_name', targetSeller);
-      }
-    }
-  }
 
   if (
     period !== 'all' &&

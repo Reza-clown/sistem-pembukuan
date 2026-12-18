@@ -890,7 +890,10 @@ function parseMenuRows(rawRows, sheetLabel, errors, isId) {
       String(r.kategori ?? r.category ?? '').trim() || `Penjualan ${name}`;
     const stock = Math.max(0, Math.round(parseNumericValue(r.stok ?? r.stock, 0)));
     const minStock = Math.max(0, Math.round(parseNumericValue(r.min_stok ?? r.min_stock, 10)));
-    const hpp = Math.max(0, Math.round(parseNumericValue(r.hpp, 0)));
+    const buyPrice = Math.max(
+      0,
+      Math.round(parseNumericValue(r.buy_price ?? r.harga_beli ?? r.hpp, 0)),
+    );
     const isActive = parseBooleanValue(r.status_aktif ?? r.is_active, true);
     const unit = String(r.satuan ?? r.unit ?? 'pcs').trim() || 'pcs';
     const imageUrl = String(r.image_url ?? '').trim() || null;
@@ -901,8 +904,9 @@ function parseMenuRows(rawRows, sheetLabel, errors, isId) {
       category,
       categoryId: category,
       sellingPrice,
-      hpp,
-      previousHpp: hpp,
+      buyPrice,
+      hpp: buyPrice,
+      previousHpp: buyPrice,
       stock,
       stockQty: stock,
       minStock,

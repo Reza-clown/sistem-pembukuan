@@ -42,7 +42,6 @@ function getPageNumbers(currentPage, totalPages) {
 
 function ProfitLossStatementView({
   summary,
-  expenseAccounts = [],
   onReturnToLedger,
   lang,
 }) {
@@ -78,8 +77,8 @@ function ProfitLossStatementView({
       value: -totalExpense,
       isExpense: true,
       note: isId
-        ? `${summary.expenseOrdersCount || 0} transaksi (${fmtPct(expenseRatioPct, 1)}% dari pendapatan)`
-        : `${summary.expenseOrdersCount || 0} entries (${fmtPct(expenseRatioPct, 1)}% of revenue)`,
+        ? `Harga beli produk terjual (${fmtPct(expenseRatioPct, 1)}% dari pendapatan)`
+        : `Sold product buy price (${fmtPct(expenseRatioPct, 1)}% of revenue)`,
     },
     {
       step: '3',
@@ -155,26 +154,6 @@ function ProfitLossStatementView({
                   : `${row.value > 0 && row.isHighlight ? '+' : ''}${formatRupiah(row.value, true)}`}
               </span>
             </div>
-
-            {row.isExpense && expenseAccounts.length > 0 && (
-              <div className="border-t border-[var(--app-divider)] bg-[var(--app-surface-secondary)]/50 px-4 py-2.5">
-                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
-                  {expenseAccounts.map((acc) => (
-                    <div
-                      key={acc.id}
-                      className="flex items-center justify-between gap-2 rounded-lg bg-[var(--app-card-bg)] px-2.5 py-1.5 text-[11px]"
-                    >
-                      <span className="truncate font-medium text-[var(--app-text-secondary)]">
-                        {isId ? acc.nameId : acc.nameEn}
-                      </span>
-                      <span className="shrink-0 font-bold text-[var(--app-danger-text)] tabular-nums">
-                        {formatRupiah(acc.amount, true)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
         ))}
       </div>
