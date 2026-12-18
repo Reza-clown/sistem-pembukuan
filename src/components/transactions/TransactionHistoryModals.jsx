@@ -575,10 +575,9 @@ export function TransactionEditModal({
           <span className="mb-1.5 block text-xs font-bold text-[var(--app-text-primary)]">
             {isId ? 'Jenis Transaksi' : 'Transaction Type'}
           </span>
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 gap-2.5">
             {[
               { id: 'income', label: isId ? 'Penjualan Produk' : 'Product Sales' },
-              { id: 'expense', label: isId ? 'Pengeluaran Seller' : 'Seller Expenses' },
             ].map((opt) => {
               const active = formState.type === opt.id;
               return (
@@ -1086,7 +1085,6 @@ export function TransactionVoidModal({
 const EXPORT_CATEGORY_OPTIONS = [
   { id: 'all', labelId: 'Semua', labelEn: 'All' },
   { id: 'income', labelId: 'Penjualan Produk', labelEn: 'Product Sales' },
-  { id: 'expense', labelId: 'Pengeluaran Seller', labelEn: 'Seller Expenses' },
 ];
 
 const EXPORT_PAYMENT_OPTIONS = [
@@ -1114,9 +1112,7 @@ export function TransactionExportModal({
   const [customStartDate, setCustomStartDate] = useState(initialCustomStartDate || '');
   const [customEndDate, setCustomEndDate] = useState(initialCustomEndDate || '');
   const [typeFilter, setTypeFilter] = useState(
-    initialTypeFilter === 'income' || initialTypeFilter === 'expense'
-      ? initialTypeFilter
-      : 'all',
+    initialTypeFilter === 'income' ? initialTypeFilter : 'all',
   );
   const [paymentFilter, setPaymentFilter] = useState(
     initialPaymentFilter === 'cash' ||

@@ -102,7 +102,6 @@ export default function PosCurrentOrderPanel({
   onSaveDraft,
   onRequestCancelOrder,
   onSubmitOrder,
-  onOpenQrisModal,
   isSubmitting = false,
   isSavingDraft = false,
   submitError = '',
@@ -308,10 +307,6 @@ export default function PosCurrentOrderPanel({
 
   const handlePrimaryCheckoutClick = () => {
     if (!canPayAndPrint) return;
-    if (isQris && onOpenQrisModal) {
-      onOpenQrisModal();
-      return;
-    }
     onSubmitOrder({ openReceiptOnSuccess: true });
   };
 
@@ -1084,8 +1079,8 @@ export default function PosCurrentOrderPanel({
             </div>
             <p className="mt-2 text-[11px] leading-snug text-[var(--tx-text-secondary)]">
               {isId
-                ? 'Klik "Bayar & Cetak Struk" untuk menampilkan kode QRIS toko & konfirmasi pembayaran.'
-                : 'Click "Pay & Print Receipt" to display store QRIS code & confirm payment.'}
+                ? 'Klik "Bayar & Cetak Struk" untuk langsung menyelesaikan pembayaran QRIS & mencetak struk.'
+                : 'Click "Pay & Print Receipt" to complete QRIS payment and print receipt immediately.'}
             </p>
           </div>
         )}

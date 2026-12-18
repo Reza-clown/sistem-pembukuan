@@ -35,6 +35,10 @@ import {
   toWibIsoString,
 } from '../utils/transactionValidation';
 import { getPeriodBounds, resolvePaymentMethodInfo } from '../utils/transactionFilters';
+import {
+  buildProductLookup,
+  calculateTransactionProductProfit,
+} from '../utils/inventoryCalculations';
 
 const PAGINATED_CACHE_TTL_MS = 60_000;
 const paginatedPageCache = new Map();
@@ -50,9 +54,18 @@ export function invalidateTransactionPageCache() {
 if (typeof window !== 'undefined') {
   window.addEventListener('pumpkinut:data-synced', (event) => {
     const scope = event?.detail?.scope;
-    if (scope === 'transactions' || scope === 'reset' || scope === 'all') {
+    if (
+      scope === 'transactions' ||
+      scope === 'products' ||
+      scope === 'inventory' ||
+      scope === 'reset' ||
+      scope === 'all'
+    ) {
       invalidateTransactionPageCache();
     }
+  });
+  window.addEventListener(PRODUCTS_UPDATED_EVENT, () => {
+    invalidateTransactionPageCache();
   });
 }
 
@@ -302,6 +315,19 @@ function normalizeHistoryKpis(raw = {}) {
         ? Math.round((netSurplus / incomeTotal) * 1000) / 10
         : 0;
 
+  const productProfit = Math.round(
+    Number(raw.product_profit ?? raw.productProfit ?? 0) || 0,
+  );
+  const hppTotal = Math.round(
+    Number(raw.hpp_total ?? raw.hppTotal ?? 0) || 0,
+  );
+  const productProfitMarginPct =
+    raw.product_profit_margin_pct != null || raw.productProfitMarginPct != null
+      ? Number(raw.product_profit_margin_pct ?? raw.productProfitMarginPct) || 0
+      : incomeTotal > 0
+        ? Math.round((productProfit / incomeTotal) * 1000) / 10
+        : 0;
+
   return {
     totalRows,
     activeCount,
@@ -313,6 +339,9 @@ function normalizeHistoryKpis(raw = {}) {
     incomeTotal,
     expenseTotal,
     netSurplus,
+    productProfit,
+    hppTotal,
+    productProfitMarginPct,
     avgIncome,
     expenseRatioPct,
     marginPercent,
@@ -320,6 +349,65 @@ function normalizeHistoryKpis(raw = {}) {
     totalIncome: incomeTotal,
     totalExpense: expenseTotal,
     netCashFlow: netSurplus,
+  };
+}
+
+async function fetchFilteredProductProfit(client, filters = {}) {
+  if (filters.typeFilter === 'expense') {
+    return { productProfit: 0, hppTotal: 0 };
+  }
+
+  let catalogRows = [];
+  const { data: prodRows } = await client
+    .from('menu_items')
+    .select('id,name,hpp');
+  if (Array.isArray(prodRows) && prodRows.length > 0) {
+    catalogRows = prodRows;
+  } else {
+    catalogRows = getProducts();
+  }
+  const productLookup = buildProductLookup(catalogRows);
+
+  const chunkSize = 1000;
+  const maxChunks = 25;
+  let productProfit = 0;
+  let hppTotal = 0;
+
+  const incomeFilters = {
+    ...filters,
+    typeFilter: 'income',
+    completedOnly: true,
+  };
+
+  for (let chunk = 0; chunk < maxChunks; chunk += 1) {
+    const from = chunk * chunkSize;
+    const to = from + chunkSize - 1;
+    const query = applyServerTransactionFilters(
+      client
+        .from('transactions')
+        .select('type,status,amount,total_amount,tax_amount,menu_item_id,product_name,qty,menu_items')
+        .order('transaction_date', { ascending: false })
+        .order('id', { ascending: false }),
+      incomeFilters,
+    );
+    const { data, error } = await query.range(from, to);
+    if (error) {
+      return { productProfit: 0, hppTotal: 0 };
+    }
+    const batch = Array.isArray(data) ? data : [];
+    for (const row of batch) {
+      const calc = calculateTransactionProductProfit(row, productLookup);
+      productProfit += calc.profit;
+      hppTotal += calc.hppTotal;
+    }
+    if (batch.length < chunkSize) {
+      break;
+    }
+  }
+
+  return {
+    productProfit: Math.round(productProfit),
+    hppTotal: Math.round(hppTotal),
   };
 }
 
@@ -341,21 +429,28 @@ export async function fetchFilteredTransactionKpis(filters = {}, { force = false
   const period = filters.period || 'all';
   const rawSearch = String(filters.searchQuery || '').trim();
 
-  // 1. Primary path: server-side PostgreSQL RPC aggregating 100% of matching rows
-  const { data: rpcData, error: rpcError } = await client.rpc(
-    'get_transaction_history_kpis',
-    {
+  // 1. Primary path: server-side PostgreSQL RPC + synchronized product profit calculation
+  const [rpcRes, profitRes] = await Promise.all([
+    client.rpc('get_transaction_history_kpis', {
       p_period: period,
       p_start_date: period === 'custom' && filters.customStartDate ? filters.customStartDate : null,
       p_end_date: period === 'custom' && filters.customEndDate ? filters.customEndDate : null,
       p_type: filters.typeFilter || 'all',
       p_payment: filters.paymentFilter || 'all',
       p_search: rawSearch || null,
-    },
-  );
+    }),
+    fetchFilteredProductProfit(client, filters).catch(() => ({
+      productProfit: 0,
+      hppTotal: 0,
+    })),
+  ]);
 
-  if (!rpcError && rpcData && typeof rpcData === 'object') {
-    const kpis = normalizeHistoryKpis(rpcData);
+  if (!rpcRes.error && rpcRes.data && typeof rpcRes.data === 'object') {
+    const kpis = normalizeHistoryKpis({
+      ...rpcRes.data,
+      productProfit: profitRes.productProfit,
+      hppTotal: profitRes.hppTotal,
+    });
     summaryKpiCache.set(sig, { kpis, fetchedAt: Date.now() });
     return kpis;
   }
@@ -424,6 +519,8 @@ export async function fetchFilteredTransactionKpis(filters = {}, { force = false
     incomeTotal,
     expenseTotal,
     netSurplus: incomeTotal - expenseTotal,
+    productProfit: profitRes.productProfit,
+    hppTotal: profitRes.hppTotal,
   });
 
   summaryKpiCache.set(sig, { kpis, fetchedAt: Date.now() });

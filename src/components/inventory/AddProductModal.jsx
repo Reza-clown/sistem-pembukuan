@@ -9,9 +9,14 @@ import {
 import { translateErrorMessage } from '../../lib/supabaseClient';
 import { getCategoryIcon } from '../../utils/categoryIcons';
 import {
+  formatRupiah,
   formatThousandDots,
   parseRupiahInput,
 } from '../../utils/currency';
+import {
+  calculateGrossMargin,
+  calculateProductProfit,
+} from '../../utils/inventoryCalculations';
 import {
   removeProductImageByUrl,
   uploadProductImage,
@@ -142,6 +147,14 @@ export default function AddProductModal({
   const hasPhoto = Boolean(localPreviewUrl || (!photoRemoved && formData.imageUrl));
   const isProductActive = formData.salesType !== 'inactive';
   const activeStockUnit = String(formData.unit || 'pcs').trim() || 'pcs';
+  const numericSellingPrice = Math.max(0, Math.round(Number(formData.sellingPrice) || 0));
+  const numericHpp = Math.max(0, Math.round(Number(formData.hpp) || 0));
+  const hasPriceInput = formData.sellingPrice !== '' || formData.hpp !== '';
+  const productProfit = calculateProductProfit(numericSellingPrice, numericHpp);
+  const productMarginPct = calculateGrossMargin(numericSellingPrice, numericHpp);
+  const formattedMarginPct = isId
+    ? String(productMarginPct).replace('.', ',')
+    : String(productMarginPct);
 
   const handlePhotoFileChange = (event) => {
     const file = event.target.files?.[0];
@@ -621,6 +634,59 @@ export default function AddProductModal({
               <p className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]">
                 {errors.hpp}
               </p>
+            )}
+          </div>
+        </div>
+
+        {/* Live Profit Preview (Harga Jual - Harga Modal) */}
+        <div
+          aria-live="polite"
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 ${
+            !hasPriceInput
+              ? 'border-[var(--app-border)] bg-[var(--app-surface-secondary)]/70'
+              : productProfit < 0
+                ? 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)]'
+                : productProfit > 0
+                  ? 'border-[var(--app-success-border)] bg-[var(--app-success-bg)]'
+                  : 'border-[var(--app-border)] bg-[var(--app-surface-secondary)]/70'
+          }`}
+        >
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-[var(--app-text-primary)]">
+              {isId
+                ? `Profit per ${activeStockUnit}`
+                : `Profit per ${activeStockUnit}`}
+            </p>
+            <p className="text-[11px] font-medium text-[var(--app-text-secondary)]">
+              {isId
+                ? 'Harga Jual − Harga Modal'
+                : 'Selling Price − Cost Price'}
+            </p>
+          </div>
+          <div className="flex items-center gap-2 text-right">
+            <span
+              className={`text-sm font-extrabold tabular-nums ${
+                !hasPriceInput || productProfit === 0
+                  ? 'text-[var(--app-text-primary)]'
+                  : productProfit < 0
+                    ? 'text-[var(--app-danger-text)]'
+                    : 'text-[var(--app-success-text)]'
+              }`}
+            >
+              {formatRupiah(productProfit)}
+            </span>
+            {numericSellingPrice > 0 && (
+              <span
+                className={`rounded-full border px-2 py-0.5 text-[10px] font-bold tabular-nums ${
+                  productProfit < 0
+                    ? 'border-[var(--app-danger-border)] bg-[var(--app-card-bg)] text-[var(--app-danger-text)]'
+                    : 'border-[var(--app-success-border)] bg-[var(--app-card-bg)] text-[var(--app-success-text)]'
+                }`}
+              >
+                {productProfit < 0
+                  ? `${isId ? 'Rugi' : 'Loss'} ${formattedMarginPct}%`
+                  : `Margin ${formattedMarginPct}%`}
+              </span>
             )}
           </div>
         </div>

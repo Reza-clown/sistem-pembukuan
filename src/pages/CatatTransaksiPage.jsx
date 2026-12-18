@@ -20,7 +20,6 @@ import {
   PosCancelOrderModal,
   PosCustomerNoteModal,
   PosDraftsModal,
-  PosQrisModal,
 } from '../components/transactions/PosModals';
 import RecentTransactions from '../components/transactions/RecentTransactions';
 import ReceiptPreview from '../components/transactions/ReceiptPreview';
@@ -309,7 +308,6 @@ export default function CatatTransaksiPage({
   const [posValidationErrors, setPosValidationErrors] = useState({});
   const [customerModalOpen, setCustomerModalOpen] = useState(false);
   const [draftsModalOpen, setDraftsModalOpen] = useState(false);
-  const [qrisModalOpen, setQrisModalOpen] = useState(false);
   const [cancelOrderModalOpen, setCancelOrderModalOpen] = useState(false);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -1499,7 +1497,6 @@ export default function CatatTransaksiPage({
         receiptCatLabel,
       );
 
-      setQrisModalOpen(false);
       setCartItems([]);
       setActiveDraftId(null);
       setPosOptions(createInitialPosOptions());
@@ -2014,7 +2011,6 @@ export default function CatatTransaksiPage({
                       }
                     }}
                     onSubmitOrder={handleSubmitPosOrder}
-                    onOpenQrisModal={() => setQrisModalOpen(true)}
                     isSubmitting={isSubmitting}
                     isSavingDraft={isSavingDraft}
                     submitError={submitError || settingsError}
@@ -2130,25 +2126,6 @@ export default function CatatTransaksiPage({
           onSelectDraft={handleLoadDraftToCart}
           onDeleteDraft={handleDeleteDraft}
           onClose={() => setDraftsModalOpen(false)}
-          lang={lang}
-        />
-
-        <PosQrisModal
-          open={qrisModalOpen}
-          totalAmount={posDiscountSummary.finalTotal}
-          qrisImageUrl={liveSettings?.pos?.qrisImageUrl || ''}
-          paymentReference={posOptions.paymentReference || ''}
-          onChangeReference={(val) =>
-            handleChangePosOptions({ paymentReference: val })
-          }
-          isSubmitting={isSubmitting}
-          isOwnerRole={activeUserRole === 'owner'}
-          onOpenQrisSettings={() => {
-            setQrisModalOpen(false);
-            navigate('/pengaturan-gerai', { state: { initialTab: 'pos_receipt' } });
-          }}
-          onConfirmPaid={() => handleSubmitPosOrder({ openReceiptOnSuccess: true })}
-          onClose={() => setQrisModalOpen(false)}
           lang={lang}
         />
 

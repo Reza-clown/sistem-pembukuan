@@ -54,7 +54,12 @@ import {
   resolvePeriodDisplayLabel,
 } from '../utils/transactionFilters';
 import { getWibDateKey } from '../utils/transactionValidation';
-import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
+import {
+  buildProductLookup,
+  calculateTransactionProductProfit,
+} from '../utils/inventoryCalculations';
+import { DATA_SYNC_EVENT, dbState } from '../lib/workspaceSync';
+import { PRODUCTS_UPDATED_EVENT } from '../services/productService';
 import { supabase, translateErrorMessage } from '../lib/supabaseClient';
 import { normalizeTransactionDiscount } from '../lib/supabaseMappers';
 import {
@@ -323,16 +328,28 @@ export default function RiwayatTransaksiPage({
   useEffect(() => {
     const syncLedger = (event) => {
       const scope = event?.detail?.scope;
-      if (scope === 'transactions' || scope === 'reset') {
+      if (
+        scope === 'transactions' ||
+        scope === 'products' ||
+        scope === 'inventory' ||
+        scope === 'all' ||
+        scope === 'reset'
+      ) {
         invalidateTransactionPageCache();
         setNotifications(getSharedNotifications());
         setRefreshTick((v) => v + 1);
       }
     };
+    const syncProducts = () => {
+      invalidateTransactionPageCache();
+      setRefreshTick((v) => v + 1);
+    };
     window.addEventListener(DATA_SYNC_EVENT, syncLedger);
+    window.addEventListener(PRODUCTS_UPDATED_EVENT, syncProducts);
 
     return () => {
       window.removeEventListener(DATA_SYNC_EVENT, syncLedger);
+      window.removeEventListener(PRODUCTS_UPDATED_EVENT, syncProducts);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       if (realtimeDebounceRef.current) clearTimeout(realtimeDebounceRef.current);
     };
@@ -372,6 +389,11 @@ export default function RiwayatTransaksiPage({
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'sellers' },
+        bumpRealtime,
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'menu_items' },
         bumpRealtime,
       )
       .subscribe();
@@ -478,6 +500,14 @@ export default function RiwayatTransaksiPage({
     const incomeCount = activeRows.filter((t) => t.type !== 'expense').length;
     const expenseCount = activeRows.filter((t) => t.type === 'expense').length;
     const voidCount = effectiveTransactions.length - activeRows.length;
+    const productLookup = buildProductLookup(dbState.products || []);
+    let productProfit = 0;
+    let hppTotal = 0;
+    for (const row of activeRows) {
+      const calc = calculateTransactionProductProfit(row, productLookup);
+      productProfit += calc.profit;
+      hppTotal += calc.hppTotal;
+    }
     return {
       ...local,
       totalRows: effectiveTransactions.length,
@@ -485,6 +515,12 @@ export default function RiwayatTransaksiPage({
       voidCount,
       incomeCount,
       expenseCount,
+      productProfit: Math.round(productProfit),
+      hppTotal: Math.round(hppTotal),
+      productProfitMarginPct:
+        local.incomeTotal > 0
+          ? Math.round((productProfit / local.incomeTotal) * 1000) / 10
+          : 0,
       avgIncome: incomeCount > 0 ? Math.round(local.incomeTotal / incomeCount) : 0,
       expenseRatioPct:
         local.incomeTotal > 0

@@ -81,17 +81,100 @@ export function calculateRecommendedRestock(item, pendingPoQty = 0) {
   return Math.max(0, Number(needed.toFixed(2)));
 }
 
-export function calculateGrossMargin(sellingPrice, hpp) {
+export function calculateProductProfit(sellingPrice, hpp) {
   const price = Number(sellingPrice) || 0;
   const cost = Number(hpp) || 0;
+  return Math.round(price - cost);
+}
+
+export function calculateGrossMargin(sellingPrice, hpp) {
+  const price = Number(sellingPrice) || 0;
   if (price <= 0) return 0;
-  const margin = ((price - cost) / price) * 100;
+  const profit = calculateProductProfit(price, hpp);
+  const margin = (profit / price) * 100;
   return Number(margin.toFixed(1));
 }
 
 export function resolveProductHpp(product) {
   if (!product) return 0;
   return Math.max(0, Math.round(Number(product.hpp ?? product.costPrice) || 0));
+}
+
+export function buildProductLookup(products = []) {
+  const byId = new Map();
+  const byName = new Map();
+  for (const prod of products || []) {
+    if (!prod) continue;
+    if (prod.id) byId.set(String(prod.id), prod);
+    const nameKey = String(prod.name || '').trim().toLowerCase();
+    if (nameKey) byName.set(nameKey, prod);
+  }
+  return { byId, byName };
+}
+
+export function calculateTransactionProductProfit(trx, productLookup = null) {
+  if (!trx || trx.status === 'cancelled' || trx.status === 'draft' || trx.type === 'expense') {
+    return { profit: 0, hppTotal: 0, revenue: 0 };
+  }
+
+  const grossRevenue = Math.round(
+    Number(trx.total_amount ?? trx.finalAmount ?? trx.amount) || 0,
+  );
+  const taxAmount = Math.max(
+    0,
+    Math.round(Number(trx.tax_amount ?? trx.taxAmount) || 0),
+  );
+  const revenue = Math.max(0, grossRevenue - taxAmount);
+
+  const byId = productLookup?.byId;
+  const byName = productLookup?.byName;
+  const findProduct = (id, name) => {
+    if (id && byId?.has(String(id))) return byId.get(String(id));
+    const key = String(name || '').trim().toLowerCase();
+    if (key && byName?.has(key)) return byName.get(key);
+    return null;
+  };
+
+  let hppTotal = 0;
+  const lines = Array.isArray(trx.menuItems)
+    ? trx.menuItems
+    : Array.isArray(trx.menu_items)
+      ? trx.menu_items
+      : [];
+
+  if (lines.length > 0) {
+    for (const line of lines) {
+      if (!line) continue;
+      const qty = Math.max(0, Number(line.quantity ?? line.qty) || 0);
+      if (qty <= 0) continue;
+      const matched = findProduct(
+        line.productId ?? line.product_id,
+        line.productName ?? line.product_name ?? line.name,
+      );
+      const catalogHpp = matched ? resolveProductHpp(matched) : 0;
+      const snapshotHpp = Math.max(
+        0,
+        Math.round(Number(line.costPrice ?? line.cost_price ?? line.hpp) || 0),
+      );
+      const unitHpp = catalogHpp > 0 ? catalogHpp : snapshotHpp;
+      hppTotal += Math.round(unitHpp * qty);
+    }
+  } else {
+    const matched = findProduct(
+      trx.menuItemId ?? trx.menu_item_id,
+      trx.productName ?? trx.product_name,
+    );
+    const qty = Math.max(0, Number(trx.qty ?? (matched ? 1 : 0)) || 0);
+    if (matched && qty > 0) {
+      hppTotal += Math.round(resolveProductHpp(matched) * qty);
+    }
+  }
+
+  return {
+    profit: Math.round(revenue - hppTotal),
+    hppTotal,
+    revenue,
+  };
 }
 
 export function calculateInventoryKpis({
