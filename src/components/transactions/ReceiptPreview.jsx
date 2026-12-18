@@ -23,11 +23,12 @@ import { DATA_SYNC_EVENT, dbState, emitDataSync } from '../../lib/workspaceSync'
 import { updateCustomer } from '../../services/customerService';
 import { updateSeller } from '../../services/sellerService';
 import { formatRupiah } from '../../utils/currency';
-import { exportReceiptAsPng } from '../../utils/receiptImageExport';
+import {
+  exportReceiptAsPng,
+  shareReceiptImageToWhatsApp,
+} from '../../utils/receiptImageExport';
 import {
   buildReceiptModel,
-  buildReceiptWhatsAppMessage,
-  buildWhatsAppReceiptUrl,
   formatDisplayWaNumber,
   normalizeIndonesianWaNumber,
 } from '../../utils/whatsappReceipt';
@@ -64,6 +65,7 @@ function ReceiptPreviewDialog({
   isDraft = false,
   categoryLabel = '',
   outletSettings: propOutletSettings = null,
+  autoPrint = false,
   onClose,
   lang = 'ID',
 }) {
@@ -93,8 +95,20 @@ function ReceiptPreviewDialog({
   const [waStatusNote, setWaStatusNote] = useState('');
   const [isSavingPhone, setIsSavingPhone] = useState(false);
   const [isExportingPng, setIsExportingPng] = useState(false);
+  const [isSendingWa, setIsSendingWa] = useState(false);
 
   const phoneInputRef = useRef(null);
+  const hasAutoPrintedRef = useRef(false);
+
+  // Trigger browser print automatically when Pengaturan Toko "autoPrintOnSave" is enabled
+  useEffect(() => {
+    if (!autoPrint || isDraft || hasAutoPrintedRef.current) return undefined;
+    hasAutoPrintedRef.current = true;
+    const timer = window.setTimeout(() => {
+      window.print();
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [autoPrint, isDraft]);
 
   // Body print class & Escape key handler while modal is open
   useEffect(() => {
@@ -273,11 +287,6 @@ function ReceiptPreviewDialog({
     [effectiveReceipt, effectiveSettings, liveParty, isDraft, categoryLabel, lang],
   );
 
-  const waMessage = useMemo(
-    () => buildReceiptWhatsAppMessage(model),
-    [model],
-  );
-
   if (!model) return null;
 
   const savedNormalizedPhone = normalizeIndonesianWaNumber(model.partyPhone);
@@ -335,10 +344,46 @@ function ReceiptPreviewDialog({
     setWaError('');
   };
 
-  const handlePickContactInWa = () => {
+  const sendReceiptImageViaWa = async (normalizedTarget = '') => {
+    if (isSendingWa) return;
+    setIsSendingWa(true);
     setWaError('');
-    const url = buildWhatsAppReceiptUrl('', waMessage);
-    window.open(url, '_blank', 'noopener,noreferrer');
+    setWaStatusNote('');
+    try {
+      const result = await shareReceiptImageToWhatsApp(model, normalizedTarget);
+      if (result.mode === 'shared') {
+        setWaStatusNote(
+          isId
+            ? 'Gambar struk siap dikirim lewat WhatsApp.'
+            : 'Receipt image shared to WhatsApp.',
+        );
+      } else if (result.mode === 'clipboard') {
+        setWaStatusNote(
+          isId
+            ? 'Gambar struk disalin ke clipboard & WA dibuka. Tekan Ctrl+V di chat WA untuk mengirim gambar.'
+            : 'Receipt image copied & WA opened. Press Ctrl+V in WA chat to send.',
+        );
+      } else if (result.mode === 'download') {
+        setWaStatusNote(
+          isId
+            ? 'Gambar struk diunduh & WA dibuka. Lampirkan file gambar struk di chat WA.'
+            : 'Receipt image downloaded & WA opened. Attach the image in WA chat.',
+        );
+      }
+    } catch (err) {
+      setWaError(
+        translateErrorMessage(err, {
+          fallback: 'Gagal menyiapkan gambar struk untuk WhatsApp.',
+          context: 'Send Receipt Image WA',
+        }),
+      );
+    } finally {
+      setIsSendingWa(false);
+    }
+  };
+
+  const handlePickContactInWa = () => {
+    void sendReceiptImageViaWa('');
   };
 
   const persistPartyPhone = async (cleanPhone) => {
@@ -412,7 +457,7 @@ function ReceiptPreviewDialog({
     }
   };
 
-  const handleSendWhatsApp = () => {
+  const handleSendWhatsApp = async () => {
     setWaError('');
     setWaStatusNote('');
 
@@ -440,9 +485,7 @@ function ReceiptPreviewDialog({
       return;
     }
 
-    // Open WhatsApp synchronously in the click gesture so popups are never blocked
-    const waUrl = buildWhatsAppReceiptUrl(normalized, waMessage);
-    window.open(waUrl, '_blank', 'noopener,noreferrer');
+    await sendReceiptImageViaWa(normalized);
 
     if (showPhoneInputBar && model.partyId && savePhoneToMaster) {
       void persistPartyPhone(trimmedCandidate);
@@ -451,7 +494,7 @@ function ReceiptPreviewDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4"
+      className="receipt-modal-root fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="receipt-preview-title"
@@ -462,7 +505,7 @@ function ReceiptPreviewDialog({
         aria-hidden="true"
       />
 
-      <div className="anim-modal-in relative z-10 w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-3xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-4 shadow-2xl sm:p-6">
+      <div className="receipt-modal-shell anim-modal-in relative z-10 w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-3xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-4 shadow-2xl sm:p-6">
         {/* Modal Header */}
         <div className="no-print mb-4 flex items-center justify-between gap-3 border-b border-[var(--app-divider)] pb-3">
           <div className="flex items-center gap-2">
@@ -494,20 +537,24 @@ function ReceiptPreviewDialog({
             model.isNarrow58 ? 'max-w-[260px]' : 'max-w-[360px] w-full'
           }`}
         >
-          {/* Adaptive Status Badge */}
-          <div
-            className={`mb-4 rounded-xl border px-3 py-1.5 text-center text-[11px] font-extrabold tracking-wider ${badgeClass}`}
-          >
-            {model.badgeText}
-          </div>
+          {/* Adaptive Status Badge (hidden for normal paid/LUNAS receipts) */}
+          {model.badgeTone !== 'success' && (
+            <div
+              className={`mb-4 rounded-xl border px-3 py-1.5 text-center text-[11px] font-extrabold tracking-wider ${badgeClass}`}
+            >
+              {model.badgeText}
+            </div>
+          )}
 
           {/* Store Identity Header */}
           <div className="border-b border-dashed border-[var(--app-border)] pb-3.5 text-center">
-            <BrandLogoMark
-              size="md"
-              animated={false}
-              className="mx-auto mb-2 shadow-none"
-            />
+            {model.showLogo && (
+              <BrandLogoMark
+                size="md"
+                animated={false}
+                className="mx-auto mb-2 shadow-none"
+              />
+            )}
             <p className="break-words text-sm font-extrabold tracking-tight">
               {model.storeDisplayName}
             </p>
@@ -519,6 +566,11 @@ function ReceiptPreviewDialog({
             {model.storePhone && (
               <p className="mt-0.5 text-[10px] text-[var(--app-text-secondary)]">
                 Telp/WA: {model.storePhone}
+              </p>
+            )}
+            {model.headerNote && (
+              <p className="mt-1 break-words text-[10px] italic text-[var(--app-text-secondary)]">
+                {model.headerNote}
               </p>
             )}
           </div>
@@ -555,12 +607,14 @@ function ReceiptPreviewDialog({
                 {model.paymentDisplay}
               </dd>
             </div>
-            <div className="flex justify-between gap-3">
-              <dt className="shrink-0 text-[var(--app-text-secondary)]">
-                {isId ? 'Kasir' : 'Cashier'}
-              </dt>
-              <dd className="text-right font-semibold">{model.cashierName}</dd>
-            </div>
+            {model.showCashierName && (
+              <div className="flex justify-between gap-3">
+                <dt className="shrink-0 text-[var(--app-text-secondary)]">
+                  {isId ? 'Kasir' : 'Cashier'}
+                </dt>
+                <dd className="text-right font-semibold">{model.cashierName}</dd>
+              </div>
+            )}
             {model.isExpense && model.expenseDescription && (
               <div className="flex justify-between gap-3">
                 <dt className="shrink-0 text-[var(--app-text-secondary)]">

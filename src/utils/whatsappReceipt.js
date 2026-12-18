@@ -109,18 +109,29 @@ export function buildReceiptModel({
   const profileCfg = outletSettings?.profile || {};
   const receiptCfg = outletSettings?.receipt || {};
   const isNarrow58 = receiptCfg.paperWidth === '58mm';
+  const showLogo = receiptCfg.showLogo !== false;
+  const showAddressAndPhone = receiptCfg.showAddressAndPhone !== false;
+  const showCashierName = receiptCfg.showCashierName !== false;
+  const showSocialHandle = receiptCfg.showSocialHandle !== false;
+  const headerNote = String(receiptCfg.headerNote || '').trim();
+  const customFooterNote = String(receiptCfg.footerNote || '').trim();
 
   const storeDisplayName =
     String(profileCfg.name || profileCfg.displayName || '').trim() ||
     OUTLET_CASHIER_SESSION.outletName;
-  const storeAddress = String(profileCfg.address || '').trim();
-  const storePhone = String(profileCfg.phone || '').trim();
-  const rawInstagram = String(profileCfg.instagram || '').trim();
-  const storeInstagram = rawInstagram
-    ? rawInstagram.startsWith('@')
-      ? rawInstagram
-      : `@${rawInstagram}`
+  const storeAddress = showAddressAndPhone
+    ? String(profileCfg.address || '').trim()
     : '';
+  const storePhone = showAddressAndPhone
+    ? String(profileCfg.phone || '').trim()
+    : '';
+  const rawInstagram = String(profileCfg.instagram || '').trim();
+  const storeInstagram =
+    showSocialHandle && rawInstagram
+      ? rawInstagram.startsWith('@')
+        ? rawInstagram
+        : `@${rawInstagram}`
+      : '';
 
   const docNumber =
     receiptData.invoiceNumber ||
@@ -314,9 +325,11 @@ export function buildReceiptModel({
       ? 'Simpan bukti transaksi ini sebagai arsip.'
       : 'Keep this transaction receipt for your records.';
   } else {
-    footerPrimary = isId
-      ? `Terima kasih telah berbelanja di ${storeDisplayName}!`
-      : `Thank you for shopping at ${storeDisplayName}!`;
+    footerPrimary =
+      customFooterNote ||
+      (isId
+        ? `Terima kasih telah berbelanja di ${storeDisplayName}!`
+        : `Thank you for shopping at ${storeDisplayName}!`);
     footerInstagram = storeInstagram ? `IG: ${storeInstagram}` : '';
   }
 
@@ -326,6 +339,11 @@ export function buildReceiptModel({
     isDraft,
     status,
     isNarrow58,
+    showLogo,
+    showAddressAndPhone,
+    showCashierName,
+    showSocialHandle,
+    headerNote,
     storeDisplayName,
     storeAddress,
     storePhone,
