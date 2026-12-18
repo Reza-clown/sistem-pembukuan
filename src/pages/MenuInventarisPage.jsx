@@ -37,6 +37,7 @@ import {
   addCustomInventoryCategory,
   createInventoryItem,
   exportInventoryCsv,
+  deleteInventoryItem,
   fetchInventoryOverview,
   getAllInventoryCategories,
   getInventoryItems,
@@ -53,6 +54,7 @@ import {
 import {
   adjustMenuProductStock,
   createProduct,
+  deleteProduct,
   fetchProducts,
   getProducts,
   PRODUCTS_UPDATED_EVENT,
@@ -175,6 +177,7 @@ export default function MenuInventarisPage({
       canEdit: isOwnerRole && Boolean(authPermissions?.update ?? true),
       canEditCatalog: isOwnerRole && Boolean(authPermissions?.update ?? true),
       canArchive: isOwnerRole && Boolean(authPermissions?.archive ?? true),
+      canDelete: isOwnerRole && Boolean(authPermissions?.archive ?? true),
       canAdjustStock: isOwnerRole && Boolean(authPermissions?.update ?? true),
     }),
     [authPermissions, isOwnerRole],
@@ -885,6 +888,39 @@ export default function MenuInventarisPage({
     }
   };
 
+  const handleDeleteItem = async (row) => {
+    const confirmed = window.confirm(
+      isId
+        ? `Hapus permanen "${row.name}"? Tindakan ini tidak dapat dibatalkan.`
+        : `Permanently delete "${row.name}"? This action cannot be undone.`,
+    );
+    if (!confirmed) return;
+
+    try {
+      if (row.kind === 'menu') {
+        await deleteProduct(row.id);
+      } else {
+        await deleteInventoryItem(row.id);
+      }
+      invalidateDashboardAnalyticsCache();
+      syncAllFromServices();
+      void refreshProductSalesFromAnalytics({ force: true });
+      showToast(
+        isId
+          ? `"${row.name}" berhasil dihapus permanen.`
+          : `"${row.name}" permanently deleted.`,
+      );
+    } catch (err) {
+      showToast(
+        translateErrorMessage(err, {
+          fallback: 'Gagal menghapus item.',
+          context: 'Delete Inventory Item',
+        }),
+        'error',
+      );
+    }
+  };
+
   const handleSubmitStockAdjustment = async (itemId, adjustmentPayload) => {
     const isMenuTarget =
       adjustmentPayload?.itemType === 'menu' ||
@@ -1379,6 +1415,7 @@ export default function MenuInventarisPage({
                 }
               }}
               onToggleStatus={handleToggleItemStatus}
+              onDeleteItem={handleDeleteItem}
               onAdjustStock={(item, initialType) =>
                 setStockModalState({ item, initialType })
               }

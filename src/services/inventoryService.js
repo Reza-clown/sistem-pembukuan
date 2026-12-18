@@ -578,6 +578,43 @@ export async function toggleInventoryItemStatus(
   };
 }
 
+export async function deleteInventoryItem(itemId) {
+  const client = requireSupabaseClient();
+  const currentItems = getInventoryItems();
+  const target = currentItems.find((item) => item.id === itemId);
+  if (!target) {
+    throw new Error('Item inventaris tidak ditemukan.');
+  }
+
+  const { error } = await client
+    .from('inventory_items')
+    .delete()
+    .eq('id', itemId);
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal menghapus item inventaris dari database.',
+        'Failed to delete inventory item from database.',
+      ),
+    );
+  }
+
+  const nextItems = currentItems.filter((item) => item.id !== itemId);
+  dbState.inventoryItems = nextItems;
+  dbState.stockMovements = getStockMovements().filter(
+    (movement) => movement.inventoryItemId !== itemId,
+  );
+  emitDataSync('inventoryItems');
+  emitDataSync('stockMovements');
+
+  return {
+    deletedItemId: itemId,
+    items: nextItems,
+  };
+}
+
 function escapeCsvCell(value) {
   const stringValue = String(value ?? '');
   if (/[",\n\r]/.test(stringValue)) {

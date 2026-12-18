@@ -11,6 +11,7 @@ import {
   RotateCcw,
   SearchX,
   SlidersHorizontal,
+  Trash2,
 } from 'lucide-react';
 import { formatRupiah } from '../../utils/currency';
 import { ItemInitialBadge } from '../dashboard/CulinaryIcons';
@@ -111,6 +112,7 @@ export default function InventoryTable({
   onViewDetail,
   onEditItem,
   onToggleStatus,
+  onDeleteItem,
   onAdjustStock,
   onClearFilters,
   onOpenAddMenu,
@@ -164,7 +166,7 @@ export default function InventoryTable({
     const rect = event.currentTarget.getBoundingClientRect();
     setOpenMenuState((prev) => {
       if (prev && prev.row.id === row.id) return null;
-      const estimatedHeight = 175;
+      const estimatedHeight = 210;
       const openUpward =
         rect.bottom + estimatedHeight > window.innerHeight - 16 &&
         rect.top > estimatedHeight;
@@ -392,6 +394,7 @@ export default function InventoryTable({
                           {(permissions?.canEditCatalog ||
                             permissions?.canAdjustStock ||
                             permissions?.canArchive ||
+                            permissions?.canDelete ||
                             permissions?.canCreate) && (
                             <button
                               type="button"
@@ -521,6 +524,16 @@ export default function InventoryTable({
                         Edit
                       </button>
                     )}
+
+                    {permissions?.canDelete && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteItem(row)}
+                        className="min-h-[42px] rounded-xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-3 py-2 text-xs font-bold text-[var(--app-danger-text)] hover:opacity-90"
+                      >
+                        {isId ? 'Hapus' : 'Delete'}
+                      </button>
+                    )}
                   </div>
                 </li>
               );
@@ -607,6 +620,22 @@ export default function InventoryTable({
                         ? 'Aktifkan'
                         : 'Activate'}
                   </span>
+                </button>
+              )}
+
+              {permissions?.canDelete && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    const target = openMenuState.row;
+                    setOpenMenuState(null);
+                    onDeleteItem(target);
+                  }}
+                  className="flex min-h-[34px] w-full items-center gap-2 rounded-xl px-2.5 py-1 text-left text-xs font-semibold text-[var(--app-danger-text)] transition-colors hover:bg-[var(--app-danger-bg)]"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{isId ? 'Hapus Permanen' : 'Delete Permanently'}</span>
                 </button>
               )}
             </div>
