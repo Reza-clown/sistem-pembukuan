@@ -617,13 +617,24 @@ export async function fetchCompletedTransactionExportPreview(filters = {}) {
   const client = requireSupabaseClient();
   const effectiveFilters = {
     ...filters,
+    typeFilter: filters.typeFilter === 'expense' ? 'expense' : 'all',
     completedOnly: true,
   };
+
+  const { data: catalogData } = await client
+    .from('menu_items')
+    .select('id,name,buy_price,hpp');
+  const productLookup = buildProductLookup(
+    Array.isArray(catalogData) && catalogData.length > 0
+      ? catalogData
+      : getProducts(),
+  );
+
   const pageSize = 1000;
   let from = 0;
   let count = 0;
   let incomeCount = 0;
-  let expenseCount = 0;
+  const expenseCount = 0;
   let incomeTotal = 0;
   let expenseTotal = 0;
 
@@ -631,7 +642,9 @@ export async function fetchCompletedTransactionExportPreview(filters = {}) {
     const query = applyServerTransactionFilters(
       client
         .from('transactions')
-        .select('type,amount,total_amount')
+        .select(
+          'type,status,amount,total_amount,tax_amount,menu_item_id,product_name,qty,unit_buy_price,cost_total,profit,menu_items',
+        )
         .order('transaction_date', { ascending: false })
         .order('id', { ascending: false }),
       effectiveFilters,
@@ -649,27 +662,25 @@ export async function fetchCompletedTransactionExportPreview(filters = {}) {
     const batch = Array.isArray(data) ? data : [];
     for (const row of batch) {
       if (!row) continue;
+      if (row.status === 'cancelled' || row.status === 'draft') continue;
+      if (row.type === 'expense') continue;
+      const amt = Math.max(
+        0,
+        Math.round(Number(row.total_amount) || Number(row.amount) || 0),
+      );
+      const calc = calculateTransactionProductProfit(row, productLookup);
+      const rowCost = Math.max(0, Math.round(calc.costTotal || 0));
+
       count += 1;
-      const amt = Math.round(Number(row.total_amount ?? row.amount ?? 0) || 0);
-      if (row.type === 'expense') {
-        expenseCount += 1;
-        expenseTotal += amt;
-      } else {
-        incomeCount += 1;
-        incomeTotal += amt;
-      }
+      incomeCount += 1;
+      incomeTotal += amt;
+      expenseTotal += rowCost;
     }
     if (batch.length < pageSize) break;
     from += pageSize;
   }
 
-  const netAmount = incomeTotal - expenseTotal;
-  let displayTotal = netAmount;
-  if (effectiveFilters.typeFilter === 'income') {
-    displayTotal = incomeTotal;
-  } else if (effectiveFilters.typeFilter === 'expense') {
-    displayTotal = expenseTotal;
-  }
+  const profitTotal = incomeTotal - expenseTotal;
 
   return {
     count,
@@ -677,8 +688,9 @@ export async function fetchCompletedTransactionExportPreview(filters = {}) {
     expenseCount,
     incomeTotal,
     expenseTotal,
-    netAmount,
-    displayTotal,
+    profitTotal,
+    netAmount: profitTotal,
+    displayTotal: incomeTotal,
   };
 }
 

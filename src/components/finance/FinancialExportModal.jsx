@@ -357,6 +357,9 @@ export default function FinancialExportModal({
       });
       onClose();
     } catch (err) {
+      if (import.meta.env.DEV) {
+        console.error('[Export Error]', err);
+      }
       setError(
         translateErrorMessage(err, {
           fallback: 'Gagal menyiapkan file ekspor laporan.',

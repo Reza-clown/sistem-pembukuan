@@ -64,7 +64,11 @@ import {
   calculateTransactionProductProfit,
 } from '../utils/inventoryCalculations';
 import { DATA_SYNC_EVENT, dbState } from '../lib/workspaceSync';
-import { PRODUCTS_UPDATED_EVENT } from '../services/productService';
+import {
+  fetchProducts,
+  getProducts,
+  PRODUCTS_UPDATED_EVENT,
+} from '../services/productService';
 import { supabase, translateErrorMessage } from '../lib/supabaseClient';
 import { normalizeTransactionDiscount } from '../lib/supabaseMappers';
 import {
@@ -628,20 +632,28 @@ export default function RiwayatTransaksiPage({
     customStartDate: exportStart,
     customEndDate: exportEnd,
     periodLabel: exportPeriodLabel,
-    typeFilter: exportType,
+    typeFilter: exportType = 'all',
     paymentFilter: exportPayment,
   }) => {
     try {
-      const exportRows = await fetchFilteredTransactionsForExport({
-        period: exportPeriod,
-        customStartDate: exportStart,
-        customEndDate: exportEnd,
-        typeFilter: exportType,
-        paymentFilter: exportPayment,
-        searchQuery: debouncedSearch,
-        sortBy,
-        completedOnly: true,
-      });
+      const [exportRows, freshProducts] = await Promise.all([
+        fetchFilteredTransactionsForExport({
+          period: exportPeriod,
+          customStartDate: exportStart,
+          customEndDate: exportEnd,
+          typeFilter: exportType,
+          paymentFilter: exportPayment,
+          searchQuery: debouncedSearch,
+          sortBy,
+          completedOnly: true,
+        }),
+        fetchProducts().catch(() => null),
+      ]);
+
+      const resolvedProducts =
+        Array.isArray(freshProducts) && freshProducts.length > 0
+          ? freshProducts
+          : getProducts();
 
       const result = await exportTransactionHistoryReport({
         format,
@@ -652,7 +664,7 @@ export default function RiwayatTransaksiPage({
         paymentFilter: exportPayment,
         transactions: exportRows || [],
         customerMap: customerMap || {},
-        products: getProducts(),
+        products: resolvedProducts || [],
         permissions: txPermissions,
         lang,
       });
@@ -665,6 +677,9 @@ export default function RiwayatTransaksiPage({
         'success',
       );
     } catch (err) {
+      if (import.meta.env.DEV) {
+        console.error('[Export Error]', err);
+      }
       const msg = translateErrorMessage(err, {
         fallback: 'Gagal mengekspor data transaksi.',
         context: 'Transaction History Export',
@@ -1119,7 +1134,6 @@ export default function RiwayatTransaksiPage({
           initialPeriod={period}
           initialCustomStartDate={customStartDate}
           initialCustomEndDate={customEndDate}
-          initialTypeFilter={typeFilter}
           initialPaymentFilter={paymentFilter}
           initialSearchQuery={debouncedSearch}
           realtimeVersion={refreshTick}

@@ -1111,11 +1111,6 @@ export function TransactionVoidModal({
   );
 }
 
-const EXPORT_CATEGORY_OPTIONS = [
-  { id: 'all', labelId: 'Semua', labelEn: 'All' },
-  { id: 'income', labelId: 'Penjualan Produk', labelEn: 'Product Sales' },
-];
-
 const EXPORT_PAYMENT_OPTIONS = [
   { id: 'all', labelId: 'Semua', labelEn: 'All' },
   { id: 'cash', labelId: 'Tunai', labelEn: 'Cash' },
@@ -1127,7 +1122,6 @@ export function TransactionExportModal({
   initialPeriod = 'all',
   initialCustomStartDate = '',
   initialCustomEndDate = '',
-  initialTypeFilter = 'all',
   initialPaymentFilter = 'all',
   initialSearchQuery = '',
   realtimeVersion = 0,
@@ -1140,9 +1134,7 @@ export function TransactionExportModal({
   const [period, setPeriod] = useState(initialPeriod || 'all');
   const [customStartDate, setCustomStartDate] = useState(initialCustomStartDate || '');
   const [customEndDate, setCustomEndDate] = useState(initialCustomEndDate || '');
-  const [typeFilter, setTypeFilter] = useState(
-    initialTypeFilter === 'income' ? initialTypeFilter : 'all',
-  );
+  const typeFilter = 'all';
   const [paymentFilter, setPaymentFilter] = useState(
     initialPaymentFilter === 'cash' ||
       initialPaymentFilter === 'qris' ||
@@ -1234,6 +1226,8 @@ export function TransactionExportModal({
   const previewCount = previewState.data?.count ?? 0;
   const previewIncomeTotal = previewState.data?.incomeTotal ?? 0;
   const previewExpenseTotal = previewState.data?.expenseTotal ?? 0;
+  const previewProfitTotal =
+    previewState.data?.profitTotal ?? previewIncomeTotal - previewExpenseTotal;
   const isEmptyData =
     !isLoadingPreview && dateRangeValidation.isValid && previewCount === 0;
 
@@ -1252,13 +1246,7 @@ export function TransactionExportModal({
     const countLabel = `${formatThousandDots(previewCount, true)} ${
       isId ? 'transaksi' : 'transactions'
     }`;
-    if (typeFilter === 'income') {
-      return `${countLabel} \u2022 ${isId ? 'Pendapatan' : 'Revenue'} ${formatRupiah(previewIncomeTotal)}`;
-    }
-    if (typeFilter === 'expense') {
-      return `${countLabel} \u2022 ${isId ? 'Pengeluaran' : 'Expenses'} ${formatRupiah(previewExpenseTotal)}`;
-    }
-    return `${countLabel} \u2022 ${isId ? 'Pendapatan' : 'Revenue'} ${formatRupiah(previewIncomeTotal)} \u2022 ${isId ? 'Pengeluaran' : 'Expenses'} ${formatRupiah(previewExpenseTotal)}`;
+    return `${countLabel} \u2022 ${isId ? 'Pendapatan' : 'Revenue'} ${formatRupiah(previewIncomeTotal)} \u2022 ${isId ? 'Pengeluaran' : 'Expenses'} ${formatRupiah(previewExpenseTotal)} \u2022 Profit ${formatRupiah(previewProfitTotal)}`;
   }, [
     dateRangeValidation.isValid,
     dateRangeValidation.message,
@@ -1266,9 +1254,9 @@ export function TransactionExportModal({
     previewState.data,
     isEmptyData,
     isId,
-    typeFilter,
     previewIncomeTotal,
     previewExpenseTotal,
+    previewProfitTotal,
     previewCount,
   ]);
 
@@ -1293,6 +1281,9 @@ export function TransactionExportModal({
         paymentFilter,
       });
     } catch (err) {
+      if (import.meta.env.DEV) {
+        console.error('[Export Error]', err);
+      }
       setActionError(
         translateErrorMessage(err, {
           fallback: 'Gagal menyiapkan file ekspor.',
@@ -1342,40 +1333,6 @@ export function TransactionExportModal({
             }
             lang={lang}
           />
-        </div>
-
-        {/* Kategori */}
-        <div className="min-w-0">
-          <span className="mb-1.5 block text-xs font-bold text-[var(--app-text-secondary)]">
-            {isId ? 'Kategori' : 'Category'}
-          </span>
-          <div
-            role="group"
-            aria-label={isId ? 'Kategori transaksi' : 'Transaction category'}
-            className="grid grid-cols-3 gap-1 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-1"
-          >
-            {EXPORT_CATEGORY_OPTIONS.map((opt) => {
-              const active = typeFilter === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => {
-                    setTypeFilter(opt.id);
-                    setActionError('');
-                  }}
-                  aria-pressed={active}
-                  className={`min-h-[36px] min-w-0 rounded-xl px-1.5 text-[11px] font-bold leading-tight transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] sm:px-2.5 sm:text-xs ${
-                    active
-                      ? 'bg-[var(--app-primary)] text-white shadow-xs'
-                      : 'text-[var(--app-text-secondary)] hover:bg-[var(--app-card-bg)] hover:text-[var(--app-text-primary)]'
-                  }`}
-                >
-                  {isId ? opt.labelId : opt.labelEn}
-                </button>
-              );
-            })}
-          </div>
         </div>
 
         {/* Pembayaran */}
@@ -1469,8 +1426,8 @@ export function TransactionExportModal({
               <span className="truncate text-xs font-extrabold">
                 {exportingFormat === 'pdf'
                   ? isId
-                    ? 'Menyiapkan...'
-                    : 'Preparing...'
+                    ? 'Menyiapkan PDF...'
+                    : 'Preparing PDF...'
                   : 'PDF'}
               </span>
             </button>
@@ -1495,8 +1452,8 @@ export function TransactionExportModal({
               <span className="truncate text-xs font-extrabold">
                 {exportingFormat === 'xlsx'
                   ? isId
-                    ? 'Menyiapkan...'
-                    : 'Preparing...'
+                    ? 'Menyiapkan Excel...'
+                    : 'Preparing Excel...'
                   : 'Excel'}
               </span>
             </button>
@@ -1521,8 +1478,8 @@ export function TransactionExportModal({
               <span className="truncate text-xs font-extrabold">
                 {exportingFormat === 'csv'
                   ? isId
-                    ? 'Menyiapkan...'
-                    : 'Preparing...'
+                    ? 'Menyiapkan CSV...'
+                    : 'Preparing CSV...'
                   : 'CSV'}
               </span>
             </button>

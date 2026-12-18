@@ -579,23 +579,23 @@ test('buildTransactionHistoryExportDataset filters completed income sales and in
   const ringkasanRows = XLSX.utils.sheet_to_json(wb.Sheets.Ringkasan, { header: 1 });
   const ringkasanText = JSON.stringify(ringkasanRows);
   assert.ok(ringkasanText.includes('Total Pendapatan'));
-  assert.ok(ringkasanText.includes('Total Modal (Harga Beli)'));
+  assert.ok(ringkasanText.includes('Total Pengeluaran (Harga Beli)'));
   assert.ok(ringkasanText.includes('Total Profit'));
 
   const historySheet = wb.Sheets['Riwayat Transaksi'];
   assert.equal(historySheet.B2.v, 'INV-001');
-  assert.equal(typeof historySheet.H2.v, 'number');
-  assert.equal(historySheet.H2.v, 120000);
-  assert.equal(historySheet.I2.v, 90000);
-  assert.equal(historySheet.J2.v, 30000);
+  assert.equal(typeof historySheet.G2.v, 'number');
+  assert.equal(historySheet.G2.v, 120000);
+  assert.equal(historySheet.H2.v, 90000);
+  assert.equal(historySheet.I2.v, 30000);
   assert.ok(Array.isArray(historySheet['!cols']) && historySheet['!cols'].length === 10);
 
   // CSV UTF-8 BOM & RFC4180 quoting validation
   const csvBytes = new Uint8Array(await buildTransactionHistoryCsvBlob(dataset, 'ID').arrayBuffer());
   assert.deepEqual(Array.from(csvBytes.slice(0, 3)), [0xef, 0xbb, 0xbf]);
   const csvText = new TextDecoder().decode(csvBytes);
-  assert.ok(csvText.includes('Tanggal & Jam,No. Nota,Kategori,Pelanggan,Pembayaran,Channel,Catatan,Nominal (Rp),Modal (Harga Beli),Profit (Rp)'));
-  assert.ok(csvText.includes('"Paket Kue, ""Spesial"""'));
+  assert.ok(csvText.includes('Tanggal,No. Nota,Produk,Qty,Pelanggan,Pembayaran,Pendapatan (Rp),Pengeluaran (Harga Beli),Profit (Rp),Status'));
+  assert.ok(csvText.includes('Total,2 transaksi'));
   assert.ok(!csvText.includes('DRF-001'));
   assert.ok(!csvText.includes('INV-VOID'));
 

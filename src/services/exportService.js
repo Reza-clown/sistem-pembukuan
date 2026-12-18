@@ -2252,7 +2252,7 @@ export function buildTransactionHistoryExportDataset({
     );
     const calc = calculateTransactionProductProfit(trx, productLookup);
     const costTotal = Math.max(0, Math.round(calc.costTotal || 0));
-    const profit = Math.round(calc.profit || absAmount - costTotal);
+    const profit = Math.round(absAmount - costTotal);
 
     incomeCount += 1;
     incomeTotal += absAmount;
@@ -2270,7 +2270,34 @@ export function buildTransactionHistoryExportDataset({
       String(trx.customerName || '').trim() ||
       (isId ? 'Pelanggan Umum' : 'Walk-in');
 
+    const lineItems = Array.isArray(trx.menuItems)
+      ? trx.menuItems.filter(Boolean)
+      : [];
+    const totalQty =
+      lineItems.length > 0
+        ? lineItems.reduce(
+            (sum, line) => sum + Math.max(0, Number(line.quantity ?? line.qty) || 0),
+            0,
+          ) || Math.max(1, Number(trx.qty) || 1)
+        : Math.max(1, Number(trx.qty) || 1);
+    const productName =
+      lineItems.length > 0
+        ? lineItems
+            .map((line) => String(line.productName ?? line.name ?? '').trim())
+            .filter(Boolean)
+            .join(', ')
+        : String(trx.productName || trx.description || '').trim() || '-';
     const rawNote = String(trx.notes || trx.description || '').trim();
+    const statusLabel =
+      status === 'completed'
+        ? isId
+          ? 'Selesai'
+          : 'Completed'
+        : status === 'cancelled'
+          ? isId
+            ? 'Dibatalkan'
+            : 'Void'
+          : status;
 
     rows.push({
       id: trx.id || '',
@@ -2278,6 +2305,8 @@ export function buildTransactionHistoryExportDataset({
       receiptNumber: String(trx.receiptNumber || trx.id || '-'),
       type: trxType,
       categoryName: isId ? 'Penjualan Produk' : 'Product Sales',
+      productName: productName || rawNote || '-',
+      qty: totalQty,
       partyName,
       paymentKey: payKey,
       paymentMethodLabel: normalizePaymentLabel(payKey, lang),
@@ -2287,6 +2316,7 @@ export function buildTransactionHistoryExportDataset({
       costTotal,
       profit,
       signedAmount: absAmount,
+      statusLabel,
     });
   }
 
@@ -2369,7 +2399,7 @@ export function buildTransactionHistoryExcelSheets(dataset, lang = 'ID') {
       { v: isId ? 'Penjualan Produk' : 'Product Sales', s: XLSX_STYLE.MUTED },
     ],
     [
-      { v: isId ? 'Total Modal (Harga Beli)' : 'Total Cost (Buy Price)', s: XLSX_STYLE.TEXT },
+      { v: isId ? 'Total Pengeluaran (Harga Beli)' : 'Total Expenses (Buy Price)', s: XLSX_STYLE.TEXT },
       { v: summary.expenseTotal, s: XLSX_STYLE.CURRENCY_BOLD },
       { v: isId ? 'Harga beli produk terjual' : 'Sold product buy price', s: XLSX_STYLE.MUTED },
     ],
@@ -2457,35 +2487,37 @@ export function buildTransactionHistoryExcelSheets(dataset, lang = 'ID') {
 
   const historyRows = [
     [
-      { v: isId ? 'Tanggal & Jam' : 'Date & Time', s: XLSX_STYLE.TH },
+      { v: isId ? 'Tanggal' : 'Date', s: XLSX_STYLE.TH },
       { v: isId ? 'No. Nota' : 'Receipt No.', s: XLSX_STYLE.TH },
-      { v: isId ? 'Kategori' : 'Category', s: XLSX_STYLE.TH },
+      { v: isId ? 'Produk' : 'Product', s: XLSX_STYLE.TH },
+      { v: 'Qty', s: XLSX_STYLE.TH_RIGHT },
       { v: isId ? 'Pelanggan' : 'Customer', s: XLSX_STYLE.TH },
       { v: isId ? 'Pembayaran' : 'Payment', s: XLSX_STYLE.TH },
-      { v: 'Channel', s: XLSX_STYLE.TH },
-      { v: isId ? 'Catatan' : 'Notes', s: XLSX_STYLE.TH },
-      { v: isId ? 'Nominal (Rp)' : 'Amount (Rp)', s: XLSX_STYLE.TH_RIGHT },
-      { v: isId ? 'Modal (Rp)' : 'Cost (Rp)', s: XLSX_STYLE.TH_RIGHT },
+      { v: isId ? 'Pendapatan (Rp)' : 'Revenue (Rp)', s: XLSX_STYLE.TH_RIGHT },
+      { v: isId ? 'Pengeluaran (Harga Beli)' : 'Expenses (Buy Price)', s: XLSX_STYLE.TH_RIGHT },
       { v: 'Profit (Rp)', s: XLSX_STYLE.TH_RIGHT },
+      { v: 'Status', s: XLSX_STYLE.TH },
     ],
     ...rows.map((row) => [
       { v: row.dateTimeLabel, s: XLSX_STYLE.TEXT },
       { v: row.receiptNumber, s: XLSX_STYLE.TEXT },
-      { v: row.categoryName, s: XLSX_STYLE.TEXT },
+      { v: row.productName, s: XLSX_STYLE.TEXT },
+      { v: Number(row.qty) || 1, s: XLSX_STYLE.INT },
       { v: row.partyName, s: XLSX_STYLE.TEXT },
       { v: row.paymentMethodLabel, s: XLSX_STYLE.TEXT },
-      { v: row.channelLabel, s: XLSX_STYLE.TEXT },
-      { v: row.note, s: XLSX_STYLE.TEXT },
       { v: row.amount, s: XLSX_STYLE.CURRENCY },
       { v: row.costTotal, s: XLSX_STYLE.CURRENCY },
       { v: row.profit, s: XLSX_STYLE.CURRENCY },
+      { v: row.statusLabel, s: XLSX_STYLE.TEXT },
     ]),
     [
       { v: 'Total', s: XLSX_STYLE.TOTAL_LABEL },
       { v: `${formatIntId(rows.length, lang)} ${isId ? 'transaksi' : 'transactions'}`, s: XLSX_STYLE.TOTAL_LABEL },
       { v: '', s: XLSX_STYLE.TOTAL_LABEL },
-      { v: '', s: XLSX_STYLE.TOTAL_LABEL },
-      { v: '', s: XLSX_STYLE.TOTAL_LABEL },
+      {
+        v: rows.reduce((sum, r) => sum + (Number(r.qty) || 0), 0),
+        s: XLSX_STYLE.INT_BOLD,
+      },
       { v: '', s: XLSX_STYLE.TOTAL_LABEL },
       { v: '', s: XLSX_STYLE.TOTAL_LABEL },
       { v: summary.incomeTotal, s: XLSX_STYLE.CURRENCY_BOLD },
@@ -2494,6 +2526,7 @@ export function buildTransactionHistoryExcelSheets(dataset, lang = 'ID') {
         v: summary.profitTotal,
         s: summary.profitTotal >= 0 ? XLSX_STYLE.PROFIT_POS : XLSX_STYLE.PROFIT_NEG,
       },
+      { v: '', s: XLSX_STYLE.TOTAL_LABEL },
     ],
   ];
 
@@ -2506,37 +2539,56 @@ export function buildTransactionHistoryExcelSheets(dataset, lang = 'ID') {
 export function buildTransactionHistoryCsvBlob(dataset, lang = 'ID') {
   const isId = lang === 'ID';
   const headers = [
-    isId ? 'Tanggal & Jam' : 'Date & Time',
+    isId ? 'Tanggal' : 'Date',
     isId ? 'No. Nota' : 'Receipt No.',
-    isId ? 'Kategori' : 'Category',
+    isId ? 'Produk' : 'Product',
+    'Qty',
     isId ? 'Pelanggan' : 'Customer',
     isId ? 'Pembayaran' : 'Payment',
-    'Channel',
-    isId ? 'Catatan' : 'Notes',
-    isId ? 'Nominal (Rp)' : 'Amount (Rp)',
-    isId ? 'Modal (Harga Beli)' : 'Cost (Buy Price)',
+    isId ? 'Pendapatan (Rp)' : 'Revenue (Rp)',
+    isId ? 'Pengeluaran (Harga Beli)' : 'Expenses (Buy Price)',
     'Profit (Rp)',
+    'Status',
   ];
 
+  const rows = dataset.rows || [];
+  const totalQty = rows.reduce((sum, r) => sum + (Number(r.qty) || 0), 0);
   const lines = [headers.map(escapeCsvCell).join(',')];
-  for (const row of dataset.rows || []) {
+  for (const row of rows) {
     lines.push(
       [
         row.dateTimeLabel,
         row.receiptNumber,
-        row.categoryName,
+        row.productName,
+        Number(row.qty) || 1,
         row.partyName,
         row.paymentMethodLabel,
-        row.channelLabel,
-        row.note,
-        row.amount,
-        row.costTotal,
-        row.profit,
+        Number(row.amount) || 0,
+        Number(row.costTotal) || 0,
+        Number(row.profit) || 0,
+        row.statusLabel,
       ]
         .map(escapeCsvCell)
         .join(','),
     );
   }
+
+  lines.push(
+    [
+      'Total',
+      `${formatIntId(rows.length, lang)} ${isId ? 'transaksi' : 'transactions'}`,
+      '',
+      totalQty,
+      '',
+      '',
+      Number(dataset.summary?.incomeTotal) || 0,
+      Number(dataset.summary?.expenseTotal) || 0,
+      Number(dataset.summary?.profitTotal) || 0,
+      '',
+    ]
+      .map(escapeCsvCell)
+      .join(','),
+  );
 
   return new Blob([`\uFEFF${lines.join('\r\n')}`], {
     type: 'text/csv;charset=utf-8;',
@@ -2610,15 +2662,16 @@ export function buildTransactionHistoryPdfBlob(dataset, lang = 'ID') {
 
   // Column geometry summing exactly to 782pt
   const cols = [
-    { key: 'dateTimeLabel', label: isId ? 'Tanggal & Jam' : 'Date & Time', w: 86, align: 'left' },
-    { key: 'receiptNumber', label: isId ? 'No. Nota' : 'Receipt No.', w: 86, align: 'left' },
-    { key: 'partyName', label: isId ? 'Pelanggan' : 'Customer', w: 100, align: 'left' },
-    { key: 'paymentMethodLabel', label: isId ? 'Bayar' : 'Payment', w: 58, align: 'left' },
-    { key: 'channelLabel', label: 'Channel', w: 56, align: 'left' },
-    { key: 'note', label: isId ? 'Catatan' : 'Notes', w: 156, align: 'left' },
-    { key: 'amount', label: isId ? 'Nominal' : 'Amount', w: 80, align: 'right' },
-    { key: 'costTotal', label: isId ? 'Modal' : 'Cost', w: 80, align: 'right' },
-    { key: 'profit', label: 'Profit', w: 80, align: 'right' },
+    { key: 'dateTimeLabel', label: isId ? 'Tanggal' : 'Date', w: 82, align: 'left' },
+    { key: 'receiptNumber', label: isId ? 'No. Nota' : 'Receipt No.', w: 92, align: 'left' },
+    { key: 'productName', label: isId ? 'Produk' : 'Product', w: 136, align: 'left' },
+    { key: 'qty', label: 'Qty', w: 34, align: 'right' },
+    { key: 'partyName', label: isId ? 'Pelanggan' : 'Customer', w: 98, align: 'left' },
+    { key: 'paymentMethodLabel', label: isId ? 'Pembayaran' : 'Payment', w: 62, align: 'left' },
+    { key: 'amount', label: isId ? 'Pendapatan' : 'Revenue', w: 74, align: 'right' },
+    { key: 'costTotal', label: isId ? 'Pengeluaran' : 'Expenses', w: 74, align: 'right' },
+    { key: 'profit', label: 'Profit', w: 74, align: 'right' },
+    { key: 'statusLabel', label: 'Status', w: 56, align: 'left' },
   ];
 
   const renderPageHeader = (compact = false) => {
@@ -2697,7 +2750,7 @@ export function buildTransactionHistoryPdfBlob(dataset, lang = 'ID') {
       border: '#BBF7D0',
     },
     {
-      label: isId ? 'MODAL (HARGA BELI)' : 'COST (BUY PRICE)',
+      label: isId ? 'PENGELUARAN (MODAL)' : 'EXPENSES (BUY PRICE)',
       value: formatRupiah(summary.expenseTotal, true),
       color: '#B91C1C',
       bg: '#FEF2F2',
@@ -2833,6 +2886,63 @@ export function buildTransactionHistoryPdfBlob(dataset, lang = 'ID') {
     drawLine(MARGIN, rowY, RIGHT_EDGE, rowY, '#E2E8F0', 0.45);
     cursorY = rowY;
   });
+
+  // Total summary row at the bottom of the table
+  if (rows.length > 0) {
+    const totalRowH = 22;
+    if (cursorY - totalRowH < minBottomY) {
+      startNewPage();
+    }
+    const totalY = cursorY - totalRowH;
+    drawRect(MARGIN, totalY, CONTENT_W, totalRowH, '#FFF7ED', '#FED7AA', 0.7);
+    const totalQty = rows.reduce((sum, r) => sum + (Number(r.qty) || 0), 0);
+    let colX = MARGIN;
+    cols.forEach((col) => {
+      if (col.key === 'dateTimeLabel') {
+        drawText('TOTAL', colX + 6, totalY + 7, { size: 7.9, bold: true, color: '#9A3412' });
+      } else if (col.key === 'receiptNumber') {
+        drawText(
+          `${formatIntId(rows.length, lang)} ${isId ? 'trx' : 'trx'}`,
+          colX + 6,
+          totalY + 7,
+          { size: 7.9, bold: true, color: '#9A3412' },
+        );
+      } else if (col.key === 'qty') {
+        drawText(formatIntId(totalQty, lang), colX + col.w - 6, totalY + 7, {
+          size: 7.9,
+          bold: true,
+          color: '#9A3412',
+          align: 'right',
+        });
+      } else if (col.key === 'amount') {
+        drawText(formatRupiah(summary.incomeTotal, true), colX + col.w - 6, totalY + 7, {
+          size: 7.9,
+          bold: true,
+          color: '#0F172A',
+          align: 'right',
+          maxWidth: col.w - 10,
+        });
+      } else if (col.key === 'costTotal') {
+        drawText(formatRupiah(summary.expenseTotal, true), colX + col.w - 6, totalY + 7, {
+          size: 7.9,
+          bold: true,
+          color: '#B91C1C',
+          align: 'right',
+          maxWidth: col.w - 10,
+        });
+      } else if (col.key === 'profit') {
+        drawText(formatRupiah(summary.profitTotal, true), colX + col.w - 6, totalY + 7, {
+          size: 7.9,
+          bold: true,
+          color: summary.profitTotal >= 0 ? '#15803D' : '#B91C1C',
+          align: 'right',
+          maxWidth: col.w - 10,
+        });
+      }
+      colX += col.w;
+    });
+    cursorY = totalY;
+  }
 
   if (cmds.length > 0) {
     pages.push(cmds);

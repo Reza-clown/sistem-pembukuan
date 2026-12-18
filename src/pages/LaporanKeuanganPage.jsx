@@ -660,7 +660,7 @@ export default function LaporanKeuanganPage({
       customStartDate: exportPeriod === 'custom' ? exportStartDate : '',
       customEndDate: exportPeriod === 'custom' ? exportEndDate : '',
       categoryType: resolvedScopeType,
-      limit: format === 'xlsx' ? 500 : 120,
+      limit: null,
     }).catch(() => []);
 
     const matchesActivePagePeriod =

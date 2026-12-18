@@ -675,7 +675,7 @@ export async function fetchCompletedTransactionsForReport({
   period = 'all',
   customStartDate = '',
   customEndDate = '',
-  limit = 500,
+  limit = null,
 } = {}) {
   const client = requireSupabaseClient();
   const bounds = getFinancialPeriodBounds(
@@ -685,28 +685,45 @@ export async function fetchCompletedTransactionsForReport({
     new Date(),
   );
 
-  let query = client
-    .from('transactions')
-    .select('*')
-    .eq('is_demo_seed', false)
-    .eq('status', 'completed')
-    .eq('type', 'income')
-    .order('transaction_date', { ascending: false })
-    .limit(limit);
+  const pageSize = 1000;
+  const maxRows =
+    Number.isFinite(Number(limit)) && Number(limit) > 0
+      ? Math.round(Number(limit))
+      : 25000;
+  const allRows = [];
 
-  if (
-    period !== 'all' &&
-    Number.isFinite(bounds.startMs) &&
-    Number.isFinite(bounds.endMs)
-  ) {
-    query = query
-      .gte('transaction_date', new Date(bounds.startMs).toISOString())
-      .lte('transaction_date', new Date(bounds.endMs).toISOString());
+  for (let from = 0; from < maxRows; from += pageSize) {
+    const batchLimit = Math.min(pageSize, maxRows - from);
+    let query = client
+      .from('transactions')
+      .select('*')
+      .eq('is_demo_seed', false)
+      .eq('status', 'completed')
+      .eq('type', 'income')
+      .order('transaction_date', { ascending: false })
+      .order('id', { ascending: false });
+
+    if (
+      period !== 'all' &&
+      Number.isFinite(bounds.startMs) &&
+      Number.isFinite(bounds.endMs)
+    ) {
+      query = query
+        .gte('transaction_date', new Date(bounds.startMs).toISOString())
+        .lte('transaction_date', new Date(bounds.endMs).toISOString());
+    }
+
+    const { data, error } = await query.range(from, from + batchLimit - 1);
+    if (error) {
+      if (from === 0) return [];
+      break;
+    }
+    const batch = Array.isArray(data) ? data : [];
+    allRows.push(...batch);
+    if (batch.length < batchLimit) break;
   }
 
-  const { data, error } = await query;
-  if (error) return [];
-  return (data || []).map(mapTransactionFromDb);
+  return allRows.map(mapTransactionFromDb);
 }
 
 export async function createAdjustingJournalEntry(
