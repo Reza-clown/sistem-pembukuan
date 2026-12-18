@@ -2475,6 +2475,10 @@ export async function voidTransaction(
 
   addSharedNotification({
     id: `notif-void-${trxId}-${Date.now()}`,
+    dedupKey: `trx-void-${trxId}`,
+    referenceId: trxId,
+    targetRoute: '/riwayat-transaksi',
+    targetRoles: ['owner', 'cashier'],
     titleId: `Transaksi Dibatalkan (Void): ${trxId}`,
     titleEn: `Transaction Voided: ${trxId}`,
     descId: `${target.description} (${formatRupiah(target.amount, true)}) dibatalkan. Alasan: ${cleanReason}`,
@@ -2482,7 +2486,7 @@ export async function voidTransaction(
     timeId: `Baru saja (${formatWibTimeOnly(nowIso)})`,
     timeEn: `Just now (${formatWibTimeOnly(nowIso)})`,
     unread: true,
-    type: 'warning',
+    type: 'void',
   });
 
   return {

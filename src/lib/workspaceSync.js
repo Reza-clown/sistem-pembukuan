@@ -412,9 +412,24 @@ export async function hydrateWorkspaceData({
           client
             .from('store_notifications')
             .select('*')
+            .gte(
+              'created_at',
+              new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
+            )
             .order('created_at', { ascending: false })
-            .limit(30)
-            .then((res) => (res.error ? { data: [], error: null } : res)),
+            .limit(20)
+            .then((res) =>
+              res.error
+                ? { data: [], error: null }
+                : {
+                    data: (res.data || []).filter(
+                      (row) =>
+                        row?.title !== 'Transaksi Tercatat' &&
+                        !String(row?.dedup_key || '').startsWith('trx-recorded-'),
+                    ),
+                    error: null,
+                  },
+            ),
           includeAllTransactions
             ? client
                 .from('audit_logs')

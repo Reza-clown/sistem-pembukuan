@@ -4034,7 +4034,7 @@ begin
 end;
 $$;
 
--- Fungsi auto-hapus notifikasi terbaca > 14 hari
+-- Fungsi auto-hapus notifikasi > 30 hari & menjaga maksimal 50 baris terbaru
 create or replace function public.cleanup_old_read_notifications()
 returns integer
 language plpgsql
@@ -4042,19 +4042,76 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_deleted integer := 0;
+  v_deleted_age integer := 0;
+  v_deleted_cap integer := 0;
 begin
   delete from public.store_notifications
-  where is_read = true
-    and coalesce(read_at, created_at) < now() - interval '14 days';
+  where created_at < now() - interval '30 days';
+  get diagnostics v_deleted_age = row_count;
+
+  delete from public.store_notifications
+  where id in (
+    select id
+    from public.store_notifications
+    order by created_at desc, id desc
+    offset 50
+  );
+  get diagnostics v_deleted_cap = row_count;
+
+  return v_deleted_age + v_deleted_cap;
+end;
+$$;
+
+revoke execute on function public.cleanup_old_read_notifications() from PUBLIC;
+grant execute on function public.cleanup_old_read_notifications() to authenticated;
+
+-- RPC bersih notifikasi toko untuk tombol "Bersihkan" di UI (hanya member toko aktif)
+create or replace function public.clear_store_notifications(
+  p_ids uuid[] default null
+)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_caller_uid uuid := auth.uid();
+  v_role text;
+  v_deleted integer := 0;
+begin
+  if v_caller_uid is null or not (select private.is_active_store_member()) then
+    raise exception 'Sesi pengguna tidak valid.' using errcode = '42501';
+  end if;
+
+  select p.role_id into v_role
+  from public.profiles p
+  where p.id = v_caller_uid
+  limit 1;
+
+  delete from public.store_notifications n
+  where (p_ids is null or n.id = any(p_ids))
+    and (
+      v_role = 'owner'
+      or n.target_roles is null
+      or cardinality(n.target_roles) = 0
+      or v_role = any(n.target_roles)
+    );
 
   get diagnostics v_deleted = row_count;
   return v_deleted;
 end;
 $$;
 
-revoke execute on function public.cleanup_old_read_notifications() from PUBLIC;
-grant execute on function public.cleanup_old_read_notifications() to authenticated;
+revoke execute on function public.clear_store_notifications(uuid[]) from PUBLIC;
+grant execute on function public.clear_store_notifications(uuid[]) to authenticated;
+
+-- Bersihkan notifikasi rutin lama ('Transaksi Tercatat') & jalankan retensi awal
+delete from public.store_notifications
+where title = 'Transaksi Tercatat'
+   or dedup_key like 'trx-recorded-%'
+   or dedup_key like 'trx-pending-%';
+
+select public.cleanup_old_read_notifications();
 
 create or replace function public.trg_cleanup_old_read_notifications()
 returns trigger
@@ -4073,7 +4130,7 @@ create trigger trg_store_notifications_auto_cleanup
   after insert on public.store_notifications
   for each statement execute function public.trg_cleanup_old_read_notifications();
 
--- Trigger notifikasi otomatis dari transaksi kasir/pembukuan
+-- Trigger notifikasi transaksi: HANYA untuk pembatalan (Void) agar bebas spam transaksi rutin
 create or replace function public.notify_on_transaction_event()
 returns trigger
 language plpgsql
@@ -4081,46 +4138,36 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_settings record;
-  v_new_trx_enabled boolean := true;
-  v_bank_enabled boolean := true;
   v_code text;
   v_amount_fmt text;
   v_pay_label text;
   v_customer_or_desc text;
+  v_reason text;
 begin
   if coalesce(new.is_demo_seed, false) or coalesce(new.is_historical_import, false) then
     return new;
   end if;
 
-  select notifications into v_settings
-  from public.store_settings
-  where id = 1
-  limit 1;
+  if new.status = 'cancelled'
+     and (tg_op = 'INSERT' or old.status is distinct from 'cancelled') then
+    v_code := coalesce(
+      nullif(trim(new.invoice_number), ''),
+      nullif(trim(new.transaction_code), ''),
+      nullif(trim(new.receipt_number), ''),
+      new.id
+    );
+    v_amount_fmt := replace(trim(to_char(coalesce(new.total_amount, new.amount, 0), 'FM999,999,999,999')), ',', '.');
+    v_pay_label := coalesce(
+      nullif(trim(replace(coalesce(new.payment_label, ''), ' (Laci Kasir)', '')), ''),
+      case
+        when lower(trim(coalesce(new.payment_method, ''))) = 'qris' then 'QRIS'
+        when new.payment_method = 'Transfer' then 'Transfer Bank'
+        else 'Tunai'
+      end
+    );
+    v_customer_or_desc := coalesce(nullif(trim(new.customer_name), ''), nullif(trim(new.description), ''), 'Pelanggan');
+    v_reason := nullif(trim(coalesce(new.void_reason, '')), '');
 
-  v_new_trx_enabled := coalesce((v_settings.notifications ->> 'newTransaction')::boolean, true);
-  v_bank_enabled := coalesce((v_settings.notifications ->> 'bankSettlement')::boolean, true);
-
-  v_code := coalesce(
-    nullif(trim(new.invoice_number), ''),
-    nullif(trim(new.transaction_code), ''),
-    nullif(trim(new.receipt_number), ''),
-    new.id
-  );
-  v_amount_fmt := replace(trim(to_char(coalesce(new.total_amount, new.amount, 0), 'FM999,999,999,999')), ',', '.');
-  v_pay_label := coalesce(
-    nullif(trim(replace(coalesce(new.payment_label, ''), ' (Laci Kasir)', '')), ''),
-    case
-      when lower(trim(coalesce(new.payment_method, ''))) = 'qris' then 'QRIS'
-      when new.payment_method = 'Transfer' then 'Transfer Bank'
-      else 'Tunai'
-    end
-  );
-  v_customer_or_desc := coalesce(nullif(trim(new.customer_name), ''), nullif(trim(new.description), ''), 'Pelanggan');
-
-  if (new.status = 'pending' or lower(coalesce(new.payment_status, 'Lunas')) in ('pending', 'unpaid', 'awaiting_verification'))
-     and (tg_op = 'INSERT' or (old.status is distinct from 'pending' and lower(coalesce(old.payment_status, 'Lunas')) not in ('pending', 'unpaid', 'awaiting_verification')))
-     and v_new_trx_enabled then
     insert into public.store_notifications (
       title,
       message,
@@ -4131,38 +4178,14 @@ begin
       dedup_key
     )
     values (
-      'Transaksi ' || v_code || ' Menunggu Verifikasi',
-      'Pesanan ' || v_customer_or_desc || ' (Rp ' || v_amount_fmt || ' • ' || v_pay_label || ') belum dikonfirmasi lunas.',
-      'verification',
+      'Transaksi Dibatalkan (Void): ' || v_code,
+      'Nota ' || v_customer_or_desc || ' (Rp ' || v_amount_fmt || ' • ' || v_pay_label || ') dibatalkan.' ||
+        case when v_reason is not null then ' Alasan: ' || v_reason else '' end,
+      'void',
       new.id,
       '/riwayat-transaksi',
       array['owner', 'cashier']::text[],
-      'trx-pending-' || new.id
-    )
-    on conflict (dedup_key) where dedup_key is not null do nothing;
-
-  elsif new.type = 'income'
-     and new.status = 'completed'
-     and lower(coalesce(new.payment_status, 'Lunas')) not in ('pending', 'unpaid', 'awaiting_verification')
-     and (tg_op = 'INSERT' or old.status is distinct from 'completed' or old.payment_status is distinct from new.payment_status)
-     and ((new.payment_method <> 'Tunai' and v_bank_enabled) or (new.payment_method = 'Tunai' and v_new_trx_enabled)) then
-    insert into public.store_notifications (
-      title,
-      message,
-      type,
-      reference_id,
-      target_route,
-      target_roles,
-      dedup_key
-    )
-    values (
-      'Transaksi Tercatat',
-      'Penjualan Rp ' || v_amount_fmt || ' • ' || v_pay_label || ' (' || v_code || ')',
-      'transaction',
-      new.id,
-      '/riwayat-transaksi',
-      array['owner', 'cashier']::text[],
-      'trx-recorded-' || new.id
+      'trx-void-' || new.id
     )
     on conflict (dedup_key) where dedup_key is not null do nothing;
   end if;
@@ -4175,6 +4198,82 @@ drop trigger if exists trg_transactions_store_notification on public.transaction
 create trigger trg_transactions_store_notification
   after insert or update of status, payment_status on public.transactions
   for each row execute function public.notify_on_transaction_event();
+
+-- Trigger notifikasi khusus Owner saat ada akun staf baru menunggu aktivasi
+create or replace function public.notify_on_pending_staff_profile()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_dedup_key text := 'pending-user-' || new.id::text;
+  v_is_pending boolean := false;
+  v_name text;
+  v_email text;
+begin
+  v_is_pending := (
+    coalesce(new.role_id, 'cashier') <> 'owner'
+    and (
+      new.email_confirmed_at is null
+      or lower(trim(coalesce(new.status, ''))) in ('pending', 'menunggu aktif')
+    )
+  );
+
+  if v_is_pending then
+    v_name := coalesce(nullif(trim(new.full_name), ''), 'Staf baru');
+    v_email := nullif(trim(coalesce(new.email, '')), '');
+
+    insert into public.store_notifications (
+      title,
+      message,
+      type,
+      reference_id,
+      target_route,
+      target_roles,
+      dedup_key,
+      is_read,
+      read_at
+    )
+    values (
+      'Akun Staf Baru Menunggu Aktif',
+      v_name || case when v_email is not null then ' (' || v_email || ')' else '' end || ' menunggu aktivasi dari Owner.',
+      'staff_pending',
+      new.id::text,
+      '/kelola-hak-akses',
+      array['owner']::text[],
+      v_dedup_key,
+      false,
+      null
+    )
+    on conflict (dedup_key) where dedup_key is not null
+    do update set
+      title = excluded.title,
+      message = excluded.message,
+      type = 'staff_pending',
+      target_route = '/kelola-hak-akses',
+      target_roles = array['owner']::text[],
+      is_read = false,
+      read_at = null,
+      created_at = now();
+  elsif new.email_confirmed_at is not null
+        and coalesce(new.status, 'active') = 'active'
+        and coalesce(new.is_active, true) = true then
+    update public.store_notifications
+       set is_read = true,
+           read_at = coalesce(read_at, now())
+     where is_read = false
+       and dedup_key = v_dedup_key;
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_profiles_pending_staff_notification on public.profiles;
+create trigger trg_profiles_pending_staff_notification
+  after insert or update of email_confirmed_at, status, is_active on public.profiles
+  for each row execute function public.notify_on_pending_staff_profile();
 
 -- Trigger notifikasi otomatis saat stok produk (menu_items) menipis/habis & auto-selesai saat di-restok
 create or replace function public.notify_on_menu_item_low_stock()

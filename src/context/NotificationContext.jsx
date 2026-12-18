@@ -15,9 +15,11 @@ import { normalizeRoleKey } from '../constants/permissions';
 import { mapProductFromDb } from '../lib/supabaseMappers';
 import {
   cleanupOldReadNotifications,
+  clearStoreNotifications as clearStoreNotificationsInDb,
   fetchStoreNotifications,
   formatRelativeTime,
   isNotificationVisibleForRole,
+  isSuppressedRoutineNotification,
   mapStoreNotification,
   markAllStoreNotificationsAsRead,
   markStoreNotificationAsRead,
@@ -244,7 +246,7 @@ export function NotificationProvider({ children }) {
     }
     setIsLoading(true);
     try {
-      const items = await fetchStoreNotifications({ limit: 50, roleKey });
+      const items = await fetchStoreNotifications({ limit: 20, roleKey });
       knownIdsRef.current = new Set(items.map((item) => item.id));
       setNotifications(items);
       return items;
@@ -292,6 +294,24 @@ export function NotificationProvider({ children }) {
     }
   }, [notifications]);
 
+  const clearNotifications = useCallback(async () => {
+    const targetIds = notifications.map((n) => n.id).filter(Boolean);
+    setNotifications([]);
+    setToasts([]);
+    knownIdsRef.current.clear();
+    toastMetaRef.current.forEach((meta) => {
+      if (meta?.timerId) clearTimeout(meta.timerId);
+    });
+    toastMetaRef.current.clear();
+    closingTimersRef.current.forEach((timerId) => clearTimeout(timerId));
+    closingTimersRef.current.clear();
+    try {
+      await clearStoreNotificationsInDb(targetIds);
+    } catch {
+      // Ignore temporary network errors.
+    }
+  }, [notifications]);
+
   const openNotification = useCallback(
     async (notif) => {
       if (!notif) return;
@@ -300,9 +320,13 @@ export function NotificationProvider({ children }) {
         await markAsRead(notif.id);
       }
 
+      const titleText = notif.titleId || notif.title || '';
       const isStockType =
-        notif.type === 'stock' ||
-        /stok\s*(menipis|habis)/i.test(notif.titleId || notif.title || '');
+        notif.type === 'stock' || /stok\s*(menipis|habis)/i.test(titleText);
+      const isVoidType =
+        notif.type === 'void' || /void|dibatalkan/i.test(titleText);
+      const isStaffPendingType =
+        notif.type === 'staff_pending' || /menunggu aktif/i.test(titleText);
 
       if (isStockType) {
         navigate(notif.targetRoute || '/menu-inventaris', {
@@ -312,6 +336,16 @@ export function NotificationProvider({ children }) {
             nonce: Date.now(),
           },
         });
+        return;
+      }
+
+      if (isVoidType) {
+        navigate(notif.targetRoute || '/riwayat-transaksi');
+        return;
+      }
+
+      if (isStaffPendingType) {
+        navigate(notif.targetRoute || '/kelola-hak-akses');
         return;
       }
 
@@ -500,6 +534,9 @@ export function NotificationProvider({ children }) {
           const eventType = payload.eventType;
 
           if (eventType === 'INSERT' && payload.new) {
+            if (isSuppressedRoutineNotification(payload.new)) {
+              return;
+            }
             const mapped = mapStoreNotification(payload.new);
             if (!mapped || !isNotificationVisibleForRole(mapped, roleKey)) {
               return;
@@ -508,7 +545,7 @@ export function NotificationProvider({ children }) {
             knownIdsRef.current.add(mapped.id);
 
             setNotifications((prev) =>
-              [mapped, ...prev.filter((item) => item.id !== mapped.id)].slice(0, 50),
+              [mapped, ...prev.filter((item) => item.id !== mapped.id)].slice(0, 20),
             );
 
             if (isBrandNew && mapped.unread) {
@@ -549,6 +586,9 @@ export function NotificationProvider({ children }) {
               }
             }
           } else if (eventType === 'UPDATE' && payload.new) {
+            if (isSuppressedRoutineNotification(payload.new)) {
+              return;
+            }
             const mapped = mapStoreNotification(payload.new);
             if (!mapped) return;
             knownIdsRef.current.add(mapped.id);
@@ -563,7 +603,7 @@ export function NotificationProvider({ children }) {
                         Date.parse(b.createdAt || 0) -
                         Date.parse(a.createdAt || 0),
                     )
-                    .slice(0, 50)
+                    .slice(0, 20)
                 : filtered;
             });
 
@@ -740,6 +780,7 @@ export function NotificationProvider({ children }) {
       isLoading,
       markAsRead,
       markAllAsRead,
+      clearNotifications,
       dismissToast,
       openNotification,
       refreshNotifications,
@@ -752,6 +793,7 @@ export function NotificationProvider({ children }) {
       isLoading,
       markAsRead,
       markAllAsRead,
+      clearNotifications,
       dismissToast,
       openNotification,
       refreshNotifications,

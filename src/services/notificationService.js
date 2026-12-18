@@ -95,18 +95,31 @@ export async function cleanupOldReadNotifications() {
   }
 }
 
-export async function fetchStoreNotifications({ limit = 50, roleKey = null } = {}) {
+const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+
+export function isSuppressedRoutineNotification(row) {
+  if (!row) return true;
+  const title = String(row.title || row.titleId || '').trim();
+  const dedup = String(row.dedup_key || row.dedupKey || '').trim();
+  return title === 'Transaksi Tercatat' || dedup.startsWith('trx-recorded-');
+}
+
+export async function fetchStoreNotifications({ limit = 20, roleKey = null } = {}) {
   if (!supabase) return [];
   const { data: sessionData } = await supabase.auth.getSession();
   if (!sessionData?.session?.user) {
     return [];
   }
 
+  const safeLimit = Math.min(20, Math.max(1, Number(limit) || 20));
+  const thirtyDaysAgoIso = new Date(Date.now() - THIRTY_DAYS_MS).toISOString();
+
   const { data, error } = await supabase
     .from('store_notifications')
     .select('*')
+    .gte('created_at', thirtyDaysAgoIso)
     .order('created_at', { ascending: false })
-    .limit(limit);
+    .limit(safeLimit);
 
   if (error) {
     throw error;
@@ -114,6 +127,7 @@ export async function fetchStoreNotifications({ limit = 50, roleKey = null } = {
 
   const nowMs = Date.now();
   const mapped = (data || [])
+    .filter((row) => !isSuppressedRoutineNotification(row))
     .map((row) => mapStoreNotification(row, nowMs))
     .filter((item) => item && isNotificationVisibleForRole(item, roleKey));
 
@@ -122,6 +136,49 @@ export async function fetchStoreNotifications({ limit = 50, roleKey = null } = {
     emitDataSync('notifications');
   }
   return mapped;
+}
+
+export async function clearStoreNotifications(targetIds = null) {
+  if (!supabase) return 0;
+  const { data: sessionData } = await supabase.auth.getSession();
+  if (!sessionData?.session?.user) return 0;
+
+  const cleanIds =
+    Array.isArray(targetIds) && targetIds.length > 0 ? targetIds : null;
+
+  const { data: rpcCount, error: rpcError } = await supabase.rpc(
+    'clear_store_notifications',
+    { p_ids: cleanIds },
+  );
+
+  if (!rpcError) {
+    return Number(rpcCount) || 0;
+  }
+
+  const isRpcMissing =
+    rpcError.code === '42883' ||
+    rpcError.code === 'PGRST202' ||
+    /could not find the function|does not exist/i.test(String(rpcError.message || ''));
+
+  if (isRpcMissing) {
+    let query = supabase.from('store_notifications').delete();
+    if (cleanIds) {
+      query = query.in('id', cleanIds);
+    } else {
+      query = query.gte('created_at', '1970-01-01T00:00:00Z');
+    }
+    const { error: deleteErr } = await query;
+    if (!deleteErr) return cleanIds ? cleanIds.length : 1;
+  }
+
+  if (cleanIds) {
+    const readAt = new Date().toISOString();
+    await supabase
+      .from('store_notifications')
+      .update({ is_read: true, read_at: readAt })
+      .in('id', cleanIds);
+  }
+  return 0;
 }
 
 export async function markStoreNotificationAsRead(notifId) {
@@ -209,7 +266,7 @@ export async function createStoreNotification({
       ...(Array.isArray(dbState.notifications)
         ? dbState.notifications.filter((item) => item.id !== mapped.id)
         : []),
-    ].slice(0, 50);
+    ].slice(0, 20);
     emitDataSync('notifications');
     return mapped;
   } catch {
@@ -350,7 +407,7 @@ export async function syncProductStockNotificationToDb(
           ...(Array.isArray(dbState.notifications)
             ? dbState.notifications.filter((item) => item.id !== mapped.id)
             : []),
-        ].slice(0, 50);
+        ].slice(0, 20);
         emitDataSync('notifications');
       }
       return mapped;

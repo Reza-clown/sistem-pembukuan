@@ -133,6 +133,7 @@ export default function Topbar({
     unreadCount,
     isBellPulsing,
     markAllAsRead,
+    clearNotifications,
     openNotification,
   } = useNotifications();
   const location = useLocation();
@@ -570,11 +571,11 @@ export default function Topbar({
               <div
                 role="region"
                 aria-label={copy.notificationsTitle}
-                className="app-notif-popover absolute right-0 top-[calc(100%+8px)] z-40 w-[300px] sm:w-[340px] max-w-[calc(100vw-24px)] rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-elevated)] p-3 shadow-xl"
+                className="app-notif-popover absolute right-0 top-[calc(100%+8px)] z-40 w-[300px] sm:w-[360px] max-w-[calc(100vw-24px)] rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-elevated)] p-3 shadow-xl"
               >
-                <div className="mb-2 flex items-center justify-between px-1">
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-sm font-bold text-[var(--app-text-primary)]">
+                <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-[var(--app-divider)] px-1 pb-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <h2 className="truncate text-sm font-bold text-[var(--app-text-primary)]">
                       {copy.notificationsTitle}
                     </h2>
                     {unreadCount > 0 && (
@@ -583,24 +584,42 @@ export default function Topbar({
                       </span>
                     )}
                   </div>
-                  {unreadCount > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => void markAllAsRead()}
-                      className="btn-press inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-xs font-semibold text-[var(--app-primary-accent)] hover:underline"
-                    >
-                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{copy.markAllRead}</span>
-                    </button>
+                  {(unreadCount > 0 || safeNotifications.length > 0) && (
+                    <div className="flex shrink-0 items-center gap-2.5">
+                      {unreadCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => void markAllAsRead()}
+                          className="btn-press inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-xs font-semibold text-[var(--app-primary-accent)] hover:underline"
+                        >
+                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{copy.markAllRead}</span>
+                        </button>
+                      )}
+                      {safeNotifications.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => void clearNotifications()}
+                          className="btn-press rounded-lg px-1.5 py-0.5 text-xs font-semibold text-[var(--app-text-muted)] transition-colors hover:text-[var(--app-danger-text)] hover:underline"
+                        >
+                          {copy.clearNotifications || (lang === 'ID' ? 'Bersihkan' : 'Clear')}
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
 
                 {safeNotifications.length === 0 ? (
-                  <p className="py-6 text-center text-xs text-[var(--app-text-secondary)]">
-                    {copy.noNotifications}
-                  </p>
+                  <div className="flex flex-col items-center justify-center px-3 py-7 text-center">
+                    <span className="mb-2.5 flex h-10 w-10 items-center justify-center rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-muted)]">
+                      <Bell className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <p className="text-xs font-medium text-[var(--app-text-secondary)]">
+                      {copy.noNotifications}
+                    </p>
+                  </div>
                 ) : (
-                  <ul className="space-y-1.5 max-h-[320px] overflow-y-auto">
+                  <ul className="max-h-96 space-y-1.5 overflow-y-auto overscroll-contain">
                     {safeNotifications.map((notif, index) => {
                       const titleText = lang === 'ID' ? notif.titleId : notif.titleEn;
                       const descText = lang === 'ID' ? notif.descId : notif.descEn;
@@ -613,9 +632,12 @@ export default function Topbar({
                         isStockNotif &&
                         (/stok\s*habis|out\s*of\s*stock/i.test(titleText || '') ||
                           /\(0\s+/i.test(descText || ''));
-                      const isTransactionNotif =
-                        notif.type === 'transaction' ||
-                        notif.type === 'verification';
+                      const isVoidNotif =
+                        notif.type === 'void' ||
+                        /void|dibatalkan/i.test(titleText || '');
+                      const isStaffPendingNotif =
+                        notif.type === 'staff_pending' ||
+                        /menunggu aktif/i.test(titleText || '');
 
                       return (
                         <li
@@ -631,7 +653,7 @@ export default function Topbar({
                             }}
                             className={`flex w-full items-start gap-2.5 rounded-xl p-2.5 text-left transition-colors ${
                               notif.unread
-                                ? isStockEmpty
+                                ? isStockEmpty || isVoidNotif
                                   ? 'bg-[var(--app-danger-bg)]/75 hover:bg-[var(--app-danger-bg)]'
                                   : 'bg-[var(--app-primary-light)]/75 hover:bg-[var(--app-primary-light)]'
                                 : 'hover:bg-[var(--app-surface-secondary)]'
@@ -639,21 +661,21 @@ export default function Topbar({
                           >
                             <span
                               className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border ${
-                                isStockEmpty
+                                isStockEmpty || isVoidNotif
                                   ? 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
-                                  : isStockNotif
+                                  : isStockNotif || isStaffPendingNotif
                                     ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]'
-                                    : isTransactionNotif
-                                      ? 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-primary-accent)]'
-                                      : 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]'
+                                    : 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]'
                               }`}
                             >
                               {isStockEmpty ? (
                                 <PackageX className="h-3.5 w-3.5" aria-hidden="true" />
                               ) : isStockNotif ? (
                                 <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                              ) : isTransactionNotif ? (
+                              ) : isVoidNotif ? (
                                 <Receipt className="h-3.5 w-3.5" aria-hidden="true" />
+                              ) : isStaffPendingNotif ? (
+                                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                               ) : (
                                 <Bell className="h-3.5 w-3.5" aria-hidden="true" />
                               )}
@@ -663,9 +685,9 @@ export default function Topbar({
                               <div className="flex items-start justify-between gap-2">
                                 <p
                                   className={`text-xs font-bold leading-snug ${
-                                    isStockEmpty
+                                    isStockEmpty || isVoidNotif
                                       ? 'text-[var(--app-danger-text)]'
-                                      : isStockNotif
+                                      : isStockNotif || isStaffPendingNotif
                                         ? 'text-[var(--app-primary-accent)]'
                                         : 'text-[var(--app-text-primary)]'
                                   }`}
@@ -675,7 +697,7 @@ export default function Topbar({
                                 <span
                                   aria-hidden="true"
                                   className={`mt-1 h-2 w-2 shrink-0 rounded-full transition-[opacity,transform] duration-200 ${
-                                    isStockEmpty
+                                    isStockEmpty || isVoidNotif
                                       ? 'bg-[var(--app-danger)]'
                                       : 'bg-[var(--app-primary)]'
                                   } ${

@@ -1,17 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  BarChart3,
-  ChevronDown,
-  Compass,
-  History,
-  LayoutGrid,
-  Package,
-  Plus,
-  Receipt,
-  Settings,
-  ShieldCheck,
-} from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import HelpAssistantAvatar from '../components/help/HelpAssistantAvatar';
 import HelpMessageList from '../components/help/HelpMessageList';
 import HelpPromptBox from '../components/help/HelpPromptBox';
@@ -21,16 +10,6 @@ import { DASHBOARD_COPY, INITIAL_TOP_MENUS } from '../constants/dashboardData';
 import { useHelpAssistant } from '../hooks/useHelpAssistant';
 import { getOutletSettings } from '../services/outletSettingsService';
 import { getRecentTransactions } from '../services/transactionService';
-
-const SHORTCUT_ICON_MAP = {
-  LayoutGrid,
-  Receipt,
-  History,
-  BarChart3,
-  Package,
-  Settings,
-  ShieldCheck,
-};
 
 export default function PusatBantuanPage({
   lang,
@@ -55,7 +34,6 @@ export default function PusatBantuanPage({
     resetChat,
     quickPrompts,
     quickTopics,
-    menuShortcuts,
     promptPlaceholder,
     registerMainInputRef,
   } = useHelpAssistant();
@@ -63,10 +41,8 @@ export default function PusatBantuanPage({
   const [topbarSearch, setTopbarSearch] = useState('');
   const [outletSettings] = useState(() => getOutletSettings());
   const [posTransactions] = useState(() => getRecentTransactions());
-  const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   const promptInputRef = useRef(null);
-  const shortcutsWrapRef = useRef(null);
 
   const hasActiveConversation = messages.length > 0;
 
@@ -75,33 +51,6 @@ export default function PusatBantuanPage({
     registerMainInputRef(promptInputRef.current);
     return () => registerMainInputRef(null);
   }, [registerMainInputRef, hasActiveConversation]);
-
-  // Close "Pintasan Menu" dropdown on outside click or Escape key.
-  useEffect(() => {
-    if (!shortcutsOpen) return undefined;
-
-    const handleClickOutside = (event) => {
-      if (
-        shortcutsWrapRef.current &&
-        !shortcutsWrapRef.current.contains(event.target)
-      ) {
-        setShortcutsOpen(false);
-      }
-    };
-
-    const handleEscape = (event) => {
-      if (event.key === 'Escape') {
-        setShortcutsOpen(false);
-      }
-    };
-
-    document.addEventListener('mousedown', handleClickOutside);
-    window.addEventListener('keydown', handleEscape);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      window.removeEventListener('keydown', handleEscape);
-    };
-  }, [shortcutsOpen]);
 
   const handleSidebarNavigation = (menuId) => {
     if (menuId === 'help-center') {
@@ -165,100 +114,28 @@ export default function PusatBantuanPage({
           <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
             <HelpAssistantAvatar size="sm" />
             <h1 className="truncate text-sm font-bold tracking-tight text-[var(--app-text-primary)] sm:text-[15px]">
-              Asisten PumpkinutFood
+              {lang === 'EN' ? 'PumpkinutFood Assistant' : 'Asisten PumpkinutFood'}
             </h1>
-            <span className="hidden shrink-0 items-center rounded-full border border-[var(--app-primary-border)] bg-[var(--app-primary-light)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--app-primary-accent)] sm:inline-flex">
-              Panduan Toko
-            </span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
-            {hasActiveConversation && (
-              <button
-                type="button"
-                onClick={() => resetChat(promptInputRef)}
-                className="btn-press inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--app-text-secondary)] shadow-2xs transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-subtle)] hover:text-[var(--app-primary-accent)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
-              >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Obrolan Baru</span>
-              </button>
-            )}
-
-            {/* "Pintasan Menu" RBAC Dropdown */}
-            {menuShortcuts.length > 0 && (
-              <div ref={shortcutsWrapRef} className="relative">
-                <button
-                  type="button"
-                  onClick={() => setShortcutsOpen((prev) => !prev)}
-                  aria-expanded={shortcutsOpen}
-                  aria-haspopup="menu"
-                  className={`btn-press inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold shadow-2xs transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
-                    shortcutsOpen
-                      ? 'border-[var(--app-primary-border)] bg-[var(--app-primary-light)] text-[var(--app-primary-accent)]'
-                      : 'border-[var(--app-border)] bg-[var(--app-card-bg)] text-[var(--app-text-secondary)] hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-subtle)] hover:text-[var(--app-primary-accent)]'
-                  }`}
-                >
-                  <Compass className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>Pintasan Menu</span>
-                  <ChevronDown
-                    className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${
-                      shortcutsOpen ? 'rotate-180' : ''
-                    }`}
-                    aria-hidden="true"
-                  />
-                </button>
-
-                {shortcutsOpen && (
-                  <div
-                    role="menu"
-                    aria-label="Pintasan Menu Aplikasi"
-                    className="ai-popover-in absolute right-0 top-[calc(100%+8px)] z-30 w-[264px] rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-elevated)] p-1.5 shadow-[var(--app-shadow-popover)]"
-                  >
-                    <p className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--app-text-muted)]">
-                      Lompat ke Halaman
-                    </p>
-                    <div className="space-y-0.5">
-                      {menuShortcuts.map((item) => {
-                        const IconComp =
-                          SHORTCUT_ICON_MAP[item.icon] || Compass;
-                        return (
-                          <button
-                            key={item.menuId}
-                            type="button"
-                            role="menuitem"
-                            onClick={() => {
-                              setShortcutsOpen(false);
-                              navigate(item.route);
-                            }}
-                            className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-[var(--app-primary-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
-                          >
-                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--app-surface-secondary)] text-[var(--app-primary-accent)]">
-                              <IconComp className="h-3.5 w-3.5" aria-hidden="true" />
-                            </span>
-                            <div className="min-w-0">
-                              <p className="truncate text-xs font-semibold text-[var(--app-text-primary)]">
-                                {item.label}
-                              </p>
-                              <p className="truncate text-[10px] text-[var(--app-text-muted)]">
-                                {item.desc}
-                              </p>
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+          {hasActiveConversation && (
+            <button
+              type="button"
+              onClick={() => resetChat(promptInputRef)}
+              className="btn-press inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--app-text-secondary)] shadow-2xs transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-subtle)] hover:text-[var(--app-primary-accent)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{lang === 'EN' ? 'Back to FAQ' : 'Kembali ke FAQ'}</span>
+            </button>
+          )}
         </header>
 
         {/* Main Chat Body */}
         {!hasActiveConversation ? (
           <HelpWelcomeScreen
             userName={userName}
-            userRole={rawRoleId}
+            userRole={rawRoleId || userRole}
+            lang={lang}
             suggestions={quickPrompts}
             topics={quickTopics}
             inputValue={inputValue}
@@ -266,6 +143,7 @@ export default function PusatBantuanPage({
             onSubmitPrompt={() => sendPrompt()}
             onSelectSuggestion={(suggestion) => sendPrompt(suggestion)}
             onSelectTopic={(topicPrompt) => sendPrompt(topicPrompt)}
+            onNavigateRoute={(routePath) => navigate(routePath)}
             placeholder={promptPlaceholder}
             isGenerating={isGenerating}
             onStop={stopStreaming}
