@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -15,6 +15,7 @@ import {
 import AuthLayout from '../components/auth/AuthLayout';
 import { useAuth } from '../context/authStore';
 import { getDefaultLandingRoute } from '../constants/permissions';
+import { getStoreProfileSummary } from '../services/permissionService';
 import {
   EMAIL_PATTERN,
   prefersReducedMotion,
@@ -23,8 +24,28 @@ import {
 
 const ROLE_SIGNUP_OPTIONS = [
   { id: 'cashier', labelId: 'Kasir (Operasional POS)', labelEn: 'Cashier (POS Operations)' },
-  { id: 'owner', labelId: 'Owner Toko', labelEn: 'Store Owner' },
 ];
+
+function resolveStoreDisplayName(storeSettings) {
+  const fromContext =
+    storeSettings?.profile?.displayName || storeSettings?.profile?.name;
+  if (fromContext && String(fromContext).trim()) {
+    return String(fromContext).trim();
+  }
+  try {
+    const raw = window.localStorage.getItem('pumpkinut_outlet_settings_v1');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      const cachedName = parsed?.profile?.displayName || parsed?.profile?.name;
+      if (cachedName && String(cachedName).trim()) {
+        return String(cachedName).trim();
+      }
+    }
+  } catch {
+    // Ignore storage read errors.
+  }
+  return getStoreProfileSummary().displayName || 'PumpkinutFood Khas Cepu';
+}
 
 export default function RegisterPage({
   lang,
@@ -34,7 +55,11 @@ export default function RegisterPage({
 }) {
   const isId = lang === 'ID';
   const navigate = useNavigate();
-  const { signUp } = useAuth();
+  const { signUp, storeSettings } = useAuth();
+  const storeDisplayName = useMemo(
+    () => resolveStoreDisplayName(storeSettings),
+    [storeSettings],
+  );
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -66,7 +91,7 @@ export default function RegisterPage({
     event.preventDefault();
     if (submitState !== 'idle') return;
 
-    const cleanName = fullName.trim();
+    const cleanName = fullName.trim().replace(/\s+/g, ' ');
     const cleanEmail = email.trim().toLowerCase();
     const nextErrors = {};
 
@@ -78,8 +103,18 @@ export default function RegisterPage({
     }
 
     if (!EMAIL_PATTERN.test(cleanEmail)) {
-      nextErrors.email = isId ? 'Email tidak valid' : 'Invalid email address';
+      nextErrors.email = isId
+        ? 'Format alamat email tidak valid.'
+        : 'Invalid email address format.';
       triggerFieldShake(emailWrapRef);
+    } else {
+      const [localPart = '', domainPart = ''] = cleanEmail.split('@');
+      if (domainPart === 'gmail.com' && localPart.length < 6) {
+        nextErrors.email = isId
+          ? 'Username Gmail minimal 6 karakter (contoh: sitikasir@gmail.com). Gunakan alamat email aktif yang valid.'
+          : 'Gmail username must be at least 6 characters (e.g., sitikasir@gmail.com). Use a valid active email address.';
+        triggerFieldShake(emailWrapRef);
+      }
     }
 
     if (password.length < 6) {
@@ -110,7 +145,6 @@ export default function RegisterPage({
         fullName: cleanName,
         email: cleanEmail,
         password,
-        roleId,
       });
 
       if (!res?.ok) {
@@ -135,7 +169,7 @@ export default function RegisterPage({
       }
 
       const targetRoute = getDefaultLandingRoute(
-        res.user?.role || roleId,
+        res.user?.role || 'cashier',
         res.permissions || null,
       );
       doneTimerRef.current = window.setTimeout(() => {
@@ -262,7 +296,7 @@ export default function RegisterPage({
                     id="register-store"
                     type="text"
                     readOnly
-                    value="PumpkinutFood Khas Cepu"
+                    value={storeDisplayName}
                     className="h-11 w-full rounded-xl border border-[var(--login-input-border)] bg-[var(--login-input-bg)] px-3 text-xs font-semibold text-[var(--login-muted)] focus:outline-none"
                   />
                 </div>

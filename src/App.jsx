@@ -116,7 +116,7 @@ function ProtectedRoute({
   if (isAuthLoading || (isAuthenticated && !permissions)) {
     return <RouteLoadingFallback />;
   }
-  if (!isAuthenticated) {
+  if (!isAuthenticated || !session?.accessToken) {
     return <Navigate to="/login" replace />;
   }
 
@@ -137,11 +137,15 @@ function ProtectedRoute({
 }
 
 function PublicAuthRoute({ children }) {
+  const location = useLocation();
   const { isAuthenticated, isAuthLoading, permissions, userIdentity, session } = useAuth();
-  if (isAuthLoading || (isAuthenticated && !permissions)) {
+  const hasExpiredReason =
+    new URLSearchParams(location.search).get('reason') === 'session_expired';
+
+  if (isAuthLoading || (isAuthenticated && !permissions && !hasExpiredReason)) {
     return <RouteLoadingFallback />;
   }
-  if (isAuthenticated) {
+  if (isAuthenticated && session?.accessToken && !hasExpiredReason) {
     const landingRoute = getDefaultLandingRoute(
       userIdentity?.roleId || session?.role,
       permissions,
@@ -156,7 +160,7 @@ function RootRedirect() {
   if (isAuthLoading || (isAuthenticated && !permissions)) {
     return <RouteLoadingFallback />;
   }
-  if (!isAuthenticated) {
+  if (!isAuthenticated || !session?.accessToken) {
     return <Navigate to="/login" replace />;
   }
   const landingRoute = getDefaultLandingRoute(

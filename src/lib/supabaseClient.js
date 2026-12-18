@@ -51,15 +51,39 @@ export function requireSupabaseClient(lang = 'ID') {
   return supabase;
 }
 
+const loggedErrorCache = new WeakSet();
+const recentErrorMessages = new Map();
+
 export function logSupabaseError(context, error) {
   if (!error) return;
+  if (!import.meta.env?.DEV) return;
+
+  if (typeof error === 'object') {
+    if (loggedErrorCache.has(error)) return;
+    loggedErrorCache.add(error);
+  }
+
+  const code = error?.code ?? null;
+  const status = error?.status ?? null;
+  const message = error?.message ?? String(error);
+  const fingerprint = `${context || 'Supabase'}|${code ?? ''}|${status ?? ''}|${message}`;
+  const now = Date.now();
+  const lastLoggedAt = recentErrorMessages.get(fingerprint);
+  if (lastLoggedAt && now - lastLoggedAt < 500) {
+    return;
+  }
+  recentErrorMessages.set(fingerprint, now);
+  if (recentErrorMessages.size > 50) {
+    const oldestKey = recentErrorMessages.keys().next().value;
+    if (oldestKey) recentErrorMessages.delete(oldestKey);
+  }
+
   console.error(`[${context || 'Supabase'}]`, {
-    code: error?.code ?? null,
-    status: error?.status ?? null,
-    message: error?.message ?? String(error),
+    code,
+    status,
+    message,
     details: error?.details ?? null,
     hint: error?.hint ?? null,
-    raw: error,
   });
 }
 
@@ -107,12 +131,34 @@ export function translateErrorMessage(
     return 'Terjadi kendala pada aplikasi saat memproses data. Muat ulang halaman lalu coba lagi.';
   }
 
-  // 2. Session / Auth Expired
-  if (
-    code === '401' ||
-    /\b(jwt expired|invalid refresh token|refresh token not found|authsessionmissingerror|session_not_found|session missing|token.*expired|not authenticated)\b/i.test(
+  // 2. Session / Auth Expired (strictly exclude 42501/403, 408, 429, 5xx, network errors)
+  const numericStatus = Number(error?.status ?? error?.statusCode ?? 0);
+  const codeUpper = code.toUpperCase();
+  const codeLower = code.toLowerCase();
+  const isNetworkBlocked =
+    rawName === 'AbortError' ||
+    /\b(failed to fetch|networkerror|load failed|network request failed|err_network|err_internet_disconnected|econnrefused|etimedout)\b/i.test(
       combined,
-    )
+    );
+
+  if (
+    !isNetworkBlocked &&
+    code !== '42501' &&
+    numericStatus !== 403 &&
+    numericStatus !== 408 &&
+    numericStatus !== 429 &&
+    !(numericStatus >= 500 && numericStatus <= 599) &&
+    (numericStatus === 401 ||
+      code === '401' ||
+      codeUpper === 'PGRST301' ||
+      codeLower === 'refresh_token_not_found' ||
+      codeLower === 'refresh_token_already_used' ||
+      codeLower === 'session_not_found' ||
+      codeLower === 'bad_jwt' ||
+      /\b(jwt expired|invalid jwt|token is expired|invalid refresh token|auth session missing|authsessionmissingerror|refresh_token_not_found|refresh_token_already_used|session_not_found|bad_jwt|pgrst301)\b/i.test(
+        combined,
+      ) ||
+      combined.includes('session from session_id claim in jwt does not exist'))
   ) {
     return 'Sesi login sudah berakhir. Silakan masuk kembali.';
   }
@@ -218,7 +264,32 @@ export function formatSupabaseError(
   if (lang === 'EN') {
     logSupabaseError('Supabase', error);
     const code = String(error.code || '');
+    const codeUpper = code.toUpperCase();
+    const codeLower = code.toLowerCase();
+    const numericStatus = Number(error?.status ?? error?.statusCode ?? 0);
     const message = String(error.message || '');
+    const messageLower = message.toLowerCase();
+    if (
+      code !== '42501' &&
+      numericStatus !== 403 &&
+      numericStatus !== 408 &&
+      numericStatus !== 429 &&
+      !(numericStatus >= 500 && numericStatus <= 599) &&
+      !/Failed to fetch|NetworkError/i.test(message) &&
+      (numericStatus === 401 ||
+        code === '401' ||
+        codeUpper === 'PGRST301' ||
+        codeLower === 'refresh_token_not_found' ||
+        codeLower === 'refresh_token_already_used' ||
+        codeLower === 'session_not_found' ||
+        codeLower === 'bad_jwt' ||
+        /\b(jwt expired|invalid jwt|token is expired|invalid refresh token|auth session missing|authsessionmissingerror|pgrst301|bad_jwt)\b/i.test(
+          messageLower,
+        ) ||
+        messageLower.includes('session from session_id claim in jwt does not exist'))
+    ) {
+      return 'Your login session has expired. Please sign in again.';
+    }
     if (code === 'PGRST204' || code === '42703' || /does not exist|schema cache/i.test(message)) {
       return 'Database schema is out of sync (missing column). Run the latest SQL migration in Supabase.';
     }

@@ -100,7 +100,7 @@ export default function HelpAssistantDrawer() {
       aria-modal={isDrawerOpen ? 'true' : undefined}
       aria-hidden={!isDrawerOpen}
       aria-label="Asisten PumpkinutFood"
-      inert={!isDrawerOpen ? '' : undefined}
+      inert={!isDrawerOpen}
       className={`ai-drawer-root fixed inset-0 z-50 flex justify-end ${
         isDrawerOpen ? 'is-open' : ''
       }`}

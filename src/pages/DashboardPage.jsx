@@ -51,6 +51,12 @@ import {
   voidTransaction,
 } from '../services/transactionService';
 import { useAuth } from '../context/authStore';
+import {
+  forceRedirectToLogin,
+  getFriendlyPageErrorMessage,
+  isSessionExpiredError,
+  retryWithSessionCheck,
+} from '../utils/authSession';
 import { getActiveActorName } from '../utils/userIdentity';
 import { getTodayWibKey } from '../utils/dateFormatter';
 import { validateCustomDateRange } from '../utils/financialValidation';
@@ -203,6 +209,7 @@ export default function DashboardPage({
   const [recordSaleOpen, setRecordSaleOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
   const [dbErrorMsg, setDbErrorMsg] = useState('');
+  const [isRetryingSession, setIsRetryingSession] = useState(false);
   const [referenceDate] = useState(() => new Date());
 
   const toastTimerRef = useRef(null);
@@ -313,9 +320,14 @@ export default function DashboardPage({
         ) {
           return;
         }
+        if (isSessionExpiredError(err)) {
+          void forceRedirectToLogin('session_expired');
+          return;
+        }
         if (!silent) {
           setDbErrorMsg(
-            translateErrorMessage(err, {
+            getFriendlyPageErrorMessage(err, {
+              lang,
               fallback: copy.errorSub || 'Gagal memuat ringkasan dashboard.',
               context: 'Dashboard Analytics',
             }),
@@ -324,8 +336,43 @@ export default function DashboardPage({
         }
       }
     },
-    [copy.errorSub],
+    [copy.errorSub, lang],
   );
+
+  const handleRetryAnalytics = useCallback(async () => {
+    await retryWithSessionCheck({
+      setRetrying: setIsRetryingSession,
+      lang,
+      context: 'Dashboard Retry',
+      fallbackError: copy.errorSub || 'Gagal memuat ringkasan dashboard.',
+      onValid: async () => {
+        invalidateDashboardAnalyticsCache();
+        setAnalyticsError(false);
+        setDbErrorMsg('');
+        await runAnalyticsQuery({
+          targetPeriod: period,
+          targetChartMode: chartRange,
+          targetStartDate: customStartDate,
+          targetEndDate: customEndDate,
+          force: true,
+          silent: false,
+          refreshRecent: true,
+        });
+      },
+      onError: (friendlyMessage) => {
+        setDbErrorMsg(friendlyMessage);
+        setAnalyticsError(true);
+      },
+    });
+  }, [
+    lang,
+    copy.errorSub,
+    period,
+    chartRange,
+    customStartDate,
+    customEndDate,
+    runAnalyticsQuery,
+  ]);
 
   // Fetch aggregated PostgreSQL analytics with SWR caching & race-condition protection
   useEffect(() => {
@@ -851,6 +898,10 @@ export default function DashboardPage({
           : `Transaction ${res.transaction.receiptNumber || res.transaction.id} saved to database.`,
       );
     } catch (err) {
+      if (isSessionExpiredError(err)) {
+        void forceRedirectToLogin('session_expired');
+        return;
+      }
       showToast(
         translateErrorMessage(err, {
           fallback: 'Gagal menyimpan transaksi penjualan ke database.',
@@ -895,6 +946,10 @@ export default function DashboardPage({
         );
         return;
       } catch (err) {
+        if (isSessionExpiredError(err)) {
+          void forceRedirectToLogin('session_expired');
+          return;
+        }
         showToast(
           translateErrorMessage(err, {
             fallback: 'Gagal memperbarui status transaksi di database.',
@@ -928,6 +983,10 @@ export default function DashboardPage({
         );
         return;
       } catch (err) {
+        if (isSessionExpiredError(err)) {
+          void forceRedirectToLogin('session_expired');
+          return;
+        }
         showToast(
           translateErrorMessage(err, {
             fallback: 'Gagal memperbarui status transaksi di database.',
@@ -1093,23 +1152,21 @@ export default function DashboardPage({
           </p>
           <button
             type="button"
-            onClick={() => {
-              invalidateDashboardAnalyticsCache();
-              setAnalyticsError(false);
-              void runAnalyticsQuery({
-                targetPeriod: period,
-                targetChartMode: chartRange,
-                targetStartDate: customStartDate,
-                targetEndDate: customEndDate,
-                force: true,
-                silent: false,
-                refreshRecent: true,
-              });
-            }}
-            className="btn-press mt-5 inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--app-primary-hover)]"
+            disabled={isRetryingSession}
+            onClick={handleRetryAnalytics}
+            className="btn-press mt-5 inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--app-primary-hover)] disabled:cursor-not-allowed disabled:opacity-70"
           >
-            <RefreshCw className="h-4 w-4" aria-hidden="true" />
-            <span>{copy.retryBtn}</span>
+            <RefreshCw
+              className={`h-4 w-4 ${isRetryingSession ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            />
+            <span>
+              {isRetryingSession
+                ? isId
+                  ? 'Memeriksa sesi...'
+                  : 'Checking session...'
+                : copy.retryBtn}
+            </span>
           </button>
         </section>
       ) : (

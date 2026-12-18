@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { translateErrorMessage } from '../lib/supabaseClient';
+import { forceRedirectToLogin, isSessionExpiredError } from '../utils/authSession';
 import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
 import {
   fetchOutletSettings,
@@ -28,6 +29,10 @@ export function useOutletSettings({ autoFetch = false } = {}) {
       setSettings(fresh);
       return fresh;
     } catch (err) {
+      if (isSessionExpiredError(err)) {
+        void forceRedirectToLogin('session_expired');
+        return null;
+      }
       setError(
         translateErrorMessage(err, {
           fallback: 'Gagal memuat pengaturan toko dari database.',
@@ -78,6 +83,10 @@ export function useOutletSettings({ autoFetch = false } = {}) {
       })
       .catch((err) => {
         if (!active) return;
+        if (isSessionExpiredError(err)) {
+          void forceRedirectToLogin('session_expired');
+          return;
+        }
         setError(
           translateErrorMessage(err, {
             fallback: 'Gagal memuat pengaturan toko dari database.',

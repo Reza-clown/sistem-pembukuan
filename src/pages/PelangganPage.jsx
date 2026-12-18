@@ -29,6 +29,7 @@ import { DASHBOARD_COPY } from '../constants/dashboardData';
 import { normalizeRoleKey } from '../constants/permissions';
 import { TRANSACTION_COPY } from '../constants/transactionData';
 import { useAuth } from '../context/authStore';
+import { forceRedirectToLogin, isSessionExpiredError } from '../utils/authSession';
 import { useCustomers } from '../hooks/useCustomers';
 import { useOutletSettings } from '../hooks/useOutletSettings';
 import {
@@ -113,8 +114,10 @@ export default function PelangganPage({
     try {
       const rows = await fetchCompletedIncomeTransactions({ period: 'all' });
       setCompletedTransactions(rows);
-    } catch {
-      // Fallback to cached completed income transactions
+    } catch (err) {
+      if (isSessionExpiredError(err)) {
+        void forceRedirectToLogin('session_expired');
+      }
     }
   }, []);
 

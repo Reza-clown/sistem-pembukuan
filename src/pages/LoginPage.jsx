@@ -1,5 +1,5 @@
-import React, { useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useCallback, useMemo } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import HeroPanel from '../components/login/HeroPanel';
 import LoginForm from '../components/login/LoginForm';
 import '../components/login/login.css';
@@ -8,7 +8,16 @@ import { getDefaultLandingRoute } from '../constants/permissions';
 
 export default function LoginPage({ lang, setLang, darkMode, setDarkMode }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const { signIn, permissions, authError } = useAuth();
+
+  const sessionExpiredNotice = useMemo(() => {
+    const reason = new URLSearchParams(location.search).get('reason');
+    if (reason !== 'session_expired') return '';
+    return lang === 'EN'
+      ? 'Your login session has expired. Please sign in again to continue.'
+      : 'Sesi login Anda telah berakhir. Silakan masuk kembali untuk melanjutkan.';
+  }, [location.search, lang]);
 
   const handleAuthenticate = useCallback(
     async ({ email, password }) => {
@@ -38,6 +47,7 @@ export default function LoginPage({ lang, setLang, darkMode, setDarkMode }) {
         onAuthenticate={handleAuthenticate}
         onAuthSuccess={handleAuthSuccess}
         externalAuthError={authError}
+        sessionNotice={sessionExpiredNotice}
       />
     </main>
   );

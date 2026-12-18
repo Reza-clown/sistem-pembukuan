@@ -860,6 +860,26 @@
   animation: login-fade-up 0.25s ease forwards;
 }
 
+.login-info-banner {
+  margin-bottom: 18px;
+  border-radius: 12px;
+  border: 1px solid #f3d2a8;
+  background: #fff7eb;
+  color: #9a4a0a;
+  padding: 11px 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  animation: login-fade-up 0.25s ease forwards;
+}
+
+:root.dark .login-info-banner,
+:root[data-theme='dark'] .login-info-banner {
+  border-color: rgba(251, 146, 60, 0.35);
+  background: rgba(242, 92, 13, 0.14);
+  color: #fed7aa;
+}
+
 .login-field-group {
   margin-bottom: 18px;
 }

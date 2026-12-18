@@ -55,6 +55,11 @@ import {
 } from '../services/transactionService';
 import { DATA_SYNC_EVENT, dbState, emitDataSync } from '../lib/workspaceSync';
 import { supabase, translateErrorMessage } from '../lib/supabaseClient';
+import {
+  forceRedirectToLogin,
+  getFriendlyPageErrorMessage,
+  isSessionExpiredError,
+} from '../utils/authSession';
 import { mapProductFromDb, mapStoreSettingsFromDb } from '../lib/supabaseMappers';
 import { OUTLET_SETTINGS_UPDATED_EVENT } from '../services/outletSettingsService';
 import { useAuth } from '../context/authStore';
@@ -354,9 +359,14 @@ export default function CatatTransaksiPage({
         if (active) syncWorkspace();
       })
       .catch((err) => {
+        if (isSessionExpiredError(err)) {
+          void forceRedirectToLogin('session_expired');
+          return;
+        }
         if (active) {
           setSubmitError(
-            translateErrorMessage(err, {
+            getFriendlyPageErrorMessage(err, {
+              lang,
               fallback: 'Gagal menyinkronkan data transaksi dari database.',
               context: 'POS Sync',
             }),
@@ -1231,6 +1241,10 @@ export default function CatatTransaksiPage({
           : `Draft ${draftCode} saved without deducting stock.`,
       );
     } catch (err) {
+      if (isSessionExpiredError(err)) {
+        void forceRedirectToLogin('session_expired');
+        return;
+      }
       setSubmitError(
         translateErrorMessage(err, {
           fallback: 'Gagal menyimpan draft pesanan ke database.',
@@ -1470,6 +1484,10 @@ export default function CatatTransaksiPage({
         });
       }
     } catch (err) {
+      if (isSessionExpiredError(err)) {
+        void forceRedirectToLogin('session_expired');
+        return;
+      }
       setSubmitError(
         translateErrorMessage(err, {
           fallback:

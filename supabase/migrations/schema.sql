@@ -359,17 +359,19 @@ create trigger trg_profiles_protect_privileged
   for each row execute function public.protect_profile_privileged_fields();
 
 -- Trigger sinkronisasi otomatis saat user baru dibuat di Supabase Auth (Single-Store, 2 Role)
-create or replace function public.handle_new_auth_user()
+create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
 security definer
-set search_path = ''
+set search_path = public
 as $$
 declare
   v_requested_role text;
+  v_created_via text;
   v_role_id text;
   v_has_owner boolean := false;
   v_full_name text;
+  v_email text;
 begin
   -- Pastikan konfigurasi toko tunggal selalu tersedia
   insert into public.store_settings (id, store_code, store_name, display_name, short_name, address)
@@ -415,21 +417,28 @@ begin
       ''
     )
   );
+  v_created_via := lower(coalesce(new.raw_app_meta_data ->> 'created_via', ''));
 
-  if (not v_has_owner) or lower(coalesce(new.email, '')) like 'admin@%' or v_requested_role = 'owner' then
+  -- Keamanan Role: pendaftaran mandiri (/register) tidak boleh menyuntikkan role 'owner'
+  -- secara bebas dari client metadata. Hanya akun Owner pertama toko (bootstrap) atau akun
+  -- yang dibuat oleh endpoint admin/service role yang dapat diberi role 'owner'.
+  if (not v_has_owner)
+     or (v_created_via = 'admin_manage_users' and v_requested_role = 'owner') then
     v_role_id := 'owner';
   else
     v_role_id := 'cashier';
   end if;
 
+  v_email := nullif(lower(trim(coalesce(new.email, ''))), '');
+
   v_full_name := coalesce(
-    nullif(trim(new.raw_user_meta_data ->> 'full_name'), ''),
-    nullif(trim(new.raw_user_meta_data ->> 'name'), ''),
+    nullif(regexp_replace(trim(coalesce(new.raw_user_meta_data ->> 'full_name', '')), '\s+', ' ', 'g'), ''),
+    nullif(regexp_replace(trim(coalesce(new.raw_user_meta_data ->> 'name', '')), '\s+', ' ', 'g'), ''),
     nullif(
       initcap(
         trim(
           regexp_replace(
-            split_part(coalesce(new.email, ''), '@', 1),
+            split_part(coalesce(v_email, ''), '@', 1),
             '[._-]+',
             ' ',
             'g'
@@ -441,21 +450,40 @@ begin
     'Pengguna'
   );
 
-  insert into public.profiles (id, full_name, email, role_id, status, is_active)
-  values (
-    new.id,
-    v_full_name,
-    new.email,
-    v_role_id,
-    'active',
-    true
-  )
-  on conflict (id) do update
-    set email = coalesce(excluded.email, public.profiles.email),
-        full_name = case
-          when nullif(trim(public.profiles.full_name), '') is null then excluded.full_name
-          else public.profiles.full_name
-        end;
+  begin
+    insert into public.profiles (id, full_name, email, role_id, status, is_active)
+    values (
+      new.id,
+      v_full_name,
+      v_email,
+      v_role_id,
+      'active',
+      true
+    )
+    on conflict (id) do update
+      set email = coalesce(excluded.email, public.profiles.email),
+          full_name = case
+            when nullif(trim(public.profiles.full_name), '') is null then excluded.full_name
+            else public.profiles.full_name
+          end,
+          status = coalesce(public.profiles.status, 'active'),
+          is_active = coalesce(public.profiles.is_active, true);
+  exception
+    when unique_violation then
+      -- Jika terjadi bentrok unik email historis, sinkronkan profil dengan aman tanpa memblokir signup
+      insert into public.profiles (id, full_name, email, role_id, status, is_active)
+      values (
+        new.id,
+        v_full_name,
+        null,
+        v_role_id,
+        'active',
+        true
+      )
+      on conflict (id) do nothing;
+    when others then
+      raise warning '[handle_new_user] Gagal menyinkronkan profil untuk user %: %', new.id, sqlerrm;
+  end;
 
   return new;
 end;
@@ -464,7 +492,9 @@ $$;
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
-  for each row execute function public.handle_new_auth_user();
+  for each row execute function public.handle_new_user();
+
+drop function if exists public.handle_new_auth_user();
 
 -- ============================================================================
 -- 4. MENU ITEMS, INVENTARIS, RESEP & MUTASI STOK
@@ -3830,13 +3860,13 @@ begin
   select
     u.id,
     coalesce(
-      nullif(trim(u.raw_user_meta_data ->> 'full_name'), ''),
-      nullif(trim(u.raw_user_meta_data ->> 'name'), ''),
+      nullif(regexp_replace(trim(coalesce(u.raw_user_meta_data ->> 'full_name', '')), '\s+', ' ', 'g'), ''),
+      nullif(regexp_replace(trim(coalesce(u.raw_user_meta_data ->> 'name', '')), '\s+', ' ', 'g'), ''),
       nullif(
         initcap(
           trim(
             regexp_replace(
-              split_part(coalesce(u.email, ''), '@', 1),
+              split_part(lower(trim(coalesce(u.email, ''))), '@', 1),
               '[._-]+',
               ' ',
               'g'
@@ -3847,17 +3877,26 @@ begin
       ),
       'Pengguna'
     ),
-    u.email,
+    nullif(lower(trim(coalesce(u.email, ''))), ''),
     case
-      when lower(coalesce(u.email, '')) like 'admin@%' then 'owner'
       when (not v_has_owner) and u.id = (select id from auth.users order by created_at asc limit 1) then 'owner'
-      when lower(coalesce(u.raw_user_meta_data ->> 'role_id', u.raw_user_meta_data ->> 'role', '')) = 'owner' then 'owner'
+      when lower(coalesce(u.raw_app_meta_data ->> 'created_via', '')) = 'admin_manage_users'
+           and lower(coalesce(u.raw_user_meta_data ->> 'role_id', u.raw_user_meta_data ->> 'role', '')) = 'owner' then 'owner'
       else 'cashier'
     end,
     'active',
     true,
     u.last_sign_in_at
   from auth.users u
+  where not exists (
+    select 1
+    from public.profiles p
+    where p.id = u.id
+       or (
+         nullif(lower(trim(coalesce(u.email, ''))), '') is not null
+         and lower(trim(coalesce(p.email, ''))) = lower(trim(coalesce(u.email, '')))
+       )
+  )
   on conflict (id) do update
     set email = coalesce(excluded.email, public.profiles.email),
         full_name = case
@@ -3866,12 +3905,7 @@ begin
         end,
         status = coalesce(public.profiles.status, excluded.status, 'active'),
         is_active = coalesce(public.profiles.is_active, excluded.is_active, true),
-        last_login_at = coalesce(public.profiles.last_login_at, excluded.last_login_at),
-        role_id = case
-          when lower(coalesce(public.profiles.email, '')) like 'admin@%' then 'owner'
-          when public.profiles.role_id = 'owner' then 'owner'
-          else 'cashier'
-        end;
+        last_login_at = coalesce(public.profiles.last_login_at, excluded.last_login_at);
 end;
 $$;
 

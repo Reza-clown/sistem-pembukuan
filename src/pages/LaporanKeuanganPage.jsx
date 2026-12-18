@@ -60,6 +60,12 @@ import { validateCustomDateRange } from '../utils/financialValidation';
 import { getTodayWibKey } from '../utils/dateFormatter';
 import { useAuth } from '../context/authStore';
 import { getActiveActorName } from '../utils/userIdentity';
+import {
+  forceRedirectToLogin,
+  getFriendlyPageErrorMessage,
+  isSessionExpiredError,
+  retryWithSessionCheck,
+} from '../utils/authSession';
 
 const EMPTY_REPORT_DATA = {
   accounts: [],
@@ -205,6 +211,8 @@ export default function LaporanKeuanganPage({
   const [fetchStatus, setFetchStatus] = useState(() =>
     getCachedFinancialOverview({ period: 'all' }) ? 'ready' : 'loading',
   );
+  const [fetchErrorMessage, setFetchErrorMessage] = useState('');
+  const [isRetryingSession, setIsRetryingSession] = useState(false);
   const [reportData, setReportData] = useState(
     () => getCachedFinancialOverview({ period: 'all' })?.result || EMPTY_REPORT_DATA,
   );
@@ -298,11 +306,25 @@ export default function LaporanKeuanganPage({
           setLiveProducts(latestProducts);
         }
         setNotifications(getSharedNotifications());
+        setFetchErrorMessage('');
         setFetchStatus((prev) => (prev === 'loading' || prev === 'error' ? 'ready' : prev));
       })
-      .catch(() => {
+      .catch((err) => {
         if (!active || reqId !== reqIdRef.current) return;
+        if (isSessionExpiredError(err)) {
+          void forceRedirectToLogin('session_expired');
+          return;
+        }
         if (!cached?.result) {
+          setFetchErrorMessage(
+            getFriendlyPageErrorMessage(err, {
+              lang,
+              fallback: isId
+                ? 'Gagal memuat laporan keuangan. Periksa koneksi dan coba kembali.'
+                : 'Failed to load financial reports. Check your connection and try again.',
+              context: 'Laporan Keuangan',
+            }),
+          );
           setFetchStatus('error');
         }
       });
@@ -310,7 +332,7 @@ export default function LaporanKeuanganPage({
     return () => {
       active = false;
     };
-  }, [period, customStartDate, customEndDate, dateRangeValidation.isValid, reloadTick]);
+  }, [period, customStartDate, customEndDate, dateRangeValidation.isValid, reloadTick, lang, isId]);
 
   useEffect(() => {
     let active = true;
@@ -489,10 +511,25 @@ export default function LaporanKeuanganPage({
     customEndDate,
   ]);
 
-  const reloadReports = useCallback(() => {
-    setFetchStatus('loading');
-    setReloadTick((v) => v + 1);
-  }, []);
+  const reloadReports = useCallback(async () => {
+    await retryWithSessionCheck({
+      setRetrying: setIsRetryingSession,
+      lang,
+      context: 'Laporan Keuangan Retry',
+      fallbackError: isId
+        ? 'Gagal memuat laporan keuangan. Periksa koneksi dan coba kembali.'
+        : 'Failed to load financial reports. Check your connection and try again.',
+      onValid: async () => {
+        setFetchErrorMessage('');
+        setFetchStatus('loading');
+        setReloadTick((v) => v + 1);
+      },
+      onError: (friendlyMessage) => {
+        setFetchErrorMessage(friendlyMessage);
+        setFetchStatus('error');
+      },
+    });
+  }, [lang, isId]);
 
   // Tab counts for the 3 real categories: Semua, Pemasukan, Pengeluaran
   const tabCounts = useMemo(() => {
@@ -921,16 +958,32 @@ export default function LaporanKeuanganPage({
           </div>
           <h2 className="max-w-md text-base font-bold text-[var(--app-text-primary)]">
             {isId
-              ? 'Gagal memuat laporan keuangan. Periksa koneksi dan coba kembali.'
-              : 'Failed to load financial reports. Check your connection and try again.'}
+              ? 'Gagal memuat laporan keuangan'
+              : 'Failed to load financial reports'}
           </h2>
+          <p className="mt-1 max-w-md text-xs text-[var(--app-text-secondary)]">
+            {fetchErrorMessage ||
+              (isId
+                ? 'Periksa koneksi dan coba kembali.'
+                : 'Check your connection and try again.')}
+          </p>
           <button
             type="button"
+            disabled={isRetryingSession}
             onClick={reloadReports}
-            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
+            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)] disabled:cursor-not-allowed disabled:opacity-70"
           >
-            <RefreshCw className="h-4 w-4" aria-hidden="true" />
-            <span>{shellCopy.retryBtn}</span>
+            <RefreshCw
+              className={`h-4 w-4 ${isRetryingSession ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            />
+            <span>
+              {isRetryingSession
+                ? isId
+                  ? 'Memeriksa sesi...'
+                  : 'Checking session...'
+                : shellCopy.retryBtn}
+            </span>
           </button>
         </section>
       )}

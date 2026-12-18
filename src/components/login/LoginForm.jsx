@@ -60,6 +60,7 @@ export default function LoginForm({
   onAuthenticate,
   onAuthSuccess,
   externalAuthError = '',
+  sessionNotice = '',
 }) {
   const t = COPY[lang === 'EN' ? 'EN' : 'ID'];
   const isEn = lang === 'EN';
@@ -193,6 +194,12 @@ export default function LoginForm({
       <form className="login-form" onSubmit={handleSubmit} noValidate>
         <h1 className="login-title login-stagger login-stagger-1">{t.title}</h1>
         <p className="login-sub login-stagger login-stagger-2">{t.subtitle}</p>
+
+        {sessionNotice && !displayedAuthError && (
+          <div className="login-info-banner" role="status" aria-live="polite">
+            {sessionNotice}
+          </div>
+        )}
 
         {displayedAuthError && (
           <div className="login-alert" role="alert">

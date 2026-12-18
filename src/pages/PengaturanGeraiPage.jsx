@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { translateErrorMessage } from '../lib/supabaseClient';
+import { forceRedirectToLogin, isSessionExpiredError } from '../utils/authSession';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import InventoryModalShell from '../components/inventory/InventoryModalShell';
 import OutletProfileSection from '../components/settings/OutletProfileSection';
@@ -366,6 +367,10 @@ export default function PengaturanGeraiPage({
       );
       return true;
     } catch (err) {
+      if (isSessionExpiredError(err)) {
+        void forceRedirectToLogin('session_expired');
+        return false;
+      }
       if (err?.fieldErrors) {
         setFieldErrors(err.fieldErrors);
         window.requestAnimationFrame(() => {

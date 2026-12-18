@@ -23,7 +23,17 @@ import { PERMISSION_ROLES } from '../constants/permissions';
 import { useAuth } from '../context/authStore';
 import { getActiveActorName } from '../utils/userIdentity';
 import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
-import { translateErrorMessage } from '../lib/supabaseClient';
+import {
+  isSupabaseConfigured,
+  supabase,
+  translateErrorMessage,
+} from '../lib/supabaseClient';
+import {
+  forceRedirectToLogin,
+  getFriendlyPageErrorMessage,
+  isSessionExpiredError,
+  retryWithSessionCheck,
+} from '../utils/authSession';
 import {
   createSystemUserAccount,
   fetchAccessControlDirectory,
@@ -85,9 +95,15 @@ export default function KelolaHakAksesPage({
   const navigate = useNavigate();
   const location = useLocation();
   const isId = lang === 'ID';
+  const langRef = useRef(lang);
+  useEffect(() => {
+    langRef.current = lang;
+  }, [lang]);
   const shellCopy = DASHBOARD_COPY[lang] || DASHBOARD_COPY.ID;
 
   const [fetchStatus, setFetchStatus] = useState('ready');
+  const [fetchErrorMessage, setFetchErrorMessage] = useState('');
+  const [isRetryingSession, setIsRetryingSession] = useState(false);
   const [topbarSearch, setTopbarSearch] = useState('');
   const [notifications, setNotifications] = useState(() =>
     getSharedNotifications(),
@@ -170,26 +186,104 @@ export default function KelolaHakAksesPage({
   }, []);
 
   const reloadAccessWorkspace = useCallback(async () => {
-    setFetchStatus('loading');
-    try {
-      await fetchAccessControlDirectory();
-      syncAll();
-      setFetchStatus('ready');
-    } catch {
-      setFetchStatus('error');
-    }
-  }, [syncAll]);
+    await retryWithSessionCheck({
+      setRetrying: setIsRetryingSession,
+      lang,
+      context: 'Hak Akses Retry',
+      fallbackError: isId
+        ? 'Gagal memuat data akun pengguna dan izin akses. Coba muat ulang.'
+        : 'Failed to load user accounts and access permissions. Please retry.',
+      onValid: async () => {
+        setFetchErrorMessage('');
+        setFetchStatus('loading');
+        await fetchAccessControlDirectory();
+        syncAll();
+        setFetchStatus('ready');
+      },
+      onError: (friendlyMessage) => {
+        setFetchErrorMessage(friendlyMessage);
+        setFetchStatus('error');
+      },
+    });
+  }, [lang, isId, syncAll]);
 
   useEffect(() => {
     void fetchAccessControlDirectory()
       .then(() => {
+        setFetchErrorMessage('');
         syncAll();
       })
-      .catch(() => {});
+      .catch((err) => {
+        if (isSessionExpiredError(err)) {
+          void forceRedirectToLogin('session_expired');
+          return;
+        }
+        const currentLang = langRef.current;
+        setFetchErrorMessage(
+          getFriendlyPageErrorMessage(err, {
+            lang: currentLang,
+            fallback:
+              currentLang !== 'EN'
+                ? 'Gagal memuat data akun pengguna dan izin akses. Coba muat ulang.'
+                : 'Failed to load user accounts and access permissions. Please retry.',
+            context: 'Hak Akses Load',
+          }),
+        );
+      });
 
     const handleSync = () => syncAll();
     window.addEventListener(DATA_SYNC_EVENT, handleSync);
-    return () => window.removeEventListener(DATA_SYNC_EVENT, handleSync);
+
+    let realtimeTimerId = null;
+    let profilesChannel = null;
+
+    if (isSupabaseConfigured && supabase) {
+      const scheduleDirectoryRefresh = () => {
+        if (realtimeTimerId) {
+          window.clearTimeout(realtimeTimerId);
+        }
+        realtimeTimerId = window.setTimeout(() => {
+          realtimeTimerId = null;
+          void fetchAccessControlDirectory()
+            .then(() => {
+              syncAll();
+            })
+            .catch(() => {});
+        }, 280);
+      };
+
+      profilesChannel = supabase
+        .channel('profiles-realtime-sync')
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'profiles',
+          },
+          scheduleDirectoryRefresh,
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'roles',
+          },
+          scheduleDirectoryRefresh,
+        )
+        .subscribe();
+    }
+
+    return () => {
+      window.removeEventListener(DATA_SYNC_EVENT, handleSync);
+      if (realtimeTimerId) {
+        window.clearTimeout(realtimeTimerId);
+      }
+      if (profilesChannel && supabase) {
+        supabase.removeChannel(profilesChannel);
+      }
+    };
   }, [syncAll]);
 
   const roleMatrix = useMemo(() => {
@@ -594,13 +688,30 @@ export default function KelolaHakAksesPage({
               ? 'Gagal memuat data akun pengguna dan izin akses. Coba muat ulang.'
               : 'Failed to load user accounts and access permissions. Please retry.'}
           </h2>
+          {fetchErrorMessage && (
+            <p className="mt-1 max-w-md text-xs text-[var(--app-text-secondary)]">
+              {fetchErrorMessage}
+            </p>
+          )}
           <button
             type="button"
+            disabled={isRetryingSession}
             onClick={reloadAccessWorkspace}
-            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)]"
+            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)] disabled:cursor-not-allowed disabled:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-primary-accent)]"
           >
-            <RefreshCw className="h-4 w-4" aria-hidden="true" />
-            <span>{isId ? 'Coba Lagi' : 'Retry'}</span>
+            <RefreshCw
+              className={`h-4 w-4 ${isRetryingSession ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            />
+            <span>
+              {isRetryingSession
+                ? isId
+                  ? 'Memeriksa sesi...'
+                  : 'Checking session...'
+                : isId
+                  ? 'Coba Lagi'
+                  : 'Retry'}
+            </span>
           </button>
         </section>
       )}

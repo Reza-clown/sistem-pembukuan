@@ -1,9 +1,21 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  clearStoredAuthCaches,
+  forceRedirectToLogin,
+  isNetworkOrTransientError,
+  isPublicAuthPath,
+  isSessionExpiredError,
+  isSessionLocallyExpired,
+  registerAuthSessionCleanup,
+  validateOrRefreshSession,
+} from '../utils/authSession';
+import { clearAllSwrCaches } from '../lib/swrCache';
 import { AUTH_SESSION_STORAGE_KEY, AuthContext } from './authStore';
 import {
   formatSupabaseError,
   getSupabaseConfigErrorMessage,
   isSupabaseConfigured,
+  logSupabaseError,
   supabase,
   translateErrorMessage,
 } from '../lib/supabaseClient';
@@ -48,25 +60,119 @@ function arePermissionMapsEqual(a, b) {
 }
 
 function normalizeAuthError(error) {
+  if (error) {
+    logSupabaseError('Supabase Auth', error);
+  }
+
+  const code = String(error?.code || '').trim().toLowerCase();
   const msg = String(error?.message || '').toLowerCase();
-  if (msg.includes('invalid login credentials') || msg.includes('invalid_credentials')) {
+
+  if (
+    code === 'invalid_credentials' ||
+    msg.includes('invalid login credentials') ||
+    msg.includes('invalid_credentials')
+  ) {
     return {
       messageId: 'Email atau kata sandi yang Anda masukkan tidak cocok.',
       messageEn: 'The email or password you entered does not match.',
     };
   }
-  if (msg.includes('email not confirmed')) {
+
+  if (
+    code === 'email_address_invalid' ||
+    code === 'invalid_email' ||
+    /email address .* is invalid|unable to validate email address/i.test(msg)
+  ) {
     return {
-      messageId: 'Email akun belum terverifikasi. Cek kotak masuk email atau konfirmasi di Supabase Auth.',
-      messageEn: 'Email is not verified yet. Check your inbox or confirm it in Supabase Auth.',
+      messageId:
+        'Alamat email tidak valid atau ditolak server. Gunakan email aktif (untuk Gmail, minimal 6 karakter sebelum @gmail.com).',
+      messageEn:
+        'Email address is invalid or rejected by the server. Use an active email (for Gmail, at least 6 characters before @gmail.com).',
     };
   }
-  if (msg.includes('too many requests') || msg.includes('rate limit')) {
+
+  if (
+    code === 'email_address_not_authorized' ||
+    msg.includes('email address not authorized')
+  ) {
     return {
-      messageId: 'Terlalu banyak percobaan login. Silakan tunggu beberapa menit lalu coba lagi.',
-      messageEn: 'Too many login attempts. Please wait a few minutes and try again.',
+      messageId:
+        'Server email bawaan belum mengizinkan pengiriman ke alamat ini. Nonaktifkan Confirm Email di Supabase atau atur Custom SMTP.',
+      messageEn:
+        'The built-in email service cannot send to this address. Disable Confirm Email in Supabase or configure Custom SMTP.',
     };
   }
+
+  if (
+    code === 'over_email_send_rate_limit' ||
+    msg.includes('email rate limit exceeded')
+  ) {
+    return {
+      messageId:
+        'Batas kirim email konfirmasi tercapai. Tunggu beberapa saat atau nonaktifkan Confirm Email di Supabase.',
+      messageEn:
+        'Confirmation email rate limit reached. Wait a moment or disable Confirm Email in Supabase.',
+    };
+  }
+
+  if (
+    code === 'user_already_exists' ||
+    code === 'email_exists' ||
+    msg.includes('user already registered') ||
+    msg.includes('already been registered') ||
+    msg.includes('email already exists')
+  ) {
+    return {
+      messageId: 'Email ini sudah terdaftar. Silakan masuk melalui halaman Login.',
+      messageEn: 'This email is already registered. Please sign in from the Login page.',
+    };
+  }
+
+  if (code === 'email_not_confirmed' || msg.includes('email not confirmed')) {
+    return {
+      messageId:
+        'Email belum dikonfirmasi. Cek kotak masuk atau aktifkan akun dari Dashboard Supabase.',
+      messageEn:
+        'Email is not confirmed yet. Check your inbox or confirm the account in Supabase Dashboard.',
+    };
+  }
+
+  if (
+    code === 'signup_disabled' ||
+    code === 'email_provider_disabled' ||
+    msg.includes('signups not allowed') ||
+    msg.includes('signup is disabled')
+  ) {
+    return {
+      messageId: 'Pendaftaran akun sedang dinonaktifkan di pengaturan Supabase Auth.',
+      messageEn: 'Account registration is currently disabled in Supabase Auth settings.',
+    };
+  }
+
+  if (
+    code === 'weak_password' ||
+    msg.includes('password should be at least') ||
+    msg.includes('weak password')
+  ) {
+    return {
+      messageId:
+        'Kata sandi terlalu lemah. Gunakan minimal 6–8 karakter kombinasi huruf dan angka.',
+      messageEn:
+        'Password is too weak. Use at least 6–8 characters combining letters and numbers.',
+    };
+  }
+
+  if (
+    code === 'over_request_rate_limit' ||
+    msg.includes('too many requests') ||
+    msg.includes('rate limit')
+  ) {
+    return {
+      messageId: 'Terlalu banyak percobaan. Silakan tunggu beberapa menit lalu coba lagi.',
+      messageEn: 'Too many attempts. Please wait a few minutes and try again.',
+    };
+  }
+
   return {
     messageId: formatSupabaseError(
       error,
@@ -107,6 +213,7 @@ export function AuthProvider({ children }) {
   const [authError, setAuthError] = useState('');
   const activeAuthUserIdRef = useRef(null);
   const isSigningInRef = useRef(false);
+  const manualSignOutRef = useRef(false);
   const contextLoadRef = useRef({ userId: null, promise: null });
   const mountedRef = useRef(true);
 
@@ -119,6 +226,7 @@ export function AuthProvider({ children }) {
     setRoleInfo(null);
     setPermissions(null);
     setRbacRevision(0);
+    clearAllSwrCaches();
     resetWorkspaceCache();
     try {
       window.localStorage.removeItem(AUTH_SESSION_STORAGE_KEY);
@@ -127,6 +235,10 @@ export function AuthProvider({ children }) {
       // ignore storage cleanup errors
     }
   }, []);
+
+  useEffect(() => registerAuthSessionCleanup(clearAuthAndWorkspaceState), [
+    clearAuthAndWorkspaceState,
+  ]);
 
   const runWorkspaceHydration = useCallback(async (userId, { force = false } = {}) => {
     if (mountedRef.current) {
@@ -138,6 +250,10 @@ export function AuthProvider({ children }) {
         userId,
       });
     } catch (hydrateErr) {
+      if (isSessionExpiredError(hydrateErr)) {
+        void forceRedirectToLogin('session_expired');
+        return;
+      }
       if (mountedRef.current) {
         setAuthError(
           translateErrorMessage(hydrateErr, {
@@ -259,15 +375,13 @@ export function AuthProvider({ children }) {
             profileRow = createdProfile;
           }
         } else {
+          const normalizedAuthEmail = String(authUser.email || '').trim().toLowerCase();
           const profilePatch = {};
-          if (authUser.email && profileRow.email !== authUser.email) {
-            profilePatch.email = authUser.email;
+          if (normalizedAuthEmail && String(profileRow.email || '').trim().toLowerCase() !== normalizedAuthEmail) {
+            profilePatch.email = normalizedAuthEmail;
           }
           if (!String(profileRow.full_name || '').trim()) {
             profilePatch.full_name = derivedFullName;
-          }
-          if (profileRow.role_id !== resolvedRoleId) {
-            profilePatch.role_id = resolvedRoleId;
           }
           if (Object.keys(profilePatch).length > 0) {
             void supabase
@@ -401,53 +515,96 @@ export function AuthProvider({ children }) {
         );
         if (!isMounted) return;
         if (error) {
+          if (isSessionExpiredError(error)) {
+            await forceRedirectToLogin('session_expired');
+            return;
+          }
           setAuthError(normalizeAuthError(error).messageId);
           return;
         }
-        if (data?.session?.user) {
-          const sessionUser = data.session.user;
-          activeAuthUserIdRef.current = sessionUser.id;
-          setSupabaseSession(data.session);
 
-          // Stale-While-Revalidate instant restore from localStorage cache
-          const cachedAuth = readAuthContextCache(sessionUser.id);
-          if (cachedAuth?.permissions) {
-            const cachedSettings = mergeWithBrowserThemePreference(
-              cachedAuth.storeSettings || null,
-            );
-            dbState.activeUserId = sessionUser.id;
-            dbState.activeUserEmail =
-              sessionUser.email || cachedAuth.profile?.email || null;
-            dbState.profile = cachedAuth.profile || null;
-            dbState.activeRole = cachedAuth.roleInfo || null;
-            if (cachedSettings) {
-              dbState.storeSettings = cachedSettings;
+        if (!data?.session?.user || !data?.session?.access_token) {
+          clearAuthAndWorkspaceState();
+          return;
+        }
+
+        let activeSession = data.session;
+        if (isSessionLocallyExpired(activeSession, 60)) {
+          try {
+            const refreshedValid = await validateOrRefreshSession();
+            if (!isMounted) return;
+            if (!refreshedValid) {
+              await forceRedirectToLogin('session_expired');
+              return;
             }
-            setProfile(cachedAuth.profile || null);
-            setStoreSettings(cachedSettings);
-            setRoleInfo(cachedAuth.roleInfo || null);
-            setPermissions(cachedAuth.permissions);
-            setIsAuthLoading(false);
-
-            void loadUserContextAndWorkspace(data.session, {
-              commitSession: true,
-              awaitHydration: false,
-            }).catch(() => {});
-          } else {
-            await loadUserContextAndWorkspace(data.session, {
-              commitSession: true,
-              awaitHydration: false,
-            }).catch((err) => {
-              if (isMounted) {
-                setAuthError(normalizeAuthError(err).messageId);
-              }
-            });
+            const { data: latest } = await supabase.auth.getSession();
+            if (!isMounted) return;
+            if (!latest?.session?.user || !latest?.session?.access_token) {
+              await forceRedirectToLogin('session_expired');
+              return;
+            }
+            activeSession = latest.session;
+          } catch (refreshErr) {
+            if (!isMounted) return;
+            if (!isNetworkOrTransientError(refreshErr)) {
+              await forceRedirectToLogin('session_expired');
+              return;
+            }
           }
         }
-      } catch (err) {
-        if (isMounted) {
-          setAuthError(normalizeAuthError(err).messageId);
+
+        const sessionUser = activeSession.user;
+        activeAuthUserIdRef.current = sessionUser.id;
+        setSupabaseSession(activeSession);
+
+        // Stale-While-Revalidate instant restore from localStorage cache
+        const cachedAuth = readAuthContextCache(sessionUser.id);
+        if (cachedAuth?.permissions) {
+          const cachedSettings = mergeWithBrowserThemePreference(
+            cachedAuth.storeSettings || null,
+          );
+          dbState.activeUserId = sessionUser.id;
+          dbState.activeUserEmail =
+            sessionUser.email || cachedAuth.profile?.email || null;
+          dbState.profile = cachedAuth.profile || null;
+          dbState.activeRole = cachedAuth.roleInfo || null;
+          if (cachedSettings) {
+            dbState.storeSettings = cachedSettings;
+          }
+          setProfile(cachedAuth.profile || null);
+          setStoreSettings(cachedSettings);
+          setRoleInfo(cachedAuth.roleInfo || null);
+          setPermissions(cachedAuth.permissions);
+          setIsAuthLoading(false);
+
+          void loadUserContextAndWorkspace(activeSession, {
+            commitSession: true,
+            awaitHydration: false,
+          }).catch((err) => {
+            if (isMounted && isSessionExpiredError(err)) {
+              void forceRedirectToLogin('session_expired');
+            }
+          });
+        } else {
+          await loadUserContextAndWorkspace(activeSession, {
+            commitSession: true,
+            awaitHydration: false,
+          }).catch((err) => {
+            if (!isMounted) return;
+            if (isSessionExpiredError(err)) {
+              void forceRedirectToLogin('session_expired');
+              return;
+            }
+            setAuthError(normalizeAuthError(err).messageId);
+          });
         }
+      } catch (err) {
+        if (!isMounted) return;
+        if (isSessionExpiredError(err)) {
+          await forceRedirectToLogin('session_expired');
+          return;
+        }
+        setAuthError(normalizeAuthError(err).messageId);
       } finally {
         if (isMounted) {
           setIsAuthLoading(false);
@@ -465,11 +622,24 @@ export function AuthProvider({ children }) {
           if (isSigningInRef.current) return;
           clearAuthAndWorkspaceState();
           setIsAuthLoading(false);
+
+          if (manualSignOutRef.current) {
+            manualSignOutRef.current = false;
+            return;
+          }
+
+          const currentPath =
+            typeof window !== 'undefined' ? window.location.pathname : '';
+          if (currentPath && !isPublicAuthPath(currentPath)) {
+            void forceRedirectToLogin('session_expired');
+          }
           return;
         }
 
         if (event === 'TOKEN_REFRESHED') {
+          activeAuthUserIdRef.current = nextSession.user.id;
           setSupabaseSession(nextSession);
+          setAuthError('');
           return;
         }
 
@@ -493,9 +663,12 @@ export function AuthProvider({ children }) {
               commitSession: true,
               awaitHydration: false,
             }).catch((err) => {
-              if (isMounted) {
-                setAuthError(normalizeAuthError(err).messageId);
+              if (!isMounted) return;
+              if (isSessionExpiredError(err)) {
+                void forceRedirectToLogin('session_expired');
+                return;
               }
+              setAuthError(normalizeAuthError(err).messageId);
             });
           }, 0);
         }
@@ -572,6 +745,7 @@ export function AuthProvider({ children }) {
     }
 
     let isActiveSubscription = true;
+    let profileSyncTimerId = null;
 
     const applyUpdatedProfile = async (nextProfile) => {
       if (!isActiveSubscription || !nextProfile?.id) return;
@@ -637,6 +811,7 @@ export function AuthProvider({ children }) {
       if (roleChanged || permsChanged) {
         setRbacRevision((r) => r + 1);
       }
+      emitDataSync('permissions');
     };
 
     const applyUpdatedRoleRow = (nextRoleRow) => {
@@ -681,13 +856,23 @@ export function AuthProvider({ children }) {
         },
         (payload) => {
           if (payload?.eventType === 'DELETE') {
+            if (profileSyncTimerId) {
+              window.clearTimeout(profileSyncTimerId);
+              profileSyncTimerId = null;
+            }
             void supabase.auth.signOut().catch(() => {});
             clearAuthAndWorkspaceState();
             setAuthError('Profil akun Anda tidak lagi tersedia di sistem.');
             return;
           }
           if (payload?.new) {
-            void applyUpdatedProfile(payload.new);
+            if (profileSyncTimerId) {
+              window.clearTimeout(profileSyncTimerId);
+            }
+            profileSyncTimerId = window.setTimeout(() => {
+              profileSyncTimerId = null;
+              void applyUpdatedProfile(payload.new);
+            }, 250);
           }
         },
       )
@@ -734,6 +919,9 @@ export function AuthProvider({ children }) {
 
     return () => {
       isActiveSubscription = false;
+      if (profileSyncTimerId) {
+        window.clearTimeout(profileSyncTimerId);
+      }
       supabase.removeChannel(channel);
     };
   }, [supabaseSession?.user?.id, clearAuthAndWorkspaceState]);
@@ -825,7 +1013,7 @@ export function AuthProvider({ children }) {
   );
 
   const signUp = useCallback(
-    async ({ fullName, email, password, roleId = 'cashier' }) => {
+    async ({ fullName, email, password }) => {
       if (!isSupabaseConfigured || !supabase) {
         return {
           ok: false,
@@ -835,7 +1023,8 @@ export function AuthProvider({ children }) {
       }
 
       const cleanEmail = String(email || '').trim().toLowerCase();
-      const cleanName = String(fullName || '').trim() || formatDisplayNameFromEmail(cleanEmail) || 'Pengguna';
+      const collapsedName = String(fullName || '').trim().replace(/\s+/g, ' ');
+      const cleanName = collapsedName || formatDisplayNameFromEmail(cleanEmail) || 'Pengguna';
       const rawPassword = String(password || '');
 
       if (!cleanEmail || rawPassword.length < 6) {
@@ -855,7 +1044,7 @@ export function AuthProvider({ children }) {
             options: {
               data: {
                 full_name: cleanName,
-                role_id: roleId || 'cashier',
+                role_id: 'cashier',
               },
             },
           }),
@@ -870,11 +1059,19 @@ export function AuthProvider({ children }) {
           };
         }
 
+        // Jika Confirm Email AKTIF, session belum terbentuk — jangan jalankan query terautentikasi
         if (!data?.session?.user) {
+          if (!data?.user) {
+            return {
+              ok: false,
+              messageId: 'Pendaftaran gagal diproses oleh server autentikasi.',
+              messageEn: 'Registration failed to complete on the authentication server.',
+            };
+          }
           return {
             ok: true,
             requiresEmailConfirmation: true,
-            user: data?.user || null,
+            user: data.user,
           };
         }
 
@@ -888,8 +1085,10 @@ export function AuthProvider({ children }) {
           authUserId: data.session.user.id,
           name: ctx.profile?.full_name || cleanName,
           email: data.session.user.email || cleanEmail,
-          role: normalizeRoleKey(ctx.profile?.role_id || roleId || 'cashier'),
+          role: normalizeRoleKey(ctx.profile?.role_id || 'cashier'),
         };
+
+        emitDataSync('permissions');
 
         return {
           ok: true,
@@ -926,13 +1125,20 @@ export function AuthProvider({ children }) {
   }, [profile]);
 
   const logout = useCallback(async () => {
+    manualSignOutRef.current = true;
     try {
       if (supabase) {
-        await supabase.auth.signOut();
+        try {
+          supabase.removeAllChannels();
+        } catch {
+          // ignore channel cleanup errors
+        }
+        await supabase.auth.signOut({ scope: 'local' });
       }
     } catch (error) {
       console.error('[AuthContext] signOut error:', error);
     } finally {
+      clearStoredAuthCaches();
       clearAuthAndWorkspaceState();
       setAuthError('');
     }
@@ -1013,7 +1219,7 @@ export function AuthProvider({ children }) {
       userIdentity,
       permissions,
       rbacRevision,
-      isAuthenticated: Boolean(supabaseSession?.user),
+      isAuthenticated: Boolean(supabaseSession?.user && supabaseSession?.access_token),
       isAuthLoading,
       isHydrating,
       authError,

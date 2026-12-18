@@ -65,6 +65,11 @@ import {
 import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
 import { supabase, translateErrorMessage } from '../lib/supabaseClient';
 import {
+  forceRedirectToLogin,
+  isSessionExpiredError,
+  retryWithSessionCheck,
+} from '../utils/authSession';
+import {
   getRecentTransactions,
   getSharedNotifications,
   markAllSharedNotificationsRead,
@@ -186,6 +191,8 @@ export default function MenuInventarisPage({
   const copy = INVENTORY_COPY[lang] || INVENTORY_COPY.ID;
 
   const [fetchStatus, setFetchStatus] = useState('ready');
+  const [fetchErrorMessage, setFetchErrorMessage] = useState('');
+  const [isRetryingSession, setIsRetryingSession] = useState(false);
   const [topbarSearch, setTopbarSearch] = useState('');
   const [notifications, setNotifications] = useState(() =>
     getSharedNotifications(),
@@ -294,8 +301,10 @@ export default function MenuInventarisPage({
         }
         setProductSalesMap(nextMap);
       }
-    } catch {
-      // Keep local product fallback if analytics RPC is unavailable.
+    } catch (err) {
+      if (isSessionExpiredError(err)) {
+        void forceRedirectToLogin('session_expired');
+      }
     }
   }, []);
 
@@ -315,12 +324,22 @@ export default function MenuInventarisPage({
     window.addEventListener(DATA_SYNC_EVENT, handleWorkspaceSync);
 
     void Promise.all([
-      fetchInventoryOverview().catch(() => null),
-      fetchProducts().catch(() => null),
-    ]).then(() => {
-      syncAllFromServices();
-      void refreshProductSalesFromAnalytics();
-    });
+      fetchInventoryOverview(),
+      fetchProducts(),
+    ])
+      .then(() => {
+        setFetchErrorMessage('');
+        syncAllFromServices();
+        void refreshProductSalesFromAnalytics();
+      })
+      .catch((err) => {
+        if (isSessionExpiredError(err)) {
+          void forceRedirectToLogin('session_expired');
+          return;
+        }
+        syncAllFromServices();
+        void refreshProductSalesFromAnalytics();
+      });
 
     return () => {
       window.removeEventListener(PRODUCTS_UPDATED_EVENT, syncProducts);
@@ -387,19 +406,30 @@ export default function MenuInventarisPage({
   ]);
 
   const reloadInventoryData = useCallback(async () => {
-    setFetchStatus('loading');
-    try {
-      await Promise.all([
-        fetchInventoryOverview(),
-        fetchProducts(),
-      ]);
-      syncAllFromServices();
-      await refreshProductSalesFromAnalytics({ force: true });
-      setFetchStatus('ready');
-    } catch {
-      setFetchStatus('error');
-    }
-  }, [syncAllFromServices, refreshProductSalesFromAnalytics]);
+    await retryWithSessionCheck({
+      setRetrying: setIsRetryingSession,
+      lang,
+      context: 'Menu & Inventaris Retry',
+      fallbackError: isId
+        ? 'Layanan sinkronisasi stok dan katalog sedang terganggu sementara. Muat ulang untuk mencoba kembali.'
+        : 'Stock and catalog service encountered a temporary error. Retry to reload data.',
+      onValid: async () => {
+        setFetchErrorMessage('');
+        setFetchStatus('loading');
+        await Promise.all([
+          fetchInventoryOverview(),
+          fetchProducts(),
+        ]);
+        syncAllFromServices();
+        await refreshProductSalesFromAnalytics({ force: true });
+        setFetchStatus('ready');
+      },
+      onError: (friendlyMessage) => {
+        setFetchErrorMessage(friendlyMessage);
+        setFetchStatus('error');
+      },
+    });
+  }, [lang, isId, syncAllFromServices, refreshProductSalesFromAnalytics]);
 
   const effectiveProducts = useMemo(() => products, [products]);
   const effectiveInventory = useMemo(() => inventoryItems, [inventoryItems]);
@@ -1304,17 +1334,28 @@ export default function MenuInventarisPage({
               : 'Unable to load menu & inventory data'}
           </h2>
           <p className="mt-1 max-w-md text-xs text-[var(--app-text-secondary)]">
-            {isId
-              ? 'Layanan sinkronisasi stok dan katalog sedang terganggu sementara. Muat ulang untuk mencoba kembali.'
-              : 'Stock and catalog service encountered a temporary error. Retry to reload data.'}
+            {fetchErrorMessage ||
+              (isId
+                ? 'Layanan sinkronisasi stok dan katalog sedang terganggu sementara. Muat ulang untuk mencoba kembali.'
+                : 'Stock and catalog service encountered a temporary error. Retry to reload data.')}
           </p>
           <button
             type="button"
+            disabled={isRetryingSession}
             onClick={reloadInventoryData}
-            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
+            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--app-primary)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)] disabled:cursor-not-allowed disabled:opacity-70"
           >
-            <RefreshCw className="h-4 w-4" aria-hidden="true" />
-            <span>{shellCopy.retryBtn}</span>
+            <RefreshCw
+              className={`h-4 w-4 ${isRetryingSession ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            />
+            <span>
+              {isRetryingSession
+                ? isId
+                  ? 'Memeriksa sesi...'
+                  : 'Checking session...'
+                : shellCopy.retryBtn}
+            </span>
           </button>
         </section>
       )}
