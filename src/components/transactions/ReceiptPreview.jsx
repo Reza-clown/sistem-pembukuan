@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bluetooth,
   Check,
   Download,
   ExternalLink,
@@ -27,6 +28,12 @@ import {
   exportReceiptAsPng,
   shareReceiptImageToWhatsApp,
 } from '../../utils/receiptImageExport';
+import {
+  detectPrinterCapabilities,
+  getConnectedPrinterInfo,
+  printReceiptThermal,
+  subscribePrinterConnection,
+} from '../../services/bluetoothPrinterService';
 import {
   buildReceiptModel,
   formatDisplayWaNumber,
@@ -96,6 +103,15 @@ function ReceiptPreviewDialog({
   const [isSavingPhone, setIsSavingPhone] = useState(false);
   const [isExportingPng, setIsExportingPng] = useState(false);
   const [isSendingWa, setIsSendingWa] = useState(false);
+  const [isPrintingThermal, setIsPrintingThermal] = useState(false);
+  const [connectedPrinter, setConnectedPrinter] = useState(() =>
+    getConnectedPrinterInfo(),
+  );
+  const printerCaps = useMemo(() => detectPrinterCapabilities(), []);
+
+  useEffect(() => {
+    return subscribePrinterConnection(setConnectedPrinter);
+  }, []);
 
   const phoneInputRef = useRef(null);
   const hasAutoPrintedRef = useRef(false);
@@ -302,8 +318,55 @@ function ReceiptPreviewDialog({
           ? 'border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger-text)]'
           : 'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]';
 
-  const handlePrint = () => {
-    window.print();
+  const isBluetoothMode =
+    effectiveSettings?.hardware?.printerConnection === 'bluetooth' ||
+    connectedPrinter.connected;
+
+  const handlePrint = async (preferredMode = 'auto') => {
+    if (isPrintingThermal) return;
+    if (!isBluetoothMode && preferredMode === 'auto') {
+      window.print();
+      return;
+    }
+
+    setIsPrintingThermal(true);
+    setWaError('');
+    setWaStatusNote('');
+    try {
+      const result = await printReceiptThermal(
+        model,
+        effectiveSettings?.hardware || {},
+        { preferredMode },
+      );
+      if (result.mode === 'ble' || result.mode === 'serial') {
+        setWaStatusNote(
+          isId
+            ? `Struk berhasil dicetak ke ${result.deviceName}.`
+            : `Receipt printed to ${result.deviceName}.`,
+        );
+      } else if (result.mode === 'rawbt') {
+        setWaStatusNote(
+          isId
+            ? 'Struk dikirim ke aplikasi RawBT.'
+            : 'Receipt sent to RawBT app.',
+        );
+      } else if (result.mode === 'ios-share') {
+        setWaStatusNote(
+          isId
+            ? 'Pilih aplikasi printer Bluetooth untuk mencetak struk.'
+            : 'Choose your Bluetooth printer app to print.',
+        );
+      }
+    } catch (err) {
+      setWaError(
+        err?.message ||
+          (isId
+            ? 'Gagal mencetak ke printer Bluetooth. Anda tetap bisa klik "Cetak Browser".'
+            : 'Bluetooth print failed. You can still use "Browser Print".'),
+      );
+    } finally {
+      setIsPrintingThermal(false);
+    }
   };
 
   const handleExportPng = async () => {
@@ -925,21 +988,62 @@ function ReceiptPreviewDialog({
           </div>
 
           <div className="contents sm:flex sm:items-center sm:gap-2">
+            {isBluetoothMode && (
+              <button
+                type="button"
+                disabled={isPrintingThermal}
+                onClick={() =>
+                  void handlePrint(
+                    printerCaps.isAndroid ? 'rawbt' : 'browser-print',
+                  )
+                }
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 py-2 text-xs font-bold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-secondary)] disabled:opacity-60"
+              >
+                <Printer className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  {printerCaps.isAndroid
+                    ? 'RawBT'
+                    : isId
+                      ? 'Cetak Browser'
+                      : 'Browser Print'}
+                </span>
+              </button>
+            )}
             <button
               type="button"
+              disabled={isSendingWa}
               onClick={handleSendWhatsApp}
-              className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[#16A34A] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#15803D]"
+              className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[#16A34A] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#15803D] disabled:opacity-60"
             >
-              <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {isSendingWa ? (
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+              ) : (
+                <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              )}
               <span>{isId ? 'Kirim WA' : 'Send WA'}</span>
             </button>
             <button
               type="button"
-              onClick={handlePrint}
-              className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[var(--app-primary-hover)]"
+              disabled={isPrintingThermal}
+              onClick={() => void handlePrint('auto')}
+              className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[var(--app-primary-hover)] disabled:opacity-60"
             >
-              <Printer className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{isId ? 'Cetak Struk' : 'Print Receipt'}</span>
+              {isPrintingThermal ? (
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+              ) : isBluetoothMode ? (
+                <Bluetooth className="h-4 w-4 shrink-0" aria-hidden="true" />
+              ) : (
+                <Printer className="h-4 w-4 shrink-0" aria-hidden="true" />
+              )}
+              <span>
+                {isBluetoothMode
+                  ? isId
+                    ? 'Cetak Bluetooth'
+                    : 'Bluetooth Print'
+                  : isId
+                    ? 'Cetak Struk'
+                    : 'Print Receipt'}
+              </span>
             </button>
           </div>
         </div>
