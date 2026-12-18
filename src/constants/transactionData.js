@@ -375,7 +375,7 @@ export const TRANSACTION_COPY = {
     openSopBtn: 'Open Full Cashier SOP',
     errorSummaryTitle: 'Please review the following fields:',
     localDemoNotice:
-      'Browser local storage is active as a demo fallback until the backend API is connected.',
+      'Browser local storage is active as a backup until the store connection is ready.',
     footerBrand: 'PumpkinutFood Finance',
     footerCopyright: '© 2026. Built for Indonesian Culinary SMEs.',
     footerGuide: 'Cashier Guide',

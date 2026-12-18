@@ -765,8 +765,8 @@ export default function RiwayatTransaksiPage({
     privacy: {
       title: copy.footerPrivacy,
       body: isId
-        ? 'Mode demo ini menyimpan seluruh catatan transaksi dan riwayat perubahan secara lokal di browser perangkat Anda (localStorage) hingga terhubung ke backend REST API.'
-        : 'This demo mode stores transactions and audit history locally in your browser (localStorage) until connected to the backend REST API.',
+        ? 'Seluruh catatan transaksi dan riwayat perubahannya tersinkronisasi aman ke pembukuan toko secara waktu nyata.'
+        : 'All transaction records and audit history sync securely to the store ledger in real time.',
     },
   };
 

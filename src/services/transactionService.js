@@ -853,8 +853,8 @@ export async function fetchTransactionLedger(filters = {}) {
     throw new Error(
       formatSupabaseError(
         err,
-        'Gagal memuat daftar transaksi dari database Supabase.',
-        'Failed to load transactions from Supabase database.',
+        'Gagal memuat daftar transaksi toko.',
+        'Failed to load store transactions.',
       ),
     );
   }
@@ -1137,7 +1137,7 @@ async function deductStockForCompletedTransaction(client, created, liveSettings,
           if (prodErr) {
             logSupabaseError('MenuItemStockFallbackUpdate', prodErr);
             stockWarning =
-              'Stok produk belum otomatis terpotong. Jalankan migrasi SQL terbaru untuk sinkronisasi stok kasir.';
+              'Stok produk belum otomatis terpotong. Periksa kembali sisa stok produk di halaman Menu & Stok.';
           } else if (prodRow) {
             const updatedProd = mapProductFromDb(prodRow);
             productStockMutation = {
@@ -1477,6 +1477,191 @@ function buildTransactionPayload(payload, { liveCashierId, liveCashierName, exis
   };
 }
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const toNullableUuid = (value) => {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return UUID_REGEX.test(trimmed) ? trimmed : null;
+};
+
+async function tryRecordPosSaleViaRpc(
+  client,
+  payload,
+  { draftId = null, liveCashierName = 'Kasir' } = {},
+) {
+  if (
+    payload.type === 'expense' ||
+    payload.status === 'draft' ||
+    payload.status === 'cancelled'
+  ) {
+    return null;
+  }
+
+  const rawItems =
+    Array.isArray(payload.menuItems) && payload.menuItems.length > 0
+      ? payload.menuItems
+      : payload.menuItemId || payload.productName
+        ? [
+            {
+              productId: payload.menuItemId || null,
+              productName: payload.productName || 'Produk',
+              quantity: Math.max(1, Math.round(Number(payload.qty) || 1)),
+              unitPrice: Math.max(0, Math.round(Number(payload.unitPrice) || 0)),
+              buyPrice: Math.max(
+                0,
+                Math.round(Number(payload.unitBuyPrice ?? payload.buyPrice ?? payload.hpp) || 0),
+              ),
+              unit: payload.unit || 'pcs',
+              itemNote: '',
+            },
+          ]
+        : [];
+
+  if (rawItems.length === 0) {
+    return null;
+  }
+
+  const rpcItems = rawItems.map((line) => ({
+    productId: line.productId || line.menuItemId || null,
+    productName: String(line.productName || 'Produk').trim(),
+    quantity: Math.max(1, Math.round(Number(line.quantity ?? line.qty) || 1)),
+    unitPrice: Math.max(0, Math.round(Number(line.unitPrice ?? line.price) || 0)),
+    buyPrice: Math.max(
+      0,
+      Math.round(Number(line.buyPrice ?? line.buy_price ?? line.hpp ?? line.costPrice) || 0),
+    ),
+    unit: String(line.unit || 'pcs').trim() || 'pcs',
+    itemNote: String(line.itemNote ?? line.item_note ?? '').trim(),
+  }));
+
+  const canonicalMethod = normalizePaymentMethodCanonical(payload.paymentMethod);
+  const isCash = canonicalMethod === 'Tunai';
+  const paymentStatusLabel = isCash
+    ? 'Lunas'
+    : payload.paymentStatus === 'pending' || payload.paymentStatus === 'Pending'
+      ? 'Pending'
+      : 'Lunas';
+  const txStatus = paymentStatusLabel === 'Pending' ? 'pending' : 'completed';
+  const cleanRef = !isCash ? String(payload.paymentReference ?? payload.paymentRef ?? '').trim() : '';
+
+  const { data, error } = await client.rpc('record_pos_sale', {
+    p_items: rpcItems,
+    p_payment_method: canonicalMethod,
+    p_channel: payload.salesChannel || payload.channel || 'Toko Fisik',
+    p_discount_amount: Math.max(0, Math.round(Number(payload.discountAmount) || 0)),
+    p_discount_label: payload.discountLabel ? String(payload.discountLabel).trim() : null,
+    p_tax_amount: Math.max(0, Math.round(Number(payload.taxAmount) || 0)),
+    p_tax_rate: Math.max(0, Number(payload.taxRate) || 0),
+    p_paid_amount: Math.max(0, Math.round(Number(payload.amountPaid) || 0)),
+    p_change_amount: Math.max(0, Math.round(Number(payload.changeAmount) || 0)),
+    p_customer_name:
+      String(payload.customerName ?? '').trim() ||
+      (!toNullableUuid(payload.customerId) ? 'Pelanggan Umum' : 'Pelanggan'),
+    p_customer_id: toNullableUuid(payload.customerId),
+    p_notes: String(payload.notes ?? '').trim() || null,
+    p_cashier_name: liveCashierName || null,
+    p_receipt_number: String(payload.receiptNumber ?? '').trim() || null,
+    p_payment_account_id: canonicalMethod === 'Transfer' ? payload.paymentAccountId || null : null,
+    p_payment_reference: cleanRef || null,
+    p_payment_status: paymentStatusLabel,
+    p_status: txStatus,
+    p_transaction_date: toWibIsoString(payload.transactionDate),
+    p_draft_id: draftId || null,
+  });
+
+  if (error) {
+    const msgLower = String(error.message || '').toLowerCase();
+    const isMissingRpc =
+      error.code === 'PGRST202' ||
+      error.status === 404 ||
+      msgLower.includes('could not find the function') ||
+      msgLower.includes('record_pos_sale');
+    if (isMissingRpc) {
+      if (import.meta.env?.DEV) {
+        console.warn('[RecordPosSaleRPC] Fallback ke insert standar karena fungsi belum tersedia di database.', error);
+      }
+      return null;
+    }
+
+    logSupabaseError('RecordPosSaleRPC', error);
+    const wrapped = new Error(
+      formatSupabaseError(
+        error,
+        'Gagal menyimpan transaksi penjualan.',
+        'Failed to save sales transaction.',
+      ),
+    );
+    wrapped.cause = error;
+    throw wrapped;
+  }
+
+  if (!data?.ok || !data?.transaction) {
+    return null;
+  }
+
+  const created = mapTransactionFromDb(data.transaction);
+  const mutations = Array.isArray(data.product_mutations) ? data.product_mutations : [];
+  let productStockMutation = null;
+
+  if (mutations.length > 0) {
+    try {
+      const mutationById = new Map(
+        mutations
+          .filter((m) => m?.productId)
+          .map((m) => [String(m.productId), m]),
+      );
+      dbState.products = (dbState.products || []).map((prod) => {
+        const mut = mutationById.get(String(prod.id));
+        if (!mut) return prod;
+        const nextStock = Math.max(0, Number(mut.afterStock ?? prod.stock ?? 0));
+        const nextMonthlySold = Math.max(
+          0,
+          Number(prod.monthlySold || 0) + Math.max(0, Number(mut.qtySold || 0)),
+        );
+        const updatedProd = {
+          ...prod,
+          stock: prod.trackStock !== false ? nextStock : prod.stock,
+          stockQty: prod.trackStock !== false ? nextStock : prod.stockQty,
+          monthlySold: nextMonthlySold,
+        };
+        void syncProductStockNotificationToDb(updatedProd, {
+          previousStock: Number(mut.beforeStock ?? prod.stock ?? 0),
+        }).catch(() => {});
+        return updatedProd;
+      });
+
+      const firstMut = mutations.find((m) => Number(m?.stockDeducted || 0) > 0);
+      if (firstMut) {
+        productStockMutation = {
+          productId: firstMut.productId,
+          productName: firstMut.productName,
+          beforeStock: Math.max(0, Number(firstMut.beforeStock ?? 0)),
+          afterStock: Math.max(0, Number(firstMut.afterStock ?? 0)),
+          deducted: Math.max(0, Number(firstMut.stockDeducted ?? 0)),
+        };
+      }
+      emitDataSync('products');
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent(PRODUCTS_UPDATED_EVENT, { detail: dbState.products }),
+        );
+      }
+    } catch (syncErr) {
+      if (import.meta.env?.DEV) {
+        console.warn('[RecordPosSaleRPC] Non-blocking stock cache sync warning:', syncErr);
+      }
+    }
+  }
+
+  return {
+    transaction: created,
+    productStockMutation,
+    rpcSummary: data,
+  };
+}
+
 export async function createTransaction(payload, options = {}) {
   const client = requireSupabaseClient();
   const currentList = getRecentTransactions();
@@ -1498,6 +1683,38 @@ export async function createTransaction(payload, options = {}) {
   const nowIso = toWibIsoString();
   const { liveSettings, liveCashierName, liveCashierId } =
     await resolveTransactionContext(client);
+
+  // Primary atomic path: record_pos_sale RPC (handles buy_price, profit, transaction_items, stock deduction & stock_movements atomically)
+  const rpcOutcome = await tryRecordPosSaleViaRpc(client, payload, {
+    draftId: null,
+    liveCashierName,
+  });
+
+  if (rpcOutcome?.transaction) {
+    const created = rpcOutcome.transaction;
+    const nextList = sortByNewest([
+      created,
+      ...currentList.filter((t) => t.id !== created.id),
+    ]);
+    dbState.transactions = nextList;
+    try {
+      emitDataSync('transactions');
+      emitDataSync('cashRegister');
+    } catch (syncErr) {
+      if (import.meta.env?.DEV) {
+        console.warn('[CreateTransaction] Non-blocking emitDataSync warning:', syncErr);
+      }
+    }
+    return {
+      transaction: created,
+      transactions: nextList,
+      productStockMutation: rpcOutcome.productStockMutation,
+      stockWarning: null,
+      endpoint: TRANSACTION_API_ENDPOINTS.CREATE_TRANSACTION,
+    };
+  }
+
+  // Fallback pre-validation & insert path (if record_pos_sale RPC is not yet deployed)
 
   // Pre-validate live product stock before creating completed POS sale
   if (
@@ -1564,13 +1781,15 @@ export async function createTransaction(payload, options = {}) {
 
   if (error) {
     logSupabaseError('CreateTransactionInsert', error);
-    throw new Error(
+    const wrapped = new Error(
       formatSupabaseError(
         error,
-        'Gagal menyimpan transaksi baru ke database.',
-        'Failed to save new transaction to database.',
+        'Gagal menyimpan transaksi baru.',
+        'Failed to save new transaction.',
       ),
     );
+    wrapped.cause = error;
+    throw wrapped;
   }
 
   let created = mapTransactionFromDb(data);
@@ -1722,6 +1941,39 @@ export async function completePosDraft(draftId, payload) {
   const nowIso = toWibIsoString();
   const { liveSettings, liveCashierName, liveCashierId } =
     await resolveTransactionContext(client);
+
+  const rpcOutcome = await tryRecordPosSaleViaRpc(
+    client,
+    { ...payload, status: 'completed' },
+    { draftId, liveCashierName },
+  );
+
+  if (rpcOutcome?.transaction) {
+    const completed = rpcOutcome.transaction;
+    dbState.draftTransactions = getDraftTransactions().filter((d) => d.id !== draftId);
+    const nextList = sortByNewest([
+      completed,
+      ...getRecentTransactions().filter((t) => t.id !== completed.id),
+    ]);
+    dbState.transactions = nextList;
+    try {
+      emitDataSync('drafts');
+      emitDataSync('transactions');
+      emitDataSync('cashRegister');
+    } catch (syncErr) {
+      if (import.meta.env?.DEV) {
+        console.warn('[CompletePosDraft] Non-blocking emitDataSync warning:', syncErr);
+      }
+    }
+    return {
+      transaction: completed,
+      transactions: nextList,
+      drafts: dbState.draftTransactions,
+      productStockMutation: rpcOutcome.productStockMutation,
+      stockWarning: null,
+    };
+  }
+
   const completedModel = buildTransactionPayload(
     { ...payload, status: 'completed' },
     { liveCashierId, liveCashierName, existing },
@@ -1741,13 +1993,15 @@ export async function completePosDraft(draftId, payload) {
 
   if (error) {
     logSupabaseError('CompletePosDraftUpdate', error);
-    throw new Error(
+    const wrapped = new Error(
       formatSupabaseError(
         error,
         'Gagal menyelesaikan pembayaran draft pesanan.',
         'Failed to complete draft order payment.',
       ),
     );
+    wrapped.cause = error;
+    throw wrapped;
   }
 
   let completed = mapTransactionFromDb(data);

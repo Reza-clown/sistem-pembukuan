@@ -29,7 +29,6 @@ export default function SingleOutletBadge({ lang = 'ID' }) {
   const storeAddress =
     liveSettings?.profile?.address ||
     'Jl. Giyanti 40, Kali Gagakan, Ngroto, Kec. Cepu, Kabupaten Blora, Jawa Tengah';
-  const storeCode = liveSettings?.profile?.code || 'CPU-01';
 
   return (
     <div
@@ -42,9 +41,6 @@ export default function SingleOutletBadge({ lang = 'ID' }) {
         aria-hidden="true"
       />
       <span className="truncate whitespace-nowrap">{storeName}</span>
-      <span className="hidden rounded-md bg-[var(--app-surface-secondary)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--app-text-secondary)] tabular-nums sm:inline">
-        {storeCode}
-      </span>
     </div>
   );
 }

@@ -3,7 +3,7 @@
 -- Jalankan file ini di Supabase Dashboard -> SQL Editor
 -- ============================================================================
 
-create extension if not exists pgcrypto;
+create extension if not exists pgcrypto with schema extensions;
 
 -- Schema private untuk helper RLS agar tidak terekspos ke Data API publik
 create schema if not exists private;
@@ -288,6 +288,9 @@ alter table public.profiles
   add column if not exists status text not null default 'active'
   check (status in ('active', 'inactive'));
 
+alter table public.profiles
+  add column if not exists email_confirmed_at timestamptz;
+
 create index if not exists idx_profiles_role_id on public.profiles(role_id);
 create unique index if not exists idx_profiles_email_unique
   on public.profiles(lower(email))
@@ -347,6 +350,9 @@ begin
     new.status := old.status;
     new.is_active := old.is_active;
     new.custom_permissions := old.custom_permissions;
+    if pg_trigger_depth() <= 1 then
+      new.email_confirmed_at := old.email_confirmed_at;
+    end if;
   end if;
 
   return new;
@@ -367,44 +373,55 @@ set search_path = public
 as $$
 declare
   v_requested_role text;
+  v_normalized_requested_role text;
   v_created_via text;
-  v_role_id text;
+  v_role_id text := 'cashier';
   v_has_owner boolean := false;
   v_full_name text;
   v_email text;
+  v_now timestamptz := now();
 begin
-  -- Pastikan konfigurasi toko tunggal selalu tersedia
-  insert into public.store_settings (id, store_code, store_name, display_name, short_name, address)
-  values (
-    1,
-    'CPU-01',
-    'PumpkinutFood Khas Cepu',
-    'PumpkinutFood Khas Cepu',
-    'Khas Cepu',
-    'Jl. Giyanti 40, Kali Gagakan, Ngroto, Kec. Cepu, Kabupaten Blora, Jawa Tengah'
-  )
-  on conflict (id) do nothing;
-
-  -- Pastikan 2 role RBAC (Owner & Kasir) selalu tersedia
-  insert into public.roles (id, label_id, label_en, desc_id, desc_en, capabilities)
-  values
-    (
-      'owner',
-      'Owner',
-      'Owner',
-      'Akses penuh seluruh operasional toko, laporan keuangan, pengaturan toko, dan hak akses.',
-      'Full access across store operations, financial reports, store settings, and access control.',
-      '{"view":true,"create":true,"update":true,"archive":true,"export":true,"financial_access":true,"staff_management":true}'::jsonb
-    ),
-    (
-      'cashier',
-      'Kasir',
-      'Cashier',
-      'Mencatat transaksi kasir, melihat riwayat transaksi, dan melihat menu/stok bahan.',
-      'Records POS transactions, views history, and inspects menu & inventory.',
-      '{"view":true,"create":true,"update":false,"archive":false,"export":false,"financial_access":false,"staff_management":false}'::jsonb
+  -- Pastikan konfigurasi toko tunggal & 2 role RBAC selalu tersedia tanpa pernah menggagalkan signup
+  begin
+    insert into public.store_settings (id, store_code, store_name, display_name, short_name, address)
+    values (
+      1,
+      'CPU-01',
+      'PumpkinutFood Khas Cepu',
+      'PumpkinutFood Khas Cepu',
+      'Khas Cepu',
+      'Jl. Giyanti 40, Kali Gagakan, Ngroto, Kec. Cepu, Kabupaten Blora, Jawa Tengah'
     )
-  on conflict (id) do nothing;
+    on conflict (id) do nothing;
+  exception
+    when others then
+      raise warning '[handle_new_user] Gagal memastikan store_settings: %', sqlerrm;
+  end;
+
+  begin
+    insert into public.roles (id, label_id, label_en, desc_id, desc_en, capabilities)
+    values
+      (
+        'owner',
+        'Owner',
+        'Owner',
+        'Akses penuh seluruh operasional toko, laporan keuangan, pengaturan toko, dan hak akses.',
+        'Full access across store operations, financial reports, store settings, and access control.',
+        '{"view":true,"create":true,"update":true,"archive":true,"export":true,"financial_access":true,"staff_management":true}'::jsonb
+      ),
+      (
+        'cashier',
+        'Kasir',
+        'Cashier',
+        'Mencatat transaksi kasir, melihat riwayat transaksi, dan melihat menu/stok bahan.',
+        'Records POS transactions, views history, and inspects menu & inventory.',
+        '{"view":true,"create":true,"update":false,"archive":false,"export":false,"financial_access":false,"staff_management":false}'::jsonb
+      )
+    on conflict (id) do nothing;
+  exception
+    when others then
+      raise warning '[handle_new_user] Gagal memastikan public.roles: %', sqlerrm;
+  end;
 
   select exists (
     select 1 from public.profiles where role_id = 'owner'
@@ -417,13 +434,18 @@ begin
       ''
     )
   );
+  v_normalized_requested_role := case
+    when v_requested_role in ('owner', 'pemilik', 'pemilik toko') then 'owner'
+    when v_requested_role like 'kasir%' or v_requested_role like 'cashier%' then 'cashier'
+    else 'cashier'
+  end;
   v_created_via := lower(coalesce(new.raw_app_meta_data ->> 'created_via', ''));
 
   -- Keamanan Role: pendaftaran mandiri (/register) tidak boleh menyuntikkan role 'owner'
   -- secara bebas dari client metadata. Hanya akun Owner pertama toko (bootstrap) atau akun
-  -- yang dibuat oleh endpoint admin/service role yang dapat diberi role 'owner'.
+  -- yang dibuat oleh Owner melalui RPC/Edge Function yang dapat diberi role 'owner'.
   if (not v_has_owner)
-     or (v_created_via = 'admin_manage_users' and v_requested_role = 'owner') then
+     or (v_created_via in ('admin_manage_users', 'owner_create_user') and v_normalized_requested_role = 'owner') then
     v_role_id := 'owner';
   else
     v_role_id := 'cashier';
@@ -451,14 +473,39 @@ begin
   );
 
   begin
-    insert into public.profiles (id, full_name, email, role_id, status, is_active)
+    -- Bersihkan profil yatim (orphan) yang email-nya bentrok namun id-nya sudah tidak ada di auth.users
+    if v_email is not null then
+      delete from public.profiles p
+       where lower(trim(coalesce(p.email, ''))) = v_email
+         and p.id <> new.id
+         and not exists (
+           select 1 from auth.users u where u.id = p.id
+         );
+    end if;
+
+    insert into public.profiles (
+      id,
+      full_name,
+      email,
+      role_id,
+      status,
+      is_active,
+      custom_permissions,
+      email_confirmed_at,
+      created_at,
+      updated_at
+    )
     values (
       new.id,
       v_full_name,
       v_email,
       v_role_id,
       'active',
-      true
+      true,
+      '{}'::jsonb,
+      new.email_confirmed_at,
+      v_now,
+      v_now
     )
     on conflict (id) do update
       set email = coalesce(excluded.email, public.profiles.email),
@@ -467,18 +514,35 @@ begin
             else public.profiles.full_name
           end,
           status = coalesce(public.profiles.status, 'active'),
-          is_active = coalesce(public.profiles.is_active, true);
+          is_active = coalesce(public.profiles.is_active, true),
+          email_confirmed_at = coalesce(public.profiles.email_confirmed_at, excluded.email_confirmed_at),
+          updated_at = v_now;
   exception
     when unique_violation then
-      -- Jika terjadi bentrok unik email historis, sinkronkan profil dengan aman tanpa memblokir signup
-      insert into public.profiles (id, full_name, email, role_id, status, is_active)
+      -- Jika terjadi bentrok unik email dengan user aktif lain, tetap buat profil tanpa memblokir signup
+      insert into public.profiles (
+        id,
+        full_name,
+        email,
+        role_id,
+        status,
+        is_active,
+        custom_permissions,
+        email_confirmed_at,
+        created_at,
+        updated_at
+      )
       values (
         new.id,
         v_full_name,
         null,
         v_role_id,
         'active',
-        true
+        true,
+        '{}'::jsonb,
+        new.email_confirmed_at,
+        v_now,
+        v_now
       )
       on conflict (id) do nothing;
     when others then
@@ -493,6 +557,471 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
+
+create or replace function public.sync_auth_user_email_confirmed()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.email_confirmed_at is distinct from old.email_confirmed_at then
+    update public.profiles
+       set email_confirmed_at = new.email_confirmed_at,
+           updated_at = now()
+     where id = new.id;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_confirmed on auth.users;
+create trigger on_auth_user_confirmed
+  after update of email_confirmed_at on auth.users
+  for each row execute function public.sync_auth_user_email_confirmed();
+
+create or replace function public.get_access_control_user_statuses()
+returns table (
+  id uuid,
+  email_confirmed_at timestamptz,
+  is_verified boolean
+)
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_caller_uid uuid := auth.uid();
+  v_is_owner boolean := false;
+begin
+  if v_caller_uid is null then
+    raise exception 'Sesi pengguna tidak valid.' using errcode = '42501';
+  end if;
+
+  select exists (
+    select 1
+    from public.profiles p
+    where p.id = v_caller_uid
+      and p.role_id = 'owner'
+      and p.is_active = true
+      and coalesce(p.status, 'active') = 'active'
+  ) into v_is_owner;
+
+  if not v_is_owner then
+    raise exception 'Hanya akun Owner yang dapat melihat status verifikasi pengguna.' using errcode = '42501';
+  end if;
+
+  return query
+  select
+    u.id,
+    u.email_confirmed_at,
+    (u.email_confirmed_at is not null) as is_verified
+  from auth.users u;
+end;
+$$;
+
+revoke all on function public.get_access_control_user_statuses() from public;
+grant execute on function public.get_access_control_user_statuses() to authenticated;
+
+create or replace function public.owner_activate_user(p_user_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, auth, extensions
+as $$
+declare
+  v_caller_uid uuid := auth.uid();
+  v_is_owner boolean := false;
+  v_target_email text;
+  v_confirmed_at timestamptz;
+  v_full_name text;
+  v_now timestamptz := now();
+begin
+  if v_caller_uid is null then
+    raise exception 'Sesi pengguna tidak valid.' using errcode = '42501';
+  end if;
+
+  select exists (
+    select 1
+    from public.profiles p
+    where p.id = v_caller_uid
+      and p.role_id = 'owner'
+      and p.is_active = true
+      and coalesce(p.status, 'active') = 'active'
+  ) into v_is_owner;
+
+  if not v_is_owner then
+    raise exception 'Hanya akun Owner yang diizinkan mengaktifkan akun pengguna.' using errcode = '42501';
+  end if;
+
+  if p_user_id is null then
+    raise exception 'ID pengguna wajib diisi.' using errcode = '22023';
+  end if;
+
+  select
+    u.email,
+    coalesce(u.email_confirmed_at, v_now),
+    coalesce(
+      nullif(regexp_replace(trim(coalesce(u.raw_user_meta_data ->> 'full_name', '')), '\s+', ' ', 'g'), ''),
+      nullif(initcap(trim(regexp_replace(split_part(lower(trim(coalesce(u.email, ''))), '@', 1), '[._-]+', ' ', 'g'))), ''),
+      'Pengguna'
+    )
+  into v_target_email, v_confirmed_at, v_full_name
+  from auth.users u
+  where u.id = p_user_id;
+
+  if v_confirmed_at is null then
+    raise exception 'Akun pengguna tidak ditemukan.' using errcode = 'P0002';
+  end if;
+
+  update auth.users
+     set email_confirmed_at = coalesce(email_confirmed_at, v_confirmed_at),
+         updated_at = v_now
+   where id = p_user_id;
+
+  insert into public.profiles (
+    id,
+    full_name,
+    email,
+    role_id,
+    status,
+    is_active,
+    email_confirmed_at,
+    updated_at
+  )
+  values (
+    p_user_id,
+    v_full_name,
+    nullif(lower(trim(coalesce(v_target_email, ''))), ''),
+    'cashier',
+    'active',
+    true,
+    v_confirmed_at,
+    v_now
+  )
+  on conflict (id) do update
+    set status = 'active',
+        is_active = true,
+        email_confirmed_at = coalesce(public.profiles.email_confirmed_at, v_confirmed_at),
+        updated_at = v_now;
+
+  return jsonb_build_object(
+    'ok', true,
+    'user_id', p_user_id,
+    'email', v_target_email,
+    'email_confirmed_at', v_confirmed_at,
+    'status', 'active',
+    'is_active', true
+  );
+end;
+$$;
+
+revoke all on function public.owner_activate_user(uuid) from public;
+grant execute on function public.owner_activate_user(uuid) to authenticated;
+
+create or replace function public.approve_user_by_owner(p_user_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, auth, extensions
+as $$
+begin
+  return public.owner_activate_user(p_user_id);
+end;
+$$;
+
+revoke all on function public.approve_user_by_owner(uuid) from public;
+grant execute on function public.approve_user_by_owner(uuid) to authenticated;
+
+create or replace function public.owner_reset_user_password(
+  p_user_id uuid,
+  p_new_password text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, auth, extensions
+as $$
+declare
+  v_caller_uid uuid := auth.uid();
+  v_is_owner boolean := false;
+  v_target_email text;
+  v_confirmed_at timestamptz;
+  v_full_name text;
+  v_now timestamptz := now();
+begin
+  if v_caller_uid is null then
+    raise exception 'Sesi pengguna tidak valid.' using errcode = '42501';
+  end if;
+
+  select exists (
+    select 1
+    from public.profiles p
+    where p.id = v_caller_uid
+      and p.role_id = 'owner'
+      and p.is_active = true
+      and coalesce(p.status, 'active') = 'active'
+  ) into v_is_owner;
+
+  if not v_is_owner then
+    raise exception 'Hanya akun Owner yang diizinkan mengatur ulang kata sandi pengguna.' using errcode = '42501';
+  end if;
+
+  if p_user_id is null then
+    raise exception 'ID pengguna wajib diisi.' using errcode = '22023';
+  end if;
+
+  if char_length(coalesce(p_new_password, '')) < 6 then
+    raise exception 'Kata sandi baru minimal 6 karakter.' using errcode = '22023';
+  end if;
+
+  select
+    u.email,
+    coalesce(u.email_confirmed_at, v_now),
+    coalesce(
+      nullif(regexp_replace(trim(coalesce(u.raw_user_meta_data ->> 'full_name', '')), '\s+', ' ', 'g'), ''),
+      nullif(initcap(trim(regexp_replace(split_part(lower(trim(coalesce(u.email, ''))), '@', 1), '[._-]+', ' ', 'g'))), ''),
+      'Pengguna'
+    )
+  into v_target_email, v_confirmed_at, v_full_name
+  from auth.users u
+  where u.id = p_user_id;
+
+  if v_confirmed_at is null then
+    raise exception 'Akun pengguna tidak ditemukan.' using errcode = 'P0002';
+  end if;
+
+  update auth.users
+     set encrypted_password = crypt(p_new_password, gen_salt('bf')),
+         email_confirmed_at = coalesce(email_confirmed_at, v_confirmed_at),
+         updated_at = v_now
+   where id = p_user_id;
+
+  insert into public.profiles (
+    id,
+    full_name,
+    email,
+    role_id,
+    status,
+    is_active,
+    email_confirmed_at,
+    updated_at
+  )
+  values (
+    p_user_id,
+    v_full_name,
+    nullif(lower(trim(coalesce(v_target_email, ''))), ''),
+    'cashier',
+    'active',
+    true,
+    v_confirmed_at,
+    v_now
+  )
+  on conflict (id) do update
+    set status = 'active',
+        is_active = true,
+        email_confirmed_at = coalesce(public.profiles.email_confirmed_at, v_confirmed_at),
+        updated_at = v_now;
+
+  return jsonb_build_object(
+    'ok', true,
+    'user_id', p_user_id,
+    'email', v_target_email,
+    'email_confirmed_at', v_confirmed_at,
+    'updated_at', v_now
+  );
+end;
+$$;
+
+revoke all on function public.owner_reset_user_password(uuid, text) from public;
+grant execute on function public.owner_reset_user_password(uuid, text) to authenticated;
+
+create or replace function public.owner_create_user(
+  p_email text,
+  p_password text,
+  p_full_name text,
+  p_role_id text default 'cashier',
+  p_status text default 'active',
+  p_custom_permissions jsonb default '{}'::jsonb
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, auth, extensions
+as $$
+declare
+  v_caller_uid uuid := auth.uid();
+  v_is_owner boolean := false;
+  v_email text;
+  v_full_name text;
+  v_role_id text;
+  v_status text;
+  v_is_active boolean;
+  v_user_id uuid := gen_random_uuid();
+  v_now timestamptz := now();
+  v_instance_id uuid := '00000000-0000-0000-0000-000000000000'::uuid;
+begin
+  if v_caller_uid is null then
+    raise exception 'Sesi pengguna tidak valid.' using errcode = '42501';
+  end if;
+
+  select exists (
+    select 1
+    from public.profiles p
+    where p.id = v_caller_uid
+      and p.role_id = 'owner'
+      and p.is_active = true
+      and coalesce(p.status, 'active') = 'active'
+  ) into v_is_owner;
+
+  if not v_is_owner then
+    raise exception 'Hanya akun Owner yang diizinkan membuat akun pengguna baru.' using errcode = '42501';
+  end if;
+
+  v_email := lower(trim(coalesce(p_email, '')));
+  if v_email = '' or position('@' in v_email) <= 1 then
+    raise exception 'Format email tidak valid.' using errcode = '22023';
+  end if;
+
+  if char_length(coalesce(p_password, '')) < 6 then
+    raise exception 'Kata sandi minimal 6 karakter.' using errcode = '22023';
+  end if;
+
+  v_full_name := coalesce(
+    nullif(regexp_replace(trim(coalesce(p_full_name, '')), '\s+', ' ', 'g'), ''),
+    'Pengguna'
+  );
+  v_role_id := case when lower(trim(coalesce(p_role_id, 'cashier'))) = 'owner' then 'owner' else 'cashier' end;
+  v_status := case when lower(trim(coalesce(p_status, 'active'))) = 'inactive' then 'inactive' else 'active' end;
+  v_is_active := (v_status <> 'inactive');
+
+  if exists (
+    select 1 from auth.users u where lower(trim(coalesce(u.email, ''))) = v_email
+  ) then
+    raise exception 'Email ini sudah terdaftar.' using errcode = '23505';
+  end if;
+
+  select coalesce(
+    (select u.instance_id from auth.users u where u.instance_id is not null limit 1),
+    '00000000-0000-0000-0000-000000000000'::uuid
+  ) into v_instance_id;
+
+  insert into auth.users (
+    instance_id,
+    id,
+    aud,
+    role,
+    email,
+    encrypted_password,
+    email_confirmed_at,
+    confirmation_token,
+    recovery_token,
+    email_change_token_new,
+    email_change,
+    raw_app_meta_data,
+    raw_user_meta_data,
+    created_at,
+    updated_at
+  )
+  values (
+    v_instance_id,
+    v_user_id,
+    'authenticated',
+    'authenticated',
+    v_email,
+    crypt(p_password, gen_salt('bf')),
+    v_now,
+    '',
+    '',
+    '',
+    '',
+    jsonb_build_object(
+      'provider', 'email',
+      'providers', jsonb_build_array('email'),
+      'created_via', 'owner_create_user'
+    ),
+    jsonb_build_object(
+      'full_name', v_full_name,
+      'role_id', v_role_id
+    ),
+    v_now,
+    v_now
+  );
+
+  insert into auth.identities (
+    id,
+    user_id,
+    identity_data,
+    provider,
+    provider_id,
+    last_sign_in_at,
+    created_at,
+    updated_at
+  )
+  values (
+    gen_random_uuid(),
+    v_user_id,
+    jsonb_build_object(
+      'sub', v_user_id::text,
+      'email', v_email,
+      'email_verified', true,
+      'phone_verified', false
+    ),
+    'email',
+    v_user_id::text,
+    v_now,
+    v_now,
+    v_now
+  )
+  on conflict do nothing;
+
+  insert into public.profiles (
+    id,
+    full_name,
+    email,
+    role_id,
+    status,
+    is_active,
+    custom_permissions,
+    email_confirmed_at,
+    updated_at
+  )
+  values (
+    v_user_id,
+    v_full_name,
+    v_email,
+    v_role_id,
+    v_status,
+    v_is_active,
+    coalesce(p_custom_permissions, '{}'::jsonb),
+    v_now,
+    v_now
+  )
+  on conflict (id) do update
+    set full_name = excluded.full_name,
+        email = excluded.email,
+        role_id = excluded.role_id,
+        status = excluded.status,
+        is_active = excluded.is_active,
+        custom_permissions = excluded.custom_permissions,
+        email_confirmed_at = coalesce(public.profiles.email_confirmed_at, v_now),
+        updated_at = v_now;
+
+  return jsonb_build_object(
+    'ok', true,
+    'user_id', v_user_id,
+    'email', v_email,
+    'full_name', v_full_name,
+    'role_id', v_role_id,
+    'status', v_status,
+    'is_active', v_is_active,
+    'email_confirmed_at', v_now
+  );
+end;
+$$;
+
+revoke all on function public.owner_create_user(text, text, text, text, text, jsonb) from public;
+grant execute on function public.owner_create_user(text, text, text, text, text, jsonb) to authenticated;
 
 drop function if exists public.handle_new_auth_user();
 
@@ -1387,6 +1916,14 @@ begin
 end;
 $$;
 
+-- Hapus trigger usang pada public.transactions bila ada sisa skema lama (recipes/ingredients/seller/hpp/outlets)
+drop trigger if exists trg_deduct_recipe_stock on public.transactions;
+drop trigger if exists trg_transactions_recipe_stock on public.transactions;
+drop trigger if exists trg_transactions_deduct_ingredients on public.transactions;
+drop trigger if exists trg_transactions_deduct_stock on public.transactions;
+drop trigger if exists trg_transactions_seller on public.transactions;
+drop trigger if exists trg_transactions_outlet on public.transactions;
+
 drop trigger if exists trg_transactions_assign_number on public.transactions;
 create trigger trg_transactions_assign_number
   before insert on public.transactions
@@ -1403,6 +1940,604 @@ create trigger trg_transactions_updated_at
   before update on public.transactions
   for each row execute function public.set_updated_at();
 
+-- ============================================================================
+-- 4C. RPC ATOMIK SIMPAN TRANSAKSI PENJUALAN KASIR (Harga Beli -> Modal & Profit + Stok)
+-- ============================================================================
+create or replace function public.record_pos_sale(
+  p_items jsonb,
+  p_payment_method text default 'Tunai',
+  p_channel text default 'Toko Fisik',
+  p_discount_amount numeric default 0,
+  p_discount_label text default null,
+  p_tax_amount numeric default 0,
+  p_tax_rate numeric default 0,
+  p_paid_amount numeric default 0,
+  p_change_amount numeric default 0,
+  p_customer_name text default 'Pelanggan Umum',
+  p_customer_id uuid default null,
+  p_notes text default null,
+  p_cashier_name text default null,
+  p_receipt_number text default null,
+  p_payment_account_id text default null,
+  p_payment_reference text default null,
+  p_payment_status text default 'Lunas',
+  p_status text default 'completed',
+  p_transaction_date timestamptz default now(),
+  p_draft_id text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_item jsonb;
+  v_menu record;
+  v_resolved_items jsonb := '[]'::jsonb;
+  v_elem jsonb;
+  v_idx integer := 0;
+  v_item_count integer := 0;
+  v_prod_id text;
+  v_prod_name text;
+  v_qty integer;
+  v_unit text;
+  v_unit_price numeric;
+  v_unit_buy_price numeric;
+  v_line_subtotal numeric;
+  v_line_discount numeric;
+  v_allocated_discount numeric := 0;
+  v_line_net numeric;
+  v_line_cost numeric;
+  v_line_profit numeric;
+  v_item_note text;
+  v_subtotal numeric := 0;
+  v_discount_total numeric := greatest(0, round(coalesce(p_discount_amount, 0)));
+  v_tax_total numeric := greatest(0, round(coalesce(p_tax_amount, 0)));
+  v_tax_rate numeric := greatest(0, coalesce(p_tax_rate, 0));
+  v_net_sales numeric := 0;
+  v_total_amount numeric := 0;
+  v_total_cost numeric := 0;
+  v_total_profit numeric := 0;
+  v_total_qty integer := 0;
+  v_avg_unit_buy_price numeric := 0;
+  v_paid_amount numeric := 0;
+  v_change_amount numeric := 0;
+  v_canonical_method text;
+  v_bank_account text := null;
+  v_payment_label text;
+  v_payment_status text;
+  v_settlement_status text;
+  v_channel text;
+  v_status text;
+  v_cashier_name text;
+  v_customer_name text;
+  v_description text := '';
+  v_first_menu_id text := null;
+  v_first_product_name text := null;
+  v_first_unit_price numeric := null;
+  v_tx_id text;
+  v_saved_row public.transactions%rowtype;
+  v_doc_code text;
+  v_stock_before integer;
+  v_stock_after integer;
+  v_mov_id text;
+  v_mutations jsonb := '[]'::jsonb;
+  v_final_items jsonb := '[]'::jsonb;
+  v_now timestamptz := now();
+begin
+  if v_uid is null then
+    raise exception 'Sesi Anda telah berakhir. Silakan masuk kembali untuk melanjutkan.'
+      using errcode = '42501';
+  end if;
+
+  if exists (
+    select 1
+    from public.profiles p
+    where p.id = v_uid
+      and (p.is_active = false or coalesce(p.status, 'active') = 'inactive')
+  ) then
+    raise exception 'Akun Anda berstatus nonaktif. Hubungi pemilik toko.'
+      using errcode = '42501';
+  end if;
+
+  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
+    raise exception 'Pilih minimal 1 produk sebelum menyimpan transaksi.';
+  end if;
+
+  -- Normalisasi metode pembayaran, kanal & status transaksi sesuai constraint DB
+  v_canonical_method := case
+    when lower(trim(coalesce(p_payment_method, ''))) = 'qris' then 'QRIS'
+    when lower(trim(coalesce(p_payment_method, ''))) in ('tunai', 'cash', 'tunai (laci kasir)') then 'Tunai'
+    else 'Transfer'
+  end;
+
+  if v_canonical_method = 'Transfer' then
+    v_bank_account := case
+      when lower(coalesce(p_payment_account_id, '')) like '%mdr%' then 'Mandiri'
+      when lower(coalesce(p_payment_account_id, '')) like '%bca%' then 'BCA'
+      else null
+    end;
+    v_payment_label := coalesce(
+      case when v_bank_account is not null then 'Transfer ' || v_bank_account else null end,
+      'Transfer Bank'
+    );
+  elsif v_canonical_method = 'QRIS' then
+    v_payment_label := 'QRIS';
+  else
+    v_payment_label := 'Tunai';
+  end if;
+
+  v_channel := case
+    when trim(coalesce(p_channel, '')) in ('Toko Fisik', 'WhatsApp', 'Online', 'GrabFood', 'GoFood', 'ShopeeFood', 'Kasir POS', 'Lainnya')
+      then trim(p_channel)
+    else 'Toko Fisik'
+  end;
+
+  v_status := case
+    when lower(trim(coalesce(p_status, 'completed'))) = 'pending' then 'pending'
+    else 'completed'
+  end;
+  v_payment_status := case
+    when v_canonical_method = 'Tunai' then 'Lunas'
+    when lower(trim(coalesce(p_payment_status, ''))) = 'pending' or v_status = 'pending' then 'Pending'
+    else 'Lunas'
+  end;
+  v_settlement_status := case
+    when v_canonical_method = 'Tunai' then null
+    when v_payment_status = 'Pending' then 'pending'
+    else 'settled'
+  end;
+
+  select coalesce(
+    nullif(trim(p_cashier_name), ''),
+    (select nullif(trim(pr.full_name), '') from public.profiles pr where pr.id = v_uid limit 1),
+    'Kasir'
+  ) into v_cashier_name;
+
+  v_customer_name := case
+    when p_customer_id is not null then coalesce(nullif(trim(p_customer_name), ''), 'Pelanggan')
+    else coalesce(nullif(trim(p_customer_name), ''), 'Pelanggan Umum')
+  end;
+
+  -- Langkah 1: Validasi produk, kunci stok baris menu_items, ambil harga jual & harga beli aktual
+  for v_item in select value from jsonb_array_elements(p_items) loop
+    v_prod_id := nullif(trim(coalesce(v_item->>'productId', v_item->>'product_id', v_item->>'menuItemId', v_item->>'menu_item_id', '')), '');
+    v_prod_name := nullif(trim(coalesce(v_item->>'productName', v_item->>'product_name', v_item->>'name', '')), '');
+    v_qty := greatest(1, round(coalesce((v_item->>'quantity')::numeric, (v_item->>'qty')::numeric, 1))::integer);
+    v_item_note := nullif(trim(coalesce(v_item->>'itemNote', v_item->>'item_note', '')), '');
+
+    select *
+    into v_menu
+    from public.menu_items m
+    where (v_prod_id is not null and m.id = v_prod_id)
+       or (v_prod_id is null and v_prod_name is not null and lower(trim(m.name)) = lower(v_prod_name))
+    order by case when v_prod_id is not null and m.id = v_prod_id then 0 else 1 end asc
+    limit 1
+    for update;
+
+    if v_menu.id is not null then
+      if coalesce(v_menu.track_stock, true) = true
+         and coalesce(v_menu.stock, v_menu.stock_qty, 0) < v_qty then
+        raise exception 'Stok % tidak mencukupi (tersisa % %).',
+          v_menu.name,
+          greatest(0, coalesce(v_menu.stock, v_menu.stock_qty, 0)),
+          coalesce(nullif(trim(v_menu.unit), ''), 'pcs');
+      end if;
+      v_prod_id := v_menu.id;
+      v_prod_name := v_menu.name;
+      v_unit := coalesce(nullif(trim(v_menu.unit), ''), 'pcs');
+      v_unit_price := case
+        when coalesce(v_menu.selling_price, 0) > 0 then v_menu.selling_price::numeric
+        else greatest(0, round(coalesce((v_item->>'unitPrice')::numeric, (v_item->>'unit_price')::numeric, 0)))
+      end;
+      v_unit_buy_price := greatest(
+        0,
+        round(
+          coalesce(
+            nullif(v_menu.buy_price, 0),
+            nullif(v_menu.hpp, 0),
+            (v_item->>'buyPrice')::numeric,
+            (v_item->>'buy_price')::numeric,
+            (v_item->>'hpp')::numeric,
+            0
+          )
+        )
+      );
+    else
+      v_prod_id := null;
+      v_prod_name := coalesce(v_prod_name, 'Produk');
+      v_unit := coalesce(nullif(trim(coalesce(v_item->>'unit', '')), ''), 'pcs');
+      v_unit_price := greatest(0, round(coalesce((v_item->>'unitPrice')::numeric, (v_item->>'unit_price')::numeric, 0)));
+      v_unit_buy_price := greatest(
+        0,
+        round(coalesce((v_item->>'buyPrice')::numeric, (v_item->>'buy_price')::numeric, (v_item->>'hpp')::numeric, 0))
+      );
+    end if;
+
+    v_line_subtotal := round(v_unit_price * v_qty);
+    v_subtotal := v_subtotal + v_line_subtotal;
+    v_total_qty := v_total_qty + v_qty;
+
+    if v_description <> '' then
+      v_description := v_description || ', ';
+    end if;
+    v_description := v_description || format('Penjualan %s %s %s', v_qty, v_unit, v_prod_name);
+
+    if v_item_count = 0 then
+      v_first_menu_id := v_prod_id;
+      v_first_product_name := v_prod_name;
+      v_first_unit_price := v_unit_price;
+    end if;
+    v_item_count := v_item_count + 1;
+
+    v_resolved_items := v_resolved_items || jsonb_build_array(jsonb_build_object(
+      'productId', v_prod_id,
+      'productName', v_prod_name,
+      'qty', v_qty,
+      'quantity', v_qty,
+      'unit', v_unit,
+      'unitPrice', v_unit_price,
+      'unit_buy_price', v_unit_buy_price,
+      'buyPrice', v_unit_buy_price,
+      'hpp', v_unit_buy_price,
+      'lineSubtotal', v_line_subtotal,
+      'itemNote', coalesce(v_item_note, ''),
+      'trackStock', case when v_menu.id is not null then coalesce(v_menu.track_stock, true) else false end
+    ));
+  end loop;
+
+  -- Langkah 2: Distribusi diskon proporsional & hitung cost_total serta profit per item + total
+  v_discount_total := least(v_subtotal, greatest(0, v_discount_total));
+  for v_idx in 0 .. (v_item_count - 1) loop
+    v_elem := v_resolved_items -> v_idx;
+    v_line_subtotal := coalesce((v_elem->>'lineSubtotal')::numeric, 0);
+    v_qty := greatest(1, coalesce((v_elem->>'qty')::integer, 1));
+    v_unit_buy_price := greatest(0, coalesce((v_elem->>'unit_buy_price')::numeric, 0));
+
+    if v_discount_total <= 0 or v_subtotal <= 0 then
+      v_line_discount := 0;
+    elsif v_idx = v_item_count - 1 then
+      v_line_discount := greatest(0, v_discount_total - v_allocated_discount);
+    else
+      v_line_discount := round((v_line_subtotal / v_subtotal) * v_discount_total);
+      v_line_discount := least(v_line_discount, v_discount_total - v_allocated_discount);
+    end if;
+    v_allocated_discount := v_allocated_discount + v_line_discount;
+
+    v_line_cost := round(v_unit_buy_price * v_qty);
+    v_line_net := greatest(0, v_line_subtotal - v_line_discount);
+    v_line_profit := v_line_net - v_line_cost;
+
+    v_total_cost := v_total_cost + v_line_cost;
+    v_final_items := v_final_items || jsonb_build_array(
+      v_elem || jsonb_build_object(
+        'itemDiscount', v_line_discount,
+        'discountAmount', v_line_discount,
+        'costTotal', v_line_cost,
+        'cost_total', v_line_cost,
+        'netSales', v_line_net,
+        'net_sales', v_line_net,
+        'profit', v_line_profit
+      )
+    );
+  end loop;
+
+  v_net_sales := greatest(0, v_subtotal - v_discount_total);
+  v_total_amount := v_net_sales + v_tax_total;
+  v_total_profit := v_net_sales - v_total_cost;
+  v_avg_unit_buy_price := case when v_total_qty > 0 then round(v_total_cost / v_total_qty) else 0 end;
+
+  if v_canonical_method = 'Tunai' then
+    v_paid_amount := greatest(v_total_amount, round(coalesce(nullif(p_paid_amount, 0), v_total_amount)));
+    v_change_amount := greatest(0, round(coalesce(nullif(p_change_amount, 0), v_paid_amount - v_total_amount)));
+  else
+    v_paid_amount := v_total_amount;
+    v_change_amount := 0;
+  end if;
+
+  if v_item_count > 1 then
+    v_first_product_name := format('%s (+%s)', v_first_product_name, v_item_count - 1);
+    v_first_unit_price := null;
+  end if;
+
+  -- Langkah 3: Simpan ke public.transactions (update draft atau insert transaksi baru atomik)
+  if nullif(trim(coalesce(p_draft_id, '')), '') is not null then
+    update public.transactions
+    set
+      user_id = coalesce(user_id, v_uid),
+      created_by = coalesce(created_by, v_uid),
+      cashier_id = coalesce(cashier_id, v_uid::text),
+      cashier_name = v_cashier_name,
+      type = 'income',
+      category = 'Penjualan Produk',
+      category_badge_id = 'Penjualan Produk',
+      category_badge_en = 'Product Sales',
+      menu_item_id = case when v_item_count = 1 then v_first_menu_id else null end,
+      product_name = v_first_product_name,
+      qty = v_total_qty,
+      unit_price = v_first_unit_price,
+      unit_buy_price = v_avg_unit_buy_price,
+      cost_total = v_total_cost,
+      profit = v_total_profit,
+      discount_amount = v_discount_total,
+      discount_label = case when v_discount_total > 0 then nullif(trim(coalesce(p_discount_label, '')), '') else null end,
+      subtotal = v_subtotal,
+      subtotal_amount = v_subtotal,
+      tax_rate = v_tax_rate,
+      tax_amount = v_tax_total,
+      total_amount = v_total_amount,
+      amount = v_total_amount,
+      amount_paid = v_paid_amount,
+      change_amount = v_change_amount,
+      channel = v_channel,
+      sales_channel = v_channel,
+      payment_method = v_canonical_method,
+      bank_account = v_bank_account,
+      payment_account_id = case when v_canonical_method = 'Transfer' then nullif(trim(coalesce(p_payment_account_id, '')), '') else null end,
+      payment_reference = case when v_canonical_method <> 'Tunai' then nullif(trim(coalesce(p_payment_reference, '')), '') else null end,
+      payment_ref = case when v_canonical_method <> 'Tunai' then nullif(trim(coalesce(p_payment_reference, '')), '') else null end,
+      reference_code = case when v_canonical_method <> 'Tunai' then nullif(trim(coalesce(p_payment_reference, '')), '') else null end,
+      payment_status = v_payment_status,
+      settlement_status = v_settlement_status,
+      payment_label = v_payment_label,
+      transaction_date = coalesce(p_transaction_date, v_now),
+      description = v_description,
+      receipt_number = coalesce(nullif(trim(coalesce(p_receipt_number, '')), ''), receipt_number),
+      customer_id = p_customer_id,
+      customer_name = v_customer_name,
+      notes = nullif(trim(coalesce(p_notes, '')), ''),
+      menu_items = v_final_items,
+      status = v_status,
+      updated_by = v_cashier_name
+    where id = trim(p_draft_id)
+      and status = 'draft'
+    returning * into v_saved_row;
+  end if;
+
+  if v_saved_row.id is null then
+    insert into public.transactions (
+      id,
+      user_id,
+      created_by,
+      cashier_id,
+      cashier_name,
+      type,
+      category,
+      category_badge_id,
+      category_badge_en,
+      menu_item_id,
+      product_name,
+      qty,
+      unit_price,
+      unit_buy_price,
+      cost_total,
+      profit,
+      discount_amount,
+      discount_label,
+      subtotal,
+      subtotal_amount,
+      tax_rate,
+      tax_amount,
+      total_amount,
+      amount,
+      amount_paid,
+      change_amount,
+      channel,
+      sales_channel,
+      payment_method,
+      bank_account,
+      payment_account_id,
+      payment_reference,
+      payment_ref,
+      reference_code,
+      payment_status,
+      settlement_status,
+      payment_label,
+      transaction_date,
+      description,
+      receipt_number,
+      customer_id,
+      customer_name,
+      notes,
+      menu_items,
+      status,
+      is_demo_seed,
+      is_historical_import,
+      updated_by
+    ) values (
+      'AUTO',
+      v_uid,
+      v_uid,
+      v_uid::text,
+      v_cashier_name,
+      'income',
+      'Penjualan Produk',
+      'Penjualan Produk',
+      'Product Sales',
+      case when v_item_count = 1 then v_first_menu_id else null end,
+      v_first_product_name,
+      v_total_qty,
+      v_first_unit_price,
+      v_avg_unit_buy_price,
+      v_total_cost,
+      v_total_profit,
+      v_discount_total,
+      case when v_discount_total > 0 then nullif(trim(coalesce(p_discount_label, '')), '') else null end,
+      v_subtotal,
+      v_subtotal,
+      v_tax_rate,
+      v_tax_total,
+      v_total_amount,
+      v_total_amount,
+      v_paid_amount,
+      v_change_amount,
+      v_channel,
+      v_channel,
+      v_canonical_method,
+      v_bank_account,
+      case when v_canonical_method = 'Transfer' then nullif(trim(coalesce(p_payment_account_id, '')), '') else null end,
+      case when v_canonical_method <> 'Tunai' then nullif(trim(coalesce(p_payment_reference, '')), '') else null end,
+      case when v_canonical_method <> 'Tunai' then nullif(trim(coalesce(p_payment_reference, '')), '') else null end,
+      case when v_canonical_method <> 'Tunai' then nullif(trim(coalesce(p_payment_reference, '')), '') else null end,
+      v_payment_status,
+      v_settlement_status,
+      v_payment_label,
+      coalesce(p_transaction_date, v_now),
+      v_description,
+      nullif(trim(coalesce(p_receipt_number, '')), ''),
+      p_customer_id,
+      v_customer_name,
+      nullif(trim(coalesce(p_notes, '')), ''),
+      v_final_items,
+      v_status,
+      false,
+      false,
+      v_cashier_name
+    )
+    returning * into v_saved_row;
+  end if;
+
+  v_tx_id := v_saved_row.id;
+  v_doc_code := coalesce(nullif(trim(v_saved_row.invoice_number), ''), nullif(trim(v_saved_row.receipt_number), ''), v_tx_id);
+
+  -- Langkah 4: Catat rincian item ke public.transaction_items & potong stok + catat mutasi stok atomik
+  delete from public.transaction_items where transaction_id = v_tx_id;
+
+  for v_idx in 0 .. (v_item_count - 1) loop
+    v_elem := v_final_items -> v_idx;
+    v_prod_id := nullif(trim(coalesce(v_elem->>'productId', '')), '');
+    v_prod_name := coalesce(nullif(trim(coalesce(v_elem->>'productName', '')), ''), 'Produk');
+    v_qty := greatest(1, coalesce((v_elem->>'qty')::integer, 1));
+    v_unit := coalesce(nullif(trim(coalesce(v_elem->>'unit', '')), ''), 'pcs');
+    v_unit_price := coalesce((v_elem->>'unitPrice')::numeric, 0);
+    v_unit_buy_price := coalesce((v_elem->>'unit_buy_price')::numeric, 0);
+    v_line_subtotal := coalesce((v_elem->>'lineSubtotal')::numeric, 0);
+    v_line_discount := coalesce((v_elem->>'itemDiscount')::numeric, 0);
+    v_item_note := nullif(trim(coalesce(v_elem->>'itemNote', '')), '');
+
+    insert into public.transaction_items (
+      id,
+      transaction_id,
+      menu_item_id,
+      product_name,
+      qty,
+      unit_price,
+      cost_price,
+      line_subtotal,
+      discount_amount,
+      item_note
+    ) values (
+      format('%s-ITM-%s', v_tx_id, v_idx + 1),
+      v_tx_id,
+      v_prod_id,
+      v_prod_name,
+      v_qty,
+      v_unit_price,
+      v_unit_buy_price,
+      v_line_subtotal,
+      v_line_discount,
+      v_item_note
+    );
+
+    if v_prod_id is not null then
+      select greatest(0, coalesce(m.stock, m.stock_qty, 0))
+      into v_stock_before
+      from public.menu_items m
+      where m.id = v_prod_id;
+
+      v_stock_after := greatest(0, coalesce(v_stock_before, 0) - v_qty);
+
+      update public.menu_items
+      set
+        stock = case when coalesce(track_stock, true) then v_stock_after else stock end,
+        stock_qty = case when coalesce(track_stock, true) then v_stock_after else stock_qty end,
+        monthly_sold = greatest(0, coalesce(monthly_sold, 0) + v_qty),
+        updated_by = v_cashier_name,
+        updated_at = v_now
+      where id = v_prod_id;
+
+      v_mov_id := format('STK-PRD-%s-%s', extract(epoch from v_now)::bigint, v_idx + 1);
+      insert into public.stock_movements (
+        id,
+        menu_item_id,
+        item_type,
+        item_id,
+        item_name,
+        type,
+        quantity,
+        change_qty,
+        unit,
+        stock_before,
+        stock_after,
+        reason,
+        reference_id,
+        created_by,
+        created_at
+      ) values (
+        v_mov_id,
+        v_prod_id,
+        'menu',
+        v_prod_id,
+        v_prod_name,
+        'sale_out',
+        v_qty,
+        -v_qty,
+        v_unit,
+        coalesce(v_stock_before, 0),
+        coalesce(v_stock_after, 0),
+        'Penjualan #' || v_doc_code,
+        v_tx_id,
+        v_cashier_name,
+        v_now
+      )
+      on conflict (id) do nothing;
+
+      v_mutations := v_mutations || jsonb_build_array(jsonb_build_object(
+        'productId', v_prod_id,
+        'productName', v_prod_name,
+        'qtySold', v_qty,
+        'stockDeducted', least(coalesce(v_stock_before, 0), v_qty),
+        'beforeStock', coalesce(v_stock_before, 0),
+        'afterStock', coalesce(v_stock_after, 0)
+      ));
+    end if;
+  end loop;
+
+  if jsonb_array_length(v_mutations) > 0 then
+    update public.transactions
+    set inventory_consumed = jsonb_build_object(
+      'consumed', true,
+      'reversed', false,
+      'items', '[]'::jsonb,
+      'productMutations', v_mutations,
+      'consumedAt', v_now
+    )
+    where id = v_tx_id
+    returning * into v_saved_row;
+  end if;
+
+  return jsonb_build_object(
+    'ok', true,
+    'transaction', to_jsonb(v_saved_row),
+    'transactions', jsonb_build_array(to_jsonb(v_saved_row)),
+    'receipt_number', coalesce(v_saved_row.receipt_number, v_doc_code),
+    'invoice_number', coalesce(v_saved_row.invoice_number, v_doc_code),
+    'subtotal', round(v_subtotal)::bigint,
+    'discount_amount', round(v_discount_total)::bigint,
+    'tax_amount', round(v_tax_total)::bigint,
+    'total_amount', round(v_total_amount)::bigint,
+    'total_cost', round(v_total_cost)::bigint,
+    'total_profit', round(v_total_profit)::bigint,
+    'items', v_final_items,
+    'product_mutations', v_mutations
+  );
+end;
+$$;
+
+revoke execute on function public.record_pos_sale(jsonb, text, text, numeric, text, numeric, numeric, numeric, numeric, text, uuid, text, text, text, text, text, text, text, timestamptz, text) from PUBLIC;
+grant execute on function public.record_pos_sale(jsonb, text, text, numeric, text, numeric, numeric, numeric, numeric, text, uuid, text, text, text, text, text, text, text, timestamptz, text) to authenticated;
+
 create or replace view public.monthly_finance_summary
 with (security_invoker = true)
 as
@@ -1411,7 +2546,7 @@ with base as (
     t.periode,
     t.tahun,
     t.bulan,
-    coalesce(nullif(t.total_amount, 0), t.amount, 0)::numeric as rev_amt,
+    greatest(0, coalesce(nullif(t.total_amount, 0), t.amount, 0) - coalesce(t.tax_amount, 0))::numeric as rev_amt,
     case
       when coalesce(t.cost_total, 0) > 0 then t.cost_total::numeric
       when coalesce(t.unit_buy_price, 0) > 0 then (t.unit_buy_price * greatest(coalesce(t.qty, 1), 1))::numeric
@@ -1427,7 +2562,7 @@ with base as (
   ) m on coalesce(t.cost_total, 0) <= 0
   where t.periode is not null
     and t.type = 'income'
-    and t.status = 'completed'
+    and t.status not in ('cancelled', 'draft')
     and coalesce(t.is_demo_seed, false) = false
 )
 select
@@ -1620,9 +2755,9 @@ begin
   v_prev_start_ts := case when v_prev_start is not null then (v_prev_start::timestamp at time zone 'Asia/Jakarta') else null end;
   v_prev_end_ts := case when v_prev_end is not null then ((v_prev_end + 1)::timestamp at time zone 'Asia/Jakarta') else null end;
 
-  -- Agregasi KPI periode terpilih (Pendapatan = penjualan aktif, Pengeluaran = harga beli produk terjual, abaikan Pengeluaran Seller)
+  -- Agregasi KPI periode terpilih (Pendapatan = penjualan aktif bersih, Pengeluaran = harga beli produk terjual)
   select
-    coalesce(sum(coalesce(nullif(t.total_amount, 0), t.amount, 0)), 0),
+    coalesce(sum(greatest(0, coalesce(nullif(t.total_amount, 0), t.amount, 0) - coalesce(t.tax_amount, 0))), 0),
     coalesce(sum(
       case
         when coalesce(t.cost_total, 0) > 0 then t.cost_total
@@ -1651,7 +2786,7 @@ begin
        or (t.menu_item_id is null and nullif(trim(coalesce(t.product_name, '')), '') is not null and lower(trim(mi.name)) = lower(trim(t.product_name)))
     limit 1
   ) m on coalesce(t.cost_total, 0) <= 0
-  where t.status = 'completed'
+  where t.status not in ('cancelled', 'draft')
     and t.type = 'income'
     and coalesce(t.is_demo_seed, false) = false
     and (v_kpi_start_ts is null or t.transaction_date >= v_kpi_start_ts)
@@ -1670,7 +2805,7 @@ begin
   -- Agregasi pembanding periode sebelumnya (jika ada)
   if v_prev_start_ts is not null and v_prev_end_ts is not null then
     select
-      coalesce(sum(coalesce(nullif(t.total_amount, 0), t.amount, 0)), 0),
+      coalesce(sum(greatest(0, coalesce(nullif(t.total_amount, 0), t.amount, 0) - coalesce(t.tax_amount, 0))), 0),
       coalesce(sum(
         case
           when coalesce(t.cost_total, 0) > 0 then t.cost_total
@@ -1693,7 +2828,7 @@ begin
          or (t.menu_item_id is null and nullif(trim(coalesce(t.product_name, '')), '') is not null and lower(trim(mi.name)) = lower(trim(t.product_name)))
       limit 1
     ) m on coalesce(t.cost_total, 0) <= 0
-    where t.status = 'completed'
+    where t.status not in ('cancelled', 'draft')
       and t.type = 'income'
       and coalesce(t.is_demo_seed, false) = false
       and t.transaction_date >= v_prev_start_ts
@@ -1766,7 +2901,7 @@ begin
     agg as (
       select
         to_char((t.transaction_date at time zone 'Asia/Jakarta')::date, 'YYYY-MM') as period_key,
-        coalesce(sum(coalesce(nullif(t.total_amount, 0), t.amount, 0)), 0) as income,
+        coalesce(sum(greatest(0, coalesce(nullif(t.total_amount, 0), t.amount, 0) - coalesce(t.tax_amount, 0))), 0) as income,
         coalesce(sum(
           case
             when coalesce(t.cost_total, 0) > 0 then t.cost_total
@@ -1782,7 +2917,7 @@ begin
            or (t.menu_item_id is null and nullif(trim(coalesce(t.product_name, '')), '') is not null and lower(trim(mi.name)) = lower(trim(t.product_name)))
         limit 1
       ) m on coalesce(t.cost_total, 0) <= 0
-      where t.status = 'completed'
+      where t.status not in ('cancelled', 'draft')
         and t.type = 'income'
         and coalesce(t.is_demo_seed, false) = false
         and t.transaction_date >= v_chart_start_ts
@@ -1830,7 +2965,7 @@ begin
     agg as (
       select
         to_char((t.transaction_date at time zone 'Asia/Jakarta')::date, 'YYYY-MM') as period_key,
-        coalesce(sum(coalesce(nullif(t.total_amount, 0), t.amount, 0)), 0) as income,
+        coalesce(sum(greatest(0, coalesce(nullif(t.total_amount, 0), t.amount, 0) - coalesce(t.tax_amount, 0))), 0) as income,
         coalesce(sum(
           case
             when coalesce(t.cost_total, 0) > 0 then t.cost_total
@@ -1846,7 +2981,7 @@ begin
            or (t.menu_item_id is null and nullif(trim(coalesce(t.product_name, '')), '') is not null and lower(trim(mi.name)) = lower(trim(t.product_name)))
         limit 1
       ) m on coalesce(t.cost_total, 0) <= 0
-      where t.status = 'completed'
+      where t.status not in ('cancelled', 'draft')
         and t.type = 'income'
         and coalesce(t.is_demo_seed, false) = false
         and t.transaction_date >= v_chart_start_ts
@@ -1909,7 +3044,7 @@ begin
     agg as (
       select
         to_char((t.transaction_date at time zone 'Asia/Jakarta')::date, 'YYYY-MM-DD') as period_key,
-        coalesce(sum(coalesce(nullif(t.total_amount, 0), t.amount, 0)), 0) as income,
+        coalesce(sum(greatest(0, coalesce(nullif(t.total_amount, 0), t.amount, 0) - coalesce(t.tax_amount, 0))), 0) as income,
         coalesce(sum(
           case
             when coalesce(t.cost_total, 0) > 0 then t.cost_total
@@ -1925,7 +3060,7 @@ begin
            or (t.menu_item_id is null and nullif(trim(coalesce(t.product_name, '')), '') is not null and lower(trim(mi.name)) = lower(trim(t.product_name)))
         limit 1
       ) m on coalesce(t.cost_total, 0) <= 0
-      where t.status = 'completed'
+      where t.status not in ('cancelled', 'draft')
         and t.type = 'income'
         and coalesce(t.is_demo_seed, false) = false
         and t.transaction_date >= v_chart_start_ts
@@ -2317,7 +3452,7 @@ begin
   v_prev_start_ts := case when v_prev_start is not null then (v_prev_start::timestamp at time zone 'Asia/Jakarta') else null end;
   v_prev_end_ts := case when v_prev_end is not null then ((v_prev_end + 1)::timestamp at time zone 'Asia/Jakarta') else null end;
 
-  -- Agregasi penuh seluruh transaksi penjualan berstatus 'completed' (Pengeluaran = total harga beli produk terjual; abaikan draft, cancelled, dan Pengeluaran Seller)
+  -- Agregasi penuh seluruh transaksi penjualan aktif (bukan cancelled/draft; Pengeluaran = total harga beli produk terjual)
   with scoped_tx as (
     select
       t.status,
@@ -2328,9 +3463,9 @@ begin
       t.channel,
       coalesce(t.discount_amount, 0)::numeric as discount_amt,
       greatest(coalesce(t.qty, 1), 1)::bigint as eff_qty,
-      coalesce(nullif(t.total_amount, 0), t.amount, 0)::numeric as gross_amt,
+      greatest(0, coalesce(nullif(t.total_amount, 0), t.amount, 0) - coalesce(t.tax_amount, 0))::numeric as gross_amt,
       case
-        when t.status = 'completed' and t.type = 'income' then
+        when t.status not in ('cancelled', 'draft') and t.type = 'income' then
           case
             when coalesce(t.cost_total, 0) > 0 then t.cost_total::numeric
             when coalesce(t.unit_buy_price, 0) > 0 then (t.unit_buy_price * greatest(coalesce(t.qty, 1), 1))::numeric
@@ -2351,21 +3486,21 @@ begin
       and (v_end_ts is null or t.transaction_date < v_end_ts)
   )
   select
-    coalesce(sum(case when status = 'completed' and type = 'income' then gross_amt else 0 end), 0),
+    coalesce(sum(case when status not in ('cancelled', 'draft') and type = 'income' then gross_amt else 0 end), 0),
     coalesce(sum(cost_amt), 0),
-    count(*) filter (where status = 'completed' and type = 'income'),
-    count(*) filter (where status = 'completed' and type = 'income' and cost_amt > 0),
-    count(*) filter (where status = 'completed' and type = 'income'),
+    count(*) filter (where status not in ('cancelled', 'draft') and type = 'income'),
+    count(*) filter (where status not in ('cancelled', 'draft') and type = 'income' and cost_amt > 0),
+    count(*) filter (where status not in ('cancelled', 'draft') and type = 'income'),
     count(*) filter (where status = 'cancelled' and type = 'income'),
     coalesce(sum(case when status = 'cancelled' and type = 'income' then gross_amt else 0 end), 0),
-    coalesce(sum(case when status = 'completed' and type = 'income' then discount_amt else 0 end), 0),
-    coalesce(sum(case when status = 'completed' and type = 'income' and lower(trim(coalesce(payment_method, ''))) in ('tunai', 'cash', 'tunai (laci kasir)') then gross_amt else 0 end), 0),
-    coalesce(sum(case when status = 'completed' and type = 'income' and lower(trim(coalesce(payment_method, ''))) in ('tunai', 'cash', 'tunai (laci kasir)') then cost_amt else 0 end), 0),
-    count(*) filter (where status = 'completed' and type = 'income' and lower(trim(coalesce(payment_method, ''))) in ('tunai', 'cash', 'tunai (laci kasir)')),
-    coalesce(sum(case when status = 'completed' and type = 'income' and lower(trim(coalesce(payment_method, ''))) not in ('tunai', 'cash', 'tunai (laci kasir)') then gross_amt else 0 end), 0),
-    coalesce(sum(case when status = 'completed' and type = 'income' and lower(trim(coalesce(payment_method, ''))) not in ('tunai', 'cash', 'tunai (laci kasir)') then cost_amt else 0 end), 0),
-    coalesce(sum(case when status = 'completed' and type = 'income' and (lower(coalesce(bank_account, '')) like '%bca%' or lower(coalesce(payment_account_id, '')) like '%bca%') then gross_amt else 0 end), 0),
-    coalesce(sum(case when status = 'completed' and type = 'income' and (lower(coalesce(bank_account, '')) like '%mandiri%' or lower(coalesce(payment_account_id, '')) like '%mdr%') then gross_amt else 0 end), 0)
+    coalesce(sum(case when status not in ('cancelled', 'draft') and type = 'income' then discount_amt else 0 end), 0),
+    coalesce(sum(case when status not in ('cancelled', 'draft') and type = 'income' and lower(trim(coalesce(payment_method, ''))) in ('tunai', 'cash', 'tunai (laci kasir)') then gross_amt else 0 end), 0),
+    coalesce(sum(case when status not in ('cancelled', 'draft') and type = 'income' and lower(trim(coalesce(payment_method, ''))) in ('tunai', 'cash', 'tunai (laci kasir)') then cost_amt else 0 end), 0),
+    count(*) filter (where status not in ('cancelled', 'draft') and type = 'income' and lower(trim(coalesce(payment_method, ''))) in ('tunai', 'cash', 'tunai (laci kasir)')),
+    coalesce(sum(case when status not in ('cancelled', 'draft') and type = 'income' and lower(trim(coalesce(payment_method, ''))) not in ('tunai', 'cash', 'tunai (laci kasir)') then gross_amt else 0 end), 0),
+    coalesce(sum(case when status not in ('cancelled', 'draft') and type = 'income' and lower(trim(coalesce(payment_method, ''))) not in ('tunai', 'cash', 'tunai (laci kasir)') then cost_amt else 0 end), 0),
+    coalesce(sum(case when status not in ('cancelled', 'draft') and type = 'income' and (lower(coalesce(bank_account, '')) like '%bca%' or lower(coalesce(payment_account_id, '')) like '%bca%') then gross_amt else 0 end), 0),
+    coalesce(sum(case when status not in ('cancelled', 'draft') and type = 'income' and (lower(coalesce(bank_account, '')) like '%mandiri%' or lower(coalesce(payment_account_id, '')) like '%mdr%') then gross_amt else 0 end), 0)
   into
     v_total_income,
     v_total_expense,
@@ -2420,10 +3555,10 @@ begin
   -- Pembanding periode sebelumnya
   if v_prev_start_ts is not null and v_prev_end_ts is not null then
     select
-      coalesce(sum(case when t.type = 'income' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0)
+      coalesce(sum(case when t.type = 'income' then greatest(0, coalesce(nullif(t.total_amount, 0), t.amount, 0) - coalesce(t.tax_amount, 0)) else 0 end), 0)
     into v_prev_income
     from public.transactions t
-    where t.status = 'completed'
+    where t.status not in ('cancelled', 'draft')
       and t.type = 'income'
       and coalesce(t.is_demo_seed, false) = false
       and t.transaction_date >= v_prev_start_ts
@@ -2444,7 +3579,7 @@ begin
   order by cs.updated_at desc
   limit 1;
 
-  -- Pengelompokan 100% dinamis: Penjualan Produk (Pendapatan) & Modal Produk (Harga Beli) tanpa Pengeluaran Seller
+  -- Pengelompokan 100% dinamis: Penjualan Produk (Pendapatan) & Modal Produk (Harga Beli)
   with sales_agg as (
     select
       coalesce(sum(greatest(coalesce(t.qty, 1), 1)), 0)::bigint as total_qty,
@@ -2453,7 +3588,7 @@ begin
         array[]::text[]
       ) as channels
     from public.transactions t
-    where t.status = 'completed'
+    where t.status not in ('cancelled', 'draft')
       and t.type = 'income'
       and coalesce(t.is_demo_seed, false) = false
       and (v_start_ts is null or t.transaction_date >= v_start_ts)
@@ -2629,12 +3764,12 @@ begin
 
   select
     count(*)::bigint,
-    count(*) filter (where t.status = 'completed' and t.type = 'income')::bigint,
+    count(*) filter (where t.status not in ('cancelled', 'draft') and t.type = 'income')::bigint,
     count(*) filter (where t.status = 'cancelled')::bigint,
-    count(*) filter (where t.status = 'completed' and t.type = 'income')::bigint,
+    count(*) filter (where t.status not in ('cancelled', 'draft') and t.type = 'income')::bigint,
     0::bigint,
-    coalesce(sum(case when t.status = 'completed' and t.type = 'income' then coalesce(nullif(t.total_amount, 0), t.amount, 0) else 0 end), 0),
-    coalesce(sum(case when t.status = 'completed' and t.type = 'income' then
+    coalesce(sum(case when t.status not in ('cancelled', 'draft') and t.type = 'income' then greatest(0, coalesce(nullif(t.total_amount, 0), t.amount, 0) - coalesce(t.tax_amount, 0)) else 0 end), 0),
+    coalesce(sum(case when t.status not in ('cancelled', 'draft') and t.type = 'income' then
       case
         when coalesce(t.cost_total, 0) > 0 then t.cost_total
         when coalesce(t.unit_buy_price, 0) > 0 then t.unit_buy_price * greatest(coalesce(t.qty, 1), 1)
@@ -3856,7 +4991,7 @@ begin
 
   select exists (select 1 from public.profiles where role_id = 'owner') into v_has_owner;
 
-  insert into public.profiles (id, full_name, email, role_id, status, is_active, last_login_at)
+  insert into public.profiles (id, full_name, email, role_id, status, is_active, last_login_at, email_confirmed_at)
   select
     u.id,
     coalesce(
@@ -3886,7 +5021,8 @@ begin
     end,
     'active',
     true,
-    u.last_sign_in_at
+    u.last_sign_in_at,
+    u.email_confirmed_at
   from auth.users u
   where not exists (
     select 1
@@ -3905,7 +5041,15 @@ begin
         end,
         status = coalesce(public.profiles.status, excluded.status, 'active'),
         is_active = coalesce(public.profiles.is_active, excluded.is_active, true),
-        last_login_at = coalesce(public.profiles.last_login_at, excluded.last_login_at);
+        last_login_at = coalesce(public.profiles.last_login_at, excluded.last_login_at),
+        email_confirmed_at = coalesce(public.profiles.email_confirmed_at, excluded.email_confirmed_at);
+
+  update public.profiles p
+     set email_confirmed_at = u.email_confirmed_at
+    from auth.users u
+   where p.id = u.id
+     and u.email_confirmed_at is not null
+     and p.email_confirmed_at is distinct from u.email_confirmed_at;
 end;
 $$;
 

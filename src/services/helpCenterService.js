@@ -293,8 +293,8 @@ export async function createSupportTicket(payload = {}, actorName, lang = 'ID') 
       throw new Error(
         formatSupabaseError(
           error,
-          'Gagal mengirim pesan ke Admin via Supabase.',
-          'Failed to send message to Admin via Supabase.',
+          'Gagal mengirim pesan ke admin toko. Silakan coba beberapa saat lagi.',
+          'Failed to send message to the store admin. Please try again.',
           lang,
         ),
       );
@@ -638,8 +638,8 @@ export function runOutletDiagnostics(lang = 'ID') {
       id: 'storage_inventory',
       status: storageInventoryStatus,
       title: isId
-        ? 'Stok Gudang & Database Supabase'
-        : 'Inventory Stock & Supabase DB',
+        ? 'Stok Gudang & Sistem Pembukuan'
+        : 'Inventory Stock & Store Ledger',
       detail: isId
         ? `${inventoryItems.length} bahan terpantau (${emptyStockCount} habis, ${lowStockCount} menipis), status sinkronisasi ${dbState.hydrated ? 'Terhubung' : 'Siaga'}.`
         : `${inventoryItems.length} materials tracked (${emptyStockCount} empty, ${lowStockCount} low), DB sync ${dbState.hydrated ? 'Connected' : 'Standby'}.`,
@@ -672,7 +672,7 @@ export function runOutletDiagnostics(lang = 'ID') {
       darkMode: Boolean(settings.system.darkMode),
       moduleCount: 36,
       storageKb: 0,
-      storageMode: isId ? 'PostgreSQL via Supabase' : 'PostgreSQL via Supabase',
+      storageMode: isId ? 'Penyimpanan Cloud Toko' : 'Cloud Store Storage',
     },
   };
 }

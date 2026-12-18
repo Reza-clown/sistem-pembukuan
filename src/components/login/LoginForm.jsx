@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Eye, EyeOff, Mail } from 'lucide-react';
 import TopRightControls from '../common/TopRightControls';
+import { translateErrorMessage } from '../../lib/supabaseClient';
 import {
   EMAIL_PATTERN,
   prefersReducedMotion,
@@ -58,6 +59,7 @@ export default function LoginForm({
   darkMode,
   setDarkMode,
   onAuthenticate,
+  onResendVerification,
   onAuthSuccess,
   externalAuthError = '',
   sessionNotice = '',
@@ -72,6 +74,9 @@ export default function LoginForm({
   const [emailError, setEmailError] = useState('');
   const [passwordError, setPasswordError] = useState('');
   const [authError, setAuthError] = useState('');
+  const [softNotice, setSoftNotice] = useState('');
+  const [canResendVerification, setCanResendVerification] = useState(false);
+  const [resendState, setResendState] = useState({ status: 'idle', message: '' });
   const [dismissedExternalError, setDismissedExternalError] = useState('');
   const [submitState, setSubmitState] = useState('idle'); // 'idle' | 'loading' | 'done'
 
@@ -99,6 +104,11 @@ export default function LoginForm({
     setEmail(event.target.value);
     if (emailError) setEmailError('');
     if (authError) setAuthError('');
+    if (softNotice) {
+      setSoftNotice('');
+      setCanResendVerification(false);
+      setResendState({ status: 'idle', message: '' });
+    }
     if (externalAuthError) setDismissedExternalError(externalAuthError);
   };
 
@@ -106,7 +116,32 @@ export default function LoginForm({
     setPassword(event.target.value);
     if (passwordError) setPasswordError('');
     if (authError) setAuthError('');
+    if (softNotice) {
+      setSoftNotice('');
+      setCanResendVerification(false);
+      setResendState({ status: 'idle', message: '' });
+    }
     if (externalAuthError) setDismissedExternalError(externalAuthError);
+  };
+
+  const handleResendEmail = async () => {
+    if (!onResendVerification || resendState.status === 'loading') return;
+    const cleanEmail = email.trim().toLowerCase();
+    setResendState({ status: 'loading', message: '' });
+    const res = await onResendVerification(cleanEmail);
+    if (res?.ok) {
+      setResendState({
+        status: 'sent',
+        message: isEn ? res.messageEn : res.messageId,
+      });
+    } else {
+      setResendState({
+        status: 'error',
+        message: isEn
+          ? res?.messageEn || 'Unable to resend verification email right now.'
+          : res?.messageId || 'Email verifikasi belum dapat dikirim saat ini.',
+      });
+    }
   };
 
   const handleSubmit = async (event) => {
@@ -142,6 +177,9 @@ export default function LoginForm({
     }
 
     setAuthError('');
+    setSoftNotice('');
+    setCanResendVerification(false);
+    setResendState({ status: 'idle', message: '' });
     setSubmitState('loading');
 
     try {
@@ -153,6 +191,9 @@ export default function LoginForm({
           setPasswordError(message || t.passwordError);
           triggerFieldShake(passwordWrapRef);
           passwordInputRef.current?.focus();
+        } else if (result?.isSoftNotice) {
+          setSoftNotice(message || '');
+          setCanResendVerification(Boolean(result?.canResendVerification));
         } else {
           setAuthError(message || t.emailError);
           triggerFieldShake(emailWrapRef);
@@ -195,9 +236,32 @@ export default function LoginForm({
         <h1 className="login-title login-stagger login-stagger-1">{t.title}</h1>
         <p className="login-sub login-stagger login-stagger-2">{t.subtitle}</p>
 
-        {sessionNotice && !displayedAuthError && (
+        {(softNotice || sessionNotice) && !displayedAuthError && (
           <div className="login-info-banner" role="status" aria-live="polite">
-            {sessionNotice}
+            <p className="m-0">{softNotice || sessionNotice}</p>
+            {canResendVerification && onResendVerification && (
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <button
+                  type="button"
+                  disabled={resendState.status === 'loading'}
+                  onClick={handleResendEmail}
+                  className="cursor-pointer bg-transparent p-0 text-xs font-bold underline underline-offset-2 transition-opacity hover:opacity-80 disabled:opacity-60"
+                >
+                  {resendState.status === 'loading'
+                    ? isEn
+                      ? 'Sending verification email...'
+                      : 'Mengirim email verifikasi...'
+                    : isEn
+                      ? 'Resend verification email'
+                      : 'Kirim ulang email verifikasi'}
+                </button>
+                {resendState.message && (
+                  <span className="block w-full text-[11.5px] font-medium opacity-95">
+                    {resendState.message}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -221,7 +285,7 @@ export default function LoginForm({
               id="login-email"
               type="email"
               name="email"
-              autoComplete="email"
+              autoComplete="username"
               required
               value={email}
               onChange={handleEmailChange}
@@ -263,6 +327,7 @@ export default function LoginForm({
               value={password}
               onChange={handlePasswordChange}
               placeholder={t.passwordPlaceholder}
+              className="pr-11"
               aria-invalid={Boolean(passwordError)}
               aria-describedby={
                 passwordError ? 'login-password-error' : undefined
@@ -270,8 +335,11 @@ export default function LoginForm({
             />
             <button
               type="button"
-              className={`login-eye-btn${showPassword ? ' is-visible' : ''}`}
-              onClick={() => setShowPassword((prev) => !prev)}
+              className={`login-eye-btn${showPassword ? ' is-visible' : ''} relative z-10 shrink-0`}
+              onClick={(event) => {
+                event.preventDefault();
+                setShowPassword((prev) => !prev);
+              }}
               aria-pressed={showPassword}
               aria-label={showPassword ? t.hidePassword : t.showPassword}
             >

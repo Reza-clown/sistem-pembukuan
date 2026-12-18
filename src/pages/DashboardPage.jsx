@@ -451,7 +451,12 @@ export default function DashboardPage({
   );
 
   useEffect(() => {
+    const authUserId = userIdentity?.authUserId || session?.authUserId;
+    if (!authUserId) return undefined;
+
+    let active = true;
     const syncCatalogMedia = (event) => {
+      if (!active) return;
       const nextCatalog = Array.isArray(event?.detail)
         ? event.detail
         : getProducts();
@@ -459,9 +464,11 @@ export default function DashboardPage({
       setTransactions(buildSyncedDashboardTransactions(nextCatalog));
     };
     const syncSettings = (event) => {
+      if (!active) return;
       setLiveSettings(event?.detail || getOutletSettings());
     };
     const syncWorkspace = (event) => {
+      if (!active || !dbState.activeUserId) return;
       const scope = event?.detail?.scope;
       const nextCatalog = getProducts();
       const latestTopMenus = getDashboardSnapshot({
@@ -487,7 +494,6 @@ export default function DashboardPage({
     window.addEventListener(OUTLET_SETTINGS_UPDATED_EVENT, syncSettings);
     window.addEventListener(DATA_SYNC_EVENT, syncWorkspace);
 
-    let active = true;
     void fetchOutletSettings()
       .then((fresh) => {
         if (active && fresh) {
@@ -504,7 +510,7 @@ export default function DashboardPage({
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       if (realtimeDebounceRef.current) clearTimeout(realtimeDebounceRef.current);
     };
-  }, [scheduleRealtimeAnalyticsRefresh]);
+  }, [userIdentity?.authUserId, session?.authUserId, scheduleRealtimeAnalyticsRefresh]);
 
   // Debounced Supabase Realtime listener on transactions table
   useEffect(() => {

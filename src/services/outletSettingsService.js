@@ -284,6 +284,11 @@ export async function fetchOutletSettings({ force = false } = {}) {
   }
 
   const client = requireSupabaseClient();
+  const { data: sessionData } = await client.auth.getSession();
+  if (!sessionData?.session?.user) {
+    return getOutletSettings();
+  }
+
   const settingsRes = await client
     .from('store_settings')
     .select('*')
@@ -306,7 +311,11 @@ export async function fetchOutletSettings({ force = false } = {}) {
       mergeWithDefaults(mapStoreSettingsFromDb(settingsRes.data)),
     );
     dbState.storeSettings = mapped;
-    dispatchSettingsUpdated(mapped);
+    if (dbState.activeUserId) {
+      dispatchSettingsUpdated(mapped);
+    } else {
+      writeCachedOutletSettings(mapped);
+    }
   }
   return getOutletSettings();
 }

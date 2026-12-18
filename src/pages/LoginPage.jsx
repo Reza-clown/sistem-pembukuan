@@ -9,14 +9,14 @@ import { getDefaultLandingRoute } from '../constants/permissions';
 export default function LoginPage({ lang, setLang, darkMode, setDarkMode }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { signIn, permissions, authError } = useAuth();
+  const { signIn, resendVerificationEmail, permissions, authError } = useAuth();
 
   const sessionExpiredNotice = useMemo(() => {
     const reason = new URLSearchParams(location.search).get('reason');
     if (reason !== 'session_expired') return '';
     return lang === 'EN'
-      ? 'Your login session has expired. Please sign in again to continue.'
-      : 'Sesi login Anda telah berakhir. Silakan masuk kembali untuk melanjutkan.';
+      ? 'Your session has expired. Please sign in again to continue.'
+      : 'Sesi Anda telah berakhir. Silakan masuk kembali untuk melanjutkan.';
   }, [location.search, lang]);
 
   const handleAuthenticate = useCallback(
@@ -45,6 +45,7 @@ export default function LoginPage({ lang, setLang, darkMode, setDarkMode }) {
         darkMode={darkMode}
         setDarkMode={setDarkMode}
         onAuthenticate={handleAuthenticate}
+        onResendVerification={resendVerificationEmail}
         onAuthSuccess={handleAuthSuccess}
         externalAuthError={authError}
         sessionNotice={sessionExpiredNotice}

@@ -219,11 +219,15 @@ export function buildReceiptModel({
       ? Math.max(0, Math.round(Number(receiptData.changeAmount) || 0))
       : Math.max(0, amountPaidVal - finalAmt);
 
+  const candidateLines = Array.isArray(receiptData.menuItems)
+    ? receiptData.menuItems
+    : Array.isArray(receiptData.items)
+      ? receiptData.items
+      : [];
+
   const rawLines =
-    !isExpense &&
-    Array.isArray(receiptData.menuItems) &&
-    receiptData.menuItems.length > 0
-      ? receiptData.menuItems
+    !isExpense && candidateLines.length > 0
+      ? candidateLines
       : !isExpense && receiptData.productName && Number(receiptData.qty) > 0
         ? [
             {

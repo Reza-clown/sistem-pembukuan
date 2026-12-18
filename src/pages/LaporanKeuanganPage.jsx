@@ -827,8 +827,8 @@ export default function LaporanKeuanganPage({
     privacy: {
       title: copy.footerPrivacy,
       body: isId
-        ? 'Seluruh angka laporan dihitung langsung dari database Supabase toko dengan mengecualikan transaksi yang dibatalkan (Void).'
-        : 'All figures are calculated directly from the store Supabase database excluding voided transactions.',
+        ? 'Seluruh angka laporan dihitung langsung dari catatan transaksi toko dengan mengecualikan transaksi yang dibatalkan (Void).'
+        : 'All figures are calculated directly from store transaction records excluding voided transactions.',
     },
   };
 

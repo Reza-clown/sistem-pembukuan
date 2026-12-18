@@ -139,8 +139,8 @@ function formatStorageUploadError(error, lang = 'ID') {
 
   if (lower.includes('bucket not found') || lower.includes('not found')) {
     return isId
-      ? `Bucket Storage "${PRODUCT_IMAGES_BUCKET}" belum tersedia di Supabase. Jalankan skrip SQL migrasi terlebih dahulu. (${rawMsg})`
-      : `Storage bucket "${PRODUCT_IMAGES_BUCKET}" is not ready in Supabase. Run the SQL migration first. (${rawMsg})`;
+      ? 'Folder penyimpanan foto produk belum siap. Silakan hubungi admin toko.'
+      : 'Product image storage folder is not ready yet. Please contact the store admin.';
   }
   if (
     lower.includes('row-level security') ||
@@ -150,15 +150,17 @@ function formatStorageUploadError(error, lang = 'ID') {
     error?.status === 403
   ) {
     return isId
-      ? `Akses unggah foto ditolak oleh policy Supabase Storage (khusus role Owner). (${rawMsg})`
-      : `Photo upload denied by Supabase Storage policy (Owner role only). (${rawMsg})`;
+      ? 'Unggah foto hanya dapat dilakukan oleh pemilik toko.'
+      : 'Only the store owner can upload photos.';
   }
   if (lower.includes('payload too large') || lower.includes('exceeded')) {
     return isId
-      ? `Ukuran gambar setelah kompresi masih melebihi batas bucket (2 MB). (${rawMsg})`
-      : `Compressed image still exceeds the 2 MB bucket limit. (${rawMsg})`;
+      ? 'Ukuran gambar masih terlalu besar (maksimal 2 MB). Pilih gambar yang lebih ringan.'
+      : 'Compressed image is still too large (max 2 MB). Please choose a smaller image.';
   }
-  return rawMsg || (isId ? 'Gagal mengunggah foto ke Supabase Storage.' : 'Failed to upload photo to Supabase Storage.');
+  return isId
+    ? 'Gagal mengunggah foto. Silakan coba beberapa saat lagi.'
+    : 'Failed to upload photo. Please try again in a moment.';
 }
 
 export async function uploadProductImage(file, { menuId, lang = 'ID' } = {}) {
@@ -191,8 +193,8 @@ export async function uploadProductImage(file, { menuId, lang = 'ID' } = {}) {
   if (!publicUrl) {
     throw new Error(
       lang === 'ID'
-        ? 'Foto terunggah, tetapi URL publik Supabase Storage tidak ditemukan.'
-        : 'Photo uploaded, but Supabase Storage public URL could not be resolved.',
+        ? 'Foto berhasil diunggah, tetapi tautan gambar belum tersedia. Coba unggah ulang.'
+        : 'Photo uploaded, but image link could not be resolved. Please try again.',
     );
   }
 

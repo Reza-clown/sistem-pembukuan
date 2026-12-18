@@ -74,8 +74,8 @@ export default function ForgotPasswordPage({
       setSubmitState('idle');
       setEmailError(
         isId
-          ? 'Tidak dapat terhubung ke layanan autentikasi Supabase.'
-          : 'Unable to reach Supabase authentication service.',
+          ? 'Koneksi sedang bermasalah. Pastikan internet aktif lalu coba lagi.'
+          : 'Connection issue. Please make sure your internet is active and try again.',
       );
       triggerFieldShake(emailWrapRef);
     }

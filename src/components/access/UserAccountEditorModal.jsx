@@ -924,15 +924,15 @@ export default function UserAccountEditorModal({
                   <strong className="text-[var(--app-text-primary)]">
                     {user.hasAuthAccount
                       ? isId
-                        ? 'Aktif di Supabase Auth'
-                        : 'Active in Supabase Auth'
+                        ? 'Login Email Aktif'
+                        : 'Email Login Active'
                       : passwordPolicy.passwordConfigured
                         ? isId
                           ? 'Terkonfigurasi'
                           : 'Configured'
                         : isId
-                          ? 'Belum tertaut Auth'
-                          : 'Not linked to Auth'}
+                          ? 'Belum tertaut email'
+                          : 'Not linked yet'}
                   </strong>
                 </span>
                 {passwordPolicy.updatedAt && (
@@ -1179,8 +1179,8 @@ export default function UserAccountEditorModal({
                     </p>
                     <p className="mt-0.5 text-[11px] opacity-90">
                       {isId
-                        ? `Gunakan email pemulihan resmi Supabase Auth ke ${passwordResetFallback.email} tanpa Edge Function.`
-                        : `Send an official Supabase Auth recovery email to ${passwordResetFallback.email}.`}
+                        ? `Kirim tautan pemulihan kata sandi langsung ke email ${passwordResetFallback.email}.`
+                        : `Send a password recovery link directly to ${passwordResetFallback.email}.`}
                     </p>
                   </div>
                   <button

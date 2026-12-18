@@ -115,8 +115,8 @@ function getFriendlyCustomerWriteError(error, lang = 'ID') {
   }
   return formatSupabaseError(
     error,
-    'Gagal menyimpan data pelanggan ke database Supabase.',
-    'Failed to save customer record to Supabase database.',
+    'Gagal menyimpan data pelanggan. Silakan coba beberapa saat lagi.',
+    'Failed to save customer record. Please try again in a moment.',
   );
 }
 
@@ -198,8 +198,8 @@ export async function fetchCustomers({ force = false } = {}) {
     throw new Error(
       formatSupabaseError(
         error,
-        'Gagal memuat daftar pelanggan dari Supabase.',
-        'Failed to load customer list from Supabase.',
+        'Gagal memuat daftar pelanggan. Silakan coba beberapa saat lagi.',
+        'Failed to load customer list. Please try again in a moment.',
       ),
     );
   }

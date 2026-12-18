@@ -20,6 +20,7 @@ export const AuthContext = createContext({
   login: () => null,
   logout: async () => {},
   resetPassword: async () => ({ ok: false }),
+  resendVerificationEmail: async () => ({ ok: false }),
   refreshSessionAndWorkspace: async () => {},
 });
 

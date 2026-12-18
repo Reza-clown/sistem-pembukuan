@@ -98,6 +98,14 @@ export function getAccessControlUsers() {
         PERMISSION_ROLES.find((r) => r.id === permissionRole) || PERMISSION_ROLES[1];
       const isInactive =
         profile.status === 'inactive' || profile.is_active === false;
+      const emailConfirmedAt = profile.email_confirmed_at || null;
+      const verificationKnown =
+        Object.prototype.hasOwnProperty.call(profile, 'email_confirmed_at') ||
+        profile._verificationChecked === true;
+      const isEmailVerified = verificationKnown
+        ? Boolean(emailConfirmedAt)
+        : true;
+      const isPendingActivation = !isEmailVerified || isInactive;
       const customPermissions =
         profile.custom_permissions &&
         typeof profile.custom_permissions === 'object' &&
@@ -117,6 +125,9 @@ export function getAccessControlUsers() {
         permissionRole,
         position: roleMeta.labelId,
         status: isInactive ? 'inactive' : 'active',
+        emailConfirmedAt,
+        isEmailVerified,
+        isPendingActivation,
         hasAuthAccount: true,
         lastLoginAt: profile.last_login_at || null,
         customPermissions,
@@ -414,44 +425,101 @@ export async function createSystemUserAccount(
   const cleanEmail = String(payload.email).trim().toLowerCase();
   const cleanName = String(payload.name).trim();
   const status = payload.status === 'inactive' ? 'inactive' : 'active';
+  const customCapabilities =
+    payload.capabilities && typeof payload.capabilities === 'object'
+      ? payload.capabilities
+      : {};
 
-  const { data: fnData, error: fnError } = await client.functions.invoke(
-    'admin-manage-users',
-    {
-      body: {
-        action: 'create_user',
-        email: cleanEmail,
-        password: payload.newPassword,
-        fullName: cleanName,
-        roleId: permRole,
-        status,
-        customPermissions:
-          payload.capabilities && typeof payload.capabilities === 'object'
-            ? payload.capabilities
-            : {},
+  let authUid = null;
+  let serverProfile = null;
+
+  const { data: rpcData, error: rpcError } = await client.rpc('owner_create_user', {
+    p_email: cleanEmail,
+    p_password: payload.newPassword,
+    p_full_name: cleanName,
+    p_role_id: permRole,
+    p_status: status,
+    p_custom_permissions: customCapabilities,
+  });
+
+  const isRpcMissing =
+    rpcError &&
+    (rpcError.code === '42883' ||
+      rpcError.code === 'PGRST202' ||
+      /could not find the function|does not exist/i.test(String(rpcError.message || '')));
+
+  if (!rpcError && rpcData?.user_id) {
+    authUid = rpcData.user_id;
+    const confirmedAt = rpcData.email_confirmed_at || getCurrentIsoNowWib();
+    serverProfile = {
+      id: authUid,
+      full_name: rpcData.full_name || cleanName,
+      email: rpcData.email || cleanEmail,
+      role_id: rpcData.role_id || permRole,
+      status: rpcData.status || status,
+      is_active: rpcData.is_active ?? status !== 'inactive',
+      custom_permissions: customCapabilities,
+      email_confirmed_at: confirmedAt,
+      _verificationChecked: true,
+      created_at: getCurrentIsoNowWib(),
+      updated_at: getCurrentIsoNowWib(),
+    };
+  } else if (isRpcMissing) {
+    const { data: fnData, error: fnError } = await client.functions.invoke(
+      'admin-manage-users',
+      {
+        body: {
+          action: 'create_user',
+          email: cleanEmail,
+          password: payload.newPassword,
+          fullName: cleanName,
+          roleId: permRole,
+          status,
+          customPermissions: customCapabilities,
+        },
       },
-    },
-  );
-
-  if (fnError || !fnData?.ok || !fnData?.user?.id) {
-    const rawMsg =
-      fnData?.error ||
-      fnError?.message ||
-      'Gagal membuat user melalui Edge Function admin-manage-users.';
-    const isDeployMissing =
-      /failed to send|not found|404|fetch|relay|edge function/i.test(String(rawMsg));
-    const err = new Error(
-      isDeployMissing
-        ? lang === 'EN'
-          ? 'Edge Function "admin-manage-users" is not deployed yet. Deploy the function to add confirmed users directly, or ask the user to register via /register.'
-          : 'Edge Function "admin-manage-users" belum di-deploy ke Supabase. Deploy Edge Function terlebih dahulu untuk membuat akun langsung oleh Owner, atau arahkan pengguna mendaftar via halaman /register.'
-        : rawMsg,
     );
-    err.isEdgeFunctionMissing = isDeployMissing;
-    throw err;
+
+    if (fnError || !fnData?.ok || !fnData?.user?.id) {
+      const rawMsg =
+        fnData?.error ||
+        fnError?.message ||
+        'Layanan pembuatan akun langsung oleh pemilik toko sedang tidak tersedia.';
+      const isDeployMissing =
+        /failed to send|not found|404|fetch|relay|edge function/i.test(String(rawMsg));
+      const err = new Error(
+        isDeployMissing
+          ? lang === 'EN'
+            ? 'Direct account creation by the owner is not active yet. Please ask the staff member to sign up from the registration page.'
+            : 'Fitur buat akun langsung oleh pemilik toko belum aktif. Silakan arahkan anggota tim untuk mendaftar melalui halaman Daftar Akun.'
+          : lang === 'EN'
+            ? 'Unable to create the new account right now. Please try again later.'
+            : 'Akun baru belum dapat dibuat saat ini. Silakan coba beberapa saat lagi.',
+      );
+      err.isEdgeFunctionMissing = isDeployMissing;
+      throw err;
+    }
+
+    authUid = fnData.user.id;
+    serverProfile = fnData.profile || null;
+  } else if (rpcError) {
+    throw new Error(
+      formatSupabaseError(
+        rpcError,
+        'Akun baru belum dapat dibuat saat ini. Silakan coba beberapa saat lagi.',
+        'Unable to create the new account right now. Please try again later.',
+      ),
+    );
   }
 
-  const authUid = fnData.user.id;
+  if (!authUid) {
+    throw new Error(
+      lang === 'EN'
+        ? 'Unable to create the new account right now. Please try again later.'
+        : 'Akun baru belum dapat dibuat saat ini. Silakan coba beberapa saat lagi.',
+    );
+  }
+
   const fallbackProfile = {
     id: authUid,
     full_name: cleanName,
@@ -459,15 +527,14 @@ export async function createSystemUserAccount(
     role_id: permRole,
     status,
     is_active: status !== 'inactive',
-    custom_permissions:
-      payload.capabilities && typeof payload.capabilities === 'object'
-        ? payload.capabilities
-        : {},
+    custom_permissions: customCapabilities,
+    email_confirmed_at: getCurrentIsoNowWib(),
+    _verificationChecked: true,
     created_at: getCurrentIsoNowWib(),
     updated_at: getCurrentIsoNowWib(),
   };
 
-  const nextProfile = fnData.profile || fallbackProfile;
+  const nextProfile = serverProfile || fallbackProfile;
   dbState.profiles = [
     nextProfile,
     ...(Array.isArray(dbState.profiles) ? dbState.profiles : []).filter(
@@ -476,6 +543,17 @@ export async function createSystemUserAccount(
   ];
 
   emitDataSync('permissions');
+
+  await recordAccessAuditLog({
+    actorName,
+    targetUserId: authUid,
+    entityId: authUid,
+    targetLabel: `${cleanName} (${cleanEmail})`,
+    category: 'user',
+    action: 'created',
+    summaryId: `Akun ${cleanName} (${cleanEmail}) dibuat oleh ${actorName} dengan peran ${permRole === 'owner' ? 'Owner' : 'Kasir'}.`,
+    summaryEn: `Account ${cleanName} (${cleanEmail}) created by ${actorName} with role ${permRole}.`,
+  }).catch(() => {});
 
   return {
     user: {
@@ -593,6 +671,100 @@ export async function updateUserBasicInfo(
     },
     profile: profData,
     endpoint: PERMISSION_API_ENDPOINTS.UPDATE_USER,
+  };
+}
+
+export async function approveUserAccountByOwner(
+  userId,
+  actorName = getActiveActorName(),
+  lang = 'ID',
+) {
+  const client = requireSupabaseClient();
+  const target = getAccessControlUsers().find(
+    (u) => u.id === userId || u.profileId === userId || u.authUserId === userId,
+  );
+  const realProfileId = target?.profileId || target?.id || userId;
+  if (!realProfileId) {
+    throw new Error(
+      lang === 'EN'
+        ? 'Target user account was not found.'
+        : 'Akun pengguna tidak ditemukan.',
+    );
+  }
+
+  let { data, error } = await client.rpc('owner_activate_user', {
+    p_user_id: realProfileId,
+  });
+
+  if (
+    error &&
+    (error.code === '42883' ||
+      error.code === 'PGRST202' ||
+      /could not find the function|does not exist/i.test(String(error.message || '')))
+  ) {
+    const legacyRes = await client.rpc('approve_user_by_owner', {
+      p_user_id: realProfileId,
+    });
+    data = legacyRes.data;
+    error = legacyRes.error;
+  }
+
+  if (error) {
+    throw new Error(
+      formatSupabaseError(
+        error,
+        'Gagal mengaktifkan akun pengguna.',
+        'Failed to activate user account.',
+      ),
+    );
+  }
+
+  const confirmedAt = data?.email_confirmed_at || new Date().toISOString();
+  dbState.profiles = (Array.isArray(dbState.profiles) ? dbState.profiles : []).map(
+    (p) =>
+      p.id === realProfileId
+        ? {
+            ...p,
+            status: 'active',
+            is_active: true,
+            email_confirmed_at: p.email_confirmed_at || confirmedAt,
+            _verificationChecked: true,
+            updated_at: new Date().toISOString(),
+          }
+        : p,
+  );
+
+  if (dbState.activeUserId && realProfileId === dbState.activeUserId && dbState.profile) {
+    dbState.profile = {
+      ...dbState.profile,
+      status: 'active',
+      is_active: true,
+      email_confirmed_at: dbState.profile.email_confirmed_at || confirmedAt,
+    };
+  }
+
+  emitDataSync('permissions');
+
+  const label = target
+    ? `${target.name}${target.email ? ` (${target.email})` : ''}`
+    : String(realProfileId);
+
+  await recordAccessAuditLog({
+    actorName,
+    targetUserId: realProfileId,
+    entityId: realProfileId,
+    targetLabel: label,
+    category: 'status',
+    action: 'account_activated_by_owner',
+    summaryId: `Akun ${label} diaktifkan dan diverifikasi oleh Owner.`,
+    summaryEn: `Account ${label} verified and activated by Owner.`,
+  }).catch(() => {});
+
+  return {
+    ok: true,
+    userId: realProfileId,
+    emailConfirmedAt: confirmedAt,
+    data,
   };
 }
 
@@ -821,8 +993,8 @@ export async function updateUserPassword({
       throw new Error(
         formatSupabaseError(
           authErr,
-          'Gagal memperbarui kata sandi akun di Supabase Auth.',
-          'Failed to update password in Supabase Auth.',
+          'Gagal memperbarui kata sandi akun.',
+          'Failed to update account password.',
         ),
       );
     }
@@ -830,45 +1002,88 @@ export async function updateUserPassword({
     if (!targetAuthUserId) {
       const noAuthErr = new Error(
         lang === 'EN'
-          ? 'This user does not have a linked Supabase Auth account yet.'
-          : 'Akun ini belum terhubung ke Supabase Auth.',
+          ? 'This user does not have a linked email login account yet.'
+          : 'Akun ini belum tertaut ke login email.',
       );
       noAuthErr.canFallbackResetEmail = Boolean(resolvedEmail);
       noAuthErr.targetEmail = resolvedEmail;
       throw noAuthErr;
     }
 
-    const { data: fnData, error: fnError } = await client.functions.invoke(
-      'admin-manage-users',
+    const { data: rpcData, error: rpcError } = await client.rpc(
+      'owner_reset_user_password',
       {
-        body: {
-          action: 'update_password',
-          targetUserId: targetAuthUserId,
-          email: resolvedEmail,
-          targetName: staffName || targetUser?.name,
-          newPassword,
-          mustChangeOnNextLogin: Boolean(mustChangeOnNextLogin),
-        },
+        p_user_id: targetAuthUserId,
+        p_new_password: newPassword,
       },
     );
 
-    if (fnError || !fnData?.ok) {
-      const serverMsg =
-        fnData?.error ||
-        fnError?.message ||
-        'Edge Function admin-manage-users tidak merespons atau belum di-deploy.';
-      const isDeployMissing =
-        /failed to send|not found|404|fetch|relay|edge function/i.test(String(serverMsg));
-      const friendlyMsg = isDeployMissing
-        ? lang === 'EN'
-          ? 'Supabase Edge Function "admin-manage-users" is not deployed yet, so admin password replacement cannot execute directly. Deploy the Edge Function or send a password reset email below.'
-          : 'Edge Function "admin-manage-users" belum di-deploy ke Supabase, sehingga ubah password user lain langsung belum aktif. Deploy Edge Function atau kirim link reset password ke email user.'
-        : serverMsg;
-      const err = new Error(friendlyMsg);
+    const isRpcMissing =
+      rpcError &&
+      (rpcError.code === '42883' ||
+        rpcError.code === 'PGRST202' ||
+        /could not find the function|does not exist/i.test(String(rpcError.message || '')));
+
+    if (isRpcMissing) {
+      const { data: fnData, error: fnError } = await client.functions.invoke(
+        'admin-manage-users',
+        {
+          body: {
+            action: 'update_password',
+            targetUserId: targetAuthUserId,
+            email: resolvedEmail,
+            targetName: staffName || targetUser?.name,
+            newPassword,
+            mustChangeOnNextLogin: Boolean(mustChangeOnNextLogin),
+          },
+        },
+      );
+
+      if (fnError || !fnData?.ok) {
+        const serverMsg =
+          fnData?.error ||
+          fnError?.message ||
+          'Layanan ubah kata sandi langsung belum aktif.';
+        const isDeployMissing =
+          /failed to send|not found|404|fetch|relay|edge function/i.test(String(serverMsg));
+        const friendlyMsg = isDeployMissing
+          ? lang === 'EN'
+            ? 'Direct password change for other accounts is not active yet. Please send a password reset email below.'
+            : 'Fitur ubah kata sandi akun lain secara langsung belum aktif. Silakan kirim tautan atur ulang kata sandi ke email pengguna di bawah ini.'
+          : lang === 'EN'
+            ? 'Unable to update password right now. Please send a reset email instead.'
+            : 'Kata sandi belum dapat diperbarui saat ini. Gunakan opsi kirim tautan atur ulang kata sandi di bawah.';
+        const err = new Error(friendlyMsg);
+        err.canFallbackResetEmail = Boolean(resolvedEmail);
+        err.targetEmail = resolvedEmail;
+        err.isEdgeFunctionMissing = isDeployMissing;
+        throw err;
+      }
+    } else if (rpcError) {
+      const formatted = formatSupabaseError(
+        rpcError,
+        'Gagal memperbarui kata sandi pengguna.',
+        'Failed to update user password.',
+      );
+      const err = new Error(formatted);
       err.canFallbackResetEmail = Boolean(resolvedEmail);
       err.targetEmail = resolvedEmail;
-      err.isEdgeFunctionMissing = isDeployMissing;
       throw err;
+    } else {
+      const confirmedAt = rpcData?.email_confirmed_at || new Date().toISOString();
+      dbState.profiles = (Array.isArray(dbState.profiles) ? dbState.profiles : []).map(
+        (p) =>
+          p.id === targetAuthUserId
+            ? {
+                ...p,
+                status: 'active',
+                is_active: true,
+                email_confirmed_at: p.email_confirmed_at || confirmedAt,
+                _verificationChecked: true,
+                updated_at: new Date().toISOString(),
+              }
+            : p,
+      );
     }
   }
 
@@ -885,11 +1100,11 @@ export async function updateUserPassword({
     actorName: actor,
     targetLabel: `${staffName} (${resolvedEmail || targetAuthUserId})`,
     summaryId: isSelf
-      ? `Password akun ${staffName} diperbarui langsung di Supabase Auth.`
-      : `Password akun ${staffName} diperbarui ke Supabase Auth oleh ${actor}.`,
+      ? `Password akun ${staffName} diperbarui langsung di sistem.`
+      : `Password akun ${staffName} diperbarui oleh ${actor}.`,
     summaryEn: isSelf
-      ? `Password updated in Supabase Auth for ${staffName}.`
-      : `Password updated in Supabase Auth for ${staffName} by ${actor}.`,
+      ? `Password updated for ${staffName}.`
+      : `Password updated for ${staffName} by ${actor}.`,
   }).catch(() => {});
 
   return {
@@ -925,8 +1140,8 @@ export async function sendUserPasswordResetEmail({
     throw new Error(
       formatSupabaseError(
         error,
-        'Gagal mengirim email reset password ke Supabase Auth.',
-        'Failed to send password reset email via Supabase Auth.',
+        'Gagal mengirim email atur ulang kata sandi.',
+        'Failed to send password reset email.',
       ),
     );
   }
@@ -985,26 +1200,30 @@ export async function verifyUserLoginCredentials({
 
 export async function fetchPermissionCatalog() {
   const client = requireSupabaseClient();
-  const [rolesRes, profilesRes, accessAuditRes, auditRes] = await Promise.all([
-    client.from('roles').select('*').order('id', { ascending: true }),
-    client
-      .from('profiles')
-      .select('*')
-      .order('created_at', { ascending: true })
-      .then((res) => (res.error ? { data: dbState.profiles || [], error: null } : res)),
-    client
-      .from('access_audit_logs')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .limit(200)
-      .then((res) => (res.error ? { data: [], error: null } : res)),
-    client
-      .from('audit_logs')
-      .select('*')
-      .eq('module', 'permission')
-      .order('created_at', { ascending: false })
-      .limit(80),
-  ]);
+  const [rolesRes, profilesRes, verificationStatusesRes, accessAuditRes, auditRes] =
+    await Promise.all([
+      client.from('roles').select('*').order('id', { ascending: true }),
+      client
+        .from('profiles')
+        .select('*')
+        .order('created_at', { ascending: true })
+        .then((res) => (res.error ? { data: dbState.profiles || [], error: null } : res)),
+      client
+        .rpc('get_access_control_user_statuses')
+        .then((res) => (res.error ? { data: null, error: null } : res)),
+      client
+        .from('access_audit_logs')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(200)
+        .then((res) => (res.error ? { data: [], error: null } : res)),
+      client
+        .from('audit_logs')
+        .select('*')
+        .eq('module', 'permission')
+        .order('created_at', { ascending: false })
+        .limit(80),
+    ]);
 
   const err = rolesRes.error || auditRes.error;
   if (err) {
@@ -1028,7 +1247,23 @@ export async function fetchPermissionCatalog() {
   dbState.rolePermissionsMatrix = matrix;
 
   if (Array.isArray(profilesRes?.data)) {
-    dbState.profiles = profilesRes.data;
+    const verificationById = new Map(
+      Array.isArray(verificationStatusesRes?.data)
+        ? verificationStatusesRes.data.map((row) => [row.id, row])
+        : [],
+    );
+    dbState.profiles = profilesRes.data.map((profile) => {
+      const authStatus = verificationById.get(profile.id);
+      if (!authStatus) {
+        return profile;
+      }
+      return {
+        ...profile,
+        email_confirmed_at:
+          authStatus.email_confirmed_at ?? profile.email_confirmed_at ?? null,
+        _verificationChecked: true,
+      };
+    });
   }
   if (Array.isArray(accessAuditRes?.data)) {
     dbState.accessAuditLogs = accessAuditRes.data.map((row) => ({

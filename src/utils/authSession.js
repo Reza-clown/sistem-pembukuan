@@ -139,8 +139,8 @@ export function isSessionExpiredError(error) {
         combined,
       ) ||
       combined.includes('session from session_id claim in jwt does not exist') ||
-      /sesi login (?:anda )?(?:telah|sudah) berakhir/i.test(combined) ||
-      /your login session has expired/i.test(combined)
+      /sesi (?:login )?(?:anda )?(?:telah|sudah) berakhir/i.test(combined) ||
+      /your (?:login )?session has expired/i.test(combined)
     ) {
       return true;
     }
@@ -329,17 +329,16 @@ export function getFriendlyPageErrorMessage(
   error,
   {
     lang = 'ID',
-    fallback = 'Gagal memuat data dari server.',
-    context = '',
+    fallback = 'Terjadi kendala saat memproses permintaan. Silakan coba beberapa saat lagi atau hubungi admin toko.',
   } = {},
 ) {
   if (isNetworkOrTransientError(error)) {
     return lang === 'EN'
-      ? 'Connection issue. Please check your internet connection and try again.'
-      : 'Koneksi bermasalah. Periksa jaringan lalu coba lagi.';
+      ? 'Connection issue. Please make sure your internet is active and try again.'
+      : 'Koneksi sedang bermasalah. Pastikan internet aktif lalu coba lagi.';
   }
 
-  return translateErrorMessage(error, { fallback, context });
+  return translateErrorMessage(error, { fallback });
 }
 
 /**

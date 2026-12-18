@@ -330,8 +330,8 @@ async function computeCustomDashboardAnalytics({
     throw new Error(
       formatSupabaseError(
         txRes.error,
-        'Gagal memuat data transaksi rentang tanggal dari PostgreSQL.',
-        'Failed to load custom date range analytics from PostgreSQL.',
+        'Gagal memuat data transaksi pada rentang tanggal tersebut.',
+        'Failed to load transaction data for the selected date range.',
       ),
     );
   }
@@ -589,8 +589,8 @@ export async function fetchDashboardAnalytics({
         throw new Error(
           formatSupabaseError(
             error,
-            'Gagal memuat ringkasan analitik dashboard dari PostgreSQL.',
-            'Failed to load dashboard analytics from PostgreSQL.',
+            'Gagal memuat ringkasan data toko. Silakan coba beberapa saat lagi.',
+            'Failed to load store summary. Please try again in a moment.',
           ),
         );
       }
@@ -759,6 +759,7 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
   let incomeTotal = 0;
   let expenseTotal = 0;
   let incomeCount = 0;
+  let expenseCount = 0;
   const customerOrderCounts = new Map();
 
   for (const trx of scopedTrx) {
@@ -768,6 +769,9 @@ export function getDashboardSnapshot({ period = 'year', chartRange = '7d' }) {
     incomeTotal += amt;
     expenseTotal += costTotal;
     incomeCount += 1;
+    if (costTotal > 0) {
+      expenseCount += 1;
+    }
     const custKey = String(trx.customerName || '').trim().toLowerCase();
     if (custKey) {
       customerOrderCounts.set(custKey, (customerOrderCounts.get(custKey) || 0) + 1);

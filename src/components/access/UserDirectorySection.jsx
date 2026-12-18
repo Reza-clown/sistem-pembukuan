@@ -1,9 +1,11 @@
 import React from 'react';
 import {
   AlertTriangle,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   KeyRound,
+  Loader2,
   Mail,
   Plus,
   RotateCcw,
@@ -71,6 +73,9 @@ export default function UserDirectorySection({
   onResetFilters,
   onOpenEditor,
   onOpenCreateUser,
+  isOwner = false,
+  approvingUserId = null,
+  onApproveUser = null,
   lang,
 }) {
   const isId = lang === 'ID';
@@ -187,6 +192,9 @@ export default function UserDirectorySection({
                 <option value="active">
                   {isId ? 'Aktif' : 'Active'}
                 </option>
+                <option value="pending_activation">
+                  {isId ? 'Menunggu Aktif' : 'Pending Activation'}
+                </option>
                 <option value="inactive">
                   {isId ? 'Nonaktif' : 'Inactive'}
                 </option>
@@ -281,14 +289,19 @@ export default function UserDirectorySection({
                   ).length;
                   const pwdPolicy = getUserPasswordPolicyState(user);
                   const isInactive = user.status === 'inactive';
+                  const isUnverified = user.isEmailVerified === false;
+                  const isPendingActivation = isUnverified || isInactive;
+                  const isApprovingThis = approvingUserId === user.id;
 
                   return (
                     <tr
                       key={user.id}
                       className={`transition-colors ${
-                        isInactive
-                          ? 'bg-[var(--app-surface-secondary)]/60 opacity-80'
-                          : 'hover:bg-[var(--app-primary-subtle)]'
+                        isUnverified
+                          ? 'bg-[var(--app-warning-bg)]/35 hover:bg-[var(--app-warning-bg)]/55'
+                          : isInactive
+                            ? 'bg-[var(--app-surface-secondary)]/60 opacity-80'
+                            : 'hover:bg-[var(--app-primary-subtle)]'
                       }`}
                     >
                       {/* Pengguna */}
@@ -362,7 +375,7 @@ export default function UserDirectorySection({
                           <div className="mt-1 flex flex-wrap gap-1">
                             {user.hasAuthAccount && (
                               <span className="rounded-md bg-[var(--app-success-bg)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--app-success-text)]">
-                                {isId ? 'Auth Aktif' : 'Auth Linked'}
+                                {isId ? 'Login Aktif' : 'Login Active'}
                               </span>
                             )}
                             {!pwdPolicy.passwordConfigured && (
@@ -388,25 +401,35 @@ export default function UserDirectorySection({
                       <td className="px-3 py-3 align-middle">
                         <span
                           className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-0.5 text-[11px] font-bold ${
-                            isInactive
-                              ? 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]'
-                              : 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
+                            isUnverified
+                              ? 'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]'
+                              : isInactive
+                                ? 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]'
+                                : 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
                           }`}
                         >
                           <span
                             aria-hidden="true"
                             className={`h-1.5 w-1.5 rounded-full ${
-                              isInactive ? 'bg-[var(--app-text-muted)]' : 'bg-[var(--app-success)]'
+                              isUnverified
+                                ? 'bg-[var(--app-warning-text)]'
+                                : isInactive
+                                  ? 'bg-[var(--app-text-muted)]'
+                                  : 'bg-[var(--app-success)]'
                             }`}
                           />
                           <span>
-                            {isInactive
+                            {isUnverified
                               ? isId
-                                ? 'Nonaktif'
-                                : 'Inactive'
-                              : isId
-                                ? 'Aktif'
-                                : 'Active'}
+                                ? 'Menunggu Aktif'
+                                : 'Pending Activation'
+                              : isInactive
+                                ? isId
+                                  ? 'Nonaktif'
+                                  : 'Inactive'
+                                : isId
+                                  ? 'Aktif'
+                                  : 'Active'}
                           </span>
                         </span>
                       </td>
@@ -414,6 +437,30 @@ export default function UserDirectorySection({
                       {/* Compact Actions */}
                       <td className="py-3 pl-3 pr-5 text-right align-middle">
                         <div className="inline-flex items-center justify-end gap-1.5">
+                          {isOwner && isPendingActivation && onApproveUser && (
+                            <button
+                              type="button"
+                              disabled={Boolean(approvingUserId)}
+                              onClick={() => onApproveUser(user)}
+                              aria-label={`${isId ? 'Aktifkan akun' : 'Activate account'}: ${user.name}`}
+                              className="btn-press inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-3 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[var(--app-primary-hover)] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+                            >
+                              {isApprovingThis ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                              ) : (
+                                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              )}
+                              <span>
+                                {isApprovingThis
+                                  ? isId
+                                    ? 'Mengaktifkan...'
+                                    : 'Activating...'
+                                  : isId
+                                    ? 'Aktifkan'
+                                    : 'Activate'}
+                              </span>
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => onOpenEditor(user, 'basic')}
@@ -452,9 +499,17 @@ export default function UserDirectorySection({
                 (c) => effectivePerms[c.id],
               ).length;
               const isInactive = user.status === 'inactive';
+              const isUnverified = user.isEmailVerified === false;
+              const isPendingActivation = isUnverified || isInactive;
+              const isApprovingThis = approvingUserId === user.id;
 
               return (
-                <li key={user.id} className="space-y-3 p-4">
+                <li
+                  key={user.id}
+                  className={`space-y-3 p-4 ${
+                    isUnverified ? 'bg-[var(--app-warning-bg)]/35' : ''
+                  }`}
+                >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-3">
                       <div
@@ -475,28 +530,57 @@ export default function UserDirectorySection({
 
                     <span
                       className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-bold ${
-                        isInactive
-                          ? 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]'
-                          : 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
+                        isUnverified
+                          ? 'border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning-text)]'
+                          : isInactive
+                            ? 'border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]'
+                            : 'border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success-text)]'
                       }`}
                     >
-                      {isInactive
+                      {isUnverified
                         ? isId
-                          ? 'Nonaktif'
-                          : 'Inactive'
-                        : isId
-                          ? 'Aktif'
-                          : 'Active'}
+                          ? 'Menunggu Aktif'
+                          : 'Pending Activation'
+                        : isInactive
+                          ? isId
+                            ? 'Nonaktif'
+                            : 'Inactive'
+                          : isId
+                            ? 'Aktif'
+                            : 'Active'}
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                     <span className="rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-2 py-0.5 font-bold text-[var(--app-text-secondary)]">
                       {getRoleLabel(effectiveRole)} ({enabledCount}/
                       {PERMISSION_CAPABILITIES.length})
                     </span>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {isOwner && isPendingActivation && onApproveUser && (
+                        <button
+                          type="button"
+                          disabled={Boolean(approvingUserId)}
+                          onClick={() => onApproveUser(user)}
+                          className="btn-press inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[var(--app-primary)] px-3 text-xs font-bold text-white shadow-xs hover:bg-[var(--app-primary-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          {isApprovingThis ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          )}
+                          <span>
+                            {isApprovingThis
+                              ? isId
+                                ? 'Mengaktifkan...'
+                                : 'Activating...'
+                              : isId
+                                ? 'Aktifkan'
+                                : 'Activate'}
+                          </span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => onOpenEditor(user, 'basic')}

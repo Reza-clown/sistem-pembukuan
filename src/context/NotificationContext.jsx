@@ -8,6 +8,7 @@ import React, {
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabaseClient';
 import { useAuth } from './authStore';
+import { isPublicAuthPath } from '../utils/authSession';
 import { NotificationContext } from './notificationStore';
 import { useTheme } from './themeStore';
 import { normalizeRoleKey } from '../constants/permissions';
@@ -234,7 +235,9 @@ export function NotificationProvider({ children }) {
   }, []);
 
   const refreshNotifications = useCallback(async () => {
-    if (!isAuthenticated || !user?.id || !supabase) {
+    const onPublicAuthRoute =
+      typeof window !== 'undefined' && isPublicAuthPath(window.location.pathname);
+    if (!isAuthenticated || !user?.id || !supabase || onPublicAuthRoute) {
       setNotifications([]);
       return [];
     }
@@ -399,7 +402,9 @@ export function NotificationProvider({ children }) {
 
   // Global initialization + single Supabase Realtime subscription (store_notifications + menu_items)
   useEffect(() => {
-    if (!isAuthenticated || !user?.id || !supabase) {
+    const onPublicAuthRoute =
+      typeof window !== 'undefined' && isPublicAuthPath(window.location.pathname);
+    if (!isAuthenticated || !user?.id || !supabase || onPublicAuthRoute) {
       if (initUserIdRef.current) {
         clearSessionSummaryFlag(initUserIdRef.current);
       }

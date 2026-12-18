@@ -1425,14 +1425,15 @@ export default function CatatTransaksiPage({
         ? await completePosDraft(activeDraftId, payload)
         : await createTransaction(payload);
 
-      setTransactions(result.transactions);
-      setDrafts(getDraftTransactions());
-      setCatalogProducts(getProducts());
-      setNotifications(getSharedNotifications());
-      invalidateDashboardAnalyticsCache();
-      invalidateTransactionPageCache();
+      const receiptForSlip = result?.transaction;
+      if (!receiptForSlip) {
+        throw new Error(
+          isId
+            ? 'Data transaksi tersimpan belum lengkap. Muat ulang halaman untuk memeriksa.'
+            : 'Saved transaction data was incomplete. Please reload to verify.',
+        );
+      }
 
-      const receiptForSlip = result.transaction;
       const receiptCatLabel =
         resolvedCartItems.length > 1
           ? resolvedCartItems.map((it) => `Penjualan ${it.productName}`).join(', ')
@@ -1463,6 +1464,12 @@ export default function CatatTransaksiPage({
 
       const stockSuffix = stockParts.length > 0 ? ` ${stockParts.join(' ')}` : '';
       const warningSuffix = result.stockWarning ? ` (${result.stockWarning})` : '';
+
+      setCartItems([]);
+      setActiveDraftId(null);
+      setPosOptions(createInitialPosOptions());
+      setPosDiscountState(createInitialPosDiscountState());
+
       showToast(
         (isId
           ? `Transaksi ${officialDocNo} (${amountText} via ${receiptForSlip.paymentLabel}) berhasil dicatat.`
@@ -1473,15 +1480,24 @@ export default function CatatTransaksiPage({
         receiptCatLabel,
       );
 
-      setCartItems([]);
-      setActiveDraftId(null);
-      setPosOptions(createInitialPosOptions());
-      setPosDiscountState(createInitialPosDiscountState());
-
       if (openReceiptOnSuccess) {
         handleOpenSavedReceipt(receiptForSlip, receiptCatLabel, {
           autoPrint: Boolean(liveSettings?.receipt?.autoPrintOnSave),
         });
+      }
+
+      // Non-blocking background UI & cache refresh — never fail or show error toast after transaction saved
+      try {
+        setTransactions(result.transactions || getRecentTransactions());
+        setDrafts(getDraftTransactions());
+        setCatalogProducts(getProducts());
+        setNotifications(getSharedNotifications());
+        invalidateDashboardAnalyticsCache();
+        invalidateTransactionPageCache();
+      } catch (syncErr) {
+        if (import.meta.env?.DEV) {
+          console.warn('[POS PostSaveSync]', syncErr);
+        }
       }
     } catch (err) {
       if (isSessionExpiredError(err)) {
@@ -1550,8 +1566,8 @@ export default function CatatTransaksiPage({
     privacy: {
       title: copy.footerPrivacy,
       body: isId
-        ? 'Seluruh transaksi yang dicatat tersinkronisasi ke database Supabase toko dengan jejak audit kasir, pemotongan stok produk, dan mutasi stok real-time.'
-        : 'All recorded transactions sync directly to the store Supabase database with cashier audit logs, product stock deduction, and real-time stock movements.',
+        ? 'Seluruh transaksi yang dicatat langsung tersimpan rapi ke pembukuan toko dengan catatan kasir dan pembaruan stok produk secara otomatis.'
+        : 'All recorded transactions sync directly to the store ledger with cashier logs and automatic product stock updates.',
     },
   };
 

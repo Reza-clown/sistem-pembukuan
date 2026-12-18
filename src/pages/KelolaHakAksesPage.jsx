@@ -19,7 +19,7 @@ import SecurityAuditSection from '../components/access/SecurityAuditSection';
 import UserAccountEditorModal from '../components/access/UserAccountEditorModal';
 import CreateUserModal from '../components/access/CreateUserModal';
 import { DASHBOARD_COPY, INITIAL_TOP_MENUS } from '../constants/dashboardData';
-import { PERMISSION_ROLES } from '../constants/permissions';
+import { PERMISSION_ROLES, normalizeRoleKey } from '../constants/permissions';
 import { useAuth } from '../context/authStore';
 import { getActiveActorName } from '../utils/userIdentity';
 import { DATA_SYNC_EVENT } from '../lib/workspaceSync';
@@ -35,6 +35,7 @@ import {
   retryWithSessionCheck,
 } from '../utils/authSession';
 import {
+  approveUserAccountByOwner,
   createSystemUserAccount,
   fetchAccessControlDirectory,
   getAccessControlUsers,
@@ -150,6 +151,7 @@ export default function KelolaHakAksesPage({
     }
   }
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [approvingUserId, setApprovingUserId] = useState(null);
   const [matrixBusyKey, setMatrixBusyKey] = useState(null);
   const [toastState, setToastState] = useState(null);
 
@@ -170,7 +172,9 @@ export default function KelolaHakAksesPage({
     };
   }, []);
 
-  const { userIdentity } = useAuth();
+  const { userIdentity, session } = useAuth();
+  const isOwnerRole =
+    normalizeRoleKey(userIdentity?.roleId || session?.role || 'cashier') === 'owner';
 
   const actorName = useMemo(() => {
     if (userIdentity?.name) return userIdentity.name;
@@ -301,7 +305,12 @@ export default function KelolaHakAksesPage({
   const summaryStats = useMemo(() => {
     void dataVersion;
     const total = effectiveUsers.length;
-    const active = effectiveUsers.filter((u) => u.status !== 'inactive').length;
+    const active = effectiveUsers.filter(
+      (u) => u.status !== 'inactive' && u.isEmailVerified !== false,
+    ).length;
+    const pendingActivation = effectiveUsers.filter(
+      (u) => u.isEmailVerified === false,
+    ).length;
     const withEmail = effectiveUsers.filter(
       (u) => String(u.email || '').trim().length > 0,
     ).length;
@@ -314,7 +323,8 @@ export default function KelolaHakAksesPage({
     return {
       total,
       active,
-      inactive: total - active,
+      pendingActivation,
+      inactive: effectiveUsers.filter((u) => u.status === 'inactive').length,
       withEmail,
       missingEmail: total - withEmail,
       customPerms,
@@ -331,7 +341,19 @@ export default function KelolaHakAksesPage({
         if (permRole !== roleFilter) return false;
       }
 
-      if (statusFilter === 'active' && user.status === 'inactive') return false;
+      if (
+        statusFilter === 'active' &&
+        (user.status === 'inactive' || user.isEmailVerified === false)
+      ) {
+        return false;
+      }
+      if (
+        statusFilter === 'pending_activation' &&
+        user.isEmailVerified !== false &&
+        user.status !== 'inactive'
+      ) {
+        return false;
+      }
       if (statusFilter === 'inactive' && user.status !== 'inactive') return false;
       if (
         statusFilter === 'missing_email' &&
@@ -432,6 +454,39 @@ export default function KelolaHakAksesPage({
         ? `Informasi dasar akun ${res.user.name} berhasil diperbarui.`
         : `Basic info updated for ${res.user.name}.`,
     );
+  };
+
+  const handleApproveUser = async (user) => {
+    if (!isOwnerRole || !user?.id || approvingUserId) return;
+    setApprovingUserId(user.id);
+    try {
+      await approveUserAccountByOwner(user.id, actorName, lang);
+      syncAll();
+      showToast(
+        isId
+          ? 'Akun berhasil diaktifkan dan siap digunakan.'
+          : 'Account activated and ready to use.',
+      );
+    } catch (err) {
+      if (isSessionExpiredError(err)) {
+        void forceRedirectToLogin('session_expired');
+        return;
+      }
+      const fallback = isId
+        ? 'Akun belum dapat diaktifkan saat ini. Silakan coba lagi.'
+        : 'Unable to activate account right now. Please try again.';
+      showToast(
+        translateErrorMessage(err?.message, lang) ||
+          getFriendlyPageErrorMessage(err, {
+            lang,
+            fallback,
+            context: 'Approve User',
+          }),
+        'error',
+      );
+    } finally {
+      setApprovingUserId(null);
+    }
   };
 
   const handleSavePermissions = async (args) => {
@@ -733,9 +788,20 @@ export default function KelolaHakAksesPage({
                   / {summaryStats.total}
                 </span>
               </p>
-              {summaryStats.inactive > 0 && (
+              {(summaryStats.pendingActivation > 0 || summaryStats.inactive > 0) && (
                 <p className="mt-1 text-xs text-[var(--app-text-muted)] tabular-nums">
-                  {summaryStats.inactive} {isId ? 'nonaktif' : 'inactive'}
+                  {summaryStats.pendingActivation > 0 && (
+                    <span className="font-semibold text-[var(--app-warning-text)]">
+                      {summaryStats.pendingActivation}{' '}
+                      {isId ? 'menunggu aktif' : 'pending activation'}
+                    </span>
+                  )}
+                  {summaryStats.pendingActivation > 0 && summaryStats.inactive > 0 && ' · '}
+                  {summaryStats.inactive > 0 && (
+                    <span>
+                      {summaryStats.inactive} {isId ? 'nonaktif' : 'inactive'}
+                    </span>
+                  )}
                 </p>
               )}
             </div>
@@ -848,6 +914,9 @@ export default function KelolaHakAksesPage({
                   setEditorState({ userId: user.id, initialTab })
                 }
                 onOpenCreateUser={() => setCreateModalOpen(true)}
+                isOwner={isOwnerRole}
+                approvingUserId={approvingUserId}
+                onApproveUser={isOwnerRole ? handleApproveUser : null}
                 lang={lang}
               />
             </div>

@@ -16,6 +16,7 @@ import AuthLayout from '../components/auth/AuthLayout';
 import { useAuth } from '../context/authStore';
 import { getDefaultLandingRoute } from '../constants/permissions';
 import { getStoreProfileSummary } from '../services/permissionService';
+import { translateErrorMessage } from '../lib/supabaseClient';
 import {
   EMAIL_PATTERN,
   prefersReducedMotion,
@@ -55,7 +56,8 @@ export default function RegisterPage({
 }) {
   const isId = lang === 'ID';
   const navigate = useNavigate();
-  const { signUp, storeSettings } = useAuth();
+  const { signUp, resendVerificationEmail, storeSettings } = useAuth();
+  const [resendFeedback, setResendFeedback] = useState({ status: 'idle', message: '' });
   const storeDisplayName = useMemo(
     () => resolveStoreDisplayName(storeSettings),
     [storeSettings],
@@ -67,6 +69,7 @@ export default function RegisterPage({
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
@@ -145,9 +148,13 @@ export default function RegisterPage({
         fullName: cleanName,
         email: cleanEmail,
         password,
+        roleId,
       });
 
       if (!res?.ok) {
+        if (import.meta.env.DEV) {
+          console.error('[RegisterPage] signUp returned error:', res);
+        }
         setSubmitState('idle');
         setSubmitError(
           isId
@@ -175,12 +182,25 @@ export default function RegisterPage({
       doneTimerRef.current = window.setTimeout(() => {
         navigate(targetRoute, { replace: true });
       }, delayMs);
-    } catch {
+    } catch (err) {
+      if (import.meta.env.DEV) {
+        console.error('[RegisterPage] signUp exception:', {
+          code: err?.code ?? null,
+          status: err?.status ?? null,
+          message: err?.message ?? String(err),
+          details: err?.details ?? null,
+          stack: err?.stack ?? null,
+        });
+      }
       setSubmitState('idle');
       setSubmitError(
         isId
-          ? 'Tidak dapat terhubung ke server autentikasi Supabase.'
-          : 'Unable to reach Supabase authentication server.',
+          ? translateErrorMessage(err, {
+              fallback:
+                'Koneksi sedang bermasalah. Pastikan internet aktif lalu coba lagi.',
+              context: 'RegisterPage Submit',
+            })
+          : 'Connection issue. Please make sure your internet is active and try again.',
       );
     }
   };
@@ -345,12 +365,17 @@ export default function RegisterPage({
                       setPassword(e.target.value);
                       if (errors.password) setErrors((p) => ({ ...p, password: '' }));
                     }}
+                    className="pr-11"
                     aria-invalid={Boolean(errors.password)}
                   />
                   <button
                     type="button"
-                    className="login-input-icon"
-                    onClick={() => setShowPassword((prev) => !prev)}
+                    className={`login-eye-btn${showPassword ? ' is-visible' : ''} relative z-10 shrink-0`}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      setShowPassword((prev) => !prev);
+                    }}
+                    aria-pressed={showPassword}
                     aria-label={
                       showPassword
                         ? isId
@@ -388,7 +413,7 @@ export default function RegisterPage({
                 >
                   <input
                     id="register-confirm-password"
-                    type={showPassword ? 'text' : 'password'}
+                    type={showConfirmPassword ? 'text' : 'password'}
                     autoComplete="new-password"
                     placeholder="••••••••"
                     value={confirmPassword}
@@ -398,8 +423,33 @@ export default function RegisterPage({
                         setErrors((p) => ({ ...p, confirmPassword: '' }));
                       }
                     }}
+                    className="pr-11"
                     aria-invalid={Boolean(errors.confirmPassword)}
                   />
+                  <button
+                    type="button"
+                    className={`login-eye-btn${showConfirmPassword ? ' is-visible' : ''} relative z-10 shrink-0`}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      setShowConfirmPassword((prev) => !prev);
+                    }}
+                    aria-pressed={showConfirmPassword}
+                    aria-label={
+                      showConfirmPassword
+                        ? isId
+                          ? 'Sembunyikan konfirmasi kata sandi'
+                          : 'Hide confirm password'
+                        : isId
+                          ? 'Tampilkan konfirmasi kata sandi'
+                          : 'Show confirm password'
+                    }
+                  >
+                    {showConfirmPassword ? (
+                      <EyeOff className="h-[18px] w-[18px]" aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-[18px] w-[18px]" aria-hidden="true" />
+                    )}
+                  </button>
                 </div>
                 <div
                   className={`login-err-collapse${errors.confirmPassword ? ' is-open' : ''}`}
@@ -460,11 +510,49 @@ export default function RegisterPage({
             <h1 className="mb-2 text-xl font-extrabold text-[var(--login-text)]">
               {isId ? 'Pendaftaran Berhasil!' : 'Registration Successful!'}
             </h1>
-            <p className="mb-6 text-xs leading-relaxed text-[var(--login-muted)] sm:text-sm">
+            <p className="mb-5 text-xs leading-relaxed text-[var(--login-muted)] sm:text-sm">
               {isId
-                ? `Akun untuk ${pendingConfirmEmail} telah dibuat. Silakan cek kotak masuk email untuk verifikasi, lalu masuk ke sistem.`
-                : `Account for ${pendingConfirmEmail} created. Please verify your email inbox, then sign in.`}
+                ? `Akun untuk ${pendingConfirmEmail} telah dibuat. Silakan cek kotak masuk email (termasuk folder Spam) untuk verifikasi, lalu masuk ke sistem.`
+                : `Account for ${pendingConfirmEmail} created. Please check your email inbox (including Spam) to verify, then sign in.`}
             </p>
+            <div className="mb-4 flex flex-col items-center gap-2">
+              <button
+                type="button"
+                disabled={resendFeedback.status === 'loading'}
+                onClick={async () => {
+                  if (resendFeedback.status === 'loading') return;
+                  setResendFeedback({ status: 'loading', message: '' });
+                  const resendRes = await resendVerificationEmail(pendingConfirmEmail);
+                  setResendFeedback({
+                    status: resendRes?.ok ? 'sent' : 'error',
+                    message: isId
+                      ? resendRes?.messageId || 'Gagal mengirim ulang email verifikasi.'
+                      : resendRes?.messageEn || 'Unable to resend verification email.',
+                  });
+                }}
+                className="text-xs font-bold text-[var(--login-brand)] underline underline-offset-2 transition-opacity hover:opacity-80 disabled:opacity-60"
+              >
+                {resendFeedback.status === 'loading'
+                  ? isId
+                    ? 'Mengirim ulang...'
+                    : 'Resending...'
+                  : isId
+                    ? 'Kirim ulang email verifikasi'
+                    : 'Resend verification email'}
+              </button>
+              {resendFeedback.message && (
+                <p
+                  role="status"
+                  className={`text-xs font-medium ${
+                    resendFeedback.status === 'error'
+                      ? 'text-[var(--login-err)]'
+                      : 'text-[var(--login-muted)]'
+                  }`}
+                >
+                  {resendFeedback.message}
+                </p>
+              )}
+            </div>
             <Link
               to="/login"
               className="auth-btn-secondary inline-flex w-full items-center justify-center gap-2 no-underline"

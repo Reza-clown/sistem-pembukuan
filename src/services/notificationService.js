@@ -97,6 +97,11 @@ export async function cleanupOldReadNotifications() {
 
 export async function fetchStoreNotifications({ limit = 50, roleKey = null } = {}) {
   if (!supabase) return [];
+  const { data: sessionData } = await supabase.auth.getSession();
+  if (!sessionData?.session?.user) {
+    return [];
+  }
+
   const { data, error } = await supabase
     .from('store_notifications')
     .select('*')
@@ -113,7 +118,9 @@ export async function fetchStoreNotifications({ limit = 50, roleKey = null } = {
     .filter((item) => item && isNotificationVisibleForRole(item, roleKey));
 
   dbState.notifications = mapped;
-  emitDataSync('notifications');
+  if (dbState.activeUserId) {
+    emitDataSync('notifications');
+  }
   return mapped;
 }
 

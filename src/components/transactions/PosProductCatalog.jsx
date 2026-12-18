@@ -200,8 +200,8 @@ export default function PosProductCatalog({
         <div className="surface-card rounded-2xl border-dashed px-6 py-12 text-center">
           <p className="text-xs font-bold text-[var(--tx-text-primary)]">
             {isId
-              ? 'Memuat daftar produk aktif dari database Supabase...'
-              : 'Loading active products from Supabase database...'}
+              ? 'Memuat daftar produk aktif toko...'
+              : 'Loading active store products...'}
           </p>
           <p className="mt-1 text-[11px] text-[var(--tx-text-secondary)]">
             {isId

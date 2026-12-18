@@ -10,9 +10,9 @@ import {
   validateOrRefreshSession,
 } from '../utils/authSession';
 import { clearAllSwrCaches } from '../lib/swrCache';
+import { mapAuthErrorMessage } from '../utils/errorMessages';
 import { AUTH_SESSION_STORAGE_KEY, AuthContext } from './authStore';
 import {
-  formatSupabaseError,
   getSupabaseConfigErrorMessage,
   isSupabaseConfigured,
   logSupabaseError,
@@ -63,130 +63,7 @@ function normalizeAuthError(error) {
   if (error) {
     logSupabaseError('Supabase Auth', error);
   }
-
-  const code = String(error?.code || '').trim().toLowerCase();
-  const msg = String(error?.message || '').toLowerCase();
-
-  if (
-    code === 'invalid_credentials' ||
-    msg.includes('invalid login credentials') ||
-    msg.includes('invalid_credentials')
-  ) {
-    return {
-      messageId: 'Email atau kata sandi yang Anda masukkan tidak cocok.',
-      messageEn: 'The email or password you entered does not match.',
-    };
-  }
-
-  if (
-    code === 'email_address_invalid' ||
-    code === 'invalid_email' ||
-    /email address .* is invalid|unable to validate email address/i.test(msg)
-  ) {
-    return {
-      messageId:
-        'Alamat email tidak valid atau ditolak server. Gunakan email aktif (untuk Gmail, minimal 6 karakter sebelum @gmail.com).',
-      messageEn:
-        'Email address is invalid or rejected by the server. Use an active email (for Gmail, at least 6 characters before @gmail.com).',
-    };
-  }
-
-  if (
-    code === 'email_address_not_authorized' ||
-    msg.includes('email address not authorized')
-  ) {
-    return {
-      messageId:
-        'Server email bawaan belum mengizinkan pengiriman ke alamat ini. Nonaktifkan Confirm Email di Supabase atau atur Custom SMTP.',
-      messageEn:
-        'The built-in email service cannot send to this address. Disable Confirm Email in Supabase or configure Custom SMTP.',
-    };
-  }
-
-  if (
-    code === 'over_email_send_rate_limit' ||
-    msg.includes('email rate limit exceeded')
-  ) {
-    return {
-      messageId:
-        'Batas kirim email konfirmasi tercapai. Tunggu beberapa saat atau nonaktifkan Confirm Email di Supabase.',
-      messageEn:
-        'Confirmation email rate limit reached. Wait a moment or disable Confirm Email in Supabase.',
-    };
-  }
-
-  if (
-    code === 'user_already_exists' ||
-    code === 'email_exists' ||
-    msg.includes('user already registered') ||
-    msg.includes('already been registered') ||
-    msg.includes('email already exists')
-  ) {
-    return {
-      messageId: 'Email ini sudah terdaftar. Silakan masuk melalui halaman Login.',
-      messageEn: 'This email is already registered. Please sign in from the Login page.',
-    };
-  }
-
-  if (code === 'email_not_confirmed' || msg.includes('email not confirmed')) {
-    return {
-      messageId:
-        'Email belum dikonfirmasi. Cek kotak masuk atau aktifkan akun dari Dashboard Supabase.',
-      messageEn:
-        'Email is not confirmed yet. Check your inbox or confirm the account in Supabase Dashboard.',
-    };
-  }
-
-  if (
-    code === 'signup_disabled' ||
-    code === 'email_provider_disabled' ||
-    msg.includes('signups not allowed') ||
-    msg.includes('signup is disabled')
-  ) {
-    return {
-      messageId: 'Pendaftaran akun sedang dinonaktifkan di pengaturan Supabase Auth.',
-      messageEn: 'Account registration is currently disabled in Supabase Auth settings.',
-    };
-  }
-
-  if (
-    code === 'weak_password' ||
-    msg.includes('password should be at least') ||
-    msg.includes('weak password')
-  ) {
-    return {
-      messageId:
-        'Kata sandi terlalu lemah. Gunakan minimal 6–8 karakter kombinasi huruf dan angka.',
-      messageEn:
-        'Password is too weak. Use at least 6–8 characters combining letters and numbers.',
-    };
-  }
-
-  if (
-    code === 'over_request_rate_limit' ||
-    msg.includes('too many requests') ||
-    msg.includes('rate limit')
-  ) {
-    return {
-      messageId: 'Terlalu banyak percobaan. Silakan tunggu beberapa menit lalu coba lagi.',
-      messageEn: 'Too many attempts. Please wait a few minutes and try again.',
-    };
-  }
-
-  return {
-    messageId: formatSupabaseError(
-      error,
-      'Gagal melakukan autentikasi ke server Supabase.',
-      'Failed to authenticate with Supabase server.',
-      'ID',
-    ),
-    messageEn: formatSupabaseError(
-      error,
-      'Gagal melakukan autentikasi ke server Supabase.',
-      'Failed to authenticate with Supabase server.',
-      'EN',
-    ),
-  };
+  return mapAuthErrorMessage(error);
 }
 
 function withAuthTimeout(promise, ms, label) {
@@ -391,14 +268,37 @@ export function AuthProvider({ children }) {
           }
         }
 
-        // Check active status
+        // Check pending activation / inactive status
+        const normalizedProfileStatus = String(profileRow?.status || '')
+          .trim()
+          .toLowerCase();
+        const isAccountPending =
+          normalizedProfileStatus === 'pending' ||
+          normalizedProfileStatus === 'menunggu aktif' ||
+          (profileRow &&
+            Object.prototype.hasOwnProperty.call(
+              profileRow,
+              'email_confirmed_at',
+            ) &&
+            !profileRow.email_confirmed_at &&
+            !authUser?.email_confirmed_at);
         const isAccountInactive =
-          profileRow?.is_active === false || profileRow?.status === 'inactive';
+          profileRow?.is_active === false ||
+          normalizedProfileStatus === 'inactive';
+
+        if (isAccountPending) {
+          await supabase.auth.signOut({ scope: 'local' });
+          clearAuthAndWorkspaceState();
+          setAuthError('Akun Anda masih menunggu aktivasi dari pemilik toko.');
+          return { ok: false, reason: 'pending_activation' };
+        }
 
         if (isAccountInactive) {
-          await supabase.auth.signOut();
+          await supabase.auth.signOut({ scope: 'local' });
           clearAuthAndWorkspaceState();
-          setAuthError('Akun Anda berstatus nonaktif. Hubungi Owner untuk mengaktifkan kembali.');
+          setAuthError(
+            'Akun Anda berstatus nonaktif. Hubungi Owner atau Admin toko.',
+          );
           return { ok: false, reason: 'inactive' };
         }
 
@@ -954,7 +854,7 @@ export function AuthProvider({ children }) {
             password: rawPassword,
           }),
           12000,
-          'login ke Supabase Auth',
+          'memeriksa akun Anda',
         );
 
         if (error || !data?.session?.user) {
@@ -968,11 +868,24 @@ export function AuthProvider({ children }) {
           commitSession: false,
           awaitHydration: false,
         });
+        if (!ctx.ok && ctx.reason === 'pending_activation') {
+          return {
+            ok: false,
+            reason: 'pending_activation',
+            isSoftNotice: true,
+            messageId: 'Akun Anda masih menunggu aktivasi dari pemilik toko.',
+            messageEn:
+              'Your account is still awaiting activation by the store owner.',
+          };
+        }
         if (!ctx.ok && ctx.reason === 'inactive') {
           return {
             ok: false,
-            messageId: 'Akun Anda berstatus nonaktif. Hubungi Owner atau Admin toko.',
-            messageEn: 'Your account is inactive. Contact the store Owner or Admin.',
+            reason: 'inactive',
+            messageId:
+              'Akun Anda berstatus nonaktif. Hubungi Owner atau Admin toko.',
+            messageEn:
+              'Your account is inactive. Contact the store Owner or Admin.',
           };
         }
 
@@ -1013,7 +926,7 @@ export function AuthProvider({ children }) {
   );
 
   const signUp = useCallback(
-    async ({ fullName, email, password }) => {
+    async ({ fullName, email, password, roleId: _requestedRoleId }) => {
       if (!isSupabaseConfigured || !supabase) {
         return {
           ok: false,
@@ -1026,6 +939,9 @@ export function AuthProvider({ children }) {
       const collapsedName = String(fullName || '').trim().replace(/\s+/g, ' ');
       const cleanName = collapsedName || formatDisplayNameFromEmail(cleanEmail) || 'Pengguna';
       const rawPassword = String(password || '');
+      // Pendaftaran mandiri publik selalu memakai kode internal 'cashier' (tidak boleh menyuntikkan 'owner' atau label tampilan)
+      const safePublicRoleId = 'cashier';
+      void _requestedRoleId;
 
       if (!cleanEmail || rawPassword.length < 6) {
         return {
@@ -1044,7 +960,7 @@ export function AuthProvider({ children }) {
             options: {
               data: {
                 full_name: cleanName,
-                role_id: 'cashier',
+                role_id: safePublicRoleId,
               },
             },
           }),
@@ -1053,19 +969,32 @@ export function AuthProvider({ children }) {
         );
 
         if (error) {
+          logSupabaseError('Supabase Auth SignUp', error);
           return {
             ok: false,
-            ...normalizeAuthError(error),
+            ...mapAuthErrorMessage(error),
           };
         }
 
-        // Jika Confirm Email AKTIF, session belum terbentuk — jangan jalankan query terautentikasi
+        // Deteksi akun duplikat tersembunyi saat Confirm Email aktif (identities kosong)
+        if (
+          !data?.session?.user &&
+          data?.user &&
+          Array.isArray(data.user.identities) &&
+          data.user.identities.length === 0
+        ) {
+          return {
+            ok: false,
+            ...mapAuthErrorMessage({ code: 'user_already_exists', message: 'User already registered' }),
+          };
+        }
+
+        // Jika Confirm Email AKTIF, session belum terbentuk — jangan jalankan query terautentikasi ke tabel RLS
         if (!data?.session?.user) {
           if (!data?.user) {
             return {
               ok: false,
-              messageId: 'Pendaftaran gagal diproses oleh server autentikasi.',
-              messageEn: 'Registration failed to complete on the authentication server.',
+              ...mapAuthErrorMessage({ code: 'unexpected_failure', status: 500 }),
             };
           }
           return {
@@ -1079,13 +1008,20 @@ export function AuthProvider({ children }) {
           commitSession: true,
           awaitHydration: false,
         });
+        if (!ctx.ok && ctx.reason === 'pending_activation') {
+          return {
+            ok: true,
+            requiresEmailConfirmation: true,
+            user: data.session.user,
+          };
+        }
 
         const userSummary = {
           id: data.session.user.id,
           authUserId: data.session.user.id,
           name: ctx.profile?.full_name || cleanName,
           email: data.session.user.email || cleanEmail,
-          role: normalizeRoleKey(ctx.profile?.role_id || 'cashier'),
+          role: normalizeRoleKey(ctx.profile?.role_id || safePublicRoleId),
         };
 
         emitDataSync('permissions');
@@ -1097,9 +1033,10 @@ export function AuthProvider({ children }) {
           permissions: ctx.permissions || null,
         };
       } catch (err) {
+        logSupabaseError('Supabase Auth SignUp Exception', err);
         return {
           ok: false,
-          ...normalizeAuthError(err),
+          ...mapAuthErrorMessage(err),
         };
       } finally {
         isSigningInRef.current = false;
@@ -1171,6 +1108,58 @@ export function AuthProvider({ children }) {
     return { ok: true };
   }, []);
 
+  const resendVerificationEmail = useCallback(async (email) => {
+    if (!isSupabaseConfigured || !supabase) {
+      return {
+        ok: false,
+        messageId: getSupabaseConfigErrorMessage('ID'),
+        messageEn: getSupabaseConfigErrorMessage('EN'),
+      };
+    }
+
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanEmail) {
+      return {
+        ok: false,
+        messageId: 'Masukkan alamat email yang terdaftar terlebih dahulu.',
+        messageEn: 'Please enter your registered email address first.',
+      };
+    }
+
+    const emailRedirectTo =
+      typeof window !== 'undefined' ? `${window.location.origin}/login` : undefined;
+
+    try {
+      const { error } = await withAuthTimeout(
+        supabase.auth.resend({
+          type: 'signup',
+          email: cleanEmail,
+          options: emailRedirectTo ? { emailRedirectTo } : undefined,
+        }),
+        12000,
+        'mengirim ulang email verifikasi',
+      );
+
+      if (error) {
+        return {
+          ok: false,
+          ...normalizeAuthError(error),
+        };
+      }
+
+      return {
+        ok: true,
+        messageId: `Email verifikasi baru telah dikirim ke ${cleanEmail}. Silakan cek kotak masuk atau folder Spam.`,
+        messageEn: `A new verification email has been sent to ${cleanEmail}. Please check your inbox or Spam folder.`,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        ...normalizeAuthError(err),
+      };
+    }
+  }, []);
+
   const refreshSessionAndWorkspace = useCallback(async () => {
     if (!supabaseSession?.user) return null;
     return loadUserContextAndWorkspace(supabaseSession, {
@@ -1228,6 +1217,7 @@ export function AuthProvider({ children }) {
       login,
       logout,
       resetPassword,
+      resendVerificationEmail,
       refreshSessionAndWorkspace,
     }),
     [
@@ -1247,6 +1237,7 @@ export function AuthProvider({ children }) {
       login,
       logout,
       resetPassword,
+      resendVerificationEmail,
       refreshSessionAndWorkspace,
     ],
   );

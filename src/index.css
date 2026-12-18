@@ -371,6 +371,12 @@ input[type='month']::-webkit-calendar-picker-indicator:hover {
   opacity: 1;
 }
 
+/* Sembunyikan tombol reveal/clear bawaan Microsoft Edge agar tidak muncul ikon mata ganda */
+input[type='password']::-ms-reveal,
+input[type='password']::-ms-clear {
+  display: none;
+}
+
 .dark .tx-product-thumb svg circle[fill='white'] {
   fill: var(--tx-input-bg);
 }
