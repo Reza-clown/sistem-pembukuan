@@ -25,6 +25,7 @@ import { canAccessMenu } from '../../constants/permissions';
 import { DATA_SYNC_EVENT } from '../../lib/workspaceSync';
 import { resolveActiveUserIdentity } from '../../utils/userIdentity';
 import { ProductThumbnail } from '../dashboard/CulinaryIcons';
+import { BrandLogoMark } from '../common/BrandLogo';
 import { formatRupiah } from '../../services/dashboardService';
 import { getProducts, PRODUCTS_UPDATED_EVENT } from '../../services/productService';
 import {
@@ -59,6 +60,7 @@ export default function Topbar({
   const canOpenOutletSettings = canAccessMenu('outlet-settings', activeRoleId, permissions);
   const canOpenAccessControl = canAccessMenu('access-control', activeRoleId, permissions);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [storeSettings, setStoreSettings] = useState(() => getOutletSettings());
@@ -122,6 +124,7 @@ export default function Topbar({
   ]);
 
   const searchWrapRef = useRef(null);
+  const mobileSearchInputRef = useRef(null);
   const notifWrapRef = useRef(null);
   const profileWrapRef = useRef(null);
 
@@ -206,6 +209,7 @@ export default function Topbar({
     const handleEscape = (event) => {
       if (event.key === 'Escape') {
         setSearchOpen(false);
+        setMobileSearchOpen(false);
         setNotifOpen(false);
         setProfileOpen(false);
       }
@@ -219,23 +223,135 @@ export default function Topbar({
     };
   }, []);
 
+  useEffect(() => {
+    if (!mobileSearchOpen) return undefined;
+    const rafId = window.requestAnimationFrame(() => {
+      mobileSearchInputRef.current?.focus();
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [mobileSearchOpen]);
+
+  const closeAllSearch = () => {
+    setSearchOpen(false);
+    setMobileSearchOpen(false);
+  };
+
+  const renderSearchResultsContent = () => {
+    if (!String(searchQuery || '').trim()) {
+      return (
+        <p className="px-3 py-6 text-center text-xs text-[var(--app-text-muted)]">
+          {lang === 'ID'
+            ? 'Ketik nomor nota, nama pelanggan, kasir, atau nama menu...'
+            : 'Type invoice number, customer name, cashier, or menu name...'}
+        </p>
+      );
+    }
+
+    if (searchResults.total === 0) {
+      return (
+        <p className="px-3 py-5 text-center text-xs text-[var(--app-text-secondary)]">
+          {copy.searchEmpty}
+        </p>
+      );
+    }
+
+    return (
+      <div className="space-y-2">
+        {searchResults.trx.length > 0 && (
+          <div>
+            <p className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--app-text-muted)]">
+              {copy.searchGroupTransactions}
+            </p>
+            {searchResults.trx.map((trx) => (
+              <button
+                key={trx.id}
+                type="button"
+                onClick={() => {
+                  onInspectTransaction(trx);
+                  closeAllSearch();
+                }}
+                className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition-colors hover:bg-[var(--app-surface-secondary)]"
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-semibold text-[var(--app-text-primary)]">
+                    {trx.menu}
+                  </p>
+                  <p className="truncate text-[11px] text-[var(--app-text-secondary)]">
+                    {trx.id} • {trx.customer}
+                  </p>
+                </div>
+                <span className="shrink-0 font-semibold text-[var(--app-primary-accent)] tabular-nums">
+                  {formatRupiah(trx.amount)}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {searchResults.menu.length > 0 && (
+          <div>
+            <p className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--app-text-muted)]">
+              {copy.searchGroupMenus}
+            </p>
+            {searchResults.menu.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  onSelectMenu?.('inventory');
+                  closeAllSearch();
+                }}
+                className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition-colors hover:bg-[var(--app-surface-secondary)]"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <ProductThumbnail
+                    name={item.name}
+                    product={item.rawProduct || item}
+                    size="xs"
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-[var(--app-text-primary)]">
+                      {item.name}
+                    </p>
+                  </div>
+                </div>
+                <span className="shrink-0 font-medium text-[var(--app-text-secondary)] tabular-nums">
+                  {formatRupiah(item.price)}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <header className="relative z-30 shrink-0 border-b border-[var(--app-border)] bg-[var(--app-topbar-bg)] transition-colors">
-      <div className="flex min-h-[70px] items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6 lg:px-8">
-        {/* Left: Mobile drawer trigger + search input */}
-        <div className="flex flex-1 items-center gap-2 sm:gap-3 min-w-0">
+      <div className="flex h-14 items-center justify-between gap-2 px-3 md:min-h-[70px] md:h-auto md:gap-4 md:px-6 lg:px-8">
+        {/* Left: Mobile drawer trigger + compact brand (mobile) / search input (desktop) */}
+        <div className="flex min-w-0 items-center gap-2 md:flex-1 md:gap-3">
           <button
             type="button"
             onClick={onOpenMobileSidebar}
             aria-label={copy.openMenu}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-elevated)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] lg:hidden"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-surface-elevated)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] md:h-11 md:w-11 lg:hidden"
           >
-            <Menu className="h-5 w-5" aria-hidden="true" />
+            <Menu className="h-[18px] w-[18px] md:h-5 md:w-5" aria-hidden="true" />
           </button>
 
+          {/* Compact Brand Mark & Title (< md) */}
+          <div className="flex min-w-0 items-center gap-2 md:hidden">
+            <BrandLogoMark size="sm" animated={false} />
+            <span className="truncate text-sm font-semibold text-[var(--app-text-primary)]">
+              Pumpkinut
+            </span>
+          </div>
+
+          {/* Inline Global Search (md and up) */}
           <div
             ref={searchWrapRef}
-            className="relative w-full max-w-[380px] min-w-0"
+            className="relative hidden w-full max-w-[380px] min-w-0 md:block"
           >
             <label htmlFor="dashboard-global-search" className="sr-only">
               {copy.searchPlaceholder}
@@ -276,158 +392,103 @@ export default function Topbar({
                 }
                 className="anim-pop-in absolute left-0 right-0 top-[calc(100%+8px)] z-40 max-h-[360px] overflow-y-auto rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-elevated)] p-2 shadow-xl"
               >
-                {searchResults.total === 0 ? (
-                  <p className="px-3 py-4 text-center text-xs text-[var(--app-text-secondary)]">
-                    {copy.searchEmpty}
-                  </p>
-                ) : (
-                  <div className="space-y-2">
-                    {searchResults.trx.length > 0 && (
-                      <div>
-                        <p className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--app-text-muted)]">
-                          {copy.searchGroupTransactions}
-                        </p>
-                        {searchResults.trx.map((trx) => (
-                          <button
-                            key={trx.id}
-                            type="button"
-                            onClick={() => {
-                              onInspectTransaction(trx);
-                              setSearchOpen(false);
-                            }}
-                            className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition-colors hover:bg-[var(--app-surface-secondary)]"
-                          >
-                            <div className="min-w-0">
-                              <p className="truncate font-semibold text-[var(--app-text-primary)]">
-                                {trx.menu}
-                              </p>
-                              <p className="truncate text-[11px] text-[var(--app-text-secondary)]">
-                                {trx.id} • {trx.customer}
-                              </p>
-                            </div>
-                            <span className="shrink-0 font-semibold text-[var(--app-primary-accent)] tabular-nums">
-                              {formatRupiah(trx.amount)}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-
-                    {searchResults.menu.length > 0 && (
-                      <div>
-                        <p className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--app-text-muted)]">
-                          {copy.searchGroupMenus}
-                        </p>
-                        {searchResults.menu.map((item) => (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => {
-                              onSelectMenu?.('inventory');
-                              setSearchOpen(false);
-                            }}
-                            className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition-colors hover:bg-[var(--app-surface-secondary)]"
-                          >
-                            <div className="flex min-w-0 items-center gap-2.5">
-                              <ProductThumbnail
-                                name={item.name}
-                                product={item.rawProduct || item}
-                                size="xs"
-                              />
-                              <div className="min-w-0">
-                                <p className="truncate font-semibold text-[var(--app-text-primary)]">
-                                  {item.name}
-                                </p>
-                              </div>
-                            </div>
-                            <span className="shrink-0 font-medium text-[var(--app-text-secondary)] tabular-nums">
-                              {formatRupiah(item.price)}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
+                {renderSearchResultsContent()}
               </div>
             )}
           </div>
         </div>
 
-        {/* Right: Language, Theme, Notifications, Profile */}
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
-          {/* Language Switcher */}
-          <div
-            role="group"
-            aria-label={lang === 'ID' ? 'Pilih Bahasa' : 'Select Language'}
-            className="app-lang-seg"
+        {/* Right: Mobile (Search, Assistant, Notifications, Avatar) / Desktop (Lang, Theme, Assistant, Notifications, Profile) */}
+        <div className="flex shrink-0 items-center gap-1.5 md:gap-2.5">
+          {/* Mobile Search Icon Button */}
+          <button
+            type="button"
+            onClick={() => {
+              setMobileSearchOpen(true);
+              setNotifOpen(false);
+              setProfileOpen(false);
+            }}
+            aria-label={copy.searchPlaceholder}
+            aria-expanded={mobileSearchOpen}
+            aria-haspopup="dialog"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] text-[var(--app-text-secondary)] transition-colors hover:border-[var(--app-primary-border)] hover:text-[var(--app-primary-accent)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] md:hidden"
           >
-            <span
-              aria-hidden="true"
-              style={{
-                transform:
-                  lang === 'EN' ? 'translate3d(100%, 0, 0)' : 'translate3d(0, 0, 0)',
-              }}
-              className="app-lang-thumb pointer-events-none"
-            />
-            {['ID', 'EN'].map((code) => (
-              <button
-                key={code}
-                type="button"
-                onClick={() => setLang(code)}
-                aria-pressed={lang === code}
-                className={`focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
-                  lang === code ? 'is-active' : ''
-                }`}
-              >
-                {code}
-              </button>
-            ))}
-          </div>
+            <Search className="h-[17px] w-[17px]" aria-hidden="true" />
+          </button>
 
-          {/* Theme Toggle */}
-          {(() => {
-            const themeTooltipText = darkMode
-              ? lang === 'ID'
-                ? 'Mode Gelap aktif — Klik untuk Mode Terang'
-                : 'Dark Mode active — Click for Light Mode'
-              : lang === 'ID'
-                ? 'Mode Terang aktif — Klik untuk Mode Gelap'
-                : 'Light Mode active — Click for Dark Mode';
-            return (
-              <div className="group relative flex items-center">
+          {/* Desktop Language Switcher & Theme Toggle (hidden on < md; moved into Avatar menu on mobile) */}
+          <div className="hidden md:flex md:items-center md:gap-2.5">
+            <div
+              role="group"
+              aria-label={lang === 'ID' ? 'Pilih Bahasa' : 'Select Language'}
+              className="app-lang-seg"
+            >
+              <span
+                aria-hidden="true"
+                style={{
+                  transform:
+                    lang === 'EN' ? 'translate3d(100%, 0, 0)' : 'translate3d(0, 0, 0)',
+                }}
+                className="app-lang-thumb pointer-events-none"
+              />
+              {['ID', 'EN'].map((code) => (
                 <button
+                  key={code}
                   type="button"
-                  onClick={() => setDarkMode(!darkMode)}
-                  aria-label={
-                    darkMode
-                      ? lang === 'ID'
-                        ? 'Aktifkan mode terang'
-                        : 'Switch to light mode'
-                      : lang === 'ID'
-                        ? 'Aktifkan mode gelap'
-                        : 'Switch to dark mode'
-                  }
-                  aria-pressed={darkMode}
-                  aria-describedby="topbar-theme-tooltip"
-                  className="app-theme-btn focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+                  onClick={() => setLang(code)}
+                  aria-pressed={lang === code}
+                  className={`focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] ${
+                    lang === code ? 'is-active' : ''
+                  }`}
                 >
-                  {darkMode ? (
-                    <Moon className="h-[18px] w-[18px]" aria-hidden="true" />
-                  ) : (
-                    <Sun className="h-[18px] w-[18px]" aria-hidden="true" />
-                  )}
+                  {code}
                 </button>
-                <span
-                  id="topbar-theme-tooltip"
-                  role="tooltip"
-                  className="pointer-events-none invisible absolute right-0 top-[calc(100%+8px)] z-50 w-max max-w-[min(240px,calc(100vw-24px))] rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-elevated)] px-2.5 py-1.5 text-[11px] font-semibold leading-snug text-[var(--app-text-primary)] opacity-0 shadow-lg transition-opacity duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
-                >
-                  {themeTooltipText}
-                </span>
-              </div>
-            );
-          })()}
+              ))}
+            </div>
+
+            {(() => {
+              const themeTooltipText = darkMode
+                ? lang === 'ID'
+                  ? 'Mode Gelap aktif — Klik untuk Mode Terang'
+                  : 'Dark Mode active — Click for Light Mode'
+                : lang === 'ID'
+                  ? 'Mode Terang aktif — Klik untuk Mode Gelap'
+                  : 'Light Mode active — Click for Dark Mode';
+              return (
+                <div className="group relative flex items-center">
+                  <button
+                    type="button"
+                    onClick={() => setDarkMode(!darkMode)}
+                    aria-label={
+                      darkMode
+                        ? lang === 'ID'
+                          ? 'Aktifkan mode terang'
+                          : 'Switch to light mode'
+                        : lang === 'ID'
+                          ? 'Aktifkan mode gelap'
+                          : 'Switch to dark mode'
+                    }
+                    aria-pressed={darkMode}
+                    aria-describedby="topbar-theme-tooltip"
+                    className="app-theme-btn focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+                  >
+                    {darkMode ? (
+                      <Moon className="h-[18px] w-[18px]" aria-hidden="true" />
+                    ) : (
+                      <Sun className="h-[18px] w-[18px]" aria-hidden="true" />
+                    )}
+                  </button>
+                  <span
+                    id="topbar-theme-tooltip"
+                    role="tooltip"
+                    className="pointer-events-none invisible absolute right-0 top-[calc(100%+8px)] z-50 w-max max-w-[min(240px,calc(100vw-24px))] rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-elevated)] px-2.5 py-1.5 text-[11px] font-semibold leading-snug text-[var(--app-text-primary)] opacity-0 shadow-lg transition-opacity duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
+                  >
+                    {themeTooltipText}
+                  </span>
+                </div>
+              );
+            })()}
+          </div>
 
           {/* Assistant Quick Drawer Trigger */}
           {(() => {
@@ -654,7 +715,7 @@ export default function Topbar({
               aria-label={`${profileMeta.name}, ${
                 lang === 'ID' ? profileMeta.roleId : profileMeta.roleEn
               }`}
-              className="flex h-11 items-center gap-2.5 rounded-xl border border-transparent px-1.5 py-1 text-left transition-colors hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-transparent p-0 text-left transition-colors hover:bg-[var(--app-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] md:h-11 md:w-auto md:gap-2.5 md:px-1.5 md:py-1"
             >
               <div className="hidden text-right md:block">
                 <p className="text-xs font-bold leading-tight text-[var(--app-text-primary)]">
@@ -665,13 +726,13 @@ export default function Topbar({
                 </p>
               </div>
 
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--app-primary)] text-xs font-bold text-white shadow-2xs">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--app-primary)] text-xs font-bold text-white shadow-2xs md:rounded-full">
                 {profileMeta.initials}
               </div>
 
               <ChevronDown
                 aria-hidden="true"
-                className="hidden h-4 w-4 text-[var(--app-text-muted)] sm:block"
+                className="hidden h-4 w-4 text-[var(--app-text-muted)] md:block"
               />
             </button>
 
@@ -679,7 +740,7 @@ export default function Topbar({
               <div
                 role="menu"
                 aria-label={lang === 'ID' ? 'Menu Akun' : 'Account Menu'}
-                className="anim-pop-in absolute right-0 top-[calc(100%+8px)] z-40 w-[264px] rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-elevated)] p-2 shadow-xl"
+                className="anim-pop-in absolute right-0 top-[calc(100%+8px)] z-40 w-[264px] max-w-[calc(100vw-24px)] rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-elevated)] p-2 shadow-xl"
               >
                 <div className="border-b border-[var(--app-divider)] px-3 py-2.5">
                   <p className="text-xs font-bold text-[var(--app-text-primary)]">
@@ -694,6 +755,63 @@ export default function Topbar({
                   <p className="mt-0.5 text-[10px] leading-snug text-[var(--app-text-muted)]">
                     {profileMeta.storeAddress}
                   </p>
+                </div>
+
+                {/* Mobile-only Preferences Block (Bahasa + Mode Tampilan) */}
+                <div className="space-y-2 border-b border-[var(--app-divider)] px-3 py-2.5 md:hidden">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-[var(--app-text-secondary)]">
+                      {lang === 'ID' ? 'Bahasa' : 'Language'}
+                    </span>
+                    <div
+                      role="group"
+                      aria-label={lang === 'ID' ? 'Pilih Bahasa' : 'Select Language'}
+                      className="inline-flex items-center rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-0.5"
+                    >
+                      {['ID', 'EN'].map((code) => {
+                        const isActive = lang === code;
+                        return (
+                          <button
+                            key={code}
+                            type="button"
+                            onClick={() => setLang(code)}
+                            aria-pressed={isActive}
+                            className={`min-h-[28px] rounded-md px-2.5 text-[11px] font-bold transition-colors ${
+                              isActive
+                                ? 'bg-[var(--app-card-bg)] text-[var(--app-primary-accent)] shadow-2xs'
+                                : 'text-[var(--app-text-muted)] hover:text-[var(--app-text-primary)]'
+                            }`}
+                          >
+                            {code}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-[var(--app-text-secondary)]">
+                      {lang === 'ID' ? 'Mode Tampilan' : 'Appearance'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setDarkMode(!darkMode)}
+                      aria-pressed={darkMode}
+                      className="inline-flex min-h-[30px] items-center gap-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-2.5 text-[11px] font-bold text-[var(--app-text-primary)] transition-colors hover:border-[var(--app-primary-border)]"
+                    >
+                      {darkMode ? (
+                        <>
+                          <Moon className="h-3.5 w-3.5 text-[var(--app-primary-accent)]" aria-hidden="true" />
+                          <span>{lang === 'ID' ? 'Gelap' : 'Dark'}</span>
+                        </>
+                      ) : (
+                        <>
+                          <Sun className="h-3.5 w-3.5 text-[var(--app-primary-accent)]" aria-hidden="true" />
+                          <span>{lang === 'ID' ? 'Terang' : 'Light'}</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
 
                 <div className="py-1.5 space-y-0.5">
@@ -766,6 +884,63 @@ export default function Topbar({
           </div>
         </div>
       </div>
+
+      {/* Mobile Search Command Overlay (< md) */}
+      {mobileSearchOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={copy.searchPlaceholder}
+          className="fixed inset-0 z-50 flex flex-col bg-[var(--app-overlay-bg)] p-3 pt-4 md:hidden"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              setMobileSearchOpen(false);
+            }
+          }}
+        >
+          <div className="anim-pop-in mx-auto flex max-h-[82dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-elevated)] shadow-2xl">
+            <div className="flex items-center gap-2 border-b border-[var(--app-divider)] px-3 py-2.5">
+              <Search
+                aria-hidden="true"
+                className="h-4 w-4 shrink-0 text-[var(--app-text-muted)]"
+              />
+              <label htmlFor="mobile-global-search" className="sr-only">
+                {copy.searchPlaceholder}
+              </label>
+              <input
+                ref={mobileSearchInputRef}
+                id="mobile-global-search"
+                type="search"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder={copy.searchPlaceholder}
+                className="h-10 min-w-0 flex-1 bg-transparent text-base text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:outline-none"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label={lang === 'ID' ? 'Hapus pencarian' : 'Clear search'}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--app-text-muted)] hover:bg-[var(--app-surface-secondary)]"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setMobileSearchOpen(false)}
+                className="shrink-0 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 py-1.5 text-xs font-semibold text-[var(--app-text-primary)] hover:bg-[var(--app-card-bg)]"
+              >
+                {lang === 'ID' ? 'Tutup' : 'Close'}
+              </button>
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
+              {renderSearchResultsContent()}
+            </div>
+          </div>
+        </div>
+      )}
     </header>
   );
 }

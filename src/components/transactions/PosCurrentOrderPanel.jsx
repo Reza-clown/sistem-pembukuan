@@ -108,11 +108,24 @@ export default function PosCurrentOrderPanel({
   onClearSubmitError,
   validationErrors = {},
   onClearValidationError,
+  variant = 'panel',
   lang = 'ID',
   copy,
 }) {
   const isId = lang === 'ID';
+  const isSheet = variant === 'sheet';
   const [failedImageUrls, setFailedImageUrls] = useState(() => new Set());
+  const [expandedNoteIds, setExpandedNoteIds] = useState(() => new Set());
+
+  const openItemNoteEditor = (productId) => {
+    if (!productId) return;
+    setExpandedNoteIds((prev) => {
+      if (prev.has(productId)) return prev;
+      const next = new Set(prev);
+      next.add(productId);
+      return next;
+    });
+  };
 
   const markImageFailed = (url) => {
     if (!url) return;
@@ -153,13 +166,18 @@ export default function PosCurrentOrderPanel({
 
   const finalTotal = Math.max(0, Math.round(Number(discountSummary.finalTotal) || 0));
 
+  const hasManualCashInput =
+    !posOptions.cashExactMode &&
+    posOptions.cashAmountPaid !== '' &&
+    posOptions.cashAmountPaid !== null &&
+    posOptions.cashAmountPaid !== undefined;
+  const isUsingExactCash = isCash && !hasManualCashInput;
+
   const cashAmountPaid = useMemo(() => {
     if (!isCash) return finalTotal;
-    if (posOptions.cashExactMode) return finalTotal;
-    const raw = posOptions.cashAmountPaid;
-    if (raw === '' || raw === null || raw === undefined) return 0;
-    return Math.max(0, Math.round(Number(raw) || 0));
-  }, [isCash, finalTotal, posOptions.cashExactMode, posOptions.cashAmountPaid]);
+    if (isUsingExactCash) return finalTotal;
+    return Math.max(0, Math.round(Number(posOptions.cashAmountPaid) || 0));
+  }, [isCash, isUsingExactCash, finalTotal, posOptions.cashAmountPaid]);
 
   const effectiveAmountPaid = isCash ? cashAmountPaid : finalTotal;
   const cashDifference = effectiveAmountPaid - finalTotal;
@@ -221,10 +239,18 @@ export default function PosCurrentOrderPanel({
   };
 
   const handleCashInputChange = (rawText) => {
-    const parsed = parseRupiahInput(rawText);
+    const trimmed = String(rawText || '').trim();
+    if (!trimmed) {
+      onChangePosOptions({
+        cashExactMode: true,
+        cashAmountPaid: '',
+      });
+      return;
+    }
+    const parsed = parseRupiahInput(trimmed);
     onChangePosOptions({
       cashExactMode: false,
-      cashAmountPaid: parsed > 0 ? parsed : '',
+      cashAmountPaid: parsed,
     });
   };
 
@@ -350,12 +376,19 @@ export default function PosCurrentOrderPanel({
         .filter(Boolean)
         .join(' • ');
 
+  const WrapperTag = isSheet ? 'div' : 'section';
+  const wrapperProps = isSheet
+    ? { className: 'flex min-h-0 flex-1 flex-col overflow-hidden' }
+    : {
+        'aria-labelledby': 'pos-current-order-heading',
+        className:
+          'flex flex-col rounded-2xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)] shadow-[var(--app-shadow-card)] transition-colors',
+      };
+
   return (
-    <section
-      aria-labelledby="pos-current-order-heading"
-      className="flex flex-col rounded-2xl border border-[var(--tx-border)] bg-[var(--tx-card-bg)] shadow-[var(--app-shadow-card)] transition-colors"
-    >
-      {/* 1. Header & Akses Draft */}
+    <WrapperTag {...wrapperProps}>
+      {/* 1. Header & Akses Draft (only for desktop panel; sheet renders its own sticky header) */}
+      {!isSheet && (
       <div className="flex items-center justify-between gap-2 border-b border-[var(--tx-divider)] px-4 py-3.5 sm:px-5">
         <div className="flex min-w-0 items-center gap-2">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[var(--tx-primary-border)] bg-[var(--tx-primary-light)] text-[var(--tx-primary-accent)]">
@@ -413,9 +446,16 @@ export default function PosCurrentOrderPanel({
           )}
         </button>
       </div>
+      )}
 
       {/* Main Scrollable Body */}
-      <div className="space-y-3.5 p-4 sm:px-5">
+      <div
+        className={
+          isSheet
+            ? 'min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-contain px-4 py-3'
+            : 'space-y-3.5 p-4 sm:px-5'
+        }
+      >
         {/* Submission or Validation Error Alert */}
         {(submitError || validationErrorList.length > 0) && (
           <div
@@ -527,7 +567,11 @@ export default function PosCurrentOrderPanel({
           ) : (
             <ul
               aria-label={isId ? 'Daftar item pesanan' : 'Order items list'}
-              className="max-h-[290px] space-y-2.5 overflow-y-auto pr-0.5"
+              className={
+                isSheet
+                  ? 'space-y-2.5'
+                  : 'max-h-[290px] space-y-2.5 overflow-y-auto pr-0.5'
+              }
             >
               {cartItems.map((item) => {
                 const ItemIcon = getCategoryIcon(
@@ -648,31 +692,45 @@ export default function PosCurrentOrderPanel({
                       </div>
                     </div>
 
-                    {/* Inline Catatan per Item */}
-                    <div className="mt-2 flex items-center gap-1.5 rounded-lg border border-[var(--tx-border-soft)] bg-[var(--tx-input-bg)] px-2.5 py-1 focus-within:border-[var(--tx-primary-accent)]">
-                      <MessageSquare
-                        className="h-3 w-3 shrink-0 text-[var(--tx-text-muted)]"
-                        aria-hidden="true"
-                      />
-                      <input
-                        type="text"
-                        maxLength={120}
-                        value={item.itemNote || ''}
-                        onChange={(e) =>
-                          onUpdateItemNote &&
-                          onUpdateItemNote(item.productId, e.target.value)
-                        }
-                        placeholder={
-                          isId ? 'Catatan item (opsional)...' : 'Item note (optional)...'
-                        }
-                        aria-label={
-                          isId
-                            ? `Catatan untuk ${item.productName}`
-                            : `Note for ${item.productName}`
-                        }
-                        className="w-full min-w-0 bg-transparent text-[11px] font-medium text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] focus:outline-none"
-                      />
-                    </div>
+                    {/* Inline Catatan per Item (Compact toggle '+ Catatan') */}
+                    {Boolean(String(item.itemNote || '').trim()) ||
+                    expandedNoteIds.has(item.productId) ? (
+                      <div className="mt-2 flex items-center gap-1.5 rounded-lg border border-[var(--tx-border-soft)] bg-[var(--tx-input-bg)] px-2.5 py-1.5 focus-within:border-[var(--tx-primary-accent)]">
+                        <MessageSquare
+                          className="h-3.5 w-3.5 shrink-0 text-[var(--tx-text-muted)]"
+                          aria-hidden="true"
+                        />
+                        <input
+                          type="text"
+                          maxLength={120}
+                          value={item.itemNote || ''}
+                          onChange={(e) =>
+                            onUpdateItemNote &&
+                            onUpdateItemNote(item.productId, e.target.value)
+                          }
+                          placeholder={
+                            isId ? 'Catatan item (opsional)...' : 'Item note (optional)...'
+                          }
+                          aria-label={
+                            isId
+                              ? `Catatan untuk ${item.productName}`
+                              : `Note for ${item.productName}`
+                          }
+                          className="w-full min-w-0 bg-transparent text-base font-medium text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] focus:outline-none sm:text-[11px]"
+                        />
+                      </div>
+                    ) : (
+                      <div className="mt-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openItemNoteEditor(item.productId)}
+                          className="inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-[11px] font-semibold text-[var(--tx-text-muted)] transition-colors hover:text-[var(--tx-primary-accent)]"
+                        >
+                          <MessageSquare className="h-3 w-3" aria-hidden="true" />
+                          <span>{isId ? '+ Catatan' : '+ Note'}</span>
+                        </button>
+                      </div>
+                    )}
 
                     {/* Realtime Stock Validation Indicator */}
                     {exceedsStock ? (
@@ -970,31 +1028,42 @@ export default function PosCurrentOrderPanel({
         {isCash && (
           <div className="space-y-2.5 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-surface-secondary)]/55 p-3">
             <div>
-              <label
-                htmlFor="pos-cash-received-input"
-                className="mb-1 block text-[11px] font-bold text-[var(--tx-text-secondary)]"
-              >
-                {isId ? 'Nominal Diterima' : 'Amount Received'}
-              </label>
-              <div className="flex h-10 items-center gap-2 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] px-3 focus-within:border-[var(--tx-primary-accent)]">
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <label
+                  htmlFor={isSheet ? 'pos-cash-received-input-sheet' : 'pos-cash-received-input'}
+                  className="block text-[11px] font-bold text-[var(--tx-text-secondary)]"
+                >
+                  {isId ? 'Nominal Diterima' : 'Amount Received'}
+                </label>
+                {isUsingExactCash && finalTotal > 0 && (
+                  <span className="rounded-md bg-[var(--tx-primary-light)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--tx-primary-accent)]">
+                    {isId ? 'Otomatis Uang Pas' : 'Exact Cash'}
+                  </span>
+                )}
+              </div>
+              <div className="flex h-11 items-center gap-2 rounded-xl border border-[var(--tx-border)] bg-[var(--tx-input-bg)] px-3 focus-within:border-[var(--tx-primary-accent)] sm:h-10">
                 <span className="text-xs font-bold text-[var(--tx-text-muted)]">Rp</span>
                 <input
-                  id="pos-cash-received-input"
+                  id={isSheet ? 'pos-cash-received-input-sheet' : 'pos-cash-received-input'}
                   type="text"
                   inputMode="numeric"
-                  value={cashAmountPaid > 0 ? formatThousandDots(cashAmountPaid, true) : ''}
+                  value={hasManualCashInput ? formatThousandDots(cashAmountPaid, true) : ''}
                   onChange={(e) => handleCashInputChange(e.target.value)}
-                  placeholder={finalTotal > 0 ? formatThousandDots(finalTotal, true) : '0'}
-                  className="w-full min-w-0 bg-transparent text-sm font-extrabold text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] focus:outline-none tabular-nums"
+                  placeholder={
+                    finalTotal > 0
+                      ? `${formatThousandDots(finalTotal, true)} (${isId ? 'Uang Pas' : 'Exact'})`
+                      : '0'
+                  }
+                  className="w-full min-w-0 bg-transparent text-base font-extrabold text-[var(--tx-text-primary)] placeholder:text-[var(--tx-text-muted)] focus:outline-none tabular-nums sm:text-sm"
                 />
-                {cashAmountPaid > 0 && (
+                {hasManualCashInput && (
                   <button
                     type="button"
                     onClick={() =>
-                      onChangePosOptions({ cashExactMode: false, cashAmountPaid: '' })
+                      onChangePosOptions({ cashExactMode: true, cashAmountPaid: '' })
                     }
-                    aria-label={isId ? 'Kosongkan nominal diterima' : 'Clear amount'}
-                    className="rounded-md p-0.5 text-[var(--tx-text-muted)] hover:bg-[var(--tx-surface-secondary)] hover:text-[var(--tx-text-primary)]"
+                    aria-label={isId ? 'Kembalikan ke uang pas' : 'Reset to exact cash'}
+                    className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--tx-text-muted)] hover:bg-[var(--tx-surface-secondary)] hover:text-[var(--tx-text-primary)]"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -1011,8 +1080,8 @@ export default function PosCurrentOrderPanel({
                 <div className="flex flex-wrap gap-1.5">
                   {cashQuickPicks.map((pick) => {
                     const active =
-                      (pick.isExact && posOptions.cashExactMode) ||
-                      (!pick.isExact && !posOptions.cashExactMode && cashAmountPaid === pick.amount);
+                      (pick.isExact && isUsingExactCash) ||
+                      (!pick.isExact && hasManualCashInput && cashAmountPaid === pick.amount);
                     return (
                       <button
                         key={pick.id}
@@ -1172,7 +1241,13 @@ export default function PosCurrentOrderPanel({
       </div>
 
       {/* 7. Sticky Footer & Tombol Aksi */}
-      <div className="sticky bottom-0 rounded-b-2xl border-t border-[var(--tx-divider)] bg-[var(--tx-card-bg)] px-4 py-3.5 sm:px-5">
+      <div
+        className={
+          isSheet
+            ? 'shrink-0 border-t border-[var(--tx-divider)] bg-[var(--tx-card-bg)] px-4 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))]'
+            : 'sticky bottom-0 rounded-b-2xl border-t border-[var(--tx-divider)] bg-[var(--tx-card-bg)] px-4 py-3.5 sm:px-5'
+        }
+      >
         {/* Highlight Box TOTAL TAGIHAN */}
         <div className="mb-3 flex items-baseline justify-between gap-2 rounded-xl border border-[var(--tx-primary-border)] bg-[var(--tx-primary-light)]/75 px-3.5 py-2.5 tabular-nums">
           <span className="text-xs font-extrabold uppercase tracking-wider text-[var(--tx-primary-accent)]">
@@ -1230,6 +1305,8 @@ export default function PosCurrentOrderPanel({
           </button>
         </div>
       </div>
-    </section>
+    </WrapperTag>
   );
 }
+
+export { PosCurrentOrderPanel as PosCheckoutPanel };

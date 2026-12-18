@@ -147,9 +147,9 @@ export default function PosProductCatalog({
         {resolvedPresets.length > 0 && (
           <div
             aria-label={isId ? 'Isi Cepat Transaksi' : 'Quick Fill Presets'}
-            className="flex flex-wrap items-center gap-1.5"
+            className="no-scrollbar flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 lg:flex-wrap lg:overflow-visible lg:pb-0"
           >
-            <span className="mr-0.5 inline-flex items-center gap-1 text-[11px] font-bold text-[var(--tx-text-secondary)]">
+            <span className="mr-0.5 inline-flex shrink-0 items-center gap-1 text-[11px] font-bold text-[var(--tx-text-secondary)]">
               <Zap
                 className="h-3.5 w-3.5 text-[var(--tx-primary-accent)]"
                 aria-hidden="true"
@@ -172,7 +172,7 @@ export default function PosProductCatalog({
                   type="button"
                   onClick={() => onApplyPreset(preset)}
                   aria-pressed={singleCartMatch}
-                  className={`btn-press inline-flex min-h-[32px] items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] ${
+                  className={`btn-press inline-flex min-h-[32px] shrink-0 items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] ${
                     singleCartMatch
                       ? 'border-[var(--tx-primary-border)] bg-[var(--tx-primary-light)] text-[var(--tx-primary-accent)] ring-1 ring-[var(--tx-primary-accent)]/20'
                       : 'border-[var(--tx-border)] bg-[var(--tx-surface-secondary)]/55 text-[var(--tx-text-primary)] hover:border-[var(--tx-primary-border)] hover:bg-[var(--tx-primary-subtle)]'
@@ -234,7 +234,7 @@ export default function PosProductCatalog({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 md:grid-cols-3">
           {filteredProducts.map((prod) => {
             const prodKey = prod.id || String(prod.name || '').toLowerCase();
             const qtyInCart = cartQtyByProductId.get(prodKey) || 0;
@@ -289,7 +289,7 @@ export default function PosProductCatalog({
                     ? `Tambah 1 ${prod.name} (${formatRupiah(prod.sellingPrice, true)} / ${prod.unit || 'pcs'}, ${stockBadgeText})${isInCart ? `, ${qtyInCart} di pesanan` : ''}`
                     : `Add 1 ${prod.name} (${formatRupiah(prod.sellingPrice, true)} / ${prod.unit || 'pcs'}, ${stockBadgeText})${isInCart ? `, ${qtyInCart} in order` : ''}`
                 }
-                className={`group btn-press flex flex-col rounded-2xl border bg-[var(--tx-card-bg)] p-3.5 text-left transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tx-primary-accent)] ${
+                className={`group btn-press flex flex-col rounded-2xl border bg-[var(--tx-card-bg)] p-2.5 text-left transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tx-primary-accent)] sm:p-3.5 ${
                   isInCart
                     ? 'border-[var(--tx-primary-border)] shadow-[var(--app-shadow-card)] ring-1 ring-[var(--tx-primary)]/25 hover:border-[var(--tx-primary)]'
                     : 'border-[var(--tx-border)] shadow-[var(--app-shadow-card)] hover:border-[var(--tx-primary-border)] hover:shadow-[var(--app-shadow-card-hover)]'
@@ -297,7 +297,7 @@ export default function PosProductCatalog({
               >
                 {/* Top Visual Area (real photo with frosted pills, or custom SVG fallback on warm cream) */}
                 <div
-                  className={`relative flex h-28 w-full items-center justify-center rounded-xl border transition-colors ${
+                  className={`relative flex h-24 w-full items-center justify-center rounded-xl border transition-colors sm:h-32 ${
                     hasPhoto
                       ? 'border-[var(--tx-border)]/70 bg-[var(--tx-surface-secondary)]'
                       : 'border-[var(--tx-primary-border)]/45 bg-[var(--tx-primary-light)]/75 group-hover:bg-[var(--tx-primary-light)]'
@@ -316,14 +316,14 @@ export default function PosProductCatalog({
                     </div>
                   ) : (
                     <ProductIcon
-                      size={40}
-                      className="h-10 w-10 text-[var(--tx-primary)] transition-transform duration-200 group-hover:scale-105 dark:text-[var(--tx-primary-accent)]"
+                      size={36}
+                      className="h-9 w-9 text-[var(--tx-primary)] transition-transform duration-200 group-hover:scale-105 sm:h-10 sm:w-10 dark:text-[var(--tx-primary-accent)]"
                     />
                   )}
 
                   {/* Top-Left Real-Time Stock Badge */}
                   <span
-                    className={`absolute left-2.5 top-2.5 z-10 inline-flex items-center rounded-lg border px-2 py-0.5 text-[11px] font-bold tabular-nums ${stockBadgeClass}`}
+                    className={`absolute left-2 top-2 z-10 inline-flex items-center rounded-lg border px-1.5 py-0.5 text-[10px] font-bold tabular-nums sm:left-2.5 sm:top-2.5 sm:px-2 sm:text-[11px] ${stockBadgeClass}`}
                   >
                     {stockBadgeText}
                   </span>
@@ -331,7 +331,7 @@ export default function PosProductCatalog({
                   {/* Top-Right Rounded-Square Cart / + Action Indicator with Cart Qty Badge */}
                   <span
                     aria-hidden="true"
-                    className={`absolute right-2.5 top-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-xl border transition-colors ${
+                    className={`absolute right-2 top-2 z-10 flex h-7 w-7 items-center justify-center rounded-xl border transition-colors sm:right-2.5 sm:top-2.5 sm:h-8 sm:w-8 ${
                       hasPhoto
                         ? 'border-white/70 bg-white/90 text-[var(--tx-primary-accent)] shadow-sm backdrop-blur-sm group-hover:border-[var(--tx-primary)] group-hover:bg-[var(--tx-primary)] group-hover:text-white dark:border-stone-700/80 dark:bg-stone-900/85'
                         : isInCart
@@ -340,9 +340,9 @@ export default function PosProductCatalog({
                     }`}
                   >
                     {isInCart ? (
-                      <ShoppingCart className="h-4 w-4" />
+                      <ShoppingCart className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                     ) : (
-                      <Plus className="h-4 w-4" />
+                      <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                     )}
 
                     {isInCart && (
@@ -354,21 +354,21 @@ export default function PosProductCatalog({
                 </div>
 
                 {/* Bottom Card Info Area */}
-                <div className="mt-3 flex w-full flex-1 flex-col justify-between">
+                <div className="mt-2.5 flex w-full flex-1 flex-col justify-between sm:mt-3">
                   <div>
-                    <h3 className="truncate text-sm font-extrabold text-[var(--tx-text-primary)]">
+                    <h3 className="truncate text-xs font-extrabold text-[var(--tx-text-primary)] sm:text-sm">
                       {prod.name}
                     </h3>
-                    <p className="mt-0.5 truncate text-xs font-medium text-[var(--tx-text-secondary)]">
+                    <p className="mt-0.5 hidden truncate text-xs font-medium text-[var(--tx-text-secondary)] sm:block">
                       {categorySubtext}
                     </p>
                   </div>
 
-                  <div className="mt-3 flex items-baseline gap-1">
-                    <span className="text-[15px] font-extrabold text-[var(--tx-primary-accent)] tabular-nums">
+                  <div className="mt-1.5 flex flex-wrap items-baseline gap-1 sm:mt-3">
+                    <span className="text-sm font-extrabold text-[var(--tx-primary-accent)] tabular-nums sm:text-[15px]">
                       {formatRupiah(prod.sellingPrice, true)}
                     </span>
-                    <span className="text-xs font-medium text-[var(--tx-text-muted)]">
+                    <span className="text-[11px] font-medium text-[var(--tx-text-muted)] sm:text-xs">
                       / {prod.unit || 'pcs'}
                     </span>
                   </div>

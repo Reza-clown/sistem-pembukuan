@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowUpRight, Maximize2, Plus, X } from 'lucide-react';
 import { getDrawerContextualSuggestions } from '../../constants/helpQuickActions';
@@ -33,6 +33,8 @@ export default function HelpAssistantDrawer() {
     promptPlaceholder,
   } = useHelpAssistant();
 
+  const rootRef = useRef(null);
+  const lastTriggerRef = useRef(null);
   const drawerInputRef = useRef(null);
   const panelRef = useRef(null);
 
@@ -41,19 +43,63 @@ export default function HelpAssistantDrawer() {
     [location.pathname, userRole],
   );
 
+  const releaseFocusAndClose = useCallback(() => {
+    if (
+      typeof document !== 'undefined' &&
+      rootRef.current &&
+      document.activeElement instanceof HTMLElement &&
+      rootRef.current.contains(document.activeElement)
+    ) {
+      document.activeElement.blur();
+    }
+    const trigger = lastTriggerRef.current;
+    closeDrawer();
+    if (
+      trigger &&
+      typeof trigger.focus === 'function' &&
+      typeof document !== 'undefined' &&
+      document.contains(trigger)
+    ) {
+      window.requestAnimationFrame(() => trigger.focus());
+    }
+  }, [closeDrawer]);
+
+  // Move focus outside drawer before aria-hidden/inert takes effect when closing.
+  useLayoutEffect(() => {
+    if (typeof document === 'undefined') return;
+    const activeEl = document.activeElement;
+    if (isDrawerOpen) {
+      if (activeEl instanceof HTMLElement && !rootRef.current?.contains(activeEl)) {
+        lastTriggerRef.current = activeEl;
+      }
+      return;
+    }
+    if (
+      rootRef.current &&
+      activeEl instanceof HTMLElement &&
+      rootRef.current.contains(activeEl)
+    ) {
+      activeEl.blur();
+      const trigger = lastTriggerRef.current;
+      if (trigger && typeof trigger.focus === 'function' && document.contains(trigger)) {
+        trigger.focus();
+      }
+    }
+  }, [isDrawerOpen]);
+
   // Close drawer on Escape key.
   useEffect(() => {
     if (!isDrawerOpen) return undefined;
 
     const handleEscape = (event) => {
       if (event.key === 'Escape') {
-        closeDrawer();
+        releaseFocusAndClose();
       }
     };
 
     window.addEventListener('keydown', handleEscape);
     return () => window.removeEventListener('keydown', handleEscape);
-  }, [isDrawerOpen, closeDrawer]);
+  }, [isDrawerOpen, releaseFocusAndClose]);
 
   // Focus drawer input shortly after opening.
   useEffect(() => {
@@ -85,20 +131,21 @@ export default function HelpAssistantDrawer() {
   const hasMessages = messages.length > 0;
 
   const handleOpenFullPage = () => {
-    closeDrawer();
+    releaseFocusAndClose();
     navigate('/pusat-bantuan');
   };
 
   const handleNavigateSuggestedRoute = (routePath) => {
-    closeDrawer();
+    releaseFocusAndClose();
     navigate(routePath);
   };
 
   return (
     <div
+      ref={rootRef}
       role="dialog"
       aria-modal={isDrawerOpen ? 'true' : undefined}
-      aria-hidden={!isDrawerOpen}
+      aria-hidden={!isDrawerOpen ? true : undefined}
       aria-label="Asisten PumpkinutFood"
       inert={!isDrawerOpen}
       className={`ai-drawer-root fixed inset-0 z-50 flex justify-end ${
@@ -108,7 +155,7 @@ export default function HelpAssistantDrawer() {
       {/* Pure-opacity Backdrop Overlay */}
       <div
         aria-hidden="true"
-        onClick={closeDrawer}
+        onClick={releaseFocusAndClose}
         className="ai-drawer-backdrop fixed inset-0 bg-[var(--app-overlay-bg)]"
       />
 
@@ -161,7 +208,7 @@ export default function HelpAssistantDrawer() {
 
             <button
               type="button"
-              onClick={closeDrawer}
+              onClick={releaseFocusAndClose}
               title="Tutup"
               aria-label="Tutup Asisten PumpkinutFood"
               className="btn-press flex h-8 w-8 items-center justify-center rounded-xl text-[var(--app-text-secondary)] transition-colors hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)]"

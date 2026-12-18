@@ -377,6 +377,30 @@ input[type='password']::-ms-clear {
   display: none;
 }
 
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes posStickyBarIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.anim-sticky-bar-in {
+  animation: posStickyBarIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .dark .tx-product-thumb svg circle[fill='white'] {
   fill: var(--tx-input-bg);
 }
@@ -512,19 +536,27 @@ input[type='password']::-ms-clear {
 
 .app-ai-btn {
   position: relative;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   border-radius: 12px;
   border: 1px solid var(--app-border);
   background-color: var(--app-card-bg);
   color: var(--app-text-secondary);
   display: grid;
   place-items: center;
+  flex-shrink: 0;
   transition:
     transform 100ms ease,
     border-color 180ms ease-out,
     background-color 180ms ease-out,
     color 180ms ease-out;
+}
+
+@media (min-width: 768px) {
+  .app-ai-btn {
+    width: 40px;
+    height: 40px;
+  }
 }
 
 .app-ai-sparkle-icon {
@@ -939,19 +971,27 @@ input[type='password']::-ms-clear {
 /* Notification Bell, Ping, Popover & Toast Animations (All Menus) */
 .app-notif-btn {
   position: relative;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   border-radius: 12px;
   border: 1px solid var(--app-border);
   background-color: var(--app-card-bg);
   color: var(--app-text-secondary);
   display: grid;
   place-items: center;
+  flex-shrink: 0;
   transition:
     transform 0.2s ease,
     border-color 0.2s ease,
     background-color 0.2s ease,
     color 0.2s ease;
+}
+
+@media (min-width: 768px) {
+  .app-notif-btn {
+    width: 40px;
+    height: 40px;
+  }
 }
 
 .app-notif-btn:hover,

@@ -97,6 +97,7 @@ export function NotificationProvider({ children }) {
   const [relativeNowMs, setRelativeNowMs] = useState(() => Date.now());
 
   const initUserIdRef = useRef(null);
+  const hasSyncedInitialNotifsRef = useRef(false);
   const toastMetaRef = useRef(new Map());
   const closingTimersRef = useRef(new Map());
   const bellPulseTimerRef = useRef(null);
@@ -257,16 +258,13 @@ export function NotificationProvider({ children }) {
   const markAsRead = useCallback(async (notifId) => {
     if (!notifId) return;
     const readAt = new Date().toISOString();
-    setNotifications((prev) => {
-      const next = prev.map((item) =>
+    setNotifications((prev) =>
+      prev.map((item) =>
         item.id === notifId
           ? { ...item, isRead: true, unread: false, readAt }
           : item,
-      );
-      dbState.notifications = next;
-      emitDataSync('notifications');
-      return next;
-    });
+      ),
+    );
     try {
       await markStoreNotificationAsRead(notifId);
     } catch {
@@ -279,17 +277,14 @@ export function NotificationProvider({ children }) {
     if (unreadIds.length === 0) return;
 
     const readAt = new Date().toISOString();
-    setNotifications((prev) => {
-      const next = prev.map((item) => ({
+    setNotifications((prev) =>
+      prev.map((item) => ({
         ...item,
         isRead: true,
         unread: false,
         readAt: item.readAt || readAt,
-      }));
-      dbState.notifications = next;
-      emitDataSync('notifications');
-      return next;
-    });
+      })),
+    );
     try {
       await markAllStoreNotificationsAsRead(unreadIds);
     } catch {
@@ -400,6 +395,20 @@ export function NotificationProvider({ children }) {
     };
   }, [isAuthenticated, unreadCount]);
 
+  // Sync notification state changes to workspace cache & Topbar after React commit (never inside setState updater).
+  useEffect(() => {
+    if (!isAuthenticated) {
+      hasSyncedInitialNotifsRef.current = false;
+      return;
+    }
+    if (!hasSyncedInitialNotifsRef.current) {
+      hasSyncedInitialNotifsRef.current = true;
+      if (notifications.length === 0) return;
+    }
+    dbState.notifications = notifications;
+    emitDataSync('notifications');
+  }, [notifications, isAuthenticated]);
+
   // Global initialization + single Supabase Realtime subscription (store_notifications + menu_items)
   useEffect(() => {
     const onPublicAuthRoute =
@@ -498,15 +507,9 @@ export function NotificationProvider({ children }) {
             const isBrandNew = !knownIdsRef.current.has(mapped.id);
             knownIdsRef.current.add(mapped.id);
 
-            setNotifications((prev) => {
-              const next = [
-                mapped,
-                ...prev.filter((item) => item.id !== mapped.id),
-              ].slice(0, 50);
-              dbState.notifications = next;
-              emitDataSync('notifications');
-              return next;
-            });
+            setNotifications((prev) =>
+              [mapped, ...prev.filter((item) => item.id !== mapped.id)].slice(0, 50),
+            );
 
             if (isBrandNew && mapped.unread) {
               triggerBellPulse();
@@ -553,7 +556,7 @@ export function NotificationProvider({ children }) {
             setNotifications((prev) => {
               const visible = isNotificationVisibleForRole(mapped, roleKey);
               const filtered = prev.filter((item) => item.id !== mapped.id);
-              const next = visible
+              return visible
                 ? [mapped, ...filtered]
                     .sort(
                       (a, b) =>
@@ -562,9 +565,6 @@ export function NotificationProvider({ children }) {
                     )
                     .slice(0, 50)
                 : filtered;
-              dbState.notifications = next;
-              emitDataSync('notifications');
-              return next;
             });
 
             if (!mapped.unread) {
@@ -575,12 +575,7 @@ export function NotificationProvider({ children }) {
           } else if (eventType === 'DELETE' && payload.old?.id) {
             const deletedId = payload.old.id;
             knownIdsRef.current.delete(deletedId);
-            setNotifications((prev) => {
-              const next = prev.filter((item) => item.id !== deletedId);
-              dbState.notifications = next;
-              emitDataSync('notifications');
-              return next;
-            });
+            setNotifications((prev) => prev.filter((item) => item.id !== deletedId));
             dismissToast(deletedId);
           }
         },

@@ -6,8 +6,6 @@
  *     Web Bluetooth API (navigator.bluetooth) -> chunked ESC/POS GATT write.
  * - Laptop (Windows/macOS Chrome/Edge) with Bluetooth Classic (SPP) / USB printer:
  *     Web Serial API (navigator.serial) -> direct COM/serial ESC/POS stream.
- * - Android with Bluetooth Classic (SPP) thermal printer (RPP02N, EPPOS, Panda, etc.):
- *     RawBT bridge deep-link (`rawbt:base64,<escpos>`).
  * - iOS (Safari / Chrome on iPhone & iPad) & universal fallback:
  *     Web Share Sheet with receipt PNG (send directly to iOS Bluetooth printer companion app)
  *     or AirPrint / OS Print (`window.print()`).
@@ -15,7 +13,6 @@
 import {
   buildEscPosReceipt,
   buildTestPrintEscPos,
-  bytesToBase64,
 } from '../utils/escposReceipt';
 import { renderReceiptPngBlob } from '../utils/receiptImageExport';
 
@@ -143,7 +140,7 @@ export async function connectBluetoothPrinter() {
       // ignore disconnect error
     }
     throw new Error(
-      'Printer tidak memiliki layanan cetak BLE yang kompatibel. Jika printer memakai Bluetooth Classic (SPP), gunakan koneksi Serial/COM (Laptop) atau RawBT (Android).',
+      'Printer tidak memiliki layanan cetak BLE yang kompatibel. Jika printer memakai Bluetooth Classic (SPP), gunakan koneksi Serial/COM (Laptop).',
     );
   }
 
@@ -247,14 +244,6 @@ async function writeEscPosToSerial(bytes) {
   }
 }
 
-export function printEscPosViaRawBt(bytes) {
-  const b64 = bytesToBase64(bytes);
-  if (!b64 || typeof window === 'undefined') {
-    throw new Error('Gagal menyiapkan data ESC/POS untuk RawBT.');
-  }
-  window.location.href = `rawbt:base64,${b64}`;
-}
-
 async function shareReceiptToIosPrinterApp(model) {
   const { blob, fileName } = await renderReceiptPngBlob(model);
   if (
@@ -278,16 +267,11 @@ async function shareReceiptToIosPrinterApp(model) {
 /**
  * Best-practice unified thermal print entry point across Laptop, Android, and iOS.
  * Returns `{ mode, deviceName }` where mode is:
- * 'ble' | 'serial' | 'rawbt' | 'ios-share' | 'browser-print' | 'cancelled'
+ * 'ble' | 'serial' | 'ios-share' | 'browser-print' | 'cancelled'
  */
 export async function printReceiptThermal(model, hardware = {}, { preferredMode = 'auto' } = {}) {
   const caps = detectPrinterCapabilities();
   const escposBytes = buildEscPosReceipt(model, hardware);
-
-  if (preferredMode === 'rawbt') {
-    printEscPosViaRawBt(escposBytes);
-    return { mode: 'rawbt', deviceName: 'RawBT Android' };
-  }
 
   if (preferredMode === 'serial') {
     await writeEscPosToSerial(escposBytes);
@@ -341,12 +325,6 @@ export async function printReceiptThermal(model, hardware = {}, { preferredMode 
         throw err;
       }
     }
-
-    // 2c. Android without Web Bluetooth -> RawBT bridge
-    if (caps.isAndroid) {
-      printEscPosViaRawBt(escposBytes);
-      return { mode: 'rawbt', deviceName: 'RawBT Android' };
-    }
   }
 
   // 3. Universal fallback (OS printer driver / AirPrint / USB / LAN)
@@ -363,11 +341,6 @@ export async function runBluetoothTestPrint({
 } = {}) {
   const bytes = buildTestPrintEscPos({ storeName, paperWidth, autoCutPaper, isId });
   const caps = detectPrinterCapabilities();
-
-  if (preferredMode === 'rawbt') {
-    printEscPosViaRawBt(bytes);
-    return { mode: 'rawbt', deviceName: 'RawBT Android' };
-  }
 
   const active = getConnectedPrinterInfo();
   if (active.connected && active.transport === 'ble') {
@@ -389,11 +362,6 @@ export async function runBluetoothTestPrint({
     await connectBluetoothPrinter();
     await writeEscPosToBle(bytes);
     return { mode: 'ble', deviceName: state.deviceName };
-  }
-
-  if (caps.isAndroid) {
-    printEscPosViaRawBt(bytes);
-    return { mode: 'rawbt', deviceName: 'RawBT Android' };
   }
 
   return { mode: 'unsupported', deviceName: '' };

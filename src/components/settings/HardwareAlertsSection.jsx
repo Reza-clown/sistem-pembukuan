@@ -354,8 +354,8 @@ export default function HardwareAlertsSection({
                     : 'iOS device: Safari blocks direct Web Bluetooth. Tap "Print Receipt" to share the thermal receipt image directly to your Bluetooth printer app or use AirPrint.'
                   : printerCaps.isAndroid
                     ? isId
-                      ? 'Perangkat Android: gunakan "Hubungkan Bluetooth (BLE)" untuk printer BLE, atau aplikasi RawBT untuk printer Bluetooth Classic (RPP02N, EPPOS, Panda).'
-                      : 'Android device: use "Connect Bluetooth (BLE)" for BLE printers, or RawBT for Bluetooth Classic SPP printers.'
+                      ? 'Perangkat Android: gunakan "Hubungkan Bluetooth (BLE)" untuk printer thermal BLE yang kompatibel.'
+                      : 'Android device: use "Connect Bluetooth (BLE)" for compatible BLE thermal printers.'
                     : isId
                       ? 'Perangkat Laptop: gunakan "Hubungkan Bluetooth (BLE)" untuk printer BLE, atau "Bluetooth Classic (COM)" jika printer sudah di-pair di pengaturan Bluetooth Windows/macOS.'
                       : 'Desktop/Laptop: use "Connect Bluetooth (BLE)" for BLE printers, or "Bluetooth Classic (COM)" for paired SPP printers.'}
@@ -497,8 +497,8 @@ export default function HardwareAlertsSection({
                     : 'iOS device: Safari blocks direct Web Bluetooth. Tap "Print Receipt" to share the thermal receipt image directly to your Bluetooth printer app or use AirPrint.'
                   : printerCaps.isAndroid
                     ? isId
-                      ? 'Perangkat Android: gunakan "Hubungkan Bluetooth (BLE)" untuk printer BLE, atau aplikasi RawBT untuk printer Bluetooth Classic (RPP02N, EPPOS, Panda).'
-                      : 'Android device: use "Connect Bluetooth (BLE)" for BLE printers, or RawBT for Bluetooth Classic SPP printers.'
+                      ? 'Perangkat Android: gunakan "Hubungkan Bluetooth (BLE)" untuk printer thermal BLE yang kompatibel.'
+                      : 'Android device: use "Connect Bluetooth (BLE)" for compatible BLE thermal printers.'
                     : isId
                       ? 'Perangkat Laptop: gunakan "Hubungkan Bluetooth (BLE)" untuk printer BLE, atau "Bluetooth Classic (COM)" jika printer sudah di-pair di pengaturan Bluetooth Windows/macOS.'
                       : 'Desktop/Laptop: use "Connect Bluetooth (BLE)" for BLE printers, or "Bluetooth Classic (COM)" for paired SPP printers.'}

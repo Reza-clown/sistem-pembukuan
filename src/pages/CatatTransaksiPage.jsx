@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  ArrowRight,
   BookOpen,
   Calendar,
   CheckCircle2,
   ChevronDown,
+  Clock,
   HelpCircle,
   History,
   Receipt,
@@ -13,7 +15,7 @@ import {
 import DashboardLayout from '../components/layout/DashboardLayout';
 import TransactionTypeSelector from '../components/transactions/TransactionTypeSelector';
 import PosProductCatalog from '../components/transactions/PosProductCatalog';
-import PosCurrentOrderPanel from '../components/transactions/PosCurrentOrderPanel';
+import { PosCheckoutPanel } from '../components/transactions/PosCurrentOrderPanel';
 import {
   PosCancelOrderModal,
   PosCustomerNoteModal,
@@ -98,7 +100,7 @@ function createInitialPosOptions() {
     customerEmail: '',
     notes: '',
     receiptNumber: '',
-    cashExactMode: false,
+    cashExactMode: true,
     cashAmountPaid: '',
   };
 }
@@ -267,6 +269,7 @@ export default function CatatTransaksiPage({
   const [customerModalOpen, setCustomerModalOpen] = useState(false);
   const [draftsModalOpen, setDraftsModalOpen] = useState(false);
   const [cancelOrderModalOpen, setCancelOrderModalOpen] = useState(false);
+  const [isMobileCheckoutOpen, setIsMobileCheckoutOpen] = useState(false);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSavingDraft, setIsSavingDraft] = useState(false);
@@ -279,8 +282,43 @@ export default function CatatTransaksiPage({
 
   const toastTimerRef = useRef(null);
   const headerPopoverRef = useRef(null);
+  const mobileSheetRef = useRef(null);
   const posSubmitLockRef = useRef(false);
   const realtimeRefreshTimerRef = useRef(null);
+
+  const closeMobileCheckoutSheet = useCallback(() => {
+    if (
+      typeof document !== 'undefined' &&
+      mobileSheetRef.current &&
+      document.activeElement instanceof HTMLElement &&
+      mobileSheetRef.current.contains(document.activeElement)
+    ) {
+      document.activeElement.blur();
+    }
+    setIsMobileCheckoutOpen(false);
+  }, []);
+
+  useEffect(() => {
+    if (!isMobileCheckoutOpen) return undefined;
+    const handleKeyDown = (event) => {
+      if (
+        event.key === 'Escape' &&
+        !customerModalOpen &&
+        !draftsModalOpen &&
+        !cancelOrderModalOpen
+      ) {
+        closeMobileCheckoutSheet();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [
+    isMobileCheckoutOpen,
+    customerModalOpen,
+    draftsModalOpen,
+    cancelOrderModalOpen,
+    closeMobileCheckoutSheet,
+  ]);
 
   const showToast = useCallback(
     (message, savedTransaction = null, savedCategoryLabel = null) => {
@@ -845,6 +883,12 @@ export default function CatatTransaksiPage({
     (productId, nextQty) => {
       setSubmitError('');
       const cleanQty = Math.round(Number(nextQty) || 0);
+      if (
+        cleanQty <= 0 &&
+        cartItems.filter((item) => item.productId !== productId).length === 0
+      ) {
+        closeMobileCheckoutSheet();
+      }
       setCartItems((prev) => {
         if (cleanQty <= 0) {
           return prev.filter((item) => item.productId !== productId);
@@ -872,7 +916,7 @@ export default function CatatTransaksiPage({
         });
       });
     },
-    [catalogProducts, isId],
+    [catalogProducts, cartItems, closeMobileCheckoutSheet, isId],
   );
 
   const handleUpdateCartItemNote = useCallback((productId, itemNote) => {
@@ -883,10 +927,16 @@ export default function CatatTransaksiPage({
     );
   }, []);
 
-  const handleRemoveCartItem = useCallback((productId) => {
-    setSubmitError('');
-    setCartItems((prev) => prev.filter((item) => item.productId !== productId));
-  }, []);
+  const handleRemoveCartItem = useCallback(
+    (productId) => {
+      setSubmitError('');
+      if (cartItems.filter((item) => item.productId !== productId).length === 0) {
+        closeMobileCheckoutSheet();
+      }
+      setCartItems((prev) => prev.filter((item) => item.productId !== productId));
+    },
+    [cartItems, closeMobileCheckoutSheet],
+  );
 
   const handleApplyPosPreset = useCallback(
     (preset) => {
@@ -1001,12 +1051,13 @@ export default function CatatTransaksiPage({
     setPosDiscountState(createInitialPosDiscountState());
     setPosValidationErrors({});
     setSubmitError('');
+    closeMobileCheckoutSheet();
     showToast(
       isId
         ? 'Pesanan saat ini dikosongkan.'
         : 'Current order has been cleared.',
     );
-  }, [isId, showToast]);
+  }, [isId, showToast, closeMobileCheckoutSheet]);
 
   const handleOpenSavedReceipt = useCallback(
     (trx, explicitCategoryLabel = null, { autoPrint = false } = {}) => {
@@ -1082,7 +1133,12 @@ export default function CatatTransaksiPage({
       const profit = Math.round(netRevenue - costTotal);
 
       const isCash = posOptions.paymentMethod === 'Tunai';
-      const cashReceived = posOptions.cashExactMode
+      const hasManualCashInput =
+        !posOptions.cashExactMode &&
+        posOptions.cashAmountPaid !== '' &&
+        posOptions.cashAmountPaid !== null &&
+        posOptions.cashAmountPaid !== undefined;
+      const cashReceived = !hasManualCashInput
         ? finalTotal
         : Math.max(0, Math.round(Number(posOptions.cashAmountPaid) || 0));
       const amountPaid =
@@ -1182,7 +1238,12 @@ export default function CatatTransaksiPage({
         }
 
         if (posOptions.paymentMethod === 'Tunai') {
-          const cashVal = posOptions.cashExactMode
+          const hasManualCashInput =
+            !posOptions.cashExactMode &&
+            posOptions.cashAmountPaid !== '' &&
+            posOptions.cashAmountPaid !== null &&
+            posOptions.cashAmountPaid !== undefined;
+          const cashVal = !hasManualCashInput
             ? posDiscountSummary.finalTotal
             : Math.max(0, Math.round(Number(posOptions.cashAmountPaid) || 0));
           if (cashVal < posDiscountSummary.finalTotal) {
@@ -1234,6 +1295,7 @@ export default function CatatTransaksiPage({
       setPosOptions(createInitialPosOptions());
       setPosDiscountState(createInitialPosDiscountState());
       setPosValidationErrors({});
+      closeMobileCheckoutSheet();
 
       showToast(
         isId
@@ -1346,7 +1408,7 @@ export default function CatatTransaksiPage({
           draft.receiptNumber !== draft.id
             ? draft.receiptNumber
             : '',
-        cashExactMode: false,
+        cashExactMode: true,
         cashAmountPaid: '',
       });
 
@@ -1469,6 +1531,7 @@ export default function CatatTransaksiPage({
       setActiveDraftId(null);
       setPosOptions(createInitialPosOptions());
       setPosDiscountState(createInitialPosDiscountState());
+      closeMobileCheckoutSheet();
 
       showToast(
         (isId
@@ -1573,6 +1636,51 @@ export default function CatatTransaksiPage({
 
   const compactDateLabel = formatCompactDateBadge(liveWibDateTime, lang);
   const recentCountBadge = Math.min(5, transactions.length);
+  const totalCartItemQty = resolvedCartItems.reduce(
+    (sum, item) => sum + Math.max(0, Math.round(Number(item.qty) || 0)),
+    0,
+  );
+
+  const sharedCheckoutProps = {
+    cartItems: resolvedCartItems,
+    onUpdateItemQty: handleUpdateCartItemQty,
+    onUpdateItemNote: handleUpdateCartItemNote,
+    onRemoveItem: handleRemoveCartItem,
+    posOptions,
+    onChangePosOptions: handleChangePosOptions,
+    discountState: posDiscountState,
+    onChangeDiscountState: handleChangePosDiscountState,
+    discountSummary: posDiscountSummary,
+    draftsCount: drafts.length,
+    activeDraftId,
+    onOpenDraftsModal: () => setDraftsModalOpen(true),
+    onOpenCustomerModal: () => setCustomerModalOpen(true),
+    onResetCustomer: () =>
+      handleChangePosOptions({
+        customerId: null,
+        customerName: '',
+        customerType: '',
+        customerPhone: '',
+        customerEmail: '',
+      }),
+    onSaveDraft: handleSavePosDraft,
+    onRequestCancelOrder: () => {
+      if (cartItems.length > 0 || activeDraftId) {
+        setCancelOrderModalOpen(true);
+      } else {
+        handleResetPosOrder();
+      }
+    },
+    onSubmitOrder: handleSubmitPosOrder,
+    isSubmitting,
+    isSavingDraft,
+    submitError: submitError || settingsError,
+    onClearSubmitError: () => setSubmitError(''),
+    validationErrors: posValidationErrors,
+    onClearValidationError: handleClearPosValidationError,
+    lang,
+    copy,
+  };
 
   return (
     <DashboardLayout
@@ -1605,7 +1713,11 @@ export default function CatatTransaksiPage({
       }
       scrollAreaClassName="bg-[var(--app-page-bg)]"
     >
-      <div className="transaction-page text-[var(--tx-text-primary)]">
+      <div
+        className={`transaction-page text-[var(--tx-text-primary)] ${
+          resolvedCartItems.length > 0 ? 'pb-28 lg:pb-6' : ''
+        }`}
+      >
         {/* Toast Feedback */}
         {toastState && (
           <div
@@ -1728,6 +1840,30 @@ export default function CatatTransaksiPage({
                 )}
               </div>
 
+              {/* Mobile Drafts Shortcut (< lg) */}
+              <button
+                type="button"
+                onClick={() => setDraftsModalOpen(true)}
+                aria-label={
+                  isId
+                    ? `Buka daftar Draft Tersimpan (${drafts.length})`
+                    : `Open Saved Drafts (${drafts.length})`
+                }
+                className={`btn-press inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)] lg:hidden ${
+                  drafts.length > 0
+                    ? 'border-[var(--tx-warning-border)] bg-[var(--tx-warning-bg)] text-[var(--tx-warning-text)]'
+                    : 'border-[var(--tx-border)] bg-[var(--tx-card-bg)] text-[var(--tx-text-primary)]'
+                }`}
+              >
+                <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{isId ? 'Draft' : 'Drafts'}</span>
+                {drafts.length > 0 && (
+                  <span className="inline-flex h-4 min-w-[18px] items-center justify-center rounded-full bg-[var(--app-warning-solid)] px-1 text-[10px] font-extrabold text-white tabular-nums">
+                    {drafts.length}
+                  </span>
+                )}
+              </button>
+
               {/* Lihat Riwayat */}
               <button
                 type="button"
@@ -1803,51 +1939,96 @@ export default function CatatTransaksiPage({
 
           <aside
             aria-label={isId ? 'Panel Checkout Pesanan Saat Ini' : 'Current Order Checkout Panel'}
-            className="w-full lg:sticky lg:top-4 lg:w-[395px] lg:shrink-0 xl:w-[425px]"
+            className="hidden w-full lg:sticky lg:top-4 lg:block lg:w-[395px] lg:shrink-0 xl:w-[425px]"
           >
-            <PosCurrentOrderPanel
-              cartItems={resolvedCartItems}
-              onUpdateItemQty={handleUpdateCartItemQty}
-              onUpdateItemNote={handleUpdateCartItemNote}
-              onRemoveItem={handleRemoveCartItem}
-              posOptions={posOptions}
-              onChangePosOptions={handleChangePosOptions}
-              discountState={posDiscountState}
-              onChangeDiscountState={handleChangePosDiscountState}
-              discountSummary={posDiscountSummary}
-              draftsCount={drafts.length}
-              activeDraftId={activeDraftId}
-              onOpenDraftsModal={() => setDraftsModalOpen(true)}
-              onOpenCustomerModal={() => setCustomerModalOpen(true)}
-              onResetCustomer={() =>
-                handleChangePosOptions({
-                  customerId: null,
-                  customerName: '',
-                  customerType: '',
-                  customerPhone: '',
-                  customerEmail: '',
-                })
-              }
-              onSaveDraft={handleSavePosDraft}
-              onRequestCancelOrder={() => {
-                if (cartItems.length > 0 || activeDraftId) {
-                  setCancelOrderModalOpen(true);
-                } else {
-                  handleResetPosOrder();
-                }
-              }}
-              onSubmitOrder={handleSubmitPosOrder}
-              isSubmitting={isSubmitting}
-              isSavingDraft={isSavingDraft}
-              submitError={submitError || settingsError}
-              onClearSubmitError={() => setSubmitError('')}
-              validationErrors={posValidationErrors}
-              onClearValidationError={handleClearPosValidationError}
-              lang={lang}
-              copy={copy}
-            />
+            <PosCheckoutPanel {...sharedCheckoutProps} variant="panel" />
           </aside>
         </div>
+
+        {/* Sticky Bottom Checkout Bar (< lg) */}
+        {resolvedCartItems.length > 0 && !isMobileCheckoutOpen && (
+          <div
+            role="region"
+            aria-label={isId ? 'Ringkasan keranjang cepat' : 'Quick cart summary'}
+            className="anim-sticky-bar-in fixed inset-x-0 bottom-0 z-30 border-t border-[var(--tx-border)] bg-[var(--tx-card-bg)]/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_-6px_rgba(24,20,16,0.12)] backdrop-blur-md lg:hidden"
+          >
+            <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
+              <div className="min-w-0 tabular-nums">
+                <p className="text-[11px] font-semibold text-[var(--tx-text-secondary)]">
+                  {totalCartItemQty} {isId ? 'item' : 'items'}
+                </p>
+                <p className="truncate text-base font-black tracking-tight text-[var(--tx-text-primary)]">
+                  {formatRupiah(posDiscountSummary.finalTotal, true)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsMobileCheckoutOpen(true)}
+                className="btn-press inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-[var(--tx-primary)] px-5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[var(--tx-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tx-primary-accent)]"
+              >
+                <span>{isId ? 'Lanjut Bayar' : 'Checkout'}</span>
+                <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Mobile Payment Bottom Sheet (< lg, mounted only while open) */}
+        {isMobileCheckoutOpen && resolvedCartItems.length > 0 && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="mobile-checkout-sheet-title"
+            className="fixed inset-0 z-50 flex flex-col justify-end lg:hidden"
+          >
+            <div
+              aria-hidden="true"
+              onClick={closeMobileCheckoutSheet}
+              className="anim-backdrop-in fixed inset-0 bg-black/45 backdrop-blur-[2px]"
+            />
+
+            <div
+              ref={mobileSheetRef}
+              className="anim-drawer-in relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[var(--tx-border)] bg-[var(--tx-card-bg)] shadow-2xl"
+            >
+              {/* Sticky Sheet Header */}
+              <div className="shrink-0 border-b border-[var(--tx-divider)] px-4 pt-2.5 pb-3">
+                <div
+                  aria-hidden="true"
+                  className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-[var(--tx-border-hover)]"
+                />
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <h2
+                      id="mobile-checkout-sheet-title"
+                      className="truncate text-sm font-extrabold tracking-tight text-[var(--tx-text-primary)]"
+                    >
+                      {isId
+                        ? `Ringkasan & Pembayaran (${totalCartItemQty} item)`
+                        : `Summary & Payment (${totalCartItemQty} items)`}
+                    </h2>
+                    {activeDraftId && (
+                      <p className="mt-0.5 text-[10px] font-bold text-[var(--tx-warning-text)]">
+                        {isId ? 'Melanjutkan Draft Tersimpan' : 'Resuming Saved Draft'}
+                      </p>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={closeMobileCheckoutSheet}
+                    aria-label={isId ? 'Tutup rincian pembayaran' : 'Close payment sheet'}
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[var(--tx-text-secondary)] transition-colors hover:bg-[var(--tx-surface-secondary)] hover:text-[var(--tx-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--tx-primary-accent)]"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              <PosCheckoutPanel {...sharedCheckoutProps} variant="sheet" />
+            </div>
+          </div>
+        )}
 
         {/* Page Footer */}
         <footer className="mt-10 flex flex-col gap-3 border-t border-[var(--tx-divider)] pt-5 text-xs text-[var(--tx-text-secondary)] sm:flex-row sm:items-center sm:justify-between">

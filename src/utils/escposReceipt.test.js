@@ -50,7 +50,7 @@ test('buildEscPosReceipt respects 58mm/80mm width, store settings, cut, and draw
   assert.doesNotMatch(decoded, /Kasir 1/);
   // Ends with GS V 66 0 (partial cut)
   assert.deepEqual(Array.from(bytes.slice(-4)), [0x1d, 0x56, 0x42, 0x00]);
-  // Base64 encoding for RawBT works
+  // Base64 encoding produces non-empty ESC/POS output
   assert.ok(bytesToBase64(bytes).length > 40);
 });
 
