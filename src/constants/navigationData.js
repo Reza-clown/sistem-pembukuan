@@ -63,14 +63,6 @@ export const SIDEBAR_CATEGORIES = [
         labelEn: 'Customers',
         requiredCapability: 'view',
       },
-      {
-        id: 'sellers',
-        route: '/seller',
-        icon: 'Truck',
-        labelId: 'Seller',
-        labelEn: 'Sellers',
-        requiredCapability: 'view',
-      },
     ],
   },
   {
