@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   BookOpen,
   Calendar,
@@ -252,7 +252,6 @@ export default function CatatTransaksiPage({
 }) {
   const isId = lang === 'ID';
   const navigate = useNavigate();
-  const location = useLocation();
   const { userIdentity, session } = useAuth();
   const activeUserRole = normalizeRoleKey(
     userIdentity?.roleId || session?.role || 'cashier',
@@ -295,12 +294,10 @@ export default function CatatTransaksiPage({
     getCustomCategories(),
   );
 
-  // Flow mode & Expense Form state
-  const [formData, setFormData] = useState(() => {
-    const queryType = new URLSearchParams(location.search).get('type');
-    const requestedType = location.state?.initialType || queryType || 'income';
-    return createInitialExpenseFormState(requestedType);
-  });
+  // Flow mode & Expense Form state (locked to income; Pengeluaran tab removed)
+  const [formData, setFormData] = useState(() =>
+    createInitialExpenseFormState('income'),
+  );
 
   // POS Multi-Item Cart State (Income mode)
   const [cartItems, setCartItems] = useState([]);
@@ -825,7 +822,7 @@ export default function CatatTransaksiPage({
   );
 
   const handleSwitchFlowType = (nextType) => {
-    if (nextType === formData.type) return;
+    if (nextType !== 'income' || nextType === formData.type) return;
     setActiveHeaderPopover(null);
     setSubmitError('');
     setFormData((prev) => {
@@ -1737,8 +1734,8 @@ export default function CatatTransaksiPage({
     guide: {
       title: copy.footerGuide,
       body: isId
-        ? 'Gunakan menu Pemasukan untuk penjualan produk di meja kasir, dan menu Pengeluaran untuk mencatat pengeluaran seller toko.'
-        : 'Use Income for store product sales and Expense to record store operational costs.',
+        ? 'Gunakan menu Pemasukan untuk penjualan produk di meja kasir.'
+        : 'Use Income for store product sales at the cashier counter.',
     },
     privacy: {
       title: copy.footerPrivacy,
