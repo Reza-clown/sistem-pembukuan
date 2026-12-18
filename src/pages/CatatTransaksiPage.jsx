@@ -1073,7 +1073,7 @@ export default function CatatTransaksiPage({
   }, [isId, showToast]);
 
   const handleOpenSavedReceipt = useCallback(
-    (trx, explicitCategoryLabel = null) => {
+    (trx, explicitCategoryLabel = null, { autoPrint = false } = {}) => {
       const catObj = allCategoriesMap[trx.category];
       const catLabel =
         explicitCategoryLabel ||
@@ -1089,6 +1089,7 @@ export default function CatatTransaksiPage({
         isDraft: false,
         categoryLabel: catLabel,
         data: trx,
+        autoPrint,
       });
     },
     [allCategoriesMap, isId],
@@ -1503,7 +1504,9 @@ export default function CatatTransaksiPage({
       setPosDiscountState(createInitialPosDiscountState());
 
       if (openReceiptOnSuccess) {
-        handleOpenSavedReceipt(receiptForSlip, receiptCatLabel);
+        handleOpenSavedReceipt(receiptForSlip, receiptCatLabel, {
+          autoPrint: Boolean(liveSettings?.receipt?.autoPrintOnSave),
+        });
       }
     } catch (err) {
       setSubmitError(
@@ -2142,6 +2145,8 @@ export default function CatatTransaksiPage({
             receiptData={receiptModalState.data}
             isDraft={receiptModalState.isDraft}
             categoryLabel={receiptModalState.categoryLabel}
+            outletSettings={liveSettings}
+            autoPrint={Boolean(receiptModalState.autoPrint)}
             onClose={() => setReceiptModalState(null)}
             lang={lang}
           />

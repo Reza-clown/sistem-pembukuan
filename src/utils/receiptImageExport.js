@@ -82,15 +82,16 @@ function getBadgePalette(tone) {
 }
 
 /**
- * Renders the unified receipt model to an offscreen 2x canvas and downloads a PNG.
+ * Renders the unified receipt model to an offscreen 2x canvas and returns `{ blob, fileName }`.
+ * Mirrors the printed receipt layout and Pengaturan Toko settings.
  */
-export async function exportReceiptAsPng(model) {
+export async function renderReceiptPngBlob(model) {
   if (!model || typeof document === 'undefined') {
     throw new Error('Receipt data not ready.');
   }
 
-  const width = 420;
-  const padX = 28;
+  const width = model.isNarrow58 ? 340 : 420;
+  const padX = model.isNarrow58 ? 20 : 28;
   const contentWidth = width - padX * 2;
   const scale = 2;
 
@@ -103,12 +104,16 @@ export async function exportReceiptAsPng(model) {
   const fontSans = "'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
   const fontMono = "'JetBrains Mono', 'SFMono-Regular', Consolas, monospace";
 
-  const logoImg = await loadLogoImage('/logo-pumpkinut.png');
+  const logoImg =
+    model.showLogo !== false ? await loadLogoImage('/logo-pumpkinut.png') : null;
 
   // Pre-calculate wrapped text blocks to compute exact height
   mCtx.font = `500 11.5px ${fontSans}`;
   const addressLines = model.storeAddress
     ? wrapText(mCtx, model.storeAddress, contentWidth - 16)
+    : [];
+  const headerNoteLines = model.headerNote
+    ? wrapText(mCtx, model.headerNote, contentWidth - 16)
     : [];
 
   const infoRows = [
@@ -116,8 +121,13 @@ export async function exportReceiptAsPng(model) {
     { label: model.isId ? 'Tanggal' : 'Date', value: model.formattedDate },
     { label: model.partyRoleLabel, value: model.partyName, bold: true },
     { label: model.isId ? 'Pembayaran' : 'Payment', value: model.paymentDisplay },
-    { label: model.isId ? 'Kasir' : 'Cashier', value: model.cashierName },
   ];
+  if (model.showCashierName !== false) {
+    infoRows.push({
+      label: model.isId ? 'Kasir' : 'Cashier',
+      value: model.cashierName,
+    });
+  }
   if (model.isExpense && model.expenseDescription) {
     infoRows.push({
       label: model.isId ? 'Keterangan' : 'Description',
@@ -164,13 +174,16 @@ export async function exportReceiptAsPng(model) {
     ? wrapText(mCtx, model.footerPrimary, contentWidth - 16)
     : [];
 
+  const showTopBadge = model.badgeTone !== 'success';
+
   // Calculate total vertical height dynamically
   let totalH = 26;
-  totalH += 30 + 16; // Top status badge
+  if (showTopBadge) totalH += 30 + 16; // Top status badge
   if (logoImg) totalH += 44 + 8;
   totalH += 22; // Store name
   totalH += addressLines.length * 15;
   if (model.storePhone) totalH += 16;
+  if (headerNoteLines.length > 0) totalH += headerNoteLines.length * 15 + 4;
   totalH += 14 + 14; // Header divider + spacing
 
   for (const row of preparedInfoRows) {
@@ -232,21 +245,23 @@ export async function exportReceiptAsPng(model) {
 
   let y = 26;
 
-  // Badge
-  const badgePalette = getBadgePalette(model.badgeTone);
-  ctx.fillStyle = badgePalette.bg;
-  ctx.strokeStyle = badgePalette.border;
-  ctx.lineWidth = 1;
-  drawRoundedRect(ctx, padX, y, contentWidth, 28, 10);
-  ctx.fill();
-  ctx.stroke();
+  // Badge (hidden for normal paid/LUNAS receipts)
+  if (showTopBadge) {
+    const badgePalette = getBadgePalette(model.badgeTone);
+    ctx.fillStyle = badgePalette.bg;
+    ctx.strokeStyle = badgePalette.border;
+    ctx.lineWidth = 1;
+    drawRoundedRect(ctx, padX, y, contentWidth, 28, 10);
+    ctx.fill();
+    ctx.stroke();
 
-  ctx.fillStyle = badgePalette.text;
-  ctx.font = `800 11px ${fontSans}`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(model.badgeText, width / 2, y + 14.5);
-  y += 44;
+    ctx.fillStyle = badgePalette.text;
+    ctx.font = `800 11px ${fontSans}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(model.badgeText, width / 2, y + 14.5);
+    y += 44;
+  }
 
   // Store logo + info
   ctx.textBaseline = 'top';
@@ -279,6 +294,16 @@ export async function exportReceiptAsPng(model) {
     ctx.font = `500 11px ${fontSans}`;
     ctx.fillText(`Telp/WA: ${model.storePhone}`, width / 2, y);
     y += 16;
+  }
+  if (headerNoteLines.length > 0) {
+    ctx.fillStyle = '#5A554E';
+    ctx.font = `italic 500 11px ${fontSans}`;
+    y += 2;
+    for (const hLine of headerNoteLines) {
+      ctx.fillText(hLine, width / 2, y);
+      y += 15;
+    }
+    y += 2;
   }
 
   y += 10;
@@ -482,23 +507,96 @@ export async function exportReceiptAsPng(model) {
     .replace(/^-|-$/g, '');
   const fileName = `Nota-${safeDoc || 'Transaksi'}.png`;
 
-  await new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (!blob) {
+  const blob = await new Promise((resolve, reject) => {
+    canvas.toBlob((nextBlob) => {
+      if (!nextBlob) {
         reject(new Error('Gagal membuat file gambar nota.'));
         return;
       }
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      resolve(fileName);
+      resolve(nextBlob);
     }, 'image/png');
   });
 
+  return { blob, fileName };
+}
+
+function triggerBlobDownload(blob, fileName) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/**
+ * Renders the unified receipt model to an offscreen 2x canvas and downloads a PNG.
+ */
+export async function exportReceiptAsPng(model) {
+  const { blob, fileName } = await renderReceiptPngBlob(model);
+  triggerBlobDownload(blob, fileName);
   return fileName;
+}
+
+/**
+ * Generates the receipt PNG image and sends it via WhatsApp:
+ * - On mobile / Web Share API with file support (no fixed target phone): shares PNG file directly.
+ * - Otherwise: copies PNG image to clipboard (or downloads fallback) and opens WhatsApp chat so
+ *   the cashier can paste (Ctrl+V) the receipt image immediately.
+ */
+export async function shareReceiptImageToWhatsApp(model, normalizedPhone = '') {
+  const { blob, fileName } = await renderReceiptPngBlob(model);
+
+  if (
+    !normalizedPhone &&
+    typeof File !== 'undefined' &&
+    typeof navigator !== 'undefined' &&
+    typeof navigator.canShare === 'function' &&
+    typeof navigator.share === 'function'
+  ) {
+    const file = new File([blob], fileName, { type: 'image/png' });
+    if (navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({
+          files: [file],
+          title: fileName,
+        });
+        return { mode: 'shared', fileName };
+      } catch (err) {
+        if (err?.name === 'AbortError') {
+          return { mode: 'cancelled', fileName };
+        }
+      }
+    }
+  }
+
+  let copied = false;
+  if (
+    typeof navigator !== 'undefined' &&
+    navigator.clipboard &&
+    typeof navigator.clipboard.write === 'function' &&
+    typeof ClipboardItem !== 'undefined'
+  ) {
+    try {
+      await navigator.clipboard.write([
+        new ClipboardItem({ 'image/png': blob }),
+      ]);
+      copied = true;
+    } catch {
+      copied = false;
+    }
+  }
+
+  if (!copied) {
+    triggerBlobDownload(blob, fileName);
+  }
+
+  const waUrl = normalizedPhone
+    ? `https://wa.me/${normalizedPhone}`
+    : 'https://wa.me/';
+  window.open(waUrl, '_blank', 'noopener,noreferrer');
+
+  return { mode: copied ? 'clipboard' : 'download', fileName };
 }
