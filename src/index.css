@@ -270,17 +270,31 @@
   --tx-warning-border: var(--app-warning-border);
 }
 
+html,
+body,
+#root {
+  height: 100%;
+}
+
 body {
   min-width: 320px;
-  min-height: 100vh;
+  min-height: 100dvh;
   margin: 0;
   background-color: var(--app-page-bg);
   color: var(--app-text-primary);
   overflow-x: hidden;
+  overflow-y: hidden;
+  overscroll-behavior: none;
 }
 
 #root {
-  min-height: 100vh;
+  min-height: 100dvh;
+  overflow: hidden;
+}
+
+.app-scroll-area {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
 }
 
 @layer base {

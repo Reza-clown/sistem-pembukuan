@@ -116,11 +116,11 @@ export default function DashboardLayout({
 
         <div
           ref={scrollAreaRef}
-          className={`relative flex-1 overflow-y-auto overflow-x-hidden ${scrollAreaClassName}`}
+          className={`app-scroll-area relative flex-1 touch-pan-y overflow-y-auto overflow-x-hidden overscroll-y-contain ${scrollAreaClassName}`}
         >
           <main
             key={location.pathname}
-            className={`app-menu-main mx-auto w-full max-w-[1380px] px-4 py-6 sm:px-7 sm:py-7 lg:px-9 lg:py-8 ${
+            className={`app-menu-main mx-auto w-full max-w-[1380px] px-4 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-7 sm:py-7 sm:pb-7 lg:px-9 lg:py-8 ${
               disableAutoStagger ? 'anim-page-enter' : 'app-menu-stagger'
             }`}
           >

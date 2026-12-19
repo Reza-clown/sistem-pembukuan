@@ -6,6 +6,15 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   base: '/',
   plugins: [react(), tailwindcss()],
+  server: {
+    proxy: {
+      '/ai': {
+        target: 'https://pmpknf-api.vercel.app',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/ai/, ''),
+      },
+    },
+  },
   build: {
     outDir: 'dist',
     rollupOptions: {
