@@ -556,14 +556,20 @@ export default function CatatTransaksiPage({
     return derived;
   }, [catalogProducts, customCategories]);
 
-  const incomeCategories = useMemo(
-    () => [
-      ...(TRANSACTION_CATEGORIES.income || []),
-      ...dynamicProductCategories,
+  const incomeCategories = useMemo(() => {
+    const merged = [
       ...(customCategories.income || []),
-    ],
-    [dynamicProductCategories, customCategories],
-  );
+      ...dynamicProductCategories,
+      ...(TRANSACTION_CATEGORIES.income || []),
+    ];
+    const seen = new Set();
+    return merged.filter((cat) => {
+      const key = String(cat?.id || '').toLowerCase();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [dynamicProductCategories, customCategories]);
 
   const allCategoriesMap = useMemo(() => {
     const map = {};

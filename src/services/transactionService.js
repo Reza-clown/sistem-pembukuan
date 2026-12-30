@@ -714,52 +714,127 @@ function sortByNewest(items) {
   });
 }
 
-export function getCustomCategories() {
-  const list = Array.isArray(dbState.transactionCategories)
+export function getAllTransactionCategories(type = null) {
+  const stored = Array.isArray(dbState.transactionCategories)
     ? dbState.transactionCategories
     : [];
-  const baseExpenseIds = new Set(TRANSACTION_CATEGORIES.expense.map((c) => c.id.toLowerCase()));
+
+  const resolveForType = (targetType) => {
+    const fromDb = stored.filter((c) => c.type === targetType);
+    if (fromDb.length > 0) return fromDb;
+    return TRANSACTION_CATEGORIES[targetType] || [];
+  };
+
+  if (type === 'income' || type === 'expense') {
+    return resolveForType(type);
+  }
+  return [...resolveForType('income'), ...resolveForType('expense')];
+}
+
+export function getCustomCategories() {
   return {
-    // Seluruh transaksi penjualan disatukan ke kategori tunggal 'Penjualan Produk'
-    income: [],
-    expense: list.filter(
-      (c) =>
-        c.type === 'expense' &&
-        c.isCustom !== false &&
-        !baseExpenseIds.has(String(c.id || '').toLowerCase()),
-    ),
+    income: getAllTransactionCategories('income'),
+    expense: getAllTransactionCategories('expense'),
   };
 }
 
 export function getCategoriesForType(type) {
-  if (type === 'income') {
-    return TRANSACTION_CATEGORIES.income;
-  }
-  const base = TRANSACTION_CATEGORIES[type] || [];
-  const custom = getCustomCategories()[type] || [];
-  return [...base, ...custom];
+  return getAllTransactionCategories(type);
 }
 
-export function addCustomCategory(type, labelId, labelEn = labelId) {
-  if (type === 'income') {
-    return TRANSACTION_CATEGORIES.income[0];
+async function ensureTransactionCategoriesSeededInDb() {
+  const current = Array.isArray(dbState.transactionCategories)
+    ? dbState.transactionCategories
+    : [];
+  const hasIncome = current.some((c) => c.type === 'income');
+  const hasExpense = current.some((c) => c.type === 'expense');
+  if (hasIncome && hasExpense) return current;
+
+  const missingDefaults = [];
+  if (!hasIncome) {
+    missingDefaults.push(...(TRANSACTION_CATEGORIES.income || []));
   }
+  if (!hasExpense) {
+    missingDefaults.push(...(TRANSACTION_CATEGORIES.expense || []));
+  }
+  if (missingDefaults.length === 0) return current;
+
+  const normalized = missingDefaults.map((c) => ({
+    ...c,
+    type:
+      c.type ||
+      ((TRANSACTION_CATEGORIES.income || []).some((inc) => inc.id === c.id)
+        ? 'income'
+        : 'expense'),
+    isCustom: true,
+  }));
+
+  const next = [...current, ...normalized];
+  dbState.transactionCategories = next;
+  emitDataSync('transactionCategories');
+
+  if (supabase) {
+    const rows = normalized.map((c) => ({
+      id: c.id,
+      type: c.type,
+      label_id: c.labelId,
+      label_en: c.labelEn,
+      badge_id: c.badgeId || c.labelId,
+      badge_en: c.badgeEn || c.labelEn,
+      icon: c.icon || 'Tag',
+      is_custom: true,
+    }));
+    const { error } = await supabase
+      .from('transaction_categories')
+      .upsert(rows, { onConflict: 'id' });
+    if (error) {
+      throw new Error(
+        formatSupabaseError(
+          error,
+          'Gagal menyinkronkan kategori transaksi awal ke database.',
+          'Failed to sync initial transaction categories to database.',
+        ),
+      );
+    }
+  }
+
+  return next;
+}
+
+export async function createTransactionCategory(
+  type,
+  labelId,
+  labelEn = labelId,
+  icon = null,
+) {
+  const normalizedType = type === 'income' ? 'income' : 'expense';
   const cleanIdLabel = String(labelId ?? '').trim();
-  const cleanEnLabel = String(labelEn ?? cleanIdLabel).trim();
+  const cleanEnLabel = String(labelEn ?? cleanIdLabel).trim() || cleanIdLabel;
   if (!cleanIdLabel) {
     throw new Error('Nama kategori tidak boleh kosong.');
   }
+
+  await ensureTransactionCategoriesSeededInDb();
+
+  const existing = getAllTransactionCategories(normalizedType);
   const slug = cleanIdLabel
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '');
-  const newId = `custom_${slug || Date.now()}`;
-  const existing = getCategoriesForType(type);
+  let newId = `custom_${normalizedType}_${slug || Date.now()}`;
+  const allIds = new Set(
+    (dbState.transactionCategories || []).map((c) => String(c.id).toLowerCase()),
+  );
+  if (allIds.has(newId.toLowerCase())) {
+    newId = `${newId}_${Date.now()}`;
+  }
+
   if (
     existing.some(
       (cat) =>
-        cat.id === newId ||
-        cat.labelId.toLowerCase() === cleanIdLabel.toLowerCase(),
+        cat.id.toLowerCase() === newId.toLowerCase() ||
+        String(cat.labelId || '').trim().toLowerCase() ===
+          cleanIdLabel.toLowerCase(),
     )
   ) {
     throw new Error('Kategori dengan nama tersebut sudah tersedia.');
@@ -767,22 +842,19 @@ export function addCustomCategory(type, labelId, labelEn = labelId) {
 
   const newCategory = {
     id: newId,
-    type,
+    type: normalizedType,
     labelId: cleanIdLabel,
-    labelEn: cleanEnLabel || cleanIdLabel,
+    labelEn: cleanEnLabel,
     badgeId: cleanIdLabel.split(' ').slice(0, 2).join(' '),
     badgeEn: cleanEnLabel.split(' ').slice(0, 2).join(' '),
-    icon: getCategoryIconName(cleanIdLabel, type),
+    icon: icon || getCategoryIconName(cleanIdLabel, normalizedType),
     isCustom: true,
   };
 
-  dbState.transactionCategories = [...(dbState.transactionCategories || []), newCategory];
-  emitDataSync('transactionCategories');
-
   if (supabase) {
-    void supabase.from('transaction_categories').upsert({
+    const { error } = await supabase.from('transaction_categories').insert({
       id: newCategory.id,
-      type,
+      type: newCategory.type,
       label_id: newCategory.labelId,
       label_en: newCategory.labelEn,
       badge_id: newCategory.badgeId,
@@ -790,9 +862,169 @@ export function addCustomCategory(type, labelId, labelEn = labelId) {
       icon: newCategory.icon,
       is_custom: true,
     });
+    if (error) {
+      throw new Error(
+        formatSupabaseError(
+          error,
+          'Gagal menambahkan kategori transaksi ke database.',
+          'Failed to create transaction category in database.',
+        ),
+      );
+    }
   }
 
+  dbState.transactionCategories = [
+    ...(dbState.transactionCategories || []),
+    newCategory,
+  ];
+  emitDataSync('transactionCategories');
+
   return newCategory;
+}
+
+export function addCustomCategory(type, labelId, labelEn = labelId) {
+  return createTransactionCategory(type, labelId, labelEn);
+}
+
+export async function updateTransactionCategory(id, updates = {}) {
+  const targetId = String(id ?? '').trim();
+  if (!targetId) {
+    throw new Error('ID kategori tidak valid.');
+  }
+
+  await ensureTransactionCategoriesSeededInDb();
+
+  const currentList = Array.isArray(dbState.transactionCategories)
+    ? dbState.transactionCategories
+    : [];
+  const existing = currentList.find((c) => c.id === targetId);
+  if (!existing) {
+    throw new Error('Kategori transaksi tidak ditemukan.');
+  }
+
+  const nextType =
+    updates.type === 'income' || updates.type === 'expense'
+      ? updates.type
+      : existing.type;
+  const nextLabelId = String(updates.labelId ?? existing.labelId).trim();
+  const nextLabelEn =
+    String(updates.labelEn ?? updates.labelId ?? existing.labelEn).trim() ||
+    nextLabelId;
+
+  if (!nextLabelId) {
+    throw new Error('Nama kategori tidak boleh kosong.');
+  }
+
+  const duplicate = currentList.some(
+    (cat) =>
+      cat.id !== targetId &&
+      cat.type === nextType &&
+      String(cat.labelId || '').trim().toLowerCase() ===
+        nextLabelId.toLowerCase(),
+  );
+  if (duplicate) {
+    throw new Error('Kategori dengan nama tersebut sudah tersedia.');
+  }
+
+  const nextBadgeId = nextLabelId.split(' ').slice(0, 2).join(' ');
+  const nextBadgeEn = nextLabelEn.split(' ').slice(0, 2).join(' ');
+  const nextIcon =
+    updates.icon || existing.icon || getCategoryIconName(nextLabelId, nextType);
+
+  if (supabase) {
+    const { error } = await supabase
+      .from('transaction_categories')
+      .update({
+        type: nextType,
+        label_id: nextLabelId,
+        label_en: nextLabelEn,
+        badge_id: nextBadgeId,
+        badge_en: nextBadgeEn,
+        icon: nextIcon,
+      })
+      .eq('id', targetId);
+    if (error) {
+      throw new Error(
+        formatSupabaseError(
+          error,
+          'Gagal memperbarui kategori transaksi di database.',
+          'Failed to update transaction category in database.',
+        ),
+      );
+    }
+  }
+
+  const updated = {
+    ...existing,
+    type: nextType,
+    labelId: nextLabelId,
+    labelEn: nextLabelEn,
+    badgeId: nextBadgeId,
+    badgeEn: nextBadgeEn,
+    icon: nextIcon,
+  };
+
+  dbState.transactionCategories = currentList.map((cat) =>
+    cat.id === targetId ? updated : cat,
+  );
+  emitDataSync('transactionCategories');
+  return updated;
+}
+
+export function getTransactionCategoryUsageCount(id) {
+  const targetId = String(id ?? '').trim().toLowerCase();
+  if (!targetId) return 0;
+  let count = 0;
+  for (const trx of dbState.transactions || []) {
+    if (String(trx.category || '').trim().toLowerCase() === targetId) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+export async function deleteTransactionCategory(id) {
+  const targetId = String(id ?? '').trim();
+  if (!targetId) {
+    throw new Error('ID kategori tidak valid.');
+  }
+
+  await ensureTransactionCategoriesSeededInDb();
+
+  const currentList = Array.isArray(dbState.transactionCategories)
+    ? dbState.transactionCategories
+    : [];
+  const existing = currentList.find((c) => c.id === targetId);
+  if (!existing) {
+    throw new Error('Kategori transaksi tidak ditemukan.');
+  }
+
+  const sameTypeCount = currentList.filter((c) => c.type === existing.type).length;
+  if (sameTypeCount <= 1) {
+    throw new Error(
+      'Minimal harus ada 1 kategori aktif untuk jenis transaksi ini.',
+    );
+  }
+
+  if (supabase) {
+    const { error } = await supabase
+      .from('transaction_categories')
+      .delete()
+      .eq('id', targetId);
+    if (error) {
+      throw new Error(
+        formatSupabaseError(
+          error,
+          'Gagal menghapus kategori transaksi dari database.',
+          'Failed to delete transaction category from database.',
+        ),
+      );
+    }
+  }
+
+  dbState.transactionCategories = currentList.filter((cat) => cat.id !== targetId);
+  emitDataSync('transactionCategories');
+  return true;
 }
 
 export function getRecentTransactions() {

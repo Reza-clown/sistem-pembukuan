@@ -33,14 +33,6 @@ function renderProductPreviewIcon(name, category) {
   });
 }
 
-const CORE_MENU_CATEGORIES = [
-  { id: 'Penjualan Brownies', group: 'menu', labelId: 'Penjualan Brownies', labelEn: 'Brownies Sales' },
-  { id: 'Penjualan Eggroll', group: 'menu', labelId: 'Penjualan Eggroll', labelEn: 'Eggroll Sales' },
-  { id: 'Penjualan Kecimpring', group: 'menu', labelId: 'Penjualan Kecimpring', labelEn: 'Kecimpring Sales' },
-  { id: 'Penjualan Opak', group: 'menu', labelId: 'Penjualan Opak', labelEn: 'Opak Sales' },
-  { id: 'Penjualan Stik', group: 'menu', labelId: 'Penjualan Stik', labelEn: 'Stik Sales' },
-];
-
 export default function AddProductModal({
   editingProduct = null,
   existingProducts = [],
@@ -64,8 +56,8 @@ export default function AddProductModal({
   const [showAdditional, setShowAdditional] = useState(false);
 
   const menuCategories = useMemo(() => {
-    const merged = [...CORE_MENU_CATEGORIES];
-    const seen = new Set(merged.map((c) => c.id.toLowerCase()));
+    const merged = [];
+    const seen = new Set();
 
     for (const c of categories) {
       if (c.group !== 'menu') continue;
@@ -95,7 +87,7 @@ export default function AddProductModal({
     editingProduct?.category ||
     editingProduct?.categoryId ||
     menuCategories[0]?.id ||
-    'Penjualan Brownies';
+    '';
 
   const [formData, setFormData] = useState(() => ({
     id: editingProduct?.id || undefined,
@@ -192,7 +184,7 @@ export default function AddProductModal({
     setPhotoRemoved(true);
   };
 
-  const handleAddInlineCategory = () => {
+  const handleAddInlineCategory = async () => {
     const cleanName = String(newCatInput || '').trim();
     if (!cleanName) {
       setNewCatError(
@@ -219,7 +211,7 @@ export default function AddProductModal({
 
     try {
       const created = onAddCategory
-        ? onAddCategory(cleanName)
+        ? await onAddCategory(cleanName)
         : { id: cleanName, group: 'menu', labelId: cleanName, labelEn: cleanName };
       setAddedLocalCategories((prev) => [...prev, created]);
       setFormData((prev) => ({

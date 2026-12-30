@@ -11,10 +11,12 @@ import {
   Package,
   Plus,
   RefreshCw,
+  Tag,
   UtensilsCrossed,
   X,
 } from 'lucide-react';
 import DashboardLayout from '../components/layout/DashboardLayout';
+import ManageCategoriesModal from '../components/common/ManageCategoriesModal';
 import InventorySummaryCards from '../components/inventory/InventorySummaryCards';
 import InventoryCategoryTabs from '../components/inventory/InventoryCategoryTabs';
 import InventoryFilterBar from '../components/inventory/InventoryFilterBar';
@@ -235,6 +237,7 @@ export default function MenuInventarisPage({
   const [materialModalState, setMaterialModalState] = useState(null);
   const [stockModalState, setStockModalState] = useState(null);
   const [opnameModalOpen, setOpnameModalOpen] = useState(false);
+  const [categoryManagerOpen, setCategoryManagerOpen] = useState(false);
   const [detailModalState, setDetailModalState] = useState(null);
   const [footerInfoTopic, setFooterInfoTopic] = useState(null);
   const [toastState, setToastState] = useState(null);
@@ -1190,6 +1193,22 @@ export default function MenuInventarisPage({
             </button>
           )}
 
+          {(effectiveInventoryPermissions.canCreate ||
+            effectiveInventoryPermissions.canEdit) && (
+            <button
+              type="button"
+              onClick={() => setCategoryManagerOpen(true)}
+              disabled={fetchStatus === 'loading' || fetchStatus === 'error'}
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] shadow-2xs transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-subtle)] hover:text-[var(--app-primary-accent)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] disabled:opacity-50"
+            >
+              <Tag
+                className="h-4 w-4 text-[var(--app-primary-accent)]"
+                aria-hidden="true"
+              />
+              <span>{isId ? 'Kelola Kategori' : 'Manage Categories'}</span>
+            </button>
+          )}
+
           {effectiveInventoryPermissions.canAdjustStock && (
             <button
               type="button"
@@ -1500,8 +1519,8 @@ export default function MenuInventarisPage({
           inventoryItems={inventoryItems}
           categories={categories}
           canManagePhoto={isOwnerRole}
-          onAddCategory={(name) => {
-            const created = addCustomInventoryCategory('menu', name, name);
+          onAddCategory={async (name) => {
+            const created = await addCustomInventoryCategory('menu', name, name);
             setCategories(getAllInventoryCategories());
             return created;
           }}
@@ -1518,6 +1537,11 @@ export default function MenuInventarisPage({
           existingProducts={products}
           existingInventory={inventoryItems}
           categories={categories}
+          onAddCategory={async (group, name) => {
+            const created = await addCustomInventoryCategory(group, name, name);
+            setCategories(getAllInventoryCategories());
+            return created;
+          }}
           onSave={handleSaveMaterial}
           onClose={() => setMaterialModalState(null)}
           lang={lang}
@@ -1542,6 +1566,19 @@ export default function MenuInventarisPage({
           lang={lang}
         />
       )}
+
+      <ManageCategoriesModal
+        isOpen={categoryManagerOpen}
+        onClose={() => setCategoryManagerOpen(false)}
+        initialDomain="inventory"
+        initialGroup={
+          activeTab === 'raw_material' || activeTab === 'packaging'
+            ? activeTab
+            : 'menu'
+        }
+        onCategoriesChanged={() => setCategories(getAllInventoryCategories())}
+        lang={lang}
+      />
 
       {detailModalState && (
         <InventoryItemModal

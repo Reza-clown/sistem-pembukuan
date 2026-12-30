@@ -52,7 +52,9 @@ export function getCustomInventoryCategories() {
 }
 
 export function getAllInventoryCategories() {
-  const baseAndCustom = [...INVENTORY_CATEGORIES, ...getCustomInventoryCategories()];
+  const storedCustom = getCustomInventoryCategories();
+  const baseAndCustom =
+    storedCustom.length > 0 ? storedCustom : INVENTORY_CATEGORIES;
   const seenIds = new Set(baseAndCustom.map((c) => String(c.id).toLowerCase()));
   const dynamicFromProducts = [];
 
@@ -74,42 +76,242 @@ export function getAllInventoryCategories() {
   return [...baseAndCustom, ...dynamicFromProducts];
 }
 
-export function addCustomInventoryCategory(group, labelId, labelEn = labelId) {
+async function ensureInventoryCategoriesSeededInDb() {
+  const current = getCustomInventoryCategories();
+  if (current.length > 0) return current;
+
+  const seeded = INVENTORY_CATEGORIES.map((cat) => ({
+    id: cat.id,
+    group: cat.group,
+    labelId: cat.labelId,
+    labelEn: cat.labelEn,
+    isCustom: true,
+  }));
+
+  dbState.inventoryCustomCategories = seeded;
+  emitDataSync('inventoryCustomCategories');
+
+  if (supabase) {
+    const rows = seeded.map((cat) => ({
+      id: cat.id,
+      category_group: cat.group,
+      label_id: cat.labelId,
+      label_en: cat.labelEn,
+      is_custom: true,
+    }));
+    const { error } = await supabase
+      .from('inventory_custom_categories')
+      .upsert(rows, { onConflict: 'id' });
+    if (error) {
+      throw new Error(
+        formatSupabaseError(
+          error,
+          'Gagal menyinkronkan kategori awal ke database.',
+          'Failed to sync initial categories to database.',
+        ),
+      );
+    }
+  }
+
+  return seeded;
+}
+
+export async function createInventoryCategory(
+  group,
+  labelId,
+  labelEn = labelId,
+) {
   const cleanIdLabel = String(labelId ?? '').trim();
+  const cleanEnLabel = String(labelEn ?? cleanIdLabel).trim() || cleanIdLabel;
+  const normalizedGroup = String(group || 'menu').trim();
   if (!cleanIdLabel) {
     throw new Error('Nama kategori tidak boleh kosong.');
   }
-  const allCats = getAllInventoryCategories();
-  const duplicate = allCats.some(
-    (cat) => cat.labelId.toLowerCase() === cleanIdLabel.toLowerCase(),
+
+  await ensureInventoryCategoriesSeededInDb();
+
+  const existingInGroup = getCustomInventoryCategories().filter(
+    (cat) => cat.group === normalizedGroup,
+  );
+  const duplicate = existingInGroup.some(
+    (cat) =>
+      String(cat.labelId || '').trim().toLowerCase() ===
+      cleanIdLabel.toLowerCase(),
   );
   if (duplicate) {
     throw new Error('Kategori dengan nama tersebut sudah tersedia.');
   }
+
   const slug = cleanIdLabel
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '');
+  let candidateId = `cat_${normalizedGroup}_${slug || Date.now()}`;
+  const allIds = new Set(
+    getCustomInventoryCategories().map((c) => String(c.id).toLowerCase()),
+  );
+  if (allIds.has(candidateId.toLowerCase())) {
+    candidateId = `${candidateId}_${Date.now()}`;
+  }
+
   const created = {
-    id: `cat_${slug || Date.now()}`,
-    group,
+    id: candidateId,
+    group: normalizedGroup,
     labelId: cleanIdLabel,
-    labelEn: String(labelEn ?? cleanIdLabel).trim() || cleanIdLabel,
+    labelEn: cleanEnLabel,
     isCustom: true,
   };
-  dbState.inventoryCustomCategories = [...getCustomInventoryCategories(), created];
-  emitDataSync('inventoryCustomCategories');
 
   if (supabase) {
-    void supabase.from('inventory_custom_categories').upsert({
+    const { error } = await supabase.from('inventory_custom_categories').insert({
       id: created.id,
       category_group: created.group,
       label_id: created.labelId,
       label_en: created.labelEn,
       is_custom: true,
     });
+    if (error) {
+      throw new Error(
+        formatSupabaseError(
+          error,
+          'Gagal menambahkan kategori baru ke database.',
+          'Failed to create category in database.',
+        ),
+      );
+    }
   }
+
+  dbState.inventoryCustomCategories = [...getCustomInventoryCategories(), created];
+  emitDataSync('inventoryCustomCategories');
   return created;
+}
+
+export function addCustomInventoryCategory(group, labelId, labelEn = labelId) {
+  return createInventoryCategory(group, labelId, labelEn);
+}
+
+export async function updateInventoryCategory(id, updates = {}) {
+  const targetId = String(id ?? '').trim();
+  if (!targetId) {
+    throw new Error('ID kategori tidak valid.');
+  }
+
+  await ensureInventoryCategoriesSeededInDb();
+
+  const currentList = getCustomInventoryCategories();
+  const existing = currentList.find((c) => c.id === targetId);
+  if (!existing) {
+    throw new Error('Kategori tidak ditemukan.');
+  }
+
+  const nextGroup = String(updates.group ?? existing.group).trim();
+  const nextLabelId = String(updates.labelId ?? existing.labelId).trim();
+  const nextLabelEn =
+    String(updates.labelEn ?? updates.labelId ?? existing.labelEn).trim() ||
+    nextLabelId;
+
+  if (!nextLabelId) {
+    throw new Error('Nama kategori tidak boleh kosong.');
+  }
+
+  const duplicate = currentList.some(
+    (cat) =>
+      cat.id !== targetId &&
+      cat.group === nextGroup &&
+      String(cat.labelId || '').trim().toLowerCase() ===
+        nextLabelId.toLowerCase(),
+  );
+  if (duplicate) {
+    throw new Error('Kategori dengan nama tersebut sudah tersedia.');
+  }
+
+  if (supabase) {
+    const { error } = await supabase
+      .from('inventory_custom_categories')
+      .update({
+        category_group: nextGroup,
+        label_id: nextLabelId,
+        label_en: nextLabelEn,
+      })
+      .eq('id', targetId);
+    if (error) {
+      throw new Error(
+        formatSupabaseError(
+          error,
+          'Gagal memperbarui kategori di database.',
+          'Failed to update category in database.',
+        ),
+      );
+    }
+  }
+
+  const updated = {
+    ...existing,
+    group: nextGroup,
+    labelId: nextLabelId,
+    labelEn: nextLabelEn,
+  };
+
+  dbState.inventoryCustomCategories = currentList.map((cat) =>
+    cat.id === targetId ? updated : cat,
+  );
+  emitDataSync('inventoryCustomCategories');
+  return updated;
+}
+
+export function getInventoryCategoryUsageCount(id) {
+  const targetId = String(id ?? '').trim().toLowerCase();
+  if (!targetId) return 0;
+  let count = 0;
+  for (const prod of dbState.products || []) {
+    const cat = String(prod.categoryId || prod.category || '')
+      .trim()
+      .toLowerCase();
+    if (cat === targetId) count += 1;
+  }
+  for (const item of dbState.inventoryItems || []) {
+    const cat = String(item.categoryId || '').trim().toLowerCase();
+    if (cat === targetId) count += 1;
+  }
+  return count;
+}
+
+export async function deleteInventoryCategory(id) {
+  const targetId = String(id ?? '').trim();
+  if (!targetId) {
+    throw new Error('ID kategori tidak valid.');
+  }
+
+  await ensureInventoryCategoriesSeededInDb();
+
+  const usageCount = getInventoryCategoryUsageCount(targetId);
+  if (usageCount > 0) {
+    throw new Error(
+      `Kategori masih digunakan oleh ${usageCount} produk/item. Ubah kategori item tersebut terlebih dahulu sebelum menghapus.`,
+    );
+  }
+
+  if (supabase) {
+    const { error } = await supabase
+      .from('inventory_custom_categories')
+      .delete()
+      .eq('id', targetId);
+    if (error) {
+      throw new Error(
+        formatSupabaseError(
+          error,
+          'Gagal menghapus kategori dari database.',
+          'Failed to delete category from database.',
+        ),
+      );
+    }
+  }
+
+  dbState.inventoryCustomCategories = getCustomInventoryCategories().filter(
+    (cat) => cat.id !== targetId,
+  );
+  emitDataSync('inventoryCustomCategories');
+  return true;
 }
 
 export async function appendStockMovementRecord(movement) {

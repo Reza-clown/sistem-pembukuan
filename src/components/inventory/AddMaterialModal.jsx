@@ -13,6 +13,7 @@ export default function AddMaterialModal({
   existingProducts = [],
   existingInventory = [],
   categories = [],
+  onAddCategory,
   onSave,
   onClose,
   lang,
@@ -24,16 +25,24 @@ export default function AddMaterialModal({
   const [itemType, setItemType] = useState(
     editingItem?.type || initialItemType || 'raw_material',
   );
+  const [addedLocalCategories, setAddedLocalCategories] = useState([]);
+  const [newCatOpen, setNewCatOpen] = useState(false);
+  const [newCatInput, setNewCatInput] = useState('');
+  const [newCatError, setNewCatError] = useState('');
 
-  const filteredCategories = useMemo(
-    () =>
-      categories.filter((c) =>
-        itemType === 'packaging'
-          ? c.group === 'packaging'
-          : c.group === 'raw_material',
-      ),
-    [categories, itemType],
-  );
+  const filteredCategories = useMemo(() => {
+    const targetGroup = itemType === 'packaging' ? 'packaging' : 'raw_material';
+    const merged = [];
+    const seen = new Set();
+    for (const c of [...categories, ...addedLocalCategories]) {
+      if (c.group !== targetGroup) continue;
+      const key = String(c.id || '').toLowerCase();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      merged.push(c);
+    }
+    return merged;
+  }, [categories, addedLocalCategories, itemType]);
 
   const [formData, setFormData] = useState(() => ({
     id: editingItem?.id || undefined,
@@ -72,6 +81,46 @@ export default function AddMaterialModal({
       categoryId: nextCats[0]?.id || prev.categoryId,
       unit: nextType === 'packaging' ? 'pcs' : 'kg',
     }));
+  };
+
+  const handleAddInlineCategory = async () => {
+    const cleanName = newCatInput.trim();
+    if (!cleanName) {
+      setNewCatError(
+        isId ? 'Nama kategori wajib diisi.' : 'Category name is required.',
+      );
+      return;
+    }
+    const existingMatch = filteredCategories.find(
+      (c) =>
+        c.id.toLowerCase() === cleanName.toLowerCase() ||
+        String(c.labelId || '').toLowerCase() === cleanName.toLowerCase(),
+    );
+    if (existingMatch) {
+      setFormData((prev) => ({ ...prev, categoryId: existingMatch.id }));
+      setNewCatInput('');
+      setNewCatOpen(false);
+      setNewCatError('');
+      return;
+    }
+    const targetGroup = itemType === 'packaging' ? 'packaging' : 'raw_material';
+    try {
+      const created = onAddCategory
+        ? await onAddCategory(targetGroup, cleanName)
+        : { id: cleanName, group: targetGroup, labelId: cleanName, labelEn: cleanName };
+      setAddedLocalCategories((prev) => [...prev, created]);
+      setFormData((prev) => ({ ...prev, categoryId: created.id }));
+      setNewCatInput('');
+      setNewCatOpen(false);
+      setNewCatError('');
+    } catch (err) {
+      setNewCatError(
+        translateErrorMessage(err, {
+          fallback: isId ? 'Gagal menambahkan kategori.' : 'Failed to add category.',
+          context: 'Add Material Category',
+        }),
+      );
+    }
   };
 
   const totalOpeningAsset = Math.round(
@@ -227,12 +276,32 @@ export default function AddMaterialModal({
           </div>
 
           <div>
-            <label
-              htmlFor="mat-cat-select"
-              className="mb-1 block text-xs font-bold text-[var(--app-text-primary)]"
-            >
-              {isId ? 'Kategori' : 'Category'} *
-            </label>
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <label
+                htmlFor="mat-cat-select"
+                className="text-xs font-bold text-[var(--app-text-primary)]"
+              >
+                {isId ? 'Kategori' : 'Category'} *
+              </label>
+              {onAddCategory && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNewCatOpen((prev) => !prev);
+                    setNewCatError('');
+                  }}
+                  className="text-[11px] font-bold text-[var(--app-primary-accent)] hover:underline"
+                >
+                  {newCatOpen
+                    ? isId
+                      ? 'Tutup'
+                      : 'Close'
+                    : isId
+                      ? '+ Baru'
+                      : '+ New'}
+                </button>
+              )}
+            </div>
             <select
               id="mat-cat-select"
               value={formData.categoryId}
@@ -247,6 +316,38 @@ export default function AddMaterialModal({
                 </option>
               ))}
             </select>
+            {newCatOpen && (
+              <div className="mt-2 flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={newCatInput}
+                  onChange={(e) => {
+                    setNewCatInput(e.target.value);
+                    setNewCatError('');
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddInlineCategory();
+                    }
+                  }}
+                  placeholder={isId ? 'Nama kategori...' : 'Category name...'}
+                  className="h-9 min-w-0 flex-1 rounded-xl border border-[var(--app-border)] bg-[var(--app-input-bg)] px-2.5 text-xs font-medium text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] focus:border-[var(--app-primary-accent)] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddInlineCategory}
+                  className="h-9 shrink-0 rounded-xl bg-[var(--app-primary)] px-3 text-xs font-bold text-white hover:bg-[var(--app-primary-hover)]"
+                >
+                  {isId ? 'Tambah' : 'Add'}
+                </button>
+              </div>
+            )}
+            {newCatError && (
+              <p className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]">
+                {newCatError}
+              </p>
+            )}
             {errors.categoryId && (
               <p className="mt-1 text-xs font-semibold text-[var(--app-danger-text)]">
                 {errors.categoryId}

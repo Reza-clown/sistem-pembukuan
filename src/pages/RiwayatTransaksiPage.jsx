@@ -7,9 +7,11 @@ import {
   Download,
   Plus,
   RefreshCw,
+  Tag,
   X,
 } from 'lucide-react';
 import DashboardLayout from '../components/layout/DashboardLayout';
+import ManageCategoriesModal from '../components/common/ManageCategoriesModal';
 import { useAuth } from '../context/authStore';
 import {
   forceRedirectToLogin,
@@ -226,7 +228,7 @@ export default function RiwayatTransaksiPage({
     const cachedDash = getCachedDashboardAnalytics('all')?.data?.kpi;
     return cachedDash ? ledgerKpisFromDashboard(cachedDash) : null;
   });
-  const [customCategories] = useState(() => getCustomCategories());
+  const [customCategories, setCustomCategories] = useState(() => getCustomCategories());
   const [referenceDate] = useState(() => new Date());
 
   // Filter, sort, and pagination state
@@ -252,6 +254,7 @@ export default function RiwayatTransaksiPage({
   const [voidModalTransaction, setVoidModalTransaction] = useState(null);
   const [receiptModalState, setReceiptModalState] = useState(null);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [categoryManagerOpen, setCategoryManagerOpen] = useState(false);
   const [footerInfoTopic, setFooterInfoTopic] = useState(null);
   const [toastState, setToastState] = useState(null);
 
@@ -462,8 +465,8 @@ export default function RiwayatTransaksiPage({
   const categoriesMap = useMemo(() => {
     const combined = [
       ...TRANSACTION_CATEGORIES.income,
-      ...(customCategories.income || []),
       ...TRANSACTION_CATEGORIES.expense,
+      ...(customCategories.income || []),
       ...(customCategories.expense || []),
     ];
     const map = {};
@@ -884,6 +887,18 @@ export default function RiwayatTransaksiPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          {canEditTx && (
+            <button
+              type="button"
+              onClick={() => setCategoryManagerOpen(true)}
+              disabled={fetchStatus === 'loading' || fetchStatus === 'error'}
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 py-2 text-xs font-bold text-[var(--app-text-primary)] shadow-2xs transition-colors hover:border-[var(--app-primary-border)] hover:bg-[var(--app-primary-subtle)] hover:text-[var(--app-primary-accent)] focus-visible:outline-2 focus-visible:outline-[var(--app-primary-accent)] disabled:opacity-50"
+            >
+              <Tag className="h-4 w-4 text-[var(--app-primary-accent)]" aria-hidden="true" />
+              <span>{isId ? 'Kelola Kategori' : 'Manage Categories'}</span>
+            </button>
+          )}
+
           {canExportTx && (
             <button
               type="button"
@@ -1143,6 +1158,15 @@ export default function RiwayatTransaksiPage({
           lang={lang}
         />
       )}
+
+      <ManageCategoriesModal
+        isOpen={categoryManagerOpen}
+        onClose={() => setCategoryManagerOpen(false)}
+        initialDomain="transaction"
+        initialGroup={typeFilter === 'income' ? 'income' : 'expense'}
+        onCategoriesChanged={() => setCustomCategories(getCustomCategories())}
+        lang={lang}
+      />
 
       {/* Footer Topic Info Modal */}
       {footerInfoTopic && footerTopicContent[footerInfoTopic] && (
